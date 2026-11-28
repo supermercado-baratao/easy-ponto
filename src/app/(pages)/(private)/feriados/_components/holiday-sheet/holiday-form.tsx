@@ -6,6 +6,8 @@ import { toast } from 'sonner'
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
+import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
+import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
 import { MAX_YEAR, MIN_YEAR } from '@/constants/year'
@@ -153,6 +155,25 @@ export const HolidayForm = ({
           defaultValue={values.scope}
           error={state.errors?.scope}
         />
+        <div className="grid gap-3">
+          <Label className="font-normal">
+            <Checkbox
+              name="optional"
+              value="true"
+              uncheckedValue="false"
+              defaultChecked={values.optional === 'true'}
+              aria-describedby={`${id}-optional-description`}
+            />
+            Ponto facultativo
+          </Label>
+          <p
+            id={`${id}-optional-description`}
+            className="-mt-1 text-sm text-muted-foreground"
+          >
+            Não conta como feriado: o dia segue a escala dos funcionários e só
+            fica marcado no calendário e nos registros de ponto.
+          </p>
+        </div>
         <Select
           id={`${id}-recurrence`}
           name="recurrence"

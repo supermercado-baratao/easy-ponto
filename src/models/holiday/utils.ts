@@ -51,12 +51,33 @@ export const startsBeforeYear = (
   holiday.recurrence !== 'once' &&
   (holiday.firstYear ?? -Infinity) < year
 
-export const findHoliday = <T extends THolidayRule>(
+const findHolidayOnDate = <T extends THolidayRule>(
   date: string,
   holidays: T[]
 ): T | undefined =>
   holidays.find(
     (holiday) => getHolidayDateInYear(holiday, getYear(date)) === date
+  )
+
+// An optional holiday (ponto facultativo) follows the schedule, so only the display looks for it (#111)
+export const findHoliday = <T extends THolidayRule & Pick<Holiday, 'optional'>>(
+  date: string,
+  holidays: T[]
+): T | undefined =>
+  findHolidayOnDate(
+    date,
+    holidays.filter(({ optional }) => !optional)
+  )
+
+export const findOptionalHoliday = <
+  T extends THolidayRule & Pick<Holiday, 'optional'>
+>(
+  date: string,
+  holidays: T[]
+): T | undefined =>
+  findHolidayOnDate(
+    date,
+    holidays.filter(({ optional }) => optional)
   )
 
 // A fixed and a moveable holiday may fall on the same date in some year (Good Friday on Tiradentes in 2000
@@ -116,16 +137,16 @@ const FIXED_NATIONAL_HOLIDAYS = [
 ]
 
 // Carnaval and Corpus Christi are not national holidays by law (Lei 9.093/1995), only optional days off
-// in the federal calendar, so they come as municipal ones, to be removed where the store opens
+// (ponto facultativo) in the federal calendar, so they come as optional ones
 const EASTER_BASED_HOLIDAYS: {
   easterOffset: number
   name: string
-  scope: THolidayScope
+  optional: boolean
 }[] = [
-  { easterOffset: -48, name: 'Carnaval', scope: 'municipal' },
-  { easterOffset: -47, name: 'Carnaval', scope: 'municipal' },
-  { easterOffset: -2, name: 'Paixão de Cristo', scope: 'national' },
-  { easterOffset: 60, name: 'Corpus Christi', scope: 'municipal' }
+  { easterOffset: -48, name: 'Carnaval', optional: true },
+  { easterOffset: -47, name: 'Carnaval', optional: true },
+  { easterOffset: -2, name: 'Paixão de Cristo', optional: false },
+  { easterOffset: 60, name: 'Corpus Christi', optional: true }
 ]
 
 export const getNationalHolidays = (): Omit<
@@ -140,12 +161,14 @@ export const getNationalHolidays = (): Omit<
     recurrence: 'yearly' as const,
     easterOffset: null,
     firstYear: null,
-    lastYear: null
+    lastYear: null,
+    optional: false
   })),
-  ...EASTER_BASED_HOLIDAYS.map(({ easterOffset, name, scope }) => ({
+  ...EASTER_BASED_HOLIDAYS.map(({ easterOffset, name, optional }) => ({
     date: null,
     name,
-    scope,
+    scope: 'national' as const,
+    optional,
     recurrence: 'easter' as const,
     easterOffset,
     firstYear: null,

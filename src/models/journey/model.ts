@@ -1,6 +1,6 @@
 import { wallClockNow } from '@/infra/dayjs'
 import { holidayModel } from '@/models/holiday/model'
-import { findHoliday } from '@/models/holiday/utils'
+import { findHoliday, findOptionalHoliday } from '@/models/holiday/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { justificationModel } from '@/models/justification/model'
 import { coversDate } from '@/models/justification/utils'
@@ -29,6 +29,7 @@ const calculateDays = ({
       ...day,
       shiftDay: shiftDays.find(({ date }) => date === day.date) ?? null,
       holiday: findHoliday(day.date, holidays) ?? null,
+      optionalHoliday: findOptionalHoliday(day.date, holidays) ?? null,
       justifications: justifications.filter((justification) =>
         coversDate(justification, day.date)
       ),

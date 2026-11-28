@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest'
 
 import type { User } from '@/infra/database/types'
 import { companyModel } from '@/models/company/model'
+import { holidayModel } from '@/models/holiday/model'
 import { journeyModel } from '@/models/journey/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { punchRecordModel } from '@/models/punch-record/model'
@@ -13,6 +14,7 @@ import orchestrator from '@/tests/orchestrator'
 const MONDAY = '2026-03-02'
 const TUESDAY = '2026-03-03'
 const WEDNESDAY = '2026-03-04'
+const FRIDAY = '2026-03-06'
 
 let companyId: string
 let employee: User
@@ -114,6 +116,32 @@ describe('Journey Model', () => {
         overtime: [{ percentage: 100, minutes: 240 }]
       })
       expect(days[1].journey).toMatchObject({ kind: 'workday', lateness: 3 })
+    })
+
+    test('Calculates an optional holiday as a day of the schedule', async () => {
+      await holidayModel.create({
+        companyId,
+        date: FRIDAY,
+        name: 'Ponto facultativo da cidade',
+        scope: 'municipal',
+        recurrence: 'once',
+        optional: 'true'
+      })
+
+      const { days } = await journeyModel.findUserDays({
+        companyId,
+        user: employee,
+        initialDate: FRIDAY,
+        finalDate: FRIDAY
+      })
+
+      expect(days[0].journey).toMatchObject({
+        kind: 'workday',
+        holidayName: null,
+        optionalHolidayName: 'Ponto facultativo da cidade',
+        expected: 240,
+        absence: 240
+      })
     })
   })
 })

@@ -22,6 +22,7 @@ describe('createSchema', () => {
     ).toEqual({
       ...data,
       name: 'Consciência Negra',
+      optional: false,
       recurrence: 'once',
       easterOffset: null,
       firstYear: null,
@@ -51,6 +52,25 @@ describe('createSchema', () => {
     expect(
       createSchema.parse({ ...moveable, easterDays: '2', easterSide: 'before' })
     ).toMatchObject({ easterOffset: -2 })
+  })
+
+  test('Reads whether the holiday is an optional day off', () => {
+    const optional = {
+      ...data,
+      recurrence: 'easter',
+      easterDays: '47',
+      easterSide: 'before'
+    }
+    expect(createSchema.parse({ ...optional, optional: 'true' })).toMatchObject(
+      {
+        optional: true
+      }
+    )
+    expect(
+      createSchema.parse({ ...optional, optional: 'false' })
+    ).toMatchObject({
+      optional: false
+    })
   })
 
   test('Rejects a moveable holiday that leaves the year of its Easter', () => {

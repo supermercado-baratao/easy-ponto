@@ -39,6 +39,9 @@ test.describe('Holidays', () => {
       'Móvel · 2 dias antes da Páscoa',
       ''
     ])
+    await expect(
+      table.getByRole('row', { name: /Corpus Christi/ }).getByRole('rowheader')
+    ).toHaveText('Corpus Christi, Ponto facultativo')
 
     await page.getByRole('button', { name: 'Cadastrar feriado' }).click()
     const createSheet = page.getByRole('dialog', { name: 'Cadastrar feriado' })
@@ -79,6 +82,9 @@ test.describe('Holidays', () => {
     await pick(page, createSheet, 'Repetição', 'Móvel (a partir da Páscoa)')
     await createSheet.getByLabel('Dias').fill('48')
     await expect(createSheet.getByText('Em 2026: 23/05/2026')).toBeVisible()
+    await createSheet
+      .getByRole('checkbox', { name: 'Ponto facultativo' })
+      .check()
     await createSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(createSheet).toBeHidden()
     await expect(
@@ -86,7 +92,7 @@ test.describe('Holidays', () => {
     ).toHaveText([
       '23/05/2026',
       'sáb',
-      'Festa da cidade',
+      'Festa da cidade, Ponto facultativo',
       'Municipal',
       'Móvel · 48 dias depois da Páscoa',
       ''

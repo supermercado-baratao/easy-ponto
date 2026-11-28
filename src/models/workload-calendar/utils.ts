@@ -29,18 +29,27 @@ export const getMonthPeriod = (
 const sumPairs = (pairs: TResolvedDay['pairs']): number =>
   pairs.reduce((total, { entry, exit }) => total + exit - entry, 0)
 
-// A holiday has no expected hours in the journey, so its load is zero even on a workday of the schedule
+type TCalendarHoliday = Pick<THolidayInYear, 'dateInYear' | 'name' | 'optional'>
+
+const mapNamesByDate = (holidays: TCalendarHoliday[]): Map<string, string> =>
+  new Map(holidays.map(({ dateInYear, name }) => [dateInYear, name]))
+
+// A holiday has no expected hours in the journey, so its load is zero even on a workday of the schedule.
+// An optional one (ponto facultativo) follows the schedule, so it is only marked (#111)
 export const buildCalendarDays = ({
   days,
   holidays,
   adjustments
 }: {
   days: TResolvedDay[]
-  holidays: Pick<THolidayInYear, 'dateInYear' | 'name'>[]
+  holidays: TCalendarHoliday[]
   adjustments: ShiftAdjustment[]
 }): TCalendarDay[] => {
-  const holidaysByDate = new Map(
-    holidays.map(({ dateInYear, name }) => [dateInYear, name])
+  const holidaysByDate = mapNamesByDate(
+    holidays.filter(({ optional }) => !optional)
+  )
+  const optionalHolidaysByDate = mapNamesByDate(
+    holidays.filter(({ optional }) => optional)
   )
   return days.map(({ date, kind, pairs, adjusted }) => {
     const holidayName = holidaysByDate.get(date) ?? null
@@ -51,6 +60,9 @@ export const buildCalendarDays = ({
       pairs,
       adjusted,
       holidayName,
+      optionalHolidayName: holidayName
+        ? null
+        : (optionalHolidaysByDate.get(date) ?? null),
       workload: holidayName ? 0 : sumPairs(pairs),
       adjustment:
         adjustments.find((adjustment) => adjustment.date === date) ?? null
@@ -116,7 +128,7 @@ export const buildYearMonth = ({
 }: {
   plan: TYearMonthPlan
   userId: string
-  holidays: Pick<THolidayInYear, 'dateInYear' | 'name'>[]
+  holidays: TCalendarHoliday[]
 }): TCalendarYearMonth => {
   const user = users.find((user) => user.userId === userId)
   const monthHolidays = holidays.filter(({ dateInYear }) =>

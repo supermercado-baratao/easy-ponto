@@ -44,6 +44,7 @@ export type TJourneyDayKind =
 export type TJourney = {
   kind: TJourneyDayKind
   holidayName: string | null
+  optionalHolidayName: string | null
   pairs: TJourneyPair[]
   hasOddPunches: boolean
   expected: number
@@ -64,6 +65,7 @@ export type TJourneyDayInput = {
   punchRecords: PunchRecord[]
   shiftDay: TResolvedDay | null
   holiday: Holiday | null
+  optionalHoliday: Holiday | null
   justifications: TJustificationWithType[]
   rules: TJourneyCalculationRules
   today: string

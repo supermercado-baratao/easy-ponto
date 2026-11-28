@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "4f5e8ac5-d0ad-469e-a24c-985463c07a5b",
+  "prevIds": [
+    "c9b805ff-4e66-4bdd-a9db-6f038fea99ef"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "holidays",
+        "optional"
+      ],
+      "writes": [
+        "s|col|public.holidays.optional",
+        "n|col|public.holidays.optional",
+        "e|col|public.holidays.optional"
+      ],
+      "reads": [
+        "n|tbl|public.holidays",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "holidays",
+        "name": "optional",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
