@@ -6,9 +6,10 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import type { TGroupWorstDay } from '@/models/schedule-report/utils'
 
-import { formatDate, PRINTED_TABLE_CONTAINER } from './utils'
+import { formatDate } from './utils'
 
 export const GroupWorstDaysTable = ({
   groups,

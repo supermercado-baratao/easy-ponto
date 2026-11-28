@@ -1,15 +1,29 @@
 import { wallClockNow } from '@/infra/dayjs'
 import { holidayModel } from '@/models/holiday/model'
+import { restRuleModel } from '@/models/rest-rule/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { userModel } from '@/models/user/model'
 
-import { findMonthSchema, monthSchema } from './schema'
-import type { TCalendarMonth, TWorkloadCalendarFindMonthParams } from './types'
+import {
+  findMonthSchema,
+  findYearSchema,
+  monthSchema,
+  yearSchema
+} from './schema'
+import type {
+  TCalendarMonth,
+  TCalendarYear,
+  TWorkloadCalendarFindMonthParams,
+  TWorkloadCalendarFindYearParams
+} from './types'
 import {
   buildCalendarDays,
   buildCalendarWeeks,
+  buildYearMonth,
   getMonthPeriod,
-  summarizeCalendarDays
+  getYearMonths,
+  summarizeCalendarDays,
+  summarizeYear
 } from './utils'
 
 const resolveMonth = (month?: string): string =>
@@ -75,7 +89,34 @@ const findMonth = async (
   }
 }
 
+const resolveYear = (year?: string): number =>
+  yearSchema.safeParse(year).data ?? wallClockNow().year()
+
+// The year comes from the rest plan, the same as the schedule report, since the saved adjustments don't
+// link a day off to the day it moved to. The plan only covers the active employees
+const findYear = async (
+  params: TWorkloadCalendarFindYearParams
+): Promise<TCalendarYear> => {
+  const { companyId, year } = findYearSchema.parse(params)
+  const [plan, holidays] = await Promise.all([
+    restRuleModel.planMonths({ companyId, months: getYearMonths(year) }),
+    holidayModel.findManyByYear({ companyId, year })
+  ])
+  return {
+    year,
+    users: plan.users,
+    calendars: plan.activeUsers.map((user) => {
+      const months = plan.months.map((month) =>
+        buildYearMonth({ plan: month, userId: user.id, holidays })
+      )
+      return { user, months, summary: summarizeYear(months) }
+    })
+  }
+}
+
 export const workloadCalendarModel = {
   resolveMonth,
-  findMonth
+  findMonth,
+  resolveYear,
+  findYear
 }

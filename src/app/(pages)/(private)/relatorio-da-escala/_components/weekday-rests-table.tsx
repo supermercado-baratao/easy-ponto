@@ -6,11 +6,12 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import { getWeekdayLabel } from '@/app/utils/weekday'
 import { WEEKDAYS } from '@/constants/time'
 import type { TWeekdayRests } from '@/models/schedule-report/utils'
 
-import { formatAverage, getGroupName, PRINTED_TABLE_CONTAINER } from './utils'
+import { formatAverage, getGroupName } from './utils'
 
 export const WeekdayRestsTable = ({
   rests,

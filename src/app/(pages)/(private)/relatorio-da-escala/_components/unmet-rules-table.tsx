@@ -6,11 +6,12 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
 import { CONSTRAINT_LABELS } from '@/app/utils/rest-rule'
 import type { TUnmetRule } from '@/models/schedule-report/utils'
 
-import { formatDates, PRINTED_TABLE_CONTAINER } from './utils'
+import { formatDates } from './utils'
 
 const getLabel = (rule: TUnmetRule): string =>
   rule.kind === 'constraint'

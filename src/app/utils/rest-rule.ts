@@ -2,7 +2,8 @@ import type { TRestRuleWithRelations } from '@/infra/database/types'
 import type {
   THolidayRestPolicy,
   TRestConstraint,
-  TRestConstraintLevel
+  TRestConstraintLevel,
+  TRestMoveReason
 } from '@/models/rest-rule/utils'
 
 import { getWeekdayLabel } from './weekday'
@@ -18,6 +19,11 @@ export const CONSTRAINT_LABELS: Record<TRestConstraint, string> = {
   'blocked-weekdays': 'Dias da semana bloqueados',
   'no-holiday': 'Nunca lançar em feriado',
   'same-load': 'Mesma carga do dia trabalhado'
+}
+
+export const MOVE_REASON_LABELS: Record<TRestMoveReason, string> = {
+  'outside-window': 'Fora da janela',
+  holiday: 'Em feriado, que continua de folga'
 }
 
 export const LEVEL_LABELS: Record<TRestConstraintLevel, string> = {

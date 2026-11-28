@@ -3,12 +3,19 @@ import type { ShiftAssignment, User } from '@/infra/database/types'
 import type {
   TCalendarSummary,
   TCalendarUserSummary,
-  TCalendarWeek
+  TCalendarWeek,
+  TCalendarYearSummary
 } from '@/models/workload-calendar/types'
 
 export type TCalendarRow = {
   user: User
   summary: TCalendarUserSummary
+}
+
+// The plan only covers the active employees, so an inactive one has no summary
+export type TCalendarYearRow = {
+  user: User
+  summary: TCalendarYearSummary | null
 }
 
 export type TCalendarAssignmentOption = Pick<

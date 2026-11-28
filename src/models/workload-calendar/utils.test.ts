@@ -6,8 +6,12 @@ import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import {
   buildCalendarDays,
   buildCalendarWeeks,
+  buildYearMonth,
   getMonthPeriod,
-  summarizeCalendarDays
+  getYearMonths,
+  summarizeCalendarDays,
+  summarizeYear,
+  type TYearMonthPlan
 } from './utils'
 
 const MORNING = [
@@ -147,6 +151,181 @@ describe('summarizeCalendarDays', () => {
       holidays: 1,
       adjustments: 2,
       workload: 2 * 444
+    })
+  })
+})
+
+describe('getYearMonths', () => {
+  test('Returns the twelve months of the year', () => {
+    const months = getYearMonths(2035)
+
+    expect(months).toHaveLength(12)
+    expect([months[0], months[11]]).toEqual(['2035-01', '2035-12'])
+  })
+})
+
+describe('buildYearMonth', () => {
+  const USER_ID = crypto.randomUUID()
+
+  const move = (
+    date: string,
+    target: string | null,
+    reason: TYearMonthPlan['moves'][number]['reason'] = 'outside-window'
+  ): TYearMonthPlan['moves'][number] => ({
+    userId: USER_ID,
+    date,
+    reason,
+    target,
+    ruleName: 'Folga na janela'
+  })
+
+  const plan = (
+    overrides: Partial<Pick<TYearMonthPlan, 'moves' | 'upToDate'>> & {
+      baseDays: TResolvedDay[]
+      days: TResolvedDay[]
+    }
+  ): TYearMonthPlan => ({
+    month: '2035-08',
+    users: [
+      { userId: USER_ID, baseDays: overrides.baseDays, days: overrides.days },
+      {
+        userId: crypto.randomUUID(),
+        baseDays: [dayOff('2035-08-01')],
+        days: [workday('2035-08-01', true)]
+      }
+    ],
+    moves: overrides.moves ?? [],
+    upToDate: overrides.upToDate ?? true
+  })
+
+  test('Counts the planned days and the load before and after the rests move', () => {
+    const month = buildYearMonth({
+      plan: plan({
+        baseDays: [
+          dayOff('2035-08-05'),
+          workday('2035-08-06'),
+          workday('2035-08-07')
+        ],
+        days: [
+          workday('2035-08-05', true),
+          dayOff('2035-08-06', true),
+          workday('2035-08-07')
+        ],
+        moves: [move('2035-08-05', '2035-08-06')]
+      }),
+      userId: USER_ID,
+      holidays: []
+    })
+
+    expect(month).toMatchObject({
+      month: '2035-08',
+      workdays: 2,
+      daysOff: 1,
+      holidays: 0,
+      scheduledWorkload: 2 * 444,
+      plannedWorkload: 2 * 444,
+      balance: 0,
+      upToDate: true
+    })
+  })
+
+  test('Has a negative balance when a day off moves off a holiday, which has no load', () => {
+    const month = buildYearMonth({
+      plan: plan({
+        baseDays: [dayOff('2035-08-15'), workday('2035-08-16')],
+        days: [dayOff('2035-08-15', true), dayOff('2035-08-16', true)],
+        moves: [move('2035-08-15', '2035-08-16', 'holiday')]
+      }),
+      userId: USER_ID,
+      holidays: [{ dateInYear: '2035-08-15', name: 'Feriado da cidade' }]
+    })
+
+    expect(month).toMatchObject({
+      daysOff: 1,
+      holidays: 1,
+      scheduledWorkload: 444,
+      plannedWorkload: 0,
+      balance: -444
+    })
+  })
+
+  test('Links each moved day off to the day it was taken, postponed, brought forward or without one', () => {
+    const month = buildYearMonth({
+      plan: plan({
+        baseDays: [
+          dayOff('2035-08-01'),
+          workday('2035-08-03'),
+          workday('2035-08-08'),
+          dayOff('2035-08-10'),
+          dayOff('2035-08-30')
+        ],
+        days: [
+          workday('2035-08-01', true),
+          dayOff('2035-08-03', true),
+          dayOff('2035-08-08', true),
+          workday('2035-08-10', true),
+          dayOff('2035-08-30')
+        ],
+        moves: [
+          move('2035-08-30', null),
+          move('2035-08-10', '2035-08-08'),
+          move('2035-08-01', '2035-08-03')
+        ]
+      }),
+      userId: USER_ID,
+      holidays: []
+    })
+    const days = month.weeks.flat().filter((day) => day !== null)
+
+    expect(month.movedRests.map(({ date, target }) => [date, target])).toEqual([
+      ['2035-08-01', '2035-08-03'],
+      ['2035-08-10', '2035-08-08'],
+      ['2035-08-30', null]
+    ])
+    expect(
+      days.map(({ date, restMovedTo, restMovedFrom }) => [
+        date,
+        restMovedTo,
+        restMovedFrom
+      ])
+    ).toEqual([
+      ['2035-08-01', '2035-08-03', null],
+      ['2035-08-03', null, '2035-08-01'],
+      ['2035-08-08', null, '2035-08-10'],
+      ['2035-08-10', '2035-08-08', null],
+      ['2035-08-30', null, null]
+    ])
+  })
+
+  test('Keeps the month outdated when its saved rule adjustments differ from the plan', () => {
+    const month = buildYearMonth({
+      plan: plan({ baseDays: [], days: [], upToDate: false }),
+      userId: USER_ID,
+      holidays: []
+    })
+
+    expect(month.upToDate).toBe(false)
+  })
+})
+
+describe('summarizeYear', () => {
+  test('Adds up the counts, the loads and the balance of the months', () => {
+    const month = {
+      workdays: 22,
+      daysOff: 8,
+      holidays: 1,
+      scheduledWorkload: 9768,
+      plannedWorkload: 9324,
+      balance: -444
+    }
+
+    expect(summarizeYear([month, { ...month, balance: 0 }])).toEqual({
+      workdays: 44,
+      daysOff: 16,
+      holidays: 2,
+      scheduledWorkload: 19_536,
+      plannedWorkload: 18_648,
+      balance: -444
     })
   })
 })

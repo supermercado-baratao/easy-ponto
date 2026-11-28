@@ -6,14 +6,10 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import type { TScheduleReportMonth } from '@/models/schedule-report/utils'
 
-import {
-  formatAverage,
-  formatDate,
-  formatMonth,
-  PRINTED_TABLE_CONTAINER
-} from './utils'
+import { formatAverage, formatDate, formatMonth } from './utils'
 
 export const MonthsTable = ({
   months,

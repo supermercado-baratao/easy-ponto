@@ -1,13 +1,9 @@
 import { dayjs } from '@/infra/dayjs'
-import { minutesToTime } from '@/infra/time'
 import type { TScheduleReportPeriod } from '@/models/schedule-report/types'
 
 import type { TReportVersion } from './types'
 
 export const SCHEDULE_REPORT_PATH = '/relatorio-da-escala'
-
-// The container scrolls the wide tables on screen, which would cut them on paper
-export const PRINTED_TABLE_CONTAINER = { className: 'print:overflow-visible' }
 
 const VERSION_PARAMS: Record<TReportVersion, string | null> = {
   full: null,
@@ -44,11 +40,6 @@ export const formatMonth = (month: string): string => {
 
 export const formatAverage = (value: number): string =>
   value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
-
-export const formatBalance = (minutes: number): string => {
-  if (minutes === 0) return '00:00'
-  return `${minutes > 0 ? '+' : '−'}${minutesToTime(Math.abs(minutes))}`
-}
 
 export const getGroupName = (name: string | null): string =>
   name === null ? 'Todos' : name

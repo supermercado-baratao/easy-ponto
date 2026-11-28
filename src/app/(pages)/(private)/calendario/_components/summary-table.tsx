@@ -44,7 +44,11 @@ export const SummaryTable = ({
           >
             <TableHead scope="row" className="font-normal">
               <Link
-                href={getCalendarHref({ month, userId: user.id, filters })}
+                href={getCalendarHref({
+                  period: { mes: month },
+                  userId: user.id,
+                  filters
+                })}
                 aria-current={selected ? 'page' : undefined}
                 className="underline-offset-4 hover:underline"
               >

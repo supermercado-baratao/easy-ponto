@@ -8,10 +8,11 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import { getWeekdayLabel } from '@/app/utils/weekday'
 import type { TPresenceTable } from '@/models/schedule-report/utils'
 
-import { formatAverage, formatHour, PRINTED_TABLE_CONTAINER } from './utils'
+import { formatAverage, formatHour } from './utils'
 
 // Fixed steps instead of a continuous shade, since each one has a text color with enough contrast in
 // both themes; the steps follow the busiest hour of the table, so each group reads by its own size

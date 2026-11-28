@@ -19,3 +19,10 @@ export const findMonthSchema = z.object({
     .optional()
     .transform((value) => z.uuidv4().safeParse(value).data ?? null)
 })
+
+export const yearSchema = z.coerce.number().int().min(MIN_YEAR).max(MAX_YEAR)
+
+export const findYearSchema = z.object({
+  companyId: z.uuidv4(),
+  year: yearSchema
+})

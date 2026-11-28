@@ -6,6 +6,7 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
 import {
   getConstraintSummary,
@@ -21,7 +22,6 @@ import type { TScheduleReport } from '@/models/schedule-report/utils'
 
 import { ReportSection } from './report-section'
 import type { TReportRule } from './types'
-import { PRINTED_TABLE_CONTAINER } from './utils'
 import { WeekdayRestsTable } from './weekday-rests-table'
 
 const DISTANCES_FORMAT = new Intl.ListFormat('pt-BR', {

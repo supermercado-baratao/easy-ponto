@@ -6,10 +6,10 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import { getWeekdayLabel } from '@/app/utils/weekday'
+import { formatBalance } from '@/app/utils/workload'
 import type { TScheduleReportEmployee } from '@/models/schedule-report/utils'
-
-import { formatBalance, PRINTED_TABLE_CONTAINER } from './utils'
 
 const COUNTS = [
   { key: 'cycleRests', label: 'Do ciclo' },

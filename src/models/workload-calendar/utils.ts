@@ -1,9 +1,16 @@
 import type { ShiftAdjustment } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { THolidayInYear } from '@/models/holiday/types'
+import type { TRestMove, TRestPlanUser } from '@/models/rest-rule/utils'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 
-import type { TCalendarDay, TCalendarSummary, TCalendarWeek } from './types'
+import type {
+  TCalendarDay,
+  TCalendarSummary,
+  TCalendarYearDay,
+  TCalendarYearMonth,
+  TCalendarYearSummary
+} from './types'
 
 const DAYS_IN_A_WEEK = 7
 
@@ -51,9 +58,11 @@ export const buildCalendarDays = ({
   })
 }
 
-export const buildCalendarWeeks = (days: TCalendarDay[]): TCalendarWeek[] => {
+export const buildCalendarWeeks = <T extends TCalendarDay>(
+  days: T[]
+): (T | null)[][] => {
   if (days.length === 0) return []
-  const slots: TCalendarWeek = [
+  const slots: (T | null)[] = [
     ...Array.from({ length: dayjs(days[0].date).day() }, () => null),
     ...days
   ]
@@ -85,3 +94,103 @@ export const summarizeCalendarDays = (
   adjustments: days.filter(({ adjusted }) => adjusted).length,
   workload: days.reduce((total, { workload }) => total + workload, 0)
 })
+
+export const getYearMonths = (year: number): string[] =>
+  Array.from(
+    { length: 12 },
+    (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`
+  )
+
+export type TYearMonthPlan = {
+  month: string
+  users: Pick<TRestPlanUser, 'userId' | 'baseDays' | 'days'>[]
+  upToDate: boolean
+  moves: Pick<TRestMove, 'userId' | 'date' | 'reason' | 'target' | 'ruleName'>[]
+}
+
+// The manual adjustments count in the scheduled load, as in the base days of the schedule report (#119)
+export const buildYearMonth = ({
+  plan: { month, users, moves, upToDate },
+  userId,
+  holidays
+}: {
+  plan: TYearMonthPlan
+  userId: string
+  holidays: Pick<THolidayInYear, 'dateInYear' | 'name'>[]
+}): TCalendarYearMonth => {
+  const user = users.find((user) => user.userId === userId)
+  const monthHolidays = holidays.filter(({ dateInYear }) =>
+    dateInYear.startsWith(month)
+  )
+  const movedRests = moves
+    .filter((move) => move.userId === userId)
+    .map(({ date, reason, target, ruleName }) => ({
+      date,
+      reason,
+      target,
+      ruleName
+    }))
+    .toSorted((a, b) => a.date.localeCompare(b.date))
+  const days: TCalendarYearDay[] = buildCalendarDays({
+    days: user?.days ?? [],
+    holidays: monthHolidays,
+    adjustments: []
+  }).map((day) => ({
+    ...day,
+    restMovedTo:
+      movedRests.find(({ date }) => date === day.date)?.target ?? null,
+    restMovedFrom:
+      movedRests.find(({ target }) => target === day.date)?.date ?? null
+  }))
+  const {
+    workdays,
+    daysOff,
+    holidays: holidayCount,
+    workload
+  } = summarizeCalendarDays(days)
+  const scheduledWorkload = summarizeCalendarDays(
+    buildCalendarDays({
+      days: user?.baseDays ?? [],
+      holidays: monthHolidays,
+      adjustments: []
+    })
+  ).workload
+  return {
+    month,
+    weeks: buildCalendarWeeks(days),
+    movedRests,
+    upToDate,
+    workdays,
+    daysOff,
+    holidays: holidayCount,
+    scheduledWorkload,
+    plannedWorkload: workload,
+    balance: workload - scheduledWorkload
+  }
+}
+
+const YEAR_SUMMARY_KEYS = [
+  'workdays',
+  'daysOff',
+  'holidays',
+  'scheduledWorkload',
+  'plannedWorkload',
+  'balance'
+] as const satisfies (keyof TCalendarYearSummary)[]
+
+export const summarizeYear = (
+  months: TCalendarYearSummary[]
+): TCalendarYearSummary => {
+  const total: TCalendarYearSummary = {
+    workdays: 0,
+    daysOff: 0,
+    holidays: 0,
+    scheduledWorkload: 0,
+    plannedWorkload: 0,
+    balance: 0
+  }
+  for (const month of months) {
+    for (const key of YEAR_SUMMARY_KEYS) total[key] += month[key]
+  }
+  return total
+}
