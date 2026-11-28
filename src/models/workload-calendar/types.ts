@@ -5,11 +5,14 @@ import type {
   TShiftAssignmentWithPattern,
   User
 } from '@/infra/database/types'
+import type { TRestMove } from '@/models/rest-rule/utils'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 
-import { findMonthSchema } from './schema'
+import { findMonthSchema, findYearSchema } from './schema'
 
 export type TWorkloadCalendarFindMonthParams = z.input<typeof findMonthSchema>
+
+export type TWorkloadCalendarFindYearParams = z.input<typeof findYearSchema>
 
 export type TCalendarDay = Pick<
   TResolvedDay,
@@ -48,4 +51,42 @@ export type TCalendarMonth = {
   users: User[]
   summaries: TCalendarUserSummary[]
   selected: TCalendarUserMonth | null
+}
+
+export type TCalendarMovedRest = Pick<
+  TRestMove,
+  'date' | 'reason' | 'target' | 'ruleName'
+>
+
+export type TCalendarYearDay = TCalendarDay & {
+  restMovedTo: string | null
+  restMovedFrom: string | null
+}
+
+export type TCalendarYearSummary = {
+  workdays: number
+  daysOff: number
+  holidays: number
+  scheduledWorkload: number
+  plannedWorkload: number
+  balance: number
+}
+
+export type TCalendarYearMonth = TCalendarYearSummary & {
+  month: string
+  weeks: (TCalendarYearDay | null)[][]
+  movedRests: TCalendarMovedRest[]
+  upToDate: boolean
+}
+
+export type TCalendarUserYear = {
+  user: User
+  months: TCalendarYearMonth[]
+  summary: TCalendarYearSummary
+}
+
+export type TCalendarYear = {
+  year: number
+  users: User[]
+  calendars: TCalendarUserYear[]
 }

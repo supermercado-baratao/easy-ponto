@@ -17,6 +17,7 @@ import type {
   TCalendarUserMonthView
 } from './types'
 import { CALENDAR_PATH, getFilterQuery } from './utils'
+import { ViewSwitch } from './view-switch'
 
 export const MainContent = ({
   month,
@@ -42,11 +43,19 @@ export const MainContent = ({
   <>
     <Header title="Calendário" />
     <_MainContent className="flex flex-col gap-6">
-      <MonthNavigation
-        month={month}
-        path={CALENDAR_PATH}
-        query={{ ...getFilterQuery(filters), funcionario: filters.userId }}
-      />
+      <div className="flex flex-wrap items-center gap-4">
+        <ViewSwitch
+          view="month"
+          month={month}
+          year={month.slice(0, 4)}
+          filters={filters}
+        />
+        <MonthNavigation
+          month={month}
+          path={CALENDAR_PATH}
+          query={{ ...getFilterQuery(filters), funcionario: filters.userId }}
+        />
+      </div>
       {total > 0 ? (
         <>
           {selected && (

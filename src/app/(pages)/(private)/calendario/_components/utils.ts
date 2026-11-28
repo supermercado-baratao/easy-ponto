@@ -17,16 +17,16 @@ export const getFilterQuery = ({
 })
 
 export const getCalendarHref = ({
-  month,
+  period,
   userId,
   filters
 }: {
-  month: string
+  period: { mes: string } | { ano: string }
   userId: string | null
   filters: TCalendarFilters
 }): string => {
   const parameters = new URLSearchParams()
-  const query = { ...getFilterQuery(filters), funcionario: userId, mes: month }
+  const query = { ...getFilterQuery(filters), funcionario: userId, ...period }
   for (const [key, value] of Object.entries(query)) {
     if (value) parameters.set(key, value)
   }
