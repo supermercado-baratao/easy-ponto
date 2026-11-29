@@ -1,0 +1,367 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "2371750b-43f2-4647-8590-23e95c7f6b0a",
+  "prevIds": [
+    "4f5e8ac5-d0ad-469e-a24c-985463c07a5b"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "journey_regime_versions"
+      ],
+      "writes": [
+        "s|tbl|public.journey_regime_versions",
+        "n|tbl|public.journey_regime_versions",
+        "e|tbl|public.journey_regime_versions",
+        "n|rel|public.journey_regime_versions",
+        "n|type|public.journey_regime_versions",
+        "n|rel|public.journey_regime_versions_pkey",
+        "n|rel|public.journey_regime_versions_company_id_start_date_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_patterns",
+        "monthly_compensation"
+      ],
+      "writes": [
+        "s|col|public.shift_patterns.monthly_compensation",
+        "n|col|public.shift_patterns.monthly_compensation",
+        "e|col|public.shift_patterns.monthly_compensation"
+      ],
+      "reads": [
+        "n|tbl|public.shift_patterns",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "journey_regime_versions",
+        "journey_regime_versions_company_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.journey_regime_versions_company_id_idx",
+        "n|idx|public.journey_regime_versions_company_id_idx",
+        "e|idx|public.journey_regime_versions_company_id_idx",
+        "n|rel|public.journey_regime_versions_company_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public",
+        "n|col|public.journey_regime_versions.company_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "journey_regime_versions"
+      ],
+      "writes": [
+        "s|fk|public.journey_regime_versions.journey_regime_versions_company_id_fkey",
+        "n|fk|public.journey_regime_versions.journey_regime_versions_company_id_fkey",
+        "e|fk|public.journey_regime_versions.journey_regime_versions_company_id_fkey",
+        "n|con|public.journey_regime_versions.journey_regime_versions_company_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public",
+        "n|tbl|public.companies",
+        "n|sch|public",
+        "n|col|public.journey_regime_versions.company_id",
+        "n|col|public.companies.id",
+        "e|uniqueness|public.companies.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "journey_regime_versions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "start_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "daily_limit",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "weekly_limit",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "weekly_limit_mode",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "weekly_rests",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "sunday_rest_interval",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "women_sunday_rest_interval",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "company_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_patterns",
+        "name": "monthly_compensation",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "journey_regime_versions_company_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "company_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "journey_regime_versions_company_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "company_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "companies",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "journey_regime_versions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "journey_regime_versions_company_id_start_date_key",
+        "nameExplicit": true,
+        "columns": [
+          "company_id",
+          "start_date"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

@@ -98,6 +98,35 @@ export const journeyRules = pgTable(
   ]
 )
 
+// The oldest version also covers the dates before it, so a company always has a regime in effect
+export const journeyRegimeVersions = pgTable(
+  'journey_regime_versions',
+  {
+    id: id(),
+    startDate: dateOnly('start_date').notNull(),
+    dailyLimit: integer('daily_limit').notNull(),
+    weeklyLimit: integer('weekly_limit').notNull(),
+    weeklyLimitMode: text('weekly_limit_mode').notNull(),
+    weeklyRests: integer('weekly_rests').notNull(),
+    sundayRestInterval: integer('sunday_rest_interval').notNull(),
+    womenSundayRestInterval: integer('women_sunday_rest_interval').notNull(),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('journey_regime_versions_company_id_start_date_key').on(
+      table.companyId,
+      table.startDate
+    ),
+    index('journey_regime_versions_company_id_idx').on(table.companyId),
+    foreignKey({
+      name: 'journey_regime_versions_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade')
+  ]
+)
+
 // The band without an upper limit holds the remaining hours of the day kind, so a kind has one at most
 export const overtimeBands = pgTable(
   'overtime_bands',
@@ -353,6 +382,9 @@ export const shiftPatterns = pgTable(
   {
     id: id(),
     name: text('name').notNull(),
+    monthlyCompensation: boolean('monthly_compensation')
+      .notNull()
+      .default(false),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },

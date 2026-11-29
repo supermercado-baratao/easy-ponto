@@ -1,11 +1,19 @@
 import { z } from 'zod'
 
-import type { Company, OvertimeBand, User } from '@/infra/database/types'
+import type {
+  Company,
+  JourneyRegimeVersion,
+  OvertimeBand,
+  ShiftPattern,
+  TShiftPatternWithVersions,
+  User
+} from '@/infra/database/types'
 import type { TCompanySetupStep } from '@/models/company/utils'
 import type {
   TScheduleAlert,
   TScheduleAlertLimits
 } from '@/models/journey/types'
+import type { TRegimeLimitBreak } from '@/models/journey-regime/utils'
 import type {
   TRestRestrictionInput,
   TRestRestrictionSummary
@@ -37,6 +45,10 @@ export type TPendingItem = { key: string } & (
       date: string
       ruleName: string
     }
+  | ({
+      type: 'regime-limit'
+      shiftPattern: Pick<ShiftPattern, 'id' | 'name'>
+    } & Omit<TRegimeLimitBreak, 'versionId' | 'regimeVersionId'>)
   | {
       type: 'rest-restriction-break'
       users: TPendingItemUser[]
@@ -72,6 +84,8 @@ export type TPendingItemContext = {
   restRules: TRestRuleInput[]
   restDays: TRestUserDays[]
   restRestrictions: TRestRestrictionInput[]
+  shiftPatterns: TShiftPatternWithVersions[]
+  regimeVersions: JourneyRegimeVersion[]
   isHoliday: (date: string) => boolean
 }
 

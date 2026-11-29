@@ -2,6 +2,7 @@ import type {
   Company,
   TCompanyWithDeviceCredentials
 } from '@/infra/database/types'
+import { DEFAULT_JOURNEY_REGIME_VERSIONS } from '@/models/journey-regime/utils'
 import { DEFAULT_JOURNEY_RULES } from '@/models/journey-rules/utils'
 import { DEFAULT_JUSTIFICATION_TYPES } from '@/models/justification-type/utils'
 import { companyRepository } from '@/repositories/company-repository'
@@ -19,7 +20,8 @@ const create = async (data: TCompanyCreateData): Promise<Company> => {
   return await companyRepository.create({
     company: { ...company, slug: toSlug(company.name) },
     justificationTypes: DEFAULT_JUSTIFICATION_TYPES,
-    journeyRules: DEFAULT_JOURNEY_RULES
+    journeyRules: DEFAULT_JOURNEY_RULES,
+    journeyRegimeVersions: [...DEFAULT_JOURNEY_REGIME_VERSIONS]
   })
 }
 

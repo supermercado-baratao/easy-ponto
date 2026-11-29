@@ -2,6 +2,7 @@ import { COMPANY_SETUP_STEP_LABELS } from '@/app/utils/company-setup'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
 import { getAlertLabel } from '@/app/utils/schedule-alert'
 import { dayjs } from '@/infra/dayjs'
+import { minutesToTime } from '@/infra/time'
 import type { TScheduleAlertLimits } from '@/models/journey/types'
 import { SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
 import type {
@@ -26,6 +27,11 @@ export const PENDING_ITEM_GROUPS: Record<
     title: 'Ex-funcionários sem nome',
     description:
       'Ex-funcionários com batidas no relógio que não estão mais cadastrados nele nem têm o nome no AFD: o nome aparece se a pessoa for cadastrada no relógio de novo.'
+  },
+  'regime-limit': {
+    title: 'Escalas acima do regime de jornada',
+    description:
+      'Escalas em vigor de hoje até o fim do próximo mês que passam do limite diário ou semanal do regime de jornada, seja qual for o dia do ciclo em que o funcionário começa.'
   },
   'schedule-alert': {
     title: 'Alertas da escala',
@@ -65,6 +71,12 @@ export const getPendingItemLabel = (
           : null
       }
     }
+    case 'regime-limit': {
+      return {
+        title: item.shiftPattern.name,
+        description: `A partir de ${dayjs(item.date).format('DD/MM/YYYY')} · ${getRegimeLimitLabel(item)}`
+      }
+    }
     case 'schedule-alert': {
       const day = dayjs(item.date)
       return {
@@ -87,6 +99,18 @@ export const getPendingItemLabel = (
   }
 }
 
+const getRegimeLimitLabel = (
+  item: Extract<TPendingItem, { type: 'regime-limit' }>
+): string => {
+  const minutes = minutesToTime(item.minutes)
+  const limitMinutes = minutesToTime(item.limitMinutes)
+  if (item.limit === 'daily')
+    return `Dia de ${minutes}, acima do limite diário de ${limitMinutes}`
+  if (item.mode === 'month-average')
+    return `Média de ${minutes} por semana no mês, acima do limite semanal de ${limitMinutes}`
+  return `Semana de até ${minutes}, acima do limite semanal de ${limitMinutes}`
+}
+
 const withName = (path: string, name: string): string =>
   `${path}?${new URLSearchParams({ nome: name }).toString()}`
 
@@ -106,6 +130,9 @@ export const getResolvePath = (item: TPendingItem): string => {
         parameters.set('fim', month.endOf('month').format('YYYY-MM-DD'))
       }
       return `/registros-de-ponto?${parameters.toString()}`
+    }
+    case 'regime-limit': {
+      return '/escalas'
     }
     case 'schedule-alert': {
       return withName('/expedientes', item.user.name)
