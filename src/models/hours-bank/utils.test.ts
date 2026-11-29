@@ -18,6 +18,7 @@ const day = (journey: Partial<TJourney>): TJourneyDay =>
       lateness: 0,
       compensation: 0,
       overtime: [],
+      holidayRest: 0,
       ...journey
     }
   }) as TJourneyDay
@@ -38,6 +39,7 @@ describe('sumJourneys', () => {
       salaryAbsence: 0,
       salaryAbsenceDays: 0,
       lostWeeklyRests: 0,
+      holidayRest: 0,
       lateness: 15,
       compensation: 200,
       overtime: [
@@ -132,6 +134,56 @@ describe('runBankLedger', () => {
         ]
       }).balance
     ).toBe(30)
+  })
+
+  test('Credits the day off of a worked holiday as hours of 100% apart from the overtime', () => {
+    const result = ledger({
+      days: [
+        bankDay('2026-11-02', { holidayTreatment: 'rest', holidayRest: 480 }),
+        bankDay('2026-11-03', { overtime: [{ percentage: 60, minutes: 30 }] })
+      ]
+    })
+
+    expect(result).toMatchObject({
+      banked: 30,
+      balance: 510,
+      lots: [
+        { date: '2026-11-02', percentage: 100, ratio: 1, minutes: 480 },
+        { date: '2026-11-03', percentage: 60, ratio: 1, minutes: 30 }
+      ]
+    })
+  })
+
+  test('Pays in double the day off of a worked holiday the deadline expires', () => {
+    const result = ledger({
+      regimeVersions: [{ ...REGIME, bankDeadlineMode: 'same-month' }],
+      days: [
+        bankDay('2026-10-12', { holidayTreatment: 'rest', holidayRest: 440 })
+      ]
+    })
+
+    expect(result).toMatchObject({
+      expired: 440,
+      payable: [{ percentage: 100, minutes: 440 }],
+      balance: 0
+    })
+  })
+
+  test('Pays the hours of a worked holiday in double even when the overtime goes to the bank', () => {
+    const result = ledger({
+      days: [
+        bankDay('2026-11-02', {
+          holidayTreatment: 'pay',
+          overtime: [{ percentage: 100, minutes: 240 }]
+        })
+      ]
+    })
+
+    expect(result).toMatchObject({
+      banked: 0,
+      payable: [{ percentage: 100, minutes: 240 }],
+      balance: 0
+    })
   })
 
   test('Compensates the oldest hours first', () => {

@@ -13,6 +13,7 @@ import {
 import {
   getBankExpiryDate,
   getOvertimePolicy,
+  HOLIDAY_PAY_PERCENTAGE,
   MIN_COMPENSATION_RATIO,
   selectRegimeVersionInEffect
 } from '@/models/journey-regime/utils'
@@ -39,6 +40,7 @@ type TJourneyTotals = Pick<
   | 'salaryAbsence'
   | 'salaryAbsenceDays'
   | 'lostWeeklyRests'
+  | 'holidayRest'
   | 'lateness'
   | 'compensation'
   | 'overtime'
@@ -51,6 +53,7 @@ export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
     salaryAbsence: 0,
     salaryAbsenceDays: 0,
     lostWeeklyRests: getLostRestWeeks(days).length,
+    holidayRest: 0,
     lateness: 0,
     compensation: 0,
     overtime: []
@@ -62,6 +65,7 @@ export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
     } else {
       totals.absence += journey.absence
     }
+    totals.holidayRest += journey.holidayRest
     totals.lateness += journey.lateness
     totals.compensation += journey.compensation
     totals.overtime = mergeOvertime(totals.overtime, journey.overtime)
@@ -82,12 +86,20 @@ type TBankDay = {
     TJourneyDay['journey'],
     'absence' | 'lateness' | 'compensation' | 'overtime'
   > &
-    Partial<Pick<TJourneyDay['journey'], 'absenceTreatment'>>
+    Partial<
+      Pick<
+        TJourneyDay['journey'],
+        'absenceTreatment' | 'holidayTreatment' | 'holidayRest'
+      >
+    >
 }
 
 type TBankEntry = {
   date: string
   overtime: TOvertime
+  // The worked holiday paid in double skips the overtime destination (Lei 605/1949, art. 9º)
+  paid: TOvertime
+  holidayRest: number
   debit: number
   adjustment: number
 }
@@ -101,6 +113,8 @@ const toEntries = (
     const entry = entries.get(date) ?? {
       date,
       overtime: [],
+      paid: [],
+      holidayRest: 0,
       debit: 0,
       adjustment: 0
     }
@@ -109,7 +123,12 @@ const toEntries = (
   }
   for (const { date, journey } of days) {
     const entry = getEntry(date)
-    entry.overtime = mergeOvertime(entry.overtime, journey.overtime)
+    if (journey.holidayTreatment === 'pay') {
+      entry.paid = mergeOvertime(entry.paid, journey.overtime)
+    } else {
+      entry.overtime = mergeOvertime(entry.overtime, journey.overtime)
+    }
+    entry.holidayRest += journey.holidayRest ?? 0
     const absence = isSalaryAbsence({
       absence: journey.absence,
       absenceTreatment: journey.absenceTreatment ?? null
@@ -192,11 +211,25 @@ export const runBankLedger = ({
     }
   }
 
-  for (const { date, overtime, debit: debitMinutes, adjustment } of toEntries(
-    days,
-    adjustments
-  )) {
+  for (const {
+    date,
+    overtime,
+    paid,
+    holidayRest,
+    debit: debitMinutes,
+    adjustment
+  } of toEntries(days, adjustments)) {
     expireBefore(date)
+    payable = mergeOvertime(payable, paid)
+    // An expired day off of a worked holiday is paid in double, like one never given
+    if (holidayRest > 0) {
+      credit({
+        date,
+        percentage: HOLIDAY_PAY_PERCENTAGE,
+        ratio: MIN_COMPENSATION_RATIO,
+        minutes: holidayRest
+      })
+    }
     for (const { percentage, minutes } of overtime) {
       const { paid, ratio } = getOvertimePolicy(getRegime(date), percentage)
       if (paid) {

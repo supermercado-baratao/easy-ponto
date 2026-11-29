@@ -21,7 +21,8 @@ const day = (kind: TResolvedDay['kind'], adjusted = false): TResolvedDay => ({
   date: MONDAY,
   kind,
   pairs: [],
-  adjusted
+  adjusted,
+  usualMinutes: 0
 })
 
 const createRestriction = (

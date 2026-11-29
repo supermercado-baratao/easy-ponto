@@ -51,6 +51,14 @@ export type TPendingItem = { key: string } & (
       shiftPattern: Pick<ShiftPattern, 'id' | 'name'>
     } & Omit<TRegimeLimitBreak, 'versionId' | 'regimeVersionId'>)
   | {
+      type: 'holiday-limit'
+      user: TPendingItemUser
+      date: string
+      holidayName: string
+      minutes: number
+      limitMinutes: number
+    }
+  | {
       type: 'unjustified-absence'
       user: TPendingItemUser & Pick<User, 'pis'>
       date: string
@@ -95,6 +103,7 @@ export type TPendingItemContext = {
   regimeVersions: JourneyRegimeVersion[]
   restAbsences: TRestAbsence[]
   isHoliday: (date: string) => boolean
+  getHolidayName: (date: string) => string | null
 }
 
 export type TPendingItemDetector = (

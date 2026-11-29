@@ -8,7 +8,9 @@ import type {
 } from '@/infra/database/types'
 import type {
   TAbsenceFallback,
-  TAbsenceRegime
+  TAbsenceRegime,
+  THolidayRegime,
+  THolidayTreatment
 } from '@/models/journey-regime/utils'
 import type {
   TPunchRecordDay,
@@ -63,11 +65,20 @@ export type TJourney = {
   absenceTreatment: TAbsenceFallback | null
   canUseRest: boolean
   overtime: TOvertime
+  // Set on a holiday with punches, so the hours bank knows the hours to pay and the day off to credit
+  holidayTreatment: THolidayTreatment | null
+  holidayRest: number
 }
 
 export type TJourneyTotals = Pick<
   TJourney,
-  'expected' | 'worked' | 'absence' | 'lateness' | 'compensation' | 'overtime'
+  | 'expected'
+  | 'worked'
+  | 'absence'
+  | 'lateness'
+  | 'compensation'
+  | 'overtime'
+  | 'holidayRest'
 > & {
   salaryAbsence: number
   lostWeeklyRests: number
@@ -82,12 +93,14 @@ export type TJourneyDayInput = {
   justifications: TJustificationWithType[]
   rules: TJourneyCalculationRules
   absenceRegime: TAbsenceRegime | null
+  holidayRegime: THolidayRegime | null
   today: string
 }
 
 export type TJourneyDay = TPunchRecordDay & { journey: TJourney }
 
 export type TJourneyRegimeVersion = TAbsenceRegime &
+  THolidayRegime &
   Pick<JourneyRegimeVersion, 'startDate'>
 
 export type TJourneyCalculateDaysParams = {

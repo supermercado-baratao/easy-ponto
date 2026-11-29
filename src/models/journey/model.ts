@@ -34,21 +34,25 @@ const calculateDays = ({
   regimeVersions,
   today = wallClockNow().format('YYYY-MM-DD')
 }: TJourneyCalculateDaysParams): TJourneyDay[] =>
-  days.map((day) => ({
-    ...day,
-    journey: calculateDay({
+  days.map((day) => {
+    const regime = selectRegimeVersionInEffect(regimeVersions, day.date)
+    return {
       ...day,
-      shiftDay: shiftDays.find(({ date }) => date === day.date) ?? null,
-      holiday: findHoliday(day.date, holidays) ?? null,
-      optionalHoliday: findOptionalHoliday(day.date, holidays) ?? null,
-      justifications: justifications.filter((justification) =>
-        coversDate(justification, day.date)
-      ),
-      rules,
-      absenceRegime: selectRegimeVersionInEffect(regimeVersions, day.date),
-      today
-    })
-  }))
+      journey: calculateDay({
+        ...day,
+        shiftDay: shiftDays.find(({ date }) => date === day.date) ?? null,
+        holiday: findHoliday(day.date, holidays) ?? null,
+        optionalHoliday: findOptionalHoliday(day.date, holidays) ?? null,
+        justifications: justifications.filter((justification) =>
+          coversDate(justification, day.date)
+        ),
+        rules,
+        absenceRegime: regime,
+        holidayRegime: regime,
+        today
+      })
+    }
+  })
 
 const findUserDays = async ({
   companyId,

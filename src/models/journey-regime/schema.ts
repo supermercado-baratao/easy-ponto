@@ -7,6 +7,8 @@ import {
   ABSENCE_TREATMENTS,
   BANK_DEADLINE_MODES,
   getOvertimePolicy,
+  HOLIDAY_REST_MODES,
+  HOLIDAY_TREATMENTS,
   MAX_BANK_DEADLINE_MONTHS,
   MAX_COMPENSATION_RATIO,
   MAX_SUNDAY_REST_INTERVAL,
@@ -47,6 +49,29 @@ const durationSchema = (
     })
     .refine((minutes) => minutes <= max, {
       message: `Informe no máximo ${maxLabel}`
+    })
+
+const MINUTES_PER_DAY = 24 * 60
+
+const optionalDurationSchema = (
+  example: string
+): z.ZodType<number | null, string | undefined> =>
+  z
+    .string()
+    .trim()
+    .optional()
+    .transform((value, context) => {
+      if (!value) return null
+      const result = durationSchema(
+        MINUTES_PER_DAY,
+        '24:00',
+        example
+      ).safeParse(value)
+      if (result.success) return result.data
+      for (const { message } of result.error.issues) {
+        context.addIssue({ code: 'custom', message })
+      }
+      return z.NEVER
     })
 
 const countSchema = (max: number, unit: string): z.ZodCoercedNumber =>
@@ -109,7 +134,13 @@ const dataSchema = z
     absenceTreatment: z.enum(ABSENCE_TREATMENTS, {
       error: 'Selecione o tratamento da falta injustificada'
     }),
-    absenceFallback: z.string().trim().optional()
+    absenceFallback: z.string().trim().optional(),
+    holidayTreatment: z.enum(HOLIDAY_TREATMENTS, {
+      error: 'Selecione o tratamento do feriado trabalhado'
+    }),
+    holidayRestMode: z.string().trim().optional(),
+    holidayRestMinutes: optionalDurationSchema('08:00'),
+    holidayLimit: optionalDurationSchema('05:00')
   })
   .refine(
     ({ dailyLimit, weeklyLimit }) =>
@@ -163,6 +194,24 @@ const dataSchema = z
         message: 'Selecione o tratamento quando não houver folga a usar'
       })
     }
+
+    if (data.holidayTreatment !== 'rest') return
+    if (HOLIDAY_REST_MODES.every((mode) => mode !== data.holidayRestMode)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['holidayRestMode'],
+        message: 'Selecione a duração da folga creditada'
+      })
+    } else if (
+      data.holidayRestMode === 'fixed' &&
+      data.holidayRestMinutes === null
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['holidayRestMinutes'],
+        message: 'Informe a duração da folga creditada'
+      })
+    }
   })
   .transform(
     ({
@@ -171,21 +220,33 @@ const dataSchema = z
       paidPercentages,
       bankDeadlineMonths,
       absenceFallback,
+      holidayRestMode,
+      holidayRestMinutes,
       ...data
-    }) => ({
-      ...data,
-      overtimePolicies: toPolicies({
-        policyPercentages,
-        policyRatios,
-        paidPercentages
-      }),
-      bankDeadlineMonths:
-        data.bankDeadlineMode === 'months' ? Number(bankDeadlineMonths) : null,
-      absenceFallback:
-        data.absenceTreatment === 'rest'
-          ? (absenceFallback as (typeof ABSENCE_FALLBACKS)[number])
+    }) => {
+      const restMode =
+        data.holidayTreatment === 'rest'
+          ? (holidayRestMode as (typeof HOLIDAY_REST_MODES)[number])
           : null
-    })
+      return {
+        ...data,
+        overtimePolicies: toPolicies({
+          policyPercentages,
+          policyRatios,
+          paidPercentages
+        }),
+        bankDeadlineMonths:
+          data.bankDeadlineMode === 'months'
+            ? Number(bankDeadlineMonths)
+            : null,
+        absenceFallback:
+          data.absenceTreatment === 'rest'
+            ? (absenceFallback as (typeof ABSENCE_FALLBACKS)[number])
+            : null,
+        holidayRestMode: restMode,
+        holidayRestMinutes: restMode === 'fixed' ? holidayRestMinutes : null
+      }
+    }
   )
 
 export const createSchema = dataSchema

@@ -40,6 +40,21 @@ export const ABSENCE_FALLBACKS = ['bank', 'salary'] as const
 
 export type TAbsenceFallback = (typeof ABSENCE_FALLBACKS)[number]
 
+// `overtime` splits the hours by the holiday bands, `rest` credits a day off in the hours bank whatever
+// the time worked and `pay` pays the hours in double (Lei 605/1949, art. 9º)
+export const HOLIDAY_TREATMENTS = ['overtime', 'rest', 'pay'] as const
+
+export type THolidayTreatment = (typeof HOLIDAY_TREATMENTS)[number]
+
+// `schedule` credits the employee's workday of that date, without the day's adjustment, since the
+// holiday itself is usually adjusted to a shorter shift (#137)
+export const HOLIDAY_REST_MODES = ['schedule', 'fixed'] as const
+
+export type THolidayRestMode = (typeof HOLIDAY_REST_MODES)[number]
+
+// Lei 605/1949, art. 9º: the worked holiday without a day off is paid in double
+export const HOLIDAY_PAY_PERCENTAGE = 100
+
 export const MIN_COMPENSATION_RATIO = 1
 
 export const MAX_COMPENSATION_RATIO = 5
@@ -63,6 +78,8 @@ export type TJourneyRegimeVersionData = Omit<
   bankDeadlineMode: TBankDeadlineMode
   absenceTreatment: TAbsenceTreatment
   absenceFallback: TAbsenceFallback | null
+  holidayTreatment: THolidayTreatment
+  holidayRestMode: THolidayRestMode | null
 }
 
 const LEGAL_VERSION = {
@@ -77,7 +94,11 @@ const LEGAL_VERSION = {
   bankDeadlineMode: 'none',
   bankDeadlineMonths: null,
   absenceTreatment: 'bank',
-  absenceFallback: null
+  absenceFallback: null,
+  holidayTreatment: 'overtime',
+  holidayRestMode: null,
+  holidayRestMinutes: null,
+  holidayLimit: null
 } as const
 
 // CF/88 (44 hours and 1 rest) and EC 141/2026, art. 6º (42 hours and 2 rests from 16/12/2026, 40 hours
@@ -168,6 +189,26 @@ export const getAbsenceTreatment = ({
   if (absenceTreatment !== 'rest') return absenceTreatment as TAbsenceFallback
   return absenceFallback === 'salary' ? 'salary' : 'bank'
 }
+
+export type THolidayRegime = Pick<
+  JourneyRegimeVersion,
+  'holidayTreatment' | 'holidayRestMode' | 'holidayRestMinutes'
+>
+
+export const getHolidayTreatment = (
+  regime: Pick<JourneyRegimeVersion, 'holidayTreatment'> | null
+): THolidayTreatment =>
+  HOLIDAY_TREATMENTS.find(
+    (treatment) => treatment === regime?.holidayTreatment
+  ) ?? 'overtime'
+
+export const getHolidayRestMinutes = (
+  { holidayRestMode, holidayRestMinutes }: THolidayRegime,
+  usualMinutes: number
+): number =>
+  holidayRestMode === 'fixed' && holidayRestMinutes !== null
+    ? holidayRestMinutes
+    : usualMinutes
 
 export const getDayWorkMinutes = (day: TCycleDayTimes): number => {
   let total = 0

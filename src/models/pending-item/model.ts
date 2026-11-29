@@ -94,7 +94,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     shiftPatterns,
     regimeVersions,
     restAbsences,
-    isHoliday: (date) => !!findHoliday(date, holidays)
+    isHoliday: (date) => !!findHoliday(date, holidays),
+    getHolidayName: (date) => findHoliday(date, holidays)?.name ?? null
   }
 }
 

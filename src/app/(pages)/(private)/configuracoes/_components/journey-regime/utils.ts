@@ -7,6 +7,8 @@ import {
   type TAbsenceFallback,
   type TAbsenceTreatment,
   type TBankDeadlineMode,
+  type THolidayRestMode,
+  type THolidayTreatment,
   type TOvertimeDestination,
   type TWeeklyLimitMode
 } from '@/models/journey-regime/utils'
@@ -63,6 +65,46 @@ export const formatAbsenceTreatment = ({
     ABSENCE_SHORT_LABELS[absenceFallback as TAbsenceTreatment] ??
     absenceFallback
   return `${label}, senão ${fallback.toLowerCase()}`
+}
+
+export const HOLIDAY_TREATMENT_LABELS: Record<THolidayTreatment, string> = {
+  overtime: 'Hora extra pelas faixas do feriado',
+  rest: 'Crédito de uma folga no banco de horas',
+  pay: 'Pagamento em dobro'
+}
+
+export const HOLIDAY_REST_MODE_LABELS: Record<THolidayRestMode, string> = {
+  schedule: 'O dia de trabalho da escala do funcionário',
+  fixed: 'Uma duração fixa'
+}
+
+const HOLIDAY_TREATMENT_SHORT_LABELS: Record<THolidayTreatment, string> = {
+  overtime: 'Hora extra',
+  rest: 'Folga',
+  pay: 'Em dobro'
+}
+
+export const formatHolidayTreatment = ({
+  holidayTreatment,
+  holidayRestMode,
+  holidayRestMinutes,
+  holidayLimit
+}: Pick<
+  JourneyRegimeVersion,
+  'holidayTreatment' | 'holidayRestMode' | 'holidayRestMinutes' | 'holidayLimit'
+>): string => {
+  let label =
+    HOLIDAY_TREATMENT_SHORT_LABELS[holidayTreatment as THolidayTreatment] ??
+    holidayTreatment
+  if (holidayTreatment === 'rest') {
+    label +=
+      holidayRestMode === 'fixed' && holidayRestMinutes !== null
+        ? ` de ${minutesToTime(holidayRestMinutes)}`
+        : ' do dia da escala'
+  }
+  return holidayLimit === null
+    ? label
+    : `${label} · até ${minutesToTime(holidayLimit)}`
 }
 
 export const formatRatio = (ratio: number): string =>
@@ -168,5 +210,13 @@ export const toFormValues = (
     ? String(version.bankDeadlineMonths)
     : '',
   absenceTreatment: version.absenceTreatment,
-  absenceFallback: version.absenceFallback ?? ''
+  absenceFallback: version.absenceFallback ?? '',
+  holidayTreatment: version.holidayTreatment,
+  holidayRestMode: version.holidayRestMode ?? '',
+  holidayRestMinutes:
+    version.holidayRestMinutes === null
+      ? ''
+      : minutesToTime(version.holidayRestMinutes),
+  holidayLimit:
+    version.holidayLimit === null ? '' : minutesToTime(version.holidayLimit)
 })

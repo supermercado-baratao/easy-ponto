@@ -121,6 +121,11 @@ export const journeyRegimeVersions = pgTable(
     absenceTreatment: text('absence_treatment').notNull().default('bank'),
     // Only the `rest` treatment can fail (no day off left in the month), so the others keep it null
     absenceFallback: text('absence_fallback'),
+    holidayTreatment: text('holiday_treatment').notNull().default('overtime'),
+    // Only the `rest` treatment credits a day off, so the others keep the mode and the minutes null
+    holidayRestMode: text('holiday_rest_mode'),
+    holidayRestMinutes: integer('holiday_rest_minutes'),
+    holidayLimit: integer('holiday_limit'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -701,6 +706,7 @@ export const hoursBankBalances = pgTable(
     salaryAbsence: integer('salary_absence').notNull().default(0),
     salaryAbsenceDays: integer('salary_absence_days').notNull().default(0),
     lostWeeklyRests: integer('lost_weekly_rests').notNull().default(0),
+    holidayRest: integer('holiday_rest').notNull().default(0),
     balance: integer('balance').notNull(),
     closingId: text('closing_id').notNull(),
     userId: text('user_id').notNull(),

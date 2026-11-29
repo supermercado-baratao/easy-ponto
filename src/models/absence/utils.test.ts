@@ -61,7 +61,8 @@ const day = (date: string, kind: TResolvedDay['kind']): TResolvedDay => ({
   date,
   kind,
   pairs: [],
-  adjusted: false
+  adjusted: false,
+  usualMinutes: 0
 })
 
 describe('isRestAbsence', () => {

@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import type { User } from '@/infra/database/types'
 import { companyModel } from '@/models/company/model'
+import { holidayModel } from '@/models/holiday/model'
 import {
   HoursBankAdjustmentClosedError,
   HoursBankCloseError,
@@ -128,6 +129,7 @@ describe('Hours Bank Model', () => {
       salaryAbsence: 0,
       salaryAbsenceDays: 0,
       lostWeeklyRests: 0,
+      holidayRest: 0,
       lateness: 30,
       compensation: 240,
       overtime: [{ percentage: 50, minutes: 60 }],
@@ -391,7 +393,8 @@ describe('Hours Bank Overtime Destination', () => {
       policyRatios: ['1,5', '1'],
       paidPercentages: ['100'],
       bankDeadlineMode: 'same-month',
-      absenceTreatment: 'bank'
+      absenceTreatment: 'bank',
+      holidayTreatment: 'overtime'
     })
     await hoursBankModel.createInitialBalance({
       companyId: destinationCompanyId,
@@ -468,5 +471,81 @@ describe('Hours Bank Overtime Destination', () => {
       lots: [],
       balance: 0
     })
+  })
+})
+
+describe('Hours Bank Worked Holiday', () => {
+  // Monday, November 2, 2026
+  const HOLIDAY = '2026-11-02'
+  const PERIOD = { initialDate: '2026-11-02', finalDate: '2026-11-03' }
+  let holidayCompanyId: string
+  let employee: User
+
+  beforeAll(async () => {
+    holidayCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(4, 5), holidayCompanyId)
+    )
+    ;[employee] = await userModel.findManyByCompanyId(holidayCompanyId)
+    await orchestrator.createOvertimeBands(holidayCompanyId)
+    const workday = ['07:00', '11:00', '13:00', '17:00']
+    await orchestrator.assignShift({
+      companyId: holidayCompanyId,
+      userId: employee.id,
+      startDate: '2026-01-05',
+      days: [workday, workday, workday, workday, workday, [], []]
+    })
+    await holidayModel.create({
+      companyId: holidayCompanyId,
+      date: HOLIDAY,
+      name: 'Finados',
+      scope: 'national',
+      recurrence: 'once'
+    })
+    const versions =
+      await journeyRegimeModel.findManyByCompanyId(holidayCompanyId)
+    const oldest = versions.at(-1)!
+    await journeyRegimeModel.update({
+      id: oldest.id,
+      companyId: holidayCompanyId,
+      startDate: oldest.startDate,
+      dailyLimit: '08:00',
+      weeklyLimit: '44:00',
+      weeklyLimitMode: 'week',
+      weeklyRests: '1',
+      sundayRestInterval: '3',
+      womenSundayRestInterval: '2',
+      overtimeDestination: 'bank',
+      bankDeadlineMode: 'none',
+      absenceTreatment: 'bank',
+      holidayTreatment: 'rest',
+      holidayRestMode: 'schedule'
+    })
+
+    companyId = holidayCompanyId
+    await punch(employee.pis, HOLIDAY, '07:00', '11:00')
+    await punch(employee.pis, '2026-11-03', '07:00', '11:00', '13:00', '17:00')
+  })
+
+  test('Credits a day of the schedule for the worked holiday and keeps it in the closing', async () => {
+    const expected = {
+      overtime: [],
+      banked: 0,
+      holidayRest: 480,
+      lots: [{ date: HOLIDAY, percentage: 100, ratio: 1, minutes: 480 }],
+      balance: 480
+    }
+    const report = await hoursBankModel.generate({
+      companyId: holidayCompanyId,
+      ...PERIOD
+    })
+    expect(findRow(report.rows, employee.id)).toMatchObject(expected)
+
+    await hoursBankModel.close({ companyId: holidayCompanyId, ...PERIOD })
+    const closed = await hoursBankModel.generate({
+      companyId: holidayCompanyId,
+      ...PERIOD
+    })
+    expect(findRow(closed.rows, employee.id)).toMatchObject(expected)
   })
 })

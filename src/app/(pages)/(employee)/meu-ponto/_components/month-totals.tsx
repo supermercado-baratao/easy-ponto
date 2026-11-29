@@ -29,6 +29,15 @@ export const MonthTotals = ({
       label: getOvertimeLabel(percentage),
       value: minutesToTime(getOvertimeMinutes(totals.overtime, percentage))
     })),
+    ...(totals.holidayRest > 0
+      ? [
+          {
+            key: 'holiday-rest',
+            label: 'Folgas de feriado',
+            value: minutesToTime(totals.holidayRest)
+          }
+        ]
+      : []),
     // The company decides where an absence goes (#136), so these only show when some went to the salary
     ...(totals.salaryAbsence > 0
       ? [
