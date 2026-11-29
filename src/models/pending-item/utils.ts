@@ -2,6 +2,7 @@ import { detectCompanySetup } from './_utils/company-setup'
 import { detectRestRestrictionBreaks } from './_utils/rest-restriction-break'
 import { detectScheduleAlerts } from './_utils/schedule-alert'
 import { detectUnmovedRests } from './_utils/unmoved-rest'
+import { detectUnnamedUsers } from './_utils/unnamed-user'
 import { detectUsersWithoutSchedule } from './_utils/user-without-schedule'
 import type {
   TPendingItem,
@@ -14,6 +15,7 @@ import type {
 const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectCompanySetup,
   detectUsersWithoutSchedule,
+  detectUnnamedUsers,
   detectScheduleAlerts,
   detectUnmovedRests,
   detectRestRestrictionBreaks

@@ -21,6 +21,11 @@ export type TPendingItem = { key: string } & (
   | { type: 'company-setup'; step: TCompanySetupStep }
   | { type: 'user-without-schedule'; user: TPendingItemUser }
   | {
+      type: 'unnamed-user'
+      user: TPendingItemUser & Pick<User, 'pis'>
+      lastPunchDate: string | null
+    }
+  | {
       type: 'schedule-alert'
       user: TPendingItemUser
       date: string
@@ -58,6 +63,10 @@ export type TPendingItemContext = {
   company: Pick<Company, 'deviceCredentialsId' | 'cpfCnpj'>
   overtimeBands: Pick<OvertimeBand, 'dayKind'>[]
   users: TPendingItemUser[]
+  // Every employee, the inactive ones included, since a former employee may lack a name
+  allUsers: (TPendingItemUser & Pick<User, 'pis'>)[]
+  // The date (YYYY-MM-DD) of the last punch of each PIS
+  lastPunchDates: Map<string, string>
   shiftDays: Pick<TUserShiftDays, 'userId' | 'days'>[]
   limits: TScheduleAlertLimits
   restRules: TRestRuleInput[]

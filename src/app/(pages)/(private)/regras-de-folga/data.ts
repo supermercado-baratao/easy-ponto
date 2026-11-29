@@ -4,7 +4,7 @@ import { restRestrictionModel } from '@/models/rest-restriction/model'
 import { restRuleModel } from '@/models/rest-rule/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { userModel } from '@/models/user/model'
-import { INACTIVE_USER_STATUSES, type TUserStatus } from '@/models/user/utils'
+import { isInactiveUser } from '@/models/user/utils'
 import { userGroupModel } from '@/models/user-group/model'
 import { getGroupLabel, sortGroupsByPath } from '@/models/user-group/utils'
 
@@ -26,9 +26,7 @@ export const getRestRulesPageData = async (): Promise<TRestRulesPageData> => {
     shiftPatterns: shiftPatterns.map(({ id, name }) => ({ id, name })),
     restrictions,
     users: users
-      .filter(
-        ({ status }) => !INACTIVE_USER_STATUSES.includes(status as TUserStatus)
-      )
+      .filter((user) => !isInactiveUser(user))
       .map(({ id, name }) => ({ id, name })),
     groups: sortGroupsByPath(groups).map(({ id }) => ({
       id,

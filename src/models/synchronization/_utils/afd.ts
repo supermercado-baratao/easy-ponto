@@ -1,8 +1,13 @@
-import type { User } from '@/infra/database/types'
+import type { TUserInputData, User } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { TPunchRecordCreateManyExistentsInAfdData } from '@/models/punch-record/types'
+import { getPlaceholderName } from '@/models/user/utils'
 
-import { TParsedAfdRecord } from '../types'
+import type { TParsedAfdEmployeeRecord, TParsedAfdRecord } from '../types'
+
+const EMPLOYEE_RECORD_TYPE = '5'
+
+const EMPLOYEE_RECORD_LENGTH = 106
 
 const toDatetime = (date: string, time: string): Date => {
   const day = date.slice(0, 2)
@@ -47,8 +52,70 @@ export const parseAfd = (afd: string): TParsedAfdRecord[] => {
   return records
 }
 
-export const filterExistingDeviceUsersInTheParsedAfd = (
-  parsedAfd: TParsedAfdRecord[],
-  users: User[]
-): TParsedAfdRecord[] =>
-  parsedAfd.filter((record) => users.some((user) => user.pis === record.pis))
+const removeCarriageReturn = (line: string): string =>
+  line.endsWith('\r') ? line.slice(0, -1) : line
+
+export const parseAfdEmployeeRecords = (
+  afd: string
+): TParsedAfdEmployeeRecord[] =>
+  afd
+    .split('\n')
+    .map((line) => removeCarriageReturn(line))
+    .filter(
+      (line) =>
+        line.length === EMPLOYEE_RECORD_LENGTH &&
+        line[9] === EMPLOYEE_RECORD_TYPE
+    )
+    .map((line) => ({
+      nsr: Number(line.slice(0, 9)),
+      operation: line.slice(22, 23),
+      pis: line.slice(23, 35),
+      name: line.slice(35, 87).trim()
+    }))
+
+const findLastName = (
+  pis: string,
+  employeeRecords: TParsedAfdEmployeeRecord[]
+): string | undefined =>
+  employeeRecords
+    .filter((record) => record.pis === pis && record.name)
+    .toSorted((a, b) => a.nsr - b.nsr)
+    .at(-1)?.name
+
+// The device lists only the people registered on it, so a PIS of the AFD that no saved user has
+// belongs to someone removed before the first synchronization. Their punches are kept, since the
+// employer must keep the time records of former employees (#30)
+export const getFormerUsersToCreate = ({
+  records,
+  employeeRecords,
+  users,
+  companyId
+}: {
+  records: TParsedAfdRecord[]
+  employeeRecords: TParsedAfdEmployeeRecord[]
+  users: Pick<User, 'pis'>[]
+  companyId: string
+}): TUserInputData[] => {
+  const savedPis = new Set(users.map(({ pis }) => pis))
+  const formerPis = new Set(
+    records.map(({ pis }) => pis).filter((pis) => !savedPis.has(pis))
+  )
+  return [...formerPis].map((pis) => ({
+    companyId,
+    pis,
+    name: findLastName(pis, employeeRecords) ?? getPlaceholderName(pis),
+    cpf: null,
+    code: '',
+    registration: '',
+    rfid: '',
+    bars: '',
+    password: '',
+    templatesCount: 0,
+    authUserId: null,
+    admissionDate: null,
+    department: null,
+    payrollNumber: null,
+    position: null,
+    status: 'dismissed'
+  }))
+}

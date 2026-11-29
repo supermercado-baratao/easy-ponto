@@ -4,7 +4,7 @@ import type { RestRule, TRestRuleWithRelations } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { findHoliday } from '@/models/holiday/utils'
 import { restRestrictionModel } from '@/models/rest-restriction/model'
-import { INACTIVE_USER_STATUSES, type TUserStatus } from '@/models/user/utils'
+import { isInactiveUser } from '@/models/user/utils'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { restRuleRepository } from '@/repositories/rest-rule-repository'
 import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
@@ -149,9 +149,7 @@ const planMonths = async (
     userRepository.findManyByCompanyId(companyId),
     restRestrictionModel.findInputsByCompanyId(companyId)
   ])
-  const activeUsers = users.filter(
-    ({ status }) => !INACTIVE_USER_STATUSES.includes(status as TUserStatus)
-  )
+  const activeUsers = users.filter((user) => !isInactiveUser(user))
   const activeIds = activeUsers.map(({ id }) => id)
   const [assignments, adjustments] = await Promise.all([
     shiftAssignmentRepository.findManyByUserIds(activeIds),

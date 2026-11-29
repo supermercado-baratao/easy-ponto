@@ -10,9 +10,10 @@ import {
   toRestRuleInput
 } from '@/models/rest-rule/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
-import { INACTIVE_USER_STATUSES, type TUserStatus } from '@/models/user/utils'
+import { isInactiveUser } from '@/models/user/utils'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { pendingItemRepository } from '@/repositories/pending-item-repository'
+import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { userRepository } from '@/repositories/user-repository'
 
 import { PendingItemNotFoundError } from './errors'
@@ -40,7 +41,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     restRules,
     holidays,
     restDays,
-    restRestrictions
+    restRestrictions,
+    lastPunchDatetimes
   ] = await Promise.all([
     companyModel.findUniqueById(companyId),
     journeyRulesModel.findByCompanyId(companyId),
@@ -59,17 +61,22 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
       initialDate: today,
       finalDate: getRestPlanningFinalDate(today)
     }),
-    restRestrictionModel.findInputsByCompanyId(companyId)
+    restRestrictionModel.findInputsByCompanyId(companyId),
+    punchRecordRepository.findLastDatetimesByCompanyId(companyId)
   ])
   return {
     today,
     company,
     overtimeBands,
     users: users
-      .filter(
-        ({ status }) => !INACTIVE_USER_STATUSES.includes(status as TUserStatus)
-      )
+      .filter((user) => !isInactiveUser(user))
       .map(({ id, name }) => ({ id, name })),
+    allUsers: users.map(({ id, name, pis }) => ({ id, name, pis })),
+    lastPunchDates: new Map(
+      lastPunchDatetimes.flatMap(({ pis, datetime }) =>
+        datetime ? [[pis, dayjs(datetime).format(DATE_FORMAT)] as const] : []
+      )
+    ),
     shiftDays,
     limits: journeyRules,
     restRules: restRules.map((rule) => toRestRuleInput(rule)),

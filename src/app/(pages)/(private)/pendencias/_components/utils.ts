@@ -22,6 +22,11 @@ export const PENDING_ITEM_GROUPS: Record<
     description:
       'Funcionários ativos sem nenhuma escala em vigor hoje: os dias deles não são calculados.'
   },
+  'unnamed-user': {
+    title: 'Ex-funcionários sem nome',
+    description:
+      'Ex-funcionários com batidas no relógio que não estão mais cadastrados nele nem têm o nome no AFD: o nome aparece se a pessoa for cadastrada no relógio de novo.'
+  },
   'schedule-alert': {
     title: 'Alertas da escala',
     description: `Dias de hoje até daqui a ${SCHEDULE_AGENDA_DAYS - 1} dias em que a escala passa dos limites das regras da jornada.`
@@ -50,6 +55,14 @@ export const getPendingItemLabel = (
       return {
         title: item.user.name,
         description: 'Sem escala em vigor hoje'
+      }
+    }
+    case 'unnamed-user': {
+      return {
+        title: item.user.name,
+        description: item.lastPunchDate
+          ? `Última batida em ${dayjs(item.lastPunchDate).format('DD/MM/YYYY')}`
+          : null
       }
     }
     case 'schedule-alert': {
@@ -85,6 +98,15 @@ export const getResolvePath = (item: TPendingItem): string => {
     case 'user-without-schedule': {
       return withName('/funcionarios', item.user.name)
     }
+    case 'unnamed-user': {
+      const parameters = new URLSearchParams({ pis: item.user.pis })
+      if (item.lastPunchDate) {
+        const month = dayjs(item.lastPunchDate)
+        parameters.set('inicio', month.startOf('month').format('YYYY-MM-DD'))
+        parameters.set('fim', month.endOf('month').format('YYYY-MM-DD'))
+      }
+      return `/registros-de-ponto?${parameters.toString()}`
+    }
     case 'schedule-alert': {
       return withName('/expedientes', item.user.name)
     }
@@ -96,6 +118,17 @@ export const getResolvePath = (item: TPendingItem): string => {
     }
   }
 }
+
+// Nothing in the app fixes these, so their link only shows the case, even to an editor
+const VIEW_ONLY_PENDING_ITEM_TYPES: ReadonlySet<TPendingItemType> = new Set([
+  'unnamed-user'
+])
+
+export const getLinkText = (
+  { type }: Pick<TPendingItem, 'type'>,
+  canEdit: boolean
+): string =>
+  canEdit && !VIEW_ONLY_PENDING_ITEM_TYPES.has(type) ? 'Resolver' : 'Ver'
 
 export const groupPendingItems = <T extends TPendingItem>(
   items: T[]

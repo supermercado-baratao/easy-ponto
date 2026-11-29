@@ -18,6 +18,7 @@ import { isDismissible } from '@/models/pending-item/utils'
 
 import { DismissalButton } from './dismissal-button/dismissal-button'
 import {
+  getLinkText,
   getPendingItemLabel,
   getResolvePath,
   groupPendingItems,
@@ -49,8 +50,6 @@ export const PendingItemGroups = ({
   limits: TScheduleAlertLimits
   canEdit: boolean
 }) => {
-  // The viewer edits nothing on the pages the links lead to
-  const linkText = canEdit ? 'Resolver' : 'Ver'
   return groupPendingItems<TPendingItem | TDismissedPendingItem>(items).map(
     ({ type, items }) => (
       <Card
@@ -73,6 +72,8 @@ export const PendingItemGroups = ({
             {items.map((item) => {
               const { title, description } = getPendingItemLabel(item, limits)
               const label = description ? `${title} · ${description}` : title
+              // The viewer edits nothing on the pages the links lead to
+              const linkText = getLinkText(item, canEdit)
               return (
                 <li
                   key={item.key}

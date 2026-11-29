@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest'
 
-import type { User } from '@/infra/database/types'
+import { getPlaceholderName } from '@/models/user/utils'
 
 import {
-  filterExistingDeviceUsersInTheParsedAfd,
+  getFormerUsersToCreate,
   mapParsedAfdToPunchRecordCreateMany,
-  parseAfd
+  parseAfd,
+  parseAfdEmployeeRecords
 } from './afd'
 
 // The device ends each AFD line with `\r\n`
@@ -16,6 +17,14 @@ const createLine = ({
   pis = '012345678901'
 } = {}): string =>
   `${nsr.toString().padStart(9, '0')}3${date}${time}${pis}687a\r`
+
+const createEmployeeLine = ({
+  nsr = 125,
+  operation = 'I',
+  pis = '012345678901',
+  name = 'Maria da Silva'
+} = {}): string =>
+  `${nsr.toString().padStart(9, '0')}5130220231555${operation}${pis}${name.padEnd(52)}1abc12345678901c3d4\r`
 
 describe('parseAfd', () => {
   test('Parses each field of a punch record', () => {
@@ -72,20 +81,92 @@ describe('mapParsedAfdToPunchRecordCreateMany', () => {
   })
 })
 
-describe('filterExistingDeviceUsersInTheParsedAfd', () => {
-  test('Keeps only the records of saved users', () => {
+describe('parseAfdEmployeeRecords', () => {
+  test('Parses the operation, the PIS and the name of an employee record', () => {
+    expect(parseAfdEmployeeRecords(createEmployeeLine())).toEqual([
+      { nsr: 125, operation: 'I', pis: '012345678901', name: 'Maria da Silva' }
+    ])
+  })
+
+  test('Ignores the punch records', () => {
+    const afd = [createLine(), createEmployeeLine({ operation: 'E' })].join(
+      '\n'
+    )
+
+    expect(
+      parseAfdEmployeeRecords(afd).map(({ operation }) => operation)
+    ).toEqual(['E'])
+  })
+})
+
+describe('getFormerUsersToCreate', () => {
+  const companyId = crypto.randomUUID()
+
+  test('Creates one dismissed user per PIS that no saved user has', () => {
     const afd = [
       createLine({ nsr: 1, pis: '000000000001' }),
       createLine({ nsr: 2, pis: '000000000002' }),
-      createLine({ nsr: 3, pis: '000000000001' })
+      createLine({ nsr: 3, pis: '000000000002' })
     ].join('\n')
-    const users = [{ pis: '000000000001' }] as User[]
 
-    const records = filterExistingDeviceUsersInTheParsedAfd(
-      parseAfd(afd),
-      users
+    const users = getFormerUsersToCreate({
+      records: parseAfd(afd),
+      employeeRecords: parseAfdEmployeeRecords(
+        createEmployeeLine({ pis: '000000000002', name: 'Ana' })
+      ),
+      users: [{ pis: '000000000001' }],
+      companyId
+    })
+
+    expect(users).toHaveLength(1)
+    expect(users[0]).toMatchObject({
+      companyId,
+      pis: '000000000002',
+      name: 'Ana',
+      cpf: null,
+      authUserId: null,
+      status: 'dismissed'
+    })
+  })
+
+  test('Takes the name of the last employee record of the PIS', () => {
+    const employeeRecords = parseAfdEmployeeRecords(
+      [
+        createEmployeeLine({ nsr: 30, operation: 'E', name: 'Ana Souza' }),
+        createEmployeeLine({ nsr: 10, operation: 'I', name: 'Ana' }),
+        createEmployeeLine({ nsr: 20, operation: 'A', name: 'Ana Lima' })
+      ].join('\n')
     )
 
-    expect(records.map(({ nsr }) => nsr)).toEqual([1, 3])
+    const [user] = getFormerUsersToCreate({
+      records: parseAfd(createLine()),
+      employeeRecords,
+      users: [],
+      companyId
+    })
+
+    expect(user.name).toBe('Ana Souza')
+  })
+
+  test('Names a PIS without an employee record after the PIS', () => {
+    const [user] = getFormerUsersToCreate({
+      records: parseAfd(createLine({ pis: '000000000003' })),
+      employeeRecords: [],
+      users: [],
+      companyId
+    })
+
+    expect(user.name).toBe(getPlaceholderName('000000000003'))
+  })
+
+  test('Creates nothing when every PIS is saved', () => {
+    const users = getFormerUsersToCreate({
+      records: parseAfd(createLine()),
+      employeeRecords: [],
+      users: [{ pis: '012345678901' }],
+      companyId
+    })
+
+    expect(users).toEqual([])
   })
 })
