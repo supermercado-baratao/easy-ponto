@@ -28,11 +28,13 @@ import { HoursBankInitialBalanceError } from '@/models/hours-bank/errors'
 import { hoursBankModel } from '@/models/hours-bank/model'
 import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
+import { punchRecordModel } from '@/models/punch-record/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { synchronizationModel } from '@/models/synchronization/model'
 import type { TCodeResolutions } from '@/models/synchronization/types'
 import { userModel } from '@/models/user/model'
+import { getPlaceholderName } from '@/models/user/utils'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import { mockDeviceAdapter } from '@/tests/_utils/device-adapter'
 import {
@@ -92,6 +94,27 @@ const synchronize = (
   return synchronizationModel.synchronizeUsers({
     companyId: company.id,
     credentials
+  })
+}
+
+const createPunchLine = (nsr: number, pis: string): string =>
+  `${nsr.toString().padStart(9, '0')}301102025072${nsr % 10}${pis}687a\r`
+
+const createEmployeeLine = (nsr: number, pis: string, name: string): string =>
+  `${nsr.toString().padStart(9, '0')}5130220231555E${pis}${name.padEnd(52)}1abc12345678901c3d4\r`
+
+const synchronizeAfd = (
+  afd: string,
+  { credentials, company }: Awaited<ReturnType<typeof populate>>
+) => {
+  mockDeviceAdapter({
+    loadUsers: async () => [deviceUser],
+    loadAfd: async () => afd
+  })
+  return synchronizationModel.synchronizeAfd({
+    companyId: company.id,
+    credentials,
+    params: {}
   })
 }
 
@@ -417,6 +440,71 @@ describe('Synchronization Model', () => {
         data.company.id,
         otherData.company.id
       ])
+    })
+  })
+
+  describe('synchronizeAfd', () => {
+    const formerPis = '000000000002'
+    const unnamedPis = '000000000003'
+    const afd = [
+      createEmployeeLine(1, formerPis, 'Former Employee'),
+      createPunchLine(2, deviceUser.pis),
+      createPunchLine(3, formerPis),
+      createPunchLine(4, formerPis),
+      createPunchLine(5, unnamedPis)
+    ].join('\n')
+
+    test('Saves the punches of the PIS that are not on the device, each with a dismissed user', async () => {
+      const data = await populate()
+
+      await synchronizeAfd(afd, data)
+
+      const users = await userModel.findManyByCompanyId(data.company.id)
+      expect(
+        users.map(({ pis, name, status, authUserId }) => ({
+          pis,
+          name,
+          status,
+          authUserId
+        }))
+      ).toEqual(
+        expect.arrayContaining([
+          {
+            pis: formerPis,
+            name: 'Former Employee',
+            status: 'dismissed',
+            authUserId: null
+          },
+          {
+            pis: unnamedPis,
+            name: getPlaceholderName(unnamedPis),
+            status: 'dismissed',
+            authUserId: null
+          }
+        ])
+      )
+      const records = await punchRecordModel.findMany({
+        companyId: data.company.id
+      })
+      expect(
+        records.map(({ nsr }) => Number(nsr)).toSorted((a, b) => a - b)
+      ).toEqual([2, 3, 4, 5])
+    })
+
+    test('Keeps the former users as they are when synchronizing again', async () => {
+      const data = await populate()
+      await synchronizeAfd(afd, data)
+      const saved = await userModel.findManyByCompanyId(data.company.id)
+      const former = saved.find(({ pis }) => pis === formerPis)!
+      await userModel.updateMany([{ id: former.id, status: 'registered' }])
+
+      await synchronizeAfd(afd, data)
+
+      const users = await userModel.findManyByCompanyId(data.company.id)
+      expect(users).toHaveLength(3)
+      expect(users.find(({ pis }) => pis === formerPis)?.status).toBe(
+        'registered'
+      )
     })
   })
 

@@ -42,9 +42,10 @@ import { justificationRepository } from '@/repositories/justification-repository
 import { synchronizationRepository } from '@/repositories/synchronization-repository'
 
 import {
-  filterExistingDeviceUsersInTheParsedAfd,
+  getFormerUsersToCreate,
   mapParsedAfdToPunchRecordCreateMany,
-  parseAfd
+  parseAfd,
+  parseAfdEmployeeRecords
 } from './_utils/afd'
 import {
   getInitialBalancesToSave,
@@ -171,10 +172,14 @@ const synchronizeAfd = async ({
     saveDeviceUsers(device, companyId),
     device.loadAfd(params)
   ])
-  const parsedAfd = filterExistingDeviceUsersInTheParsedAfd(
-    parseAfd(afd),
-    users
-  )
+  const parsedAfd = parseAfd(afd)
+  const formerUsers = getFormerUsersToCreate({
+    records: parsedAfd,
+    employeeRecords: parseAfdEmployeeRecords(afd),
+    users,
+    companyId
+  })
+  if (formerUsers.length > 0) await userModel.createMany(formerUsers)
   const punchRecords = mapParsedAfdToPunchRecordCreateMany(parsedAfd, companyId)
   if (punchRecords.length > 0) {
     await punchRecordModel.createManyExistentsInAfd(punchRecords)

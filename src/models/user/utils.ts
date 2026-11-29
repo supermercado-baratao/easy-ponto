@@ -19,6 +19,18 @@ export const DEFAULT_USER_STATUS: TUserStatus = 'registered'
 
 export const INACTIVE_USER_STATUSES: readonly TUserStatus[] = ['dismissed']
 
+export const isInactiveUser = ({ status }: Pick<User, 'status'>): boolean =>
+  INACTIVE_USER_STATUSES.includes(status as TUserStatus)
+
+// A former employee may have no employee record in the AFD (#30), so the name says so and the pending items point it out
+export const getPlaceholderName = (pis: string): string =>
+  `Sem nome · PIS ${pis}`
+
+export const hasPlaceholderName = ({
+  name,
+  pis
+}: Pick<User, 'name' | 'pis'>): boolean => name === getPlaceholderName(pis)
+
 export type TUserFilters = {
   name?: string
   position?: string
@@ -44,9 +56,7 @@ export const filterUsers = <
       normalize(user.name).includes(normalizedName) &&
       (!position || user.position === position) &&
       (status === 'all' ||
-        (status
-          ? user.status === status
-          : !INACTIVE_USER_STATUSES.includes(user.status as TUserStatus)))
+        (status ? user.status === status : !isInactiveUser(user)))
   )
 }
 

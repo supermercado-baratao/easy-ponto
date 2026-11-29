@@ -19,6 +19,7 @@ import type { TDeviceUser } from '@/models/device/types'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { punchRecordModel } from '@/models/punch-record/model'
+import { parseAfd } from '@/models/synchronization/_utils/afd'
 import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
@@ -101,7 +102,14 @@ describe('Punch record volume', () => {
 
       await synchronize(afd, data, deviceUsers)
 
-      expect(await countRecords()).toBe(parsedAfd.length)
+      const records = parseAfd(afd)
+      expect(await countRecords()).toBe(records.length)
+      const devicePis = new Set(deviceUsers.map(({ pis }) => pis))
+      const formerPis = new Set(
+        records.map(({ pis }) => pis).filter((pis) => !devicePis.has(pis))
+      )
+      const users = await userModel.findManyByCompanyId(data.companyId)
+      expect(users).toHaveLength(deviceUsers.length + formerPis.size)
     }, 60_000)
 
     test('Populates the database with the mocked data', async () => {

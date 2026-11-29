@@ -33,6 +33,14 @@ export type TParsedAfdRecord = {
   hexadecimalCheckDigit: string
 }
 
+// Type 5 of the AFD: the operation is I (included), A (changed) or E (removed)
+export type TParsedAfdEmployeeRecord = {
+  nsr: number
+  operation: string
+  pis: string
+  name: string
+}
+
 export type TCodeResolutions = Record<string, string>
 
 export type TFileSynchronizationParams = {

@@ -14,6 +14,7 @@ import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { userModel } from '@/models/user/model'
+import { isInactiveUser } from '@/models/user/utils'
 
 type TPunchRecordsPageData = {
   hasDevice: boolean
@@ -47,7 +48,12 @@ export const getPunchRecordsPageData = async ({
   ) {
     redirect('/configuracoes')
   }
-  const users = await userModel.findManyByCompanyId(company.id)
+  // The synchronization saves the former employees of the AFD (#30), who would otherwise be mixed
+  // among the active ones and could be the one the page opens on
+  const savedUsers = await userModel.findManyByCompanyId(company.id)
+  const users = savedUsers.toSorted(
+    (a, b) => Number(isInactiveUser(a)) - Number(isInactiveUser(b))
+  )
   const user = users.find((user) => user.pis === pis) ?? users[0] ?? null
   const period = punchRecordModel.resolvePeriod({ initialDate, finalDate })
   const { days, justifications, overtimePercentages } = user

@@ -8,7 +8,7 @@ import { wallClockNow } from '@/infra/dayjs'
 import { getRestPlanningFinalDate } from '@/models/rest-rule/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { isInEffect } from '@/models/shift-assignment/utils'
-import { INACTIVE_USER_STATUSES, type TUserStatus } from '@/models/user/utils'
+import { isInactiveUser } from '@/models/user/utils'
 import { getGroupLabel } from '@/models/user-group/utils'
 import { restRestrictionRepository } from '@/repositories/rest-restriction-repository'
 import { userGroupRepository } from '@/repositories/user-group-repository'
@@ -172,11 +172,7 @@ const findAssignmentBreaks = async (
     })
   ])
   const activeIds = new Set(
-    users
-      .filter(
-        ({ status }) => !INACTIVE_USER_STATUSES.includes(status as TUserStatus)
-      )
-      .map(({ id }) => id)
+    users.filter((user) => !isInactiveUser(user)).map(({ id }) => id)
   )
   const activeDays = companyDays.filter(({ userId }) => activeIds.has(userId))
   const assignmentsByUserId = new Map(

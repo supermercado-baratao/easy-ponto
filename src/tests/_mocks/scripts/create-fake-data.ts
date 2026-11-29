@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { faker } from '@faker-js/faker'
 import ora from 'ora'
+import { CPF } from 'validation-br/cpf'
 
 import { PIS_LENGTH } from '@/constants/length'
 import {
@@ -10,7 +11,10 @@ import {
   createApiInstance
 } from '@/models/device/adapters/control-id/api'
 import { mapControlIdUser } from '@/models/device/adapters/control-id/mappers'
-import { parseAfd } from '@/models/synchronization/_utils/afd'
+import {
+  parseAfd,
+  parseAfdEmployeeRecords
+} from '@/models/synchronization/_utils/afd'
 import { execAsync } from '@/tests/_utils/exec-async'
 
 process.loadEnvFile('.env.local')
@@ -57,28 +61,45 @@ try {
 
   spinner.text = 'Gerando dados falsos'
 
-  let afd = deviceAfd
+  const fakePisByPis = new Map<string, string>()
+  const fakePis = (pis: string): string => {
+    const saved = fakePisByPis.get(pis)
+    if (saved) return saved
+    const fake = faker.string.numeric({ length: PIS_LENGTH })
+    fakePisByPis.set(pis, fake)
+    return fake
+  }
+
+  // The employee records of the former employees hold their PIS and name too, so every PIS of the
+  // file is replaced, not only the ones of the device users (#30)
+  const afd = deviceAfd
     .split('\n')
-    .filter((line) => line.length === 39)
+    .flatMap((line) => {
+      if (line.length === 39) {
+        return `${line.slice(0, 22)}${fakePis(line.slice(22, 34))}${line.slice(34)}`
+      }
+      if (parseAfdEmployeeRecords(line).length === 0) return []
+      const fakeName = faker.person.fullName().slice(0, 52).padEnd(52)
+      const fakeResponsible = faker.string.numeric({ length: 11 })
+      return `${line.slice(0, 23)}${fakePis(line.slice(23, 35))}${fakeName}${line.slice(87, 91)}${fakeResponsible}${line.slice(102)}`
+    })
     .join('\n')
 
   // The mocks hold the normalized users, as every device adapter returns them
   const users = deviceUsers
     .map((user) => mapControlIdUser(user))
     .map((user) => {
-      const fakePis = faker.string.numeric({
-        length: PIS_LENGTH
-      })
-
-      const fakeName = faker.person.fullName()
-      afd = afd
-        .replaceAll(user.pis, () => fakePis)
-        .replaceAll(user.name, () => fakeName)
-
+      const fakeCode = faker.string.numeric({ length: 5 })
       return {
         ...user,
-        pis: fakePis,
-        name: fakeName
+        pis: fakePis(user.pis),
+        cpf: user.cpf ? CPF.fake().value : null,
+        name: faker.person.fullName(),
+        code: fakeCode,
+        registration: fakeCode,
+        rfid: fakeCode,
+        bars: fakeCode,
+        password: ''
       }
     })
 

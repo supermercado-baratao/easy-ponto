@@ -3,9 +3,11 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import Link from 'next/link'
 
 import { buttonVariants } from '@/app/components/ui/shadcn/button'
+import { getStatusLabel } from '@/app/utils/user-status'
 import type { User } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
+import { isInactiveUser } from '@/models/user/utils'
 
 import { getPunchRecordsHref } from '../utils'
 import { UserSelect } from './user-select'
@@ -58,7 +60,12 @@ export const UserHeader = ({
   period: TPunchRecordPeriod
 }) => {
   const index = users.findIndex(({ pis }) => pis === user.pis)
-  const options = users.map(({ pis, name }) => ({ value: pis, label: name }))
+  const options = users.map((option) => ({
+    value: option.pis,
+    label: isInactiveUser(option)
+      ? `${option.name} (${getStatusLabel(option.status)})`
+      : option.name
+  }))
 
   const details = [
     { label: 'PIS', value: user.pis },

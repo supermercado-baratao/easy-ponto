@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lte, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lte, max, type SQL } from 'drizzle-orm'
 
 import {
   database,
@@ -82,6 +82,15 @@ export const punchRecordRepository = {
           inArray(punchRecords.pis, pisList)
         )
       ),
+
+  findLastDatetimesByCompanyId: async (
+    companyId: string
+  ): Promise<{ pis: string; datetime: Date | null }[]> =>
+    await database
+      .select({ pis: punchRecords.pis, datetime: max(punchRecords.datetime) })
+      .from(punchRecords)
+      .where(eq(punchRecords.companyId, companyId))
+      .groupBy(punchRecords.pis),
 
   findMany: async ({
     companyId,

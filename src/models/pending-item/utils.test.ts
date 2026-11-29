@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
+import { getPlaceholderName } from '@/models/user/utils'
 
 import type { TPendingItemContext } from './types'
 import { detectPendingItems, isDismissible } from './utils'
@@ -27,6 +28,8 @@ const createContext = (
     { dayKind: 'holiday' }
   ],
   users: [],
+  allUsers: [],
+  lastPunchDates: new Map(),
   shiftDays: [],
   limits: { maxLunch: 120, maxDailyJourney: 600, maxContinuousWork: 360 },
   restRules: [],
@@ -138,6 +141,32 @@ describe('detectPendingItems', () => {
       'company-setup',
       'user-without-schedule',
       'schedule-alert'
+    ])
+  })
+})
+
+describe('detectUnnamedUsers', () => {
+  test('Lists the employees named after their PIS', () => {
+    const unnamed = {
+      id: 'unnamed',
+      name: getPlaceholderName('000000000003'),
+      pis: '000000000003'
+    }
+
+    const items = detectPendingItems(
+      createContext({
+        allUsers: [{ ...ana, pis: '000000000001' }, unnamed],
+        lastPunchDates: new Map([['000000000003', '2026-10-31']])
+      })
+    ).filter(({ type }) => type === 'unnamed-user')
+
+    expect(items).toEqual([
+      {
+        key: 'unnamed-user:unnamed',
+        type: 'unnamed-user',
+        user: unnamed,
+        lastPunchDate: '2026-10-31'
+      }
     ])
   })
 })

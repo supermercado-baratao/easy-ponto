@@ -5,7 +5,7 @@ import { wallClockNow } from '@/infra/dayjs'
 import { NotFoundError, ValidationError } from '@/infra/errors'
 import { yearSchema } from '@/models/holiday/schema'
 import { justificationModel } from '@/models/justification/model'
-import { INACTIVE_USER_STATUSES, type TUserStatus } from '@/models/user/utils'
+import { isInactiveUser } from '@/models/user/utils'
 import { userRepository } from '@/repositories/user-repository'
 import { vacationPlanRepository } from '@/repositories/vacation-plan-repository'
 
@@ -52,10 +52,7 @@ const findManyByYear = async (
       user,
       plan: plans.find(({ userId }) => userId === user.id) ?? null
     }))
-    .filter(
-      ({ user, plan }) =>
-        plan || !INACTIVE_USER_STATUSES.includes(user.status as TUserStatus)
-    )
+    .filter(({ user, plan }) => plan || !isInactiveUser(user))
 }
 
 const save = async (
