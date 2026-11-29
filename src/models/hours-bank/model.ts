@@ -13,7 +13,11 @@ import type { TJourneyCalculationRules } from '@/models/journey/types'
 import { getOvertimePercentages } from '@/models/journey/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
-import { groupByDay, resolvePeriod } from '@/models/punch-record/utils'
+import {
+  getSurroundingPeriod,
+  groupByDay,
+  resolvePeriod
+} from '@/models/punch-record/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
@@ -90,6 +94,7 @@ const calculateRows = async ({
 
   const userIds = users.map(({ id }) => id)
   const { initialDate, finalDate } = period
+  const surroundingPeriod = getSurroundingPeriod(period)
   const [previousClosing, punchRecords, shiftDays, justifications, holidays] =
     await Promise.all([
       hoursBankClosingRepository.findLastEndedBefore({
@@ -98,11 +103,16 @@ const calculateRows = async ({
       }),
       punchRecordRepository.findMany({
         companyId,
-        initialDate: dayjs(initialDate).startOf('day').toDate(),
-        finalDate: dayjs(finalDate).endOf('day').toDate(),
+        initialDate: dayjs(surroundingPeriod.initialDate)
+          .startOf('day')
+          .toDate(),
+        finalDate: dayjs(surroundingPeriod.finalDate).endOf('day').toDate(),
         pisList: users.map(({ pis }) => pis)
       }),
-      shiftAssignmentModel.findCompanyDays({ companyId, ...period }),
+      shiftAssignmentModel.findCompanyDays({
+        companyId,
+        ...surroundingPeriod
+      }),
       justificationRepository.findManyInPeriodByUserIds({
         userIds,
         initialDate,
@@ -112,12 +122,18 @@ const calculateRows = async ({
     ])
 
   return users.map((user) => {
+    const userShiftDays =
+      shiftDays.find(({ userId }) => userId === user.id)?.days ?? []
     const days = journeyModel.calculateDays({
       days: groupByDay(
         punchRecords.filter(({ pis }) => pis === user.pis),
-        period
+        period,
+        {
+          shiftDays: userShiftDays,
+          maxContinuousWork: rules.journeyRules.maxContinuousWork
+        }
       ),
-      shiftDays: shiftDays.find(({ userId }) => userId === user.id)?.days ?? [],
+      shiftDays: userShiftDays,
       holidays,
       justifications: justifications.filter(({ userId }) => userId === user.id),
       rules

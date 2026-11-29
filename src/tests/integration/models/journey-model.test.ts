@@ -18,6 +18,7 @@ const FRIDAY = '2026-03-06'
 
 let companyId: string
 let employee: User
+let nightEmployee: User
 
 beforeAll(async () => {
   await orchestrator.waitForAllServices()
@@ -31,6 +32,7 @@ beforeAll(async () => {
   )
   const [first, second] = await userModel.findManyByCompanyId(companyId)
   employee = first
+  nightEmployee = second
 
   await orchestrator.createOvertimeBands(companyId)
   await orchestrator.assignShift({
@@ -141,6 +143,49 @@ describe('Journey Model', () => {
         optionalHolidayName: 'Ponto facultativo da cidade',
         expected: 240,
         absence: 240
+      })
+    })
+
+    test('Matches a shift past midnight to its punches of the next day, across the edges of the period', async () => {
+      const day = '2026-03-10'
+      await orchestrator.assignShift({
+        companyId,
+        userId: nightEmployee.id,
+        startDate: '2026-03-09',
+        days: [['22:00', '06:00']]
+      })
+      await punchRecordModel.createManyNonExistentInAfd(
+        [
+          '2026-03-09T22:00',
+          '2026-03-10T06:00',
+          '2026-03-10T22:00',
+          '2026-03-11T06:00'
+        ].map((datetime) => ({
+          companyId,
+          pis: nightEmployee.pis,
+          datetime: new Date(`${datetime}:00.000Z`)
+        }))
+      )
+
+      const { days } = await journeyModel.findUserDays({
+        companyId,
+        user: nightEmployee,
+        initialDate: day,
+        finalDate: day
+      })
+
+      expect(days).toHaveLength(1)
+      expect(days[0].punchRecords.map(({ datetime }) => datetime)).toEqual([
+        new Date('2026-03-10T22:00:00.000Z'),
+        new Date('2026-03-11T06:00:00.000Z')
+      ])
+      expect(days[0].journey).toMatchObject({
+        kind: 'workday',
+        hasOddPunches: false,
+        expected: 480,
+        worked: 480,
+        lateness: 0,
+        overtime: []
       })
     })
   })

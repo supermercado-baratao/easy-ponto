@@ -34,20 +34,32 @@ const MIN_PUNCH_COLUMNS = 4
 const STICKY_COLUMN_CLASS_NAME =
   'sticky left-0 z-10 bg-background shadow-[inset_-1px_0_0_var(--color-border)] in-[tr:is(:hover,:has([aria-expanded=true]))]:bg-linear-to-r in-[tr:is(:hover,:has([aria-expanded=true]))]:from-muted/50 in-[tr:is(:hover,:has([aria-expanded=true]))]:to-muted/50'
 
-const PunchRecordCell = ({ record }: { record?: PunchRecord }) => {
+const isNextDay = (record: PunchRecord, date: string): boolean =>
+  dayjs(record.datetime).format('YYYY-MM-DD') !== date
+
+const PunchRecordCell = ({
+  record,
+  date
+}: {
+  record?: PunchRecord
+  date: string
+}) => {
   if (!record) return <TableCell />
 
-  const time = dayjs(record.datetime).format('HH:mm')
   return (
     <TableCell className="font-mono tabular-nums">
-      {record.nsr === null ? (
+      {dayjs(record.datetime).format('HH:mm')}
+      {isNextDay(record, date) && (
         <>
-          {time}
+          <sup aria-hidden="true">+1</sup>
+          <span className="sr-only"> (dia seguinte)</span>
+        </>
+      )}
+      {record.nsr === null && (
+        <>
           <span aria-hidden="true">*</span>
           <span className="sr-only"> (inserida manualmente)</span>
         </>
-      ) : (
-        time
       )}
     </TableCell>
   )
@@ -168,6 +180,9 @@ export const PunchRecordsTable = ({
   const hasManualRecords = days.some(({ punchRecords }) =>
     punchRecords.some(({ nsr }) => nsr === null)
   )
+  const hasNextDayRecords = days.some(({ date, punchRecords }) =>
+    punchRecords.some((record) => isNextDay(record, date))
+  )
   const hasOddPunchDays = days.some(({ journey }) => journey.hasOddPunches)
   const name = labelledBy
     ? { 'aria-labelledby': labelledBy }
@@ -184,10 +199,15 @@ export const PunchRecordsTable = ({
           'rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
       }}
     >
-      {(hasManualRecords || hasOddPunchDays) && (
+      {(hasManualRecords || hasNextDayRecords || hasOddPunchDays) && (
         <TableCaption className="text-left">
           <ul className="flex flex-col gap-1">
             {hasManualRecords && <li>* Batida inserida manualmente</li>}
+            {hasNextDayRecords && (
+              <li>
+                <sup>+1</sup> Batida do dia seguinte
+              </li>
+            )}
             {hasOddPunchDays && (
               <li className="flex items-center gap-1">
                 <TriangleAlert
@@ -257,7 +277,11 @@ export const PunchRecordsTable = ({
                 )}
               </TableCell>
               {Array.from({ length: columns }, (_, index) => (
-                <PunchRecordCell key={index} record={punchRecords[index]} />
+                <PunchRecordCell
+                  key={index}
+                  record={punchRecords[index]}
+                  date={date}
+                />
               ))}
               <ExpectedCell journey={journey} />
               <WorkedCell journey={journey} />

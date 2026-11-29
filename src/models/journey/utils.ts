@@ -2,8 +2,8 @@ import type {
   PunchRecord,
   TJustificationWithType
 } from '@/infra/database/types'
-import { dayjs } from '@/infra/dayjs'
 import type { TDayKind } from '@/models/journey-rules/utils'
+import { getMinutesFromDate } from '@/models/punch-record/utils'
 import type { TShiftPair } from '@/models/shift-assignment/utils'
 
 import type {
@@ -24,13 +24,13 @@ export const UNBANDED_PERCENTAGE = 0
 
 type TInterval = { start: number; end: number }
 
-const toMinutes = (datetime: Date): number => {
-  const time = dayjs(datetime)
-  return time.hour() * 60 + time.minute()
-}
-
-export const buildPairs = (punchRecords: PunchRecord[]): TJourneyPair[] => {
-  const times = punchRecords.map(({ datetime }) => toMinutes(datetime))
+export const buildPairs = (
+  punchRecords: PunchRecord[],
+  date: string
+): TJourneyPair[] => {
+  const times = punchRecords.map(({ datetime }) =>
+    getMinutesFromDate(datetime, date)
+  )
   return Array.from({ length: Math.ceil(times.length / 2) }, (_, index) => ({
     entry: times[index * 2],
     exit: times[index * 2 + 1] ?? null
@@ -166,7 +166,7 @@ export const calculateDay = ({
   rules,
   today
 }: TJourneyDayInput): TJourney => {
-  const pairs = buildPairs(punchRecords)
+  const pairs = buildPairs(punchRecords, date)
   const worked = sumIntervals(getWorkedIntervals(pairs))
   const journey: TJourney = {
     kind: 'workday',
@@ -227,7 +227,9 @@ export const calculateDay = ({
     return { ...journey, expected, compensation, absence: due }
   }
 
-  const punchTimes = punchRecords.map(({ datetime }) => toMinutes(datetime))
+  const punchTimes = punchRecords.map(({ datetime }) =>
+    getMinutesFromDate(datetime, date)
+  )
   const balance =
     compensation === 0 &&
     isWithinTolerance(punchTimes, scheduled, rules.journeyRules)

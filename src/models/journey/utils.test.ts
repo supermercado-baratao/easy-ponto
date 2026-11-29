@@ -29,6 +29,7 @@ import {
 
 const MONDAY = '2026-11-09'
 const SUNDAY = '2026-11-08'
+const TUESDAY = '2026-11-10'
 const TODAY = '2026-11-12'
 
 const punches = (date: string, ...times: string[]): PunchRecord[] =>
@@ -96,7 +97,7 @@ const calculate = (input: Partial<TJourneyDayInput>): TJourney =>
 describe('buildPairs', () => {
   test('Pairs each entry with the next punch as its exit', () => {
     expect(
-      buildPairs(punches(MONDAY, '07:00', '11:00', '13:00', '17:00'))
+      buildPairs(punches(MONDAY, '07:00', '11:00', '13:00', '17:00'), MONDAY)
     ).toEqual([
       { entry: timeToMinutes('07:00'), exit: timeToMinutes('11:00') },
       { entry: timeToMinutes('13:00'), exit: timeToMinutes('17:00') }
@@ -104,14 +105,56 @@ describe('buildPairs', () => {
   })
 
   test('Leaves the last pair open when the punches are odd', () => {
-    expect(buildPairs(punches(MONDAY, '07:00', '11:00', '13:00'))).toEqual([
+    expect(
+      buildPairs(punches(MONDAY, '07:00', '11:00', '13:00'), MONDAY)
+    ).toEqual([
       { entry: timeToMinutes('07:00'), exit: timeToMinutes('11:00') },
       { entry: timeToMinutes('13:00'), exit: null }
     ])
   })
+
+  test('Counts a punch of the next day after 24:00', () => {
+    expect(
+      buildPairs(
+        [...punches(MONDAY, '22:00'), ...punches(TUESDAY, '06:00')],
+        MONDAY
+      )
+    ).toEqual([{ entry: timeToMinutes('22:00'), exit: timeToMinutes('30:00') }])
+  })
 })
 
 describe('calculateDay', () => {
+  test('Calculates a shift past midnight with the punches of the next day', () => {
+    expect(
+      calculate({
+        shiftDay: { ...WORKDAY, pairs: pairs('22:00', '30:00') },
+        punchRecords: [
+          ...punches(MONDAY, '22:03'),
+          ...punches(TUESDAY, '06:02')
+        ]
+      })
+    ).toMatchObject({
+      kind: 'workday',
+      hasOddPunches: false,
+      expected: 480,
+      worked: 479,
+      lateness: 0,
+      overtime: []
+    })
+  })
+
+  test('Counts the overtime of a shift past midnight after 24:00', () => {
+    expect(
+      calculate({
+        shiftDay: { ...WORKDAY, pairs: pairs('22:00', '30:00') },
+        punchRecords: [
+          ...punches(MONDAY, '22:00'),
+          ...punches(TUESDAY, '07:00')
+        ]
+      })
+    ).toMatchObject({ expected: 480, worked: 540, overtime: overtime(60, 60) })
+  })
+
   test('Expects the hours of the schedule of the weekday', () => {
     expect(
       calculate({
@@ -314,7 +357,11 @@ describe('calculateDay', () => {
   test('Follows the tolerances of the company', () => {
     const rules = {
       ...RULES,
-      journeyRules: { punchTolerance: 10, dailyTolerance: 20 }
+      journeyRules: {
+        ...RULES.journeyRules,
+        punchTolerance: 10,
+        dailyTolerance: 20
+      }
     }
     expect(
       calculate({

@@ -18,7 +18,13 @@ import {
   TPunchRecordFindManyParams,
   TPunchRecordUpdateData
 } from './types'
-import { getMonthPeriod, groupByDay, resolvePeriod } from './utils'
+import {
+  getMonthPeriod,
+  getSurroundingPeriod,
+  groupByDay,
+  resolvePeriod,
+  type TGroupByDayOptions
+} from './utils'
 
 const getRecordKey = ({
   companyId,
@@ -92,12 +98,17 @@ const findMany = async (
 }
 
 const findManyByDay = async (
-  params: TPunchRecordFindManyByDayParams
+  params: TPunchRecordFindManyByDayParams,
+  options?: TGroupByDayOptions
 ): Promise<TPunchRecordDay[]> => {
   const { companyId, pis, ...period } =
     await findManyByDayParamsSchema.parseAsync(params)
-  const punchRecords = await findMany({ companyId, pis, ...period })
-  return groupByDay(punchRecords, period)
+  const punchRecords = await findMany({
+    companyId,
+    pis,
+    ...getSurroundingPeriod(period)
+  })
+  return groupByDay(punchRecords, period, options)
 }
 
 const update = async (data: TPunchRecordUpdateData): Promise<PunchRecord> => {
