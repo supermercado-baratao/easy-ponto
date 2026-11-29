@@ -103,6 +103,42 @@ describe('User Model', () => {
       expect(user.admissionDate).toBeNull()
     })
 
+    test('Saves the sex and clears it when it is left empty', async () => {
+      const id = await createUser(companyId)
+
+      const female = await userModel.update({
+        id,
+        companyId,
+        status: 'registered',
+        sex: 'female'
+      })
+      const cleared = await userModel.update({
+        id,
+        companyId,
+        status: 'registered',
+        sex: ''
+      })
+
+      expect(female.sex).toBe('female')
+      expect(cleared.sex).toBeNull()
+    })
+
+    test('Refuses an unknown sex', async () => {
+      const id = await createUser(companyId)
+
+      await expect(
+        userModel.update({
+          id,
+          companyId,
+          status: 'registered',
+          sex: 'other' as 'female'
+        })
+      ).rejects.toMatchObject({
+        name: z.ZodError.name,
+        issues: [expect.objectContaining({ path: ['sex'] })]
+      })
+    })
+
     test('Refuses an unknown status', async () => {
       const id = await createUser(companyId)
 

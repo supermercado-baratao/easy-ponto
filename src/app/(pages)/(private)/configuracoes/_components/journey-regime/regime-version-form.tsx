@@ -26,8 +26,10 @@ import {
   MAX_BANK_DEADLINE_MONTHS,
   MAX_SUNDAY_REST_INTERVAL,
   MAX_WEEKLY_RESTS,
+  MAX_WORKDAYS_IN_A_ROW,
   OVERTIME_DESTINATIONS,
-  WEEKLY_LIMIT_MODES
+  WEEKLY_LIMIT_MODES,
+  WEEKLY_REST_MODES
 } from '@/models/journey-regime/utils'
 
 import { save } from './actions'
@@ -39,12 +41,18 @@ import {
   HOLIDAY_REST_MODE_LABELS,
   HOLIDAY_TREATMENT_LABELS,
   OVERTIME_DESTINATION_LABELS,
-  WEEKLY_LIMIT_MODE_LABELS
+  WEEKLY_LIMIT_MODE_LABELS,
+  WEEKLY_REST_MODE_LABELS
 } from './utils'
 
 const WEEKLY_LIMIT_MODE_OPTIONS = WEEKLY_LIMIT_MODES.map((mode) => ({
   value: mode,
   label: WEEKLY_LIMIT_MODE_LABELS[mode]
+}))
+
+const WEEKLY_REST_MODE_OPTIONS = WEEKLY_REST_MODES.map((mode) => ({
+  value: mode,
+  label: WEEKLY_REST_MODE_LABELS[mode]
 }))
 
 const OVERTIME_DESTINATION_OPTIONS = OVERTIME_DESTINATIONS.map(
@@ -233,6 +241,16 @@ export const RegimeVersionForm = ({
           label="Descansos por semana"
           defaultValue={values.weeklyRests}
           error={state.errors?.weeklyRests}
+        />
+        <Select
+          id={`${id}-weekly-rest-mode`}
+          name="weeklyRestMode"
+          label="Contar os descansos por"
+          placeholder="Selecione como contar"
+          options={WEEKLY_REST_MODE_OPTIONS}
+          defaultValue={values.weeklyRestMode}
+          description={`A média do mês é o regime compensatório de um acordo ou convenção coletiva, com no máximo ${MAX_WORKDAYS_IN_A_ROW} dias de trabalho seguidos. Por exemplo, para 2 por semana: 9 descansos nos meses de 30 ou 31 dias e 8 em fevereiro.`}
+          error={state.errors?.weeklyRestMode}
         />
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">

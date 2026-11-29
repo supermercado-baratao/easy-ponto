@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { dayjs } from '@/infra/dayjs'
 
-import { USER_STATUSES } from './utils'
+import { USER_SEXES, USER_STATUSES } from './utils'
 
 const optionalText = z
   .string()
@@ -24,6 +24,10 @@ export const updateSchema = z
     id: z.uuidv4(),
     companyId: z.uuidv4(),
     status: statusSchema,
+    sex: z
+      .union([z.enum(USER_SEXES), z.literal('')], { error: 'Selecione o sexo' })
+      .optional()
+      .transform((sex) => (sex === '' || sex === undefined ? null : sex)),
     position: optionalText,
     payrollPositionActive: z.stringbool().default(true),
     department: optionalText,

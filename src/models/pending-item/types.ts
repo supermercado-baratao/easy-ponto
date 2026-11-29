@@ -14,13 +14,18 @@ import type {
   TScheduleAlert,
   TScheduleAlertLimits
 } from '@/models/journey/types'
-import type { TRegimeLimitBreak } from '@/models/journey-regime/utils'
+import type {
+  TRegimeLimitBreak,
+  TSundayRestBreak,
+  TWeeklyRestBreak
+} from '@/models/journey-regime/utils'
 import type {
   TRestRestrictionInput,
   TRestRestrictionSummary
 } from '@/models/rest-restriction/utils'
 import type { TRestRuleInput, TRestUserDays } from '@/models/rest-rule/utils'
 import type { TUserShiftDays } from '@/models/shift-assignment/types'
+import type { TResolvedDay } from '@/models/shift-assignment/utils'
 
 import { dismissSchema, findManyByCompanyIdSchema, keySchema } from './schema'
 
@@ -64,6 +69,8 @@ export type TPendingItem = { key: string } & (
       date: string
       availableRests: number
     }
+  | ({ type: 'weekly-rest'; user: TPendingItemUser } & TWeeklyRestBreak)
+  | ({ type: 'sunday-rest'; user: TPendingItemUser } & TSundayRestBreak)
   | {
       type: 'rest-restriction-break'
       users: TPendingItemUser[]
@@ -99,6 +106,11 @@ export type TPendingItemContext = {
   restRules: TRestRuleInput[]
   restDays: TRestUserDays[]
   restRestrictions: TRestRestrictionInput[]
+  // The days of the active employees with the moves of the rest rules, as generating each month leaves
+  // them, so a day off counts on the day it moved to
+  plannedDays: { userId: string; days: Pick<TResolvedDay, 'date' | 'kind'>[] }[]
+  plannedFinalDate: string
+  femaleUserIds: ReadonlySet<string>
   shiftPatterns: TShiftPatternWithVersions[]
   regimeVersions: JourneyRegimeVersion[]
   restAbsences: TRestAbsence[]

@@ -15,6 +15,11 @@ export const USER_STATUSES = [
 
 export type TUserStatus = (typeof USER_STATUSES)[number]
 
+// Only the women's Sunday rest interval depends on it (CLT, art. 386), so it is optional
+export const USER_SEXES = ['female', 'male'] as const
+
+export type TUserSex = (typeof USER_SEXES)[number]
+
 export const DEFAULT_USER_STATUS: TUserStatus = 'registered'
 
 export const INACTIVE_USER_STATUSES: readonly TUserStatus[] = ['dismissed']

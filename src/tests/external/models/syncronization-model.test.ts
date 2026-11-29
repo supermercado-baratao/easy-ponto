@@ -88,6 +88,7 @@ describe('Synchronization Model', () => {
       templatesCount: expect.any(Number),
       admissionDate: null,
       status: 'registered',
+      sex: null,
       department: null,
       payrollNumber: null,
       position: null,

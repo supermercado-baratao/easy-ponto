@@ -6,6 +6,7 @@ import type {
   TShiftPatternVersionWithDays
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import type { TCycleDayTimes } from '@/models/shift-pattern/utils'
 
 const DATE_FORMAT = 'YYYY-MM-DD'
@@ -17,6 +18,15 @@ const DAYS_PER_WEEK = 7
 export const WEEKLY_LIMIT_MODES = ['week', 'month-average'] as const
 
 export type TWeeklyLimitMode = (typeof WEEKLY_LIMIT_MODES)[number]
+
+// "week" counts the rests of each Monday to Sunday week and "month-average" the compensatory regime of a
+// collective agreement, an average of the weekly rests in the calendar month with at most 6 workdays in
+// a row (Portaria MTE 2.041/2026, art. 5º)
+export const WEEKLY_REST_MODES = ['week', 'month-average'] as const
+
+export type TWeeklyRestMode = (typeof WEEKLY_REST_MODES)[number]
+
+export const MAX_WORKDAYS_IN_A_ROW = 6
 
 export const OVERTIME_DESTINATIONS = ['bank', 'pay', 'mixed'] as const
 
@@ -74,6 +84,7 @@ export type TJourneyRegimeVersionData = Omit<
   'id' | 'companyId' | 'createdAt' | 'updatedAt'
 > & {
   weeklyLimitMode: TWeeklyLimitMode
+  weeklyRestMode: TWeeklyRestMode
   overtimeDestination: TOvertimeDestination
   bankDeadlineMode: TBankDeadlineMode
   absenceTreatment: TAbsenceTreatment
@@ -86,6 +97,7 @@ const LEGAL_VERSION = {
   // CF/88, art. 7º, XIII
   dailyLimit: 480,
   weeklyLimitMode: 'week',
+  weeklyRestMode: 'week',
   // Lei 10.101/2000, art. 6º, parágrafo único (commerce), and CLT, art. 386 (women)
   sundayRestInterval: 3,
   womenSundayRestInterval: 2,
@@ -372,3 +384,184 @@ export const findRegimeLimitBreaks = (
       return breaks
     }
   )
+
+type TRestRegime = Pick<
+  JourneyRegimeVersion,
+  | 'startDate'
+  | 'weeklyRests'
+  | 'weeklyRestMode'
+  | 'sundayRestInterval'
+  | 'womenSundayRestInterval'
+>
+
+type TRestDay = Pick<TResolvedDay, 'date' | 'kind'>
+
+// Portaria MTE 2.041/2026, art. 5º: the average of the weekly rests in the month, 9 in a month of 30
+// or 31 days and 8 in February for 2 rests a week
+export const getMonthlyRests = (weeklyRests: number, date: string): number =>
+  Math.round((dayjs(date).daysInMonth() * weeklyRests) / DAYS_PER_WEEK)
+
+export type TWeeklyRestBreak = { date: string } & (
+  | { kind: 'week' | 'month'; rests: number; requiredRests: number }
+  | { kind: 'workdays-in-a-row'; days: number }
+)
+
+const getMonday = (date: string): string => {
+  const day = dayjs(date)
+  return day
+    .subtract((day.day() + 6) % DAYS_PER_WEEK, 'day')
+    .format(DATE_FORMAT)
+}
+
+const countRests = (
+  daysByDate: Map<string, TRestDay>,
+  initialDate: string,
+  length: number
+): number | null => {
+  let rests = 0
+  for (let offset = 0; offset < length; offset++) {
+    const day = daysByDate.get(
+      dayjs(initialDate).add(offset, 'day').format(DATE_FORMAT)
+    )
+    // A day without a schedule says nothing about the rests, which another pending item points out
+    if (!day || day.kind === 'unassigned') return null
+    if (day.kind === 'off') rests++
+  }
+  return rests
+}
+
+const isRestMode = (
+  versions: TRestRegime[],
+  date: string,
+  mode: TWeeklyRestMode
+): boolean =>
+  selectRegimeVersionInEffect(versions, date)?.weeklyRestMode === mode
+
+// A break counts when the day that makes it (the end of the week or the month, or the 7th workday in a
+// row) is on or after `initialDate`, so the days before it only complete it
+export const findWeeklyRestBreaks = ({
+  versions,
+  days,
+  initialDate,
+  finalDate
+}: {
+  versions: TRestRegime[]
+  days: TRestDay[]
+  initialDate: string
+  finalDate: string
+}): TWeeklyRestBreak[] => {
+  const daysByDate = new Map(days.map((day) => [day.date, day]))
+  const breaks: TWeeklyRestBreak[] = []
+
+  for (
+    let monday = getMonday(initialDate);
+    dayjs(monday)
+      .add(DAYS_PER_WEEK - 1, 'day')
+      .format(DATE_FORMAT) <= finalDate;
+    monday = dayjs(monday).add(DAYS_PER_WEEK, 'day').format(DATE_FORMAT)
+  ) {
+    const version = selectRegimeVersionInEffect(versions, monday)
+    if (version?.weeklyRestMode !== 'week') continue
+    const rests = countRests(daysByDate, monday, DAYS_PER_WEEK)
+    if (rests !== null && rests < version.weeklyRests) {
+      breaks.push({
+        kind: 'week',
+        date: monday,
+        rests,
+        requiredRests: version.weeklyRests
+      })
+    }
+  }
+
+  for (
+    let month = dayjs(initialDate).startOf('month');
+    month.endOf('month').format(DATE_FORMAT) <= finalDate;
+    month = month.add(1, 'month')
+  ) {
+    const date = month.format(DATE_FORMAT)
+    const version = selectRegimeVersionInEffect(versions, date)
+    if (version?.weeklyRestMode !== 'month-average') continue
+    const rests = countRests(daysByDate, date, month.daysInMonth())
+    const requiredRests = getMonthlyRests(version.weeklyRests, date)
+    if (rests !== null && rests < requiredRests) {
+      breaks.push({ kind: 'month', date, rests, requiredRests })
+    }
+  }
+
+  let run: { date: string; days: number; reported: boolean } | null = null
+  const closeRun = (): void => {
+    if (run?.reported) {
+      breaks.push({ kind: 'workdays-in-a-row', date: run.date, days: run.days })
+    }
+    run = null
+  }
+  const sortedDays = days.toSorted((a, b) => a.date.localeCompare(b.date))
+  for (const day of sortedDays) {
+    if (day.date > finalDate) break
+    const previous = dayjs(day.date).subtract(1, 'day').format(DATE_FORMAT)
+    if (day.kind !== 'work' || (run && !daysByDate.has(previous))) closeRun()
+    if (day.kind !== 'work') continue
+    run ??= { date: day.date, days: 0, reported: false }
+    run.days++
+    if (
+      run.days > MAX_WORKDAYS_IN_A_ROW &&
+      day.date >= initialDate &&
+      isRestMode(versions, day.date, 'month-average')
+    ) {
+      run.reported = true
+    }
+  }
+  closeRun()
+
+  return breaks.toSorted((a, b) => a.date.localeCompare(b.date))
+}
+
+export type TSundayRestBreak = {
+  // The Sunday that completes the interval without a Sunday off
+  date: string
+  intervalWeeks: number
+}
+
+export const findSundayRestBreaks = ({
+  versions,
+  female,
+  days,
+  initialDate,
+  finalDate
+}: {
+  versions: TRestRegime[]
+  female: boolean
+  days: TRestDay[]
+  initialDate: string
+  finalDate: string
+}): TSundayRestBreak[] => {
+  const breaks: TSundayRestBreak[] = []
+  let workedSundays = 0
+  let reported = false
+  let previous: string | null = null
+  const sundays = days
+    .filter(({ date }) => dayjs(date).day() === 0 && date <= finalDate)
+    .toSorted((a, b) => a.date.localeCompare(b.date))
+  for (const { date, kind } of sundays) {
+    const consecutive =
+      previous !== null &&
+      dayjs(previous).add(DAYS_PER_WEEK, 'day').format(DATE_FORMAT) === date
+    previous = date
+    if (kind !== 'work' || !consecutive) {
+      workedSundays = 0
+      reported = false
+    }
+    if (kind !== 'work') continue
+    workedSundays++
+    const version = selectRegimeVersionInEffect(versions, date)
+    if (!version || reported || date < initialDate) continue
+    // CLT, art. 386: the Sunday rest of the women follows a fortnightly rotation
+    const intervalWeeks = female
+      ? version.womenSundayRestInterval
+      : version.sundayRestInterval
+    if (workedSundays < intervalWeeks) continue
+    breaks.push({ date, intervalWeeks })
+    reported = true
+  }
+  return breaks
+}

@@ -6,6 +6,7 @@ export type TUserFormValues = Partial<
   Record<
     | 'id'
     | 'status'
+    | 'sex'
     | 'position'
     | 'payrollPositionActive'
     | 'department'

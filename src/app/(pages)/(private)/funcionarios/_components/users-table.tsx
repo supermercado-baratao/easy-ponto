@@ -143,6 +143,7 @@ export const UsersTable = ({
                     defaultValues={{
                       id: user.id,
                       status: user.status,
+                      sex: user.sex ?? '',
                       position: user.position ?? '',
                       payrollPositionActive: String(user.payrollPositionActive),
                       groupIds: user.groupIds,

@@ -11,6 +11,7 @@ type TDeviceUserFields = Omit<
   | 'position'
   | 'payrollPositionActive'
   | 'status'
+  | 'sex'
 >
 
 export const mapDeviceUserToUserFields = (

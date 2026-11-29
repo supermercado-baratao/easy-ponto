@@ -339,7 +339,7 @@ describe('Synchronization Model', () => {
       )
     })
 
-    test('Updates device fields and preserves the imported data and the status', async () => {
+    test('Updates device fields and preserves the imported data, the status and the sex', async () => {
       const data = await populate()
       const [{ id }] = await synchronize([deviceUser], data)
       const imported = {
@@ -347,7 +347,8 @@ describe('Synchronization Model', () => {
         department: 'Financeiro',
         payrollNumber: '42',
         position: 'Analista',
-        status: 'on-leave'
+        status: 'on-leave',
+        sex: 'female'
       }
       await userModel.updateMany([{ id, ...imported }])
 
