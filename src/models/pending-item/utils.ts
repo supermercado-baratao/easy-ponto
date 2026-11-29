@@ -2,6 +2,7 @@ import { detectCompanySetup } from './_utils/company-setup'
 import { detectRegimeLimits } from './_utils/regime-limit'
 import { detectRestRestrictionBreaks } from './_utils/rest-restriction-break'
 import { detectScheduleAlerts } from './_utils/schedule-alert'
+import { detectUnjustifiedAbsences } from './_utils/unjustified-absence'
 import { detectUnmovedRests } from './_utils/unmoved-rest'
 import { detectUnnamedUsers } from './_utils/unnamed-user'
 import { detectUsersWithoutSchedule } from './_utils/user-without-schedule'
@@ -20,7 +21,8 @@ const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectRegimeLimits,
   detectScheduleAlerts,
   detectUnmovedRests,
-  detectRestRestrictionBreaks
+  detectRestRestrictionBreaks,
+  detectUnjustifiedAbsences
 ]
 
 // The setup is what lets the rest work, so it stays until it is done

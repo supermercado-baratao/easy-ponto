@@ -47,6 +47,9 @@ export type THoursBankRow = TBankLedger & {
   pis: string
   previousBalance: number
   absence: number
+  salaryAbsence: number
+  salaryAbsenceDays: number
+  lostWeeklyRests: number
   lateness: number
   compensation: number
   overtime: TOvertime

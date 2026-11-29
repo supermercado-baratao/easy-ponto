@@ -19,7 +19,9 @@ import type {
 import {
   buildPairs,
   calculateDay,
+  getLostRestWeeks,
   getOvertimePercentages,
+  getWeekStart,
   mergeOvertime,
   splitOvertime,
   sumDays,
@@ -90,6 +92,7 @@ const calculate = (input: Partial<TJourneyDayInput>): TJourney =>
     optionalHoliday: null,
     justifications: [],
     rules: RULES,
+    absenceRegime: null,
     today: TODAY,
     ...input
   })
@@ -219,6 +222,46 @@ describe('calculateDay', () => {
       absence: 480,
       lateness: 0
     })
+  })
+
+  test('Sends the absence where the regime in effect says, the bank without a regime', () => {
+    expect(calculate({})).toMatchObject({
+      absenceTreatment: 'bank',
+      canUseRest: false
+    })
+    expect(
+      calculate({
+        absenceRegime: { absenceTreatment: 'salary', absenceFallback: null }
+      })
+    ).toMatchObject({ absenceTreatment: 'salary', canUseRest: false })
+  })
+
+  test('Follows the fallback while no day off replaces the absence', () => {
+    expect(
+      calculate({
+        absenceRegime: { absenceTreatment: 'rest', absenceFallback: 'salary' }
+      })
+    ).toMatchObject({
+      absence: 480,
+      absenceTreatment: 'salary',
+      canUseRest: true
+    })
+  })
+
+  test('Treats only a workday without punches as an absence', () => {
+    const absenceRegime = {
+      absenceTreatment: 'salary',
+      absenceFallback: null
+    }
+    expect(
+      calculate({
+        absenceRegime,
+        punchRecords: punches(MONDAY, '07:00', '11:00')
+      })
+    ).toMatchObject({ lateness: 240, absenceTreatment: null })
+    expect(
+      calculate({ absenceRegime, justifications: [justification('deduct')] })
+    ).toMatchObject({ absence: 0, absenceTreatment: null })
   })
 
   test('Counts the hours missing in a day with punches as late', () => {
@@ -510,8 +553,48 @@ describe('sumDays', () => {
       absence: 480,
       lateness: 0,
       compensation: 0,
-      overtime: overtime(60, 60)
+      overtime: overtime(60, 60),
+      salaryAbsence: 0,
+      lostWeeklyRests: 0
     })
+  })
+
+  test('Keeps the absences discounted from the salary apart, with the weeks that lose the paid rest', () => {
+    const absenceRegime = { absenceTreatment: 'salary', absenceFallback: null }
+    const days = [
+      journeyDay({ absenceRegime }),
+      journeyDay({ date: TUESDAY, absenceRegime }),
+      journeyDay({ date: '2026-11-11' })
+    ]
+    expect(sumDays(days)).toMatchObject({
+      absence: 1440,
+      salaryAbsence: 960,
+      lostWeeklyRests: 1
+    })
+  })
+})
+
+const salaryAbsence = (date: string): TJourneyDay =>
+  journeyDay({
+    date,
+    absenceRegime: { absenceTreatment: 'salary', absenceFallback: null }
+  })
+
+describe('getLostRestWeeks', () => {
+  test('Takes each Monday to Sunday week with an absence discounted from the salary once', () => {
+    expect(
+      getLostRestWeeks([
+        salaryAbsence('2026-11-02'),
+        salaryAbsence('2026-11-08'),
+        salaryAbsence('2026-11-09'),
+        journeyDay({ date: '2026-11-16' })
+      ])
+    ).toEqual(['2026-11-02', '2026-11-09'])
+  })
+
+  test('Starts the week on Monday, even from a Sunday', () => {
+    expect(getWeekStart('2026-11-08')).toBe('2026-11-02')
+    expect(getWeekStart('2026-11-09')).toBe('2026-11-09')
   })
 })
 

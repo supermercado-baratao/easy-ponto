@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type {
   HoursBankAdjustment,
   HoursBankClosing,
+  JourneyRegimeVersion,
   THoursBankClosingWithBalances,
   User
 } from '@/infra/database/types'
@@ -14,17 +15,9 @@ import { getOvertimePercentages } from '@/models/journey/utils'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
-import {
-  getSurroundingPeriod,
-  groupByDay,
-  resolvePeriod
-} from '@/models/punch-record/utils'
-import { shiftAssignmentModel } from '@/models/shift-assignment/model'
-import { holidayRepository } from '@/repositories/holiday-repository'
+import { resolvePeriod } from '@/models/punch-record/utils'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
-import { justificationRepository } from '@/repositories/justification-repository'
-import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { userRepository } from '@/repositories/user-repository'
 
 import {
@@ -43,7 +36,6 @@ import {
   updateAdjustmentSchema
 } from './schema'
 import type {
-  TBankRegime,
   THoursBankAdjustmentCreateData,
   THoursBankAdjustmentRemoveParams,
   THoursBankAdjustmentUpdateData,
@@ -73,6 +65,9 @@ const toSavedRows = (closing: THoursBankClosingWithBalances): THoursBankRow[] =>
     pis: user.pis,
     previousBalance: balance.previousBalance,
     absence: balance.absence,
+    salaryAbsence: balance.salaryAbsence,
+    salaryAbsenceDays: balance.salaryAbsenceDays,
+    lostWeeklyRests: balance.lostWeeklyRests,
     lateness: balance.lateness,
     compensation: balance.compensation,
     overtime: balance.overtime,
@@ -98,56 +93,27 @@ const calculateRows = async ({
   period: TPunchRecordPeriod
   adjustments: HoursBankAdjustment[]
   rules: TJourneyCalculationRules
-  regimeVersions: TBankRegime[]
+  regimeVersions: JourneyRegimeVersion[]
 }): Promise<THoursBankRow[]> => {
   if (users.length === 0) return []
 
-  const userIds = users.map(({ id }) => id)
-  const { initialDate, finalDate } = period
-  const surroundingPeriod = getSurroundingPeriod(period)
-  const [previousClosing, punchRecords, shiftDays, justifications, holidays] =
-    await Promise.all([
-      hoursBankClosingRepository.findLastEndedBefore({
-        companyId,
-        date: initialDate
-      }),
-      punchRecordRepository.findMany({
-        companyId,
-        initialDate: dayjs(surroundingPeriod.initialDate)
-          .startOf('day')
-          .toDate(),
-        finalDate: dayjs(surroundingPeriod.finalDate).endOf('day').toDate(),
-        pisList: users.map(({ pis }) => pis)
-      }),
-      shiftAssignmentModel.findCompanyDays({
-        companyId,
-        ...surroundingPeriod
-      }),
-      justificationRepository.findManyInPeriodByUserIds({
-        userIds,
-        initialDate,
-        finalDate
-      }),
-      holidayRepository.findManyByCompanyId(companyId)
-    ])
+  const [previousClosing, companyDays] = await Promise.all([
+    hoursBankClosingRepository.findLastEndedBefore({
+      companyId,
+      date: period.initialDate
+    }),
+    journeyModel.findCompanyDays({
+      companyId,
+      users,
+      period,
+      rules,
+      regimeVersions
+    })
+  ])
 
   return users.map((user) => {
-    const userShiftDays =
-      shiftDays.find(({ userId }) => userId === user.id)?.days ?? []
-    const days = journeyModel.calculateDays({
-      days: groupByDay(
-        punchRecords.filter(({ pis }) => pis === user.pis),
-        period,
-        {
-          shiftDays: userShiftDays,
-          maxContinuousWork: rules.journeyRules.maxContinuousWork
-        }
-      ),
-      shiftDays: userShiftDays,
-      holidays,
-      justifications: justifications.filter(({ userId }) => userId === user.id),
-      rules
-    })
+    const days =
+      companyDays.find(({ userId }) => userId === user.id)?.days ?? []
     const userAdjustments = adjustments.filter(
       ({ userId }) => userId === user.id
     )
@@ -161,7 +127,7 @@ const calculateRows = async ({
       days,
       adjustments: userAdjustments,
       regimeVersions,
-      finalDate
+      finalDate: period.finalDate
     })
     return {
       userId: user.id,
@@ -264,6 +230,9 @@ const close = async (
       userId: row.userId,
       previousBalance: row.previousBalance,
       absence: row.absence,
+      salaryAbsence: row.salaryAbsence,
+      salaryAbsenceDays: row.salaryAbsenceDays,
+      lostWeeklyRests: row.lostWeeklyRests,
       lateness: row.lateness,
       compensation: row.compensation,
       overtime: row.overtime,
@@ -295,6 +264,9 @@ const createInitialBalance = async (
     balances: balances.map(({ userId, adjustment, ...totals }) => ({
       userId,
       previousBalance: 0,
+      salaryAbsence: 0,
+      salaryAbsenceDays: 0,
+      lostWeeklyRests: 0,
       lateness: 0,
       adjustment,
       ...totals,

@@ -2,6 +2,8 @@ import type {
   PunchRecord,
   TJustificationWithType
 } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
+import { getAbsenceTreatment } from '@/models/journey-regime/utils'
 import type { TDayKind } from '@/models/journey-rules/utils'
 import { getMinutesFromDate } from '@/models/punch-record/utils'
 import type { TShiftPair } from '@/models/shift-assignment/utils'
@@ -164,6 +166,7 @@ export const calculateDay = ({
   optionalHoliday,
   justifications,
   rules,
+  absenceRegime,
   today
 }: TJourneyDayInput): TJourney => {
   const pairs = buildPairs(punchRecords, date)
@@ -179,6 +182,8 @@ export const calculateDay = ({
     absence: 0,
     lateness: 0,
     compensation: 0,
+    absenceTreatment: null,
+    canUseRest: false,
     overtime: []
   }
   if (date > today) return { ...journey, kind: 'future' }
@@ -224,7 +229,19 @@ export const calculateDay = ({
     : Math.min(expected, getCoveredMinutes(scheduled, deductions))
   const due = expected - compensation
   if (punchRecords.length === 0) {
-    return { ...journey, expected, compensation, absence: due }
+    if (due === 0) return { ...journey, expected, compensation }
+    const regime = absenceRegime ?? {
+      absenceTreatment: 'bank',
+      absenceFallback: null
+    }
+    return {
+      ...journey,
+      expected,
+      compensation,
+      absence: due,
+      absenceTreatment: getAbsenceTreatment(regime),
+      canUseRest: regime.absenceTreatment === 'rest'
+    }
   }
 
   const punchTimes = punchRecords.map(({ datetime }) =>
@@ -244,6 +261,30 @@ export const calculateDay = ({
   }
 }
 
+export const isSalaryAbsence = ({
+  absence,
+  absenceTreatment
+}: Pick<TJourney, 'absence' | 'absenceTreatment'>): boolean =>
+  absence > 0 && absenceTreatment === 'salary'
+
+// Lei 605/1949, art. 6º: an unjustified absence takes the paid rest of its week, which is the Monday to
+// Sunday of the pay (Portaria MTE 2.041/2026, art. 12, § 4º)
+export const getWeekStart = (date: string): string => {
+  const day = dayjs(date)
+  return day.subtract((day.day() + 6) % 7, 'day').format('YYYY-MM-DD')
+}
+
+export const getLostRestWeeks = (
+  days: Pick<TJourneyDay, 'date' | 'journey'>[]
+): string[] =>
+  [
+    ...new Set(
+      days
+        .filter(({ journey }) => isSalaryAbsence(journey))
+        .map(({ date }) => getWeekStart(date))
+    )
+  ].toSorted((a, b) => a.localeCompare(b))
+
 export const isCalculated = ({ kind }: Pick<TJourney, 'kind'>): boolean =>
   kind !== 'no-schedule' && kind !== 'future'
 
@@ -254,13 +295,16 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     absence: 0,
     lateness: 0,
     compensation: 0,
-    overtime: []
+    overtime: [],
+    salaryAbsence: 0,
+    lostWeeklyRests: getLostRestWeeks(days).length
   }
   for (const { journey } of days) {
     if (!isCalculated(journey)) continue
     totals.expected += journey.expected
     totals.worked += journey.worked
     totals.absence += journey.absence
+    if (isSalaryAbsence(journey)) totals.salaryAbsence += journey.absence
     totals.lateness += journey.lateness
     totals.compensation += journey.compensation
     totals.overtime = mergeOvertime(totals.overtime, journey.overtime)

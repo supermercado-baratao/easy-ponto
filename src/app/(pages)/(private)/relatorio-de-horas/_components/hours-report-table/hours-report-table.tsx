@@ -23,6 +23,7 @@ type TTotalColumn = {
   key: string
   label: string
   getMinutes: (row: THoursBankRow) => number
+  format?: (value: number) => string
 }
 
 const TRANSITION_LABEL = `Saldo até ${dayjs(BANK_TRANSITION_DATE).subtract(1, 'day').format('DD/MM/YYYY')}`
@@ -65,6 +66,9 @@ const getTotalColumns = (
     : [])
 ]
 
+const formatCount = (count: number): string =>
+  count === 0 ? '' : String(count)
+
 const getAfterBalanceColumns = (
   rows: THoursBankRow[],
   payablePercentages: number[]
@@ -83,7 +87,29 @@ const getAfterBalanceColumns = (
     label: `A pagar: ${getOvertimeLabel(percentage).toLowerCase()}`,
     getMinutes: (row: THoursBankRow) =>
       getOvertimeMinutes(row.payable, percentage)
-  }))
+  })),
+  // The absences discounted from the salary are outside the balance, for the accountant (#136)
+  ...(rows.some(({ salaryAbsenceDays }) => salaryAbsenceDays !== 0)
+    ? [
+        {
+          key: 'salary-absence',
+          label: 'Faltas no salário (horas)',
+          getMinutes: (row: THoursBankRow) => row.salaryAbsence
+        },
+        {
+          key: 'salary-absence-days',
+          label: 'Faltas no salário (dias)',
+          getMinutes: (row: THoursBankRow) => row.salaryAbsenceDays,
+          format: formatCount
+        },
+        {
+          key: 'lost-weekly-rests',
+          label: 'DSR perdidos',
+          getMinutes: (row: THoursBankRow) => row.lostWeeklyRests,
+          format: formatCount
+        }
+      ]
+    : [])
 ]
 
 const formatTotal = (minutes: number): string =>
@@ -154,9 +180,9 @@ export const HoursReportTable = ({
             >
               {formatSignedMinutes(row.balance)}
             </TableCell>
-            {afterBalanceColumns.map(({ key, getMinutes }) => (
+            {afterBalanceColumns.map(({ key, getMinutes, format }) => (
               <TableCell key={key} className="font-mono tabular-nums">
-                {formatTotal(getMinutes(row))}
+                {(format ?? formatTotal)(getMinutes(row))}
               </TableCell>
             ))}
             {editable && (

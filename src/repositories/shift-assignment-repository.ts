@@ -209,6 +209,7 @@ export const shiftAssignmentRepository = {
       kind,
       shiftAssignmentId,
       origin,
+      linkedDate,
       entry1,
       exit1,
       entry2,
@@ -225,6 +226,7 @@ export const shiftAssignmentRepository = {
           kind,
           shiftAssignmentId,
           origin,
+          linkedDate,
           entry1,
           exit1,
           entry2,
@@ -237,7 +239,81 @@ export const shiftAssignmentRepository = {
     return adjustment
   },
 
-  removeAdjustment: async (id: string): Promise<void> => {
-    await database.delete(shiftAdjustments).where(eq(shiftAdjustments.id, id))
-  }
+  // The two days an absence swaps are saved together, so the month keeps its number of days off
+  saveAbsenceRest: async ({
+    userId,
+    absenceDate,
+    restDate,
+    shiftAssignmentId
+  }: {
+    userId: string
+    absenceDate: string
+    restDate: string
+    shiftAssignmentId: string
+  }): Promise<ShiftAdjustment[]> =>
+    await database.transaction(async (tx) => {
+      const days = [
+        {
+          date: absenceDate,
+          kind: 'off',
+          shiftAssignmentId: null,
+          linkedDate: restDate
+        },
+        {
+          date: restDate,
+          kind: 'work',
+          shiftAssignmentId,
+          linkedDate: absenceDate
+        }
+      ]
+      const saved: ShiftAdjustment[] = []
+      for (const day of days) {
+        const values = {
+          ...day,
+          userId,
+          origin: 'absence',
+          entry1: null,
+          exit1: null,
+          entry2: null,
+          exit2: null,
+          entry3: null,
+          exit3: null
+        }
+        const [adjustment] = await tx
+          .insert(shiftAdjustments)
+          .values(values)
+          .onConflictDoUpdate({
+            target: [shiftAdjustments.userId, shiftAdjustments.date],
+            set: values
+          })
+          .returning()
+        saved.push(adjustment)
+      }
+      return saved
+    }),
+
+  removeAdjustment: async ({
+    id,
+    userId,
+    date,
+    origin,
+    linkedDate
+  }: Pick<
+    ShiftAdjustment,
+    'id' | 'userId' | 'date' | 'origin' | 'linkedDate'
+  >): Promise<void> =>
+    await database.transaction(async (tx) => {
+      await tx.delete(shiftAdjustments).where(eq(shiftAdjustments.id, id))
+      if (origin !== 'absence' || linkedDate === null) return
+      await tx
+        .delete(shiftAdjustments)
+        .where(
+          and(
+            eq(shiftAdjustments.userId, userId),
+            eq(shiftAdjustments.date, linkedDate),
+            eq(shiftAdjustments.origin, 'absence'),
+            eq(shiftAdjustments.linkedDate, date)
+          )
+        )
+    })
 }

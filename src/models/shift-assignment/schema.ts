@@ -133,6 +133,7 @@ export const saveAdjustmentSchema = z
         kind,
         shiftAssignmentId: kind === 'work' ? shiftAssignmentId : null,
         origin: 'manual' as const,
+        linkedDate: null,
         ...day
       }
     }

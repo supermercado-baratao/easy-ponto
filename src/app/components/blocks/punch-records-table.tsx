@@ -23,7 +23,11 @@ import type {
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import type { TJourney, TJourneyDay } from '@/models/journey/types'
-import { getOvertimeMinutes, isCalculated } from '@/models/journey/utils'
+import {
+  getOvertimeMinutes,
+  isCalculated,
+  isSalaryAbsence
+} from '@/models/journey/utils'
 import { coversDate } from '@/models/justification/utils'
 
 // Four punches (two entries and two exits) are the usual day, so the columns never shrink below it
@@ -72,6 +76,8 @@ const BALANCE_COLUMNS = [
 ] as const
 
 const ODD_PUNCHES_LABEL = 'Número ímpar de batidas'
+
+const SALARY_ABSENCE_LABEL = 'No salário'
 
 const formatMinutes = (minutes: number): string =>
   minutes === 0 ? '' : minutesToTime(minutes)
@@ -170,7 +176,8 @@ export const PunchRecordsTable = ({
   labelledBy?: string
   renderActions?: (
     date: string,
-    justifications: TJustificationWithType[]
+    justifications: TJustificationWithType[],
+    journey: TJourney
   ) => ReactNode
 }) => {
   const columns = Math.max(
@@ -288,6 +295,11 @@ export const PunchRecordsTable = ({
               {BALANCE_COLUMNS.map(({ key }) => (
                 <TableCell key={key} className="font-mono tabular-nums">
                   {formatMinutes(journey[key])}
+                  {key === 'absence' && isSalaryAbsence(journey) && (
+                    <span className="block font-sans text-xs text-muted-foreground">
+                      {SALARY_ABSENCE_LABEL}
+                    </span>
+                  )}
                 </TableCell>
               ))}
               {overtimePercentages.map((percentage) => (
@@ -301,7 +313,7 @@ export const PunchRecordsTable = ({
               {renderActions && (
                 <TableCell>
                   <div className="flex justify-end">
-                    {renderActions(date, dayJustifications)}
+                    {renderActions(date, dayJustifications, journey)}
                   </div>
                 </TableCell>
               )}

@@ -8,6 +8,7 @@ import type {
   TShiftPatternWithVersions,
   User
 } from '@/infra/database/types'
+import type { TRestAbsence } from '@/models/absence/types'
 import type { TCompanySetupStep } from '@/models/company/utils'
 import type {
   TScheduleAlert,
@@ -50,6 +51,12 @@ export type TPendingItem = { key: string } & (
       shiftPattern: Pick<ShiftPattern, 'id' | 'name'>
     } & Omit<TRegimeLimitBreak, 'versionId' | 'regimeVersionId'>)
   | {
+      type: 'unjustified-absence'
+      user: TPendingItemUser & Pick<User, 'pis'>
+      date: string
+      availableRests: number
+    }
+  | {
       type: 'rest-restriction-break'
       users: TPendingItemUser[]
       date: string
@@ -86,6 +93,7 @@ export type TPendingItemContext = {
   restRestrictions: TRestRestrictionInput[]
   shiftPatterns: TShiftPatternWithVersions[]
   regimeVersions: JourneyRegimeVersion[]
+  restAbsences: TRestAbsence[]
   isHoliday: (date: string) => boolean
 }
 

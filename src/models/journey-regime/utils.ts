@@ -30,6 +30,16 @@ export type TBankDeadlineMode = (typeof BANK_DEADLINE_MODES)[number]
 
 export const MAX_BANK_DEADLINE_MONTHS = 12
 
+// `rest` turns the absence into a day off of the month not yet given, which only some collective
+// agreements allow (#136), so it needs a fallback for a month without one left
+export const ABSENCE_TREATMENTS = ['bank', 'rest', 'salary'] as const
+
+export type TAbsenceTreatment = (typeof ABSENCE_TREATMENTS)[number]
+
+export const ABSENCE_FALLBACKS = ['bank', 'salary'] as const
+
+export type TAbsenceFallback = (typeof ABSENCE_FALLBACKS)[number]
+
 export const MIN_COMPENSATION_RATIO = 1
 
 export const MAX_COMPENSATION_RATIO = 5
@@ -51,6 +61,8 @@ export type TJourneyRegimeVersionData = Omit<
   weeklyLimitMode: TWeeklyLimitMode
   overtimeDestination: TOvertimeDestination
   bankDeadlineMode: TBankDeadlineMode
+  absenceTreatment: TAbsenceTreatment
+  absenceFallback: TAbsenceFallback | null
 }
 
 const LEGAL_VERSION = {
@@ -63,7 +75,9 @@ const LEGAL_VERSION = {
   overtimeDestination: 'bank',
   overtimePolicies: [] as TOvertimePolicy[],
   bankDeadlineMode: 'none',
-  bankDeadlineMonths: null
+  bankDeadlineMonths: null,
+  absenceTreatment: 'bank',
+  absenceFallback: null
 } as const
 
 // CF/88 (44 hours and 1 rest) and EC 141/2026, art. 6º (42 hours and 2 rests from 16/12/2026, 40 hours
@@ -138,6 +152,21 @@ export const getBankExpiryDate = (
       .format(DATE_FORMAT)
   }
   return null
+}
+
+export type TAbsenceRegime = Pick<
+  JourneyRegimeVersion,
+  'absenceTreatment' | 'absenceFallback'
+>
+
+// The `rest` treatment only applies when the editor uses a day off, which turns the absence into a
+// day off, so an absence still on the journey follows the fallback
+export const getAbsenceTreatment = ({
+  absenceTreatment,
+  absenceFallback
+}: TAbsenceRegime): TAbsenceFallback => {
+  if (absenceTreatment !== 'rest') return absenceTreatment as TAbsenceFallback
+  return absenceFallback === 'salary' ? 'salary' : 'bank'
 }
 
 export const getDayWorkMinutes = (day: TCycleDayTimes): number => {

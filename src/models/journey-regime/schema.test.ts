@@ -12,7 +12,8 @@ const DATA = {
   sundayRestInterval: '3',
   womenSundayRestInterval: '2',
   overtimeDestination: 'bank',
-  bankDeadlineMode: 'none'
+  bankDeadlineMode: 'none',
+  absenceTreatment: 'bank'
 }
 
 const getPaths = (
@@ -32,7 +33,8 @@ describe('createSchema', () => {
       sundayRestInterval: 3,
       womenSundayRestInterval: 2,
       overtimePolicies: [],
-      bankDeadlineMonths: null
+      bankDeadlineMonths: null,
+      absenceFallback: null
     })
   })
 
@@ -117,7 +119,8 @@ describe('createSchema', () => {
     ['sundayRestInterval', '1.5'],
     ['womenSundayRestInterval', ''],
     ['overtimeDestination', 'none'],
-    ['bankDeadlineMode', 'year']
+    ['bankDeadlineMode', 'year'],
+    ['absenceTreatment', 'justify']
   ])('Refuses %s %j', (field, value) => {
     expect(getPaths({ [field]: value })).toEqual([field])
   })
@@ -136,4 +139,25 @@ describe('createSchema', () => {
       ).toEqual(['bankDeadlineMonths'])
     }
   )
+
+  test('Requires the fallback of the rest treatment and keeps it only there', () => {
+    expect(getPaths({ absenceTreatment: 'rest' })).toEqual(['absenceFallback'])
+    expect(
+      getPaths({ absenceTreatment: 'rest', absenceFallback: 'rest' })
+    ).toEqual(['absenceFallback'])
+    expect(
+      createSchema.parse({
+        ...DATA,
+        absenceTreatment: 'rest',
+        absenceFallback: 'salary'
+      })
+    ).toMatchObject({ absenceTreatment: 'rest', absenceFallback: 'salary' })
+    expect(
+      createSchema.parse({
+        ...DATA,
+        absenceTreatment: 'salary',
+        absenceFallback: 'bank'
+      })
+    ).toMatchObject({ absenceTreatment: 'salary', absenceFallback: null })
+  })
 })

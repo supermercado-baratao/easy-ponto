@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { UNBANDED_PERCENTAGE } from '@/models/journey/utils'
 
 import {
+  ABSENCE_FALLBACKS,
+  ABSENCE_TREATMENTS,
   BANK_DEADLINE_MODES,
   getOvertimePolicy,
   MAX_BANK_DEADLINE_MONTHS,
@@ -103,7 +105,11 @@ const dataSchema = z
     bankDeadlineMode: z.enum(BANK_DEADLINE_MODES, {
       error: 'Selecione o prazo do banco de horas'
     }),
-    bankDeadlineMonths: z.string().trim().optional()
+    bankDeadlineMonths: z.string().trim().optional(),
+    absenceTreatment: z.enum(ABSENCE_TREATMENTS, {
+      error: 'Selecione o tratamento da falta injustificada'
+    }),
+    absenceFallback: z.string().trim().optional()
   })
   .refine(
     ({ dailyLimit, weeklyLimit }) =>
@@ -146,6 +152,17 @@ const dataSchema = z
         message: `Informe um número inteiro de meses entre 1 e ${MAX_BANK_DEADLINE_MONTHS}`
       })
     }
+
+    if (
+      data.absenceTreatment === 'rest' &&
+      ABSENCE_FALLBACKS.every((fallback) => fallback !== data.absenceFallback)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['absenceFallback'],
+        message: 'Selecione o tratamento quando não houver folga a usar'
+      })
+    }
   })
   .transform(
     ({
@@ -153,6 +170,7 @@ const dataSchema = z
       policyRatios,
       paidPercentages,
       bankDeadlineMonths,
+      absenceFallback,
       ...data
     }) => ({
       ...data,
@@ -162,7 +180,11 @@ const dataSchema = z
         paidPercentages
       }),
       bankDeadlineMonths:
-        data.bankDeadlineMode === 'months' ? Number(bankDeadlineMonths) : null
+        data.bankDeadlineMode === 'months' ? Number(bankDeadlineMonths) : null,
+      absenceFallback:
+        data.absenceTreatment === 'rest'
+          ? (absenceFallback as (typeof ABSENCE_FALLBACKS)[number])
+          : null
     })
   )
 

@@ -35,12 +35,31 @@ describe('sumJourneys', () => {
       ])
     ).toEqual({
       absence: 440,
+      salaryAbsence: 0,
+      salaryAbsenceDays: 0,
+      lostWeeklyRests: 0,
       lateness: 15,
       compensation: 200,
       overtime: [
         { percentage: 60, minutes: 40 },
         { percentage: 100, minutes: 60 }
       ]
+    })
+  })
+
+  test('Keeps the absences discounted from the salary out of the bank absences', () => {
+    expect(
+      sumJourneys([
+        bankDay('2026-11-02', { absence: 440, absenceTreatment: 'bank' }),
+        bankDay('2026-11-03', { absence: 480, absenceTreatment: 'salary' }),
+        bankDay('2026-11-04', { absence: 480, absenceTreatment: 'salary' }),
+        bankDay('2026-11-09', { absence: 480, absenceTreatment: 'salary' })
+      ] as TJourneyDay[])
+    ).toMatchObject({
+      absence: 440,
+      salaryAbsence: 1440,
+      salaryAbsenceDays: 3,
+      lostWeeklyRests: 2
     })
   })
 })
@@ -99,6 +118,20 @@ describe('runBankLedger', () => {
       payable: [],
       balance: 100 + 300 + 120 - 30 - 440 - 15 - 200
     })
+  })
+
+  test('Leaves the absences discounted from the salary out of the balance', () => {
+    expect(
+      ledger({
+        days: [
+          bankDay('2026-11-02', {
+            overtime: [{ percentage: 60, minutes: 60 }]
+          }),
+          bankDay('2026-11-03', { absence: 480, absenceTreatment: 'salary' }),
+          bankDay('2026-11-04', { absence: 30, absenceTreatment: 'bank' })
+        ]
+      }).balance
+    ).toBe(30)
   })
 
   test('Compensates the oldest hours first', () => {

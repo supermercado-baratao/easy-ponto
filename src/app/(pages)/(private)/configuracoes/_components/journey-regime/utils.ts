@@ -4,6 +4,8 @@ import { minutesToTime } from '@/infra/time'
 import { UNBANDED_PERCENTAGE } from '@/models/journey/utils'
 import {
   getOvertimePolicy,
+  type TAbsenceFallback,
+  type TAbsenceTreatment,
   type TBankDeadlineMode,
   type TOvertimeDestination,
   type TWeeklyLimitMode
@@ -27,6 +29,40 @@ export const BANK_DEADLINE_MODE_LABELS: Record<TBankDeadlineMode, string> = {
   none: 'Sem prazo',
   'same-month': 'O mesmo mês',
   months: 'Um número de meses'
+}
+
+export const ABSENCE_TREATMENT_LABELS: Record<TAbsenceTreatment, string> = {
+  bank: 'Descontar do banco de horas',
+  rest: 'Usar uma folga do mês ainda não concedida',
+  salary: 'Descontar do salário'
+}
+
+export const ABSENCE_FALLBACK_LABELS: Record<TAbsenceFallback, string> = {
+  bank: ABSENCE_TREATMENT_LABELS.bank,
+  salary: ABSENCE_TREATMENT_LABELS.salary
+}
+
+const ABSENCE_SHORT_LABELS: Record<TAbsenceTreatment, string> = {
+  bank: 'Banco de horas',
+  rest: 'Folga do mês',
+  salary: 'Salário'
+}
+
+export const formatAbsenceTreatment = ({
+  absenceTreatment,
+  absenceFallback
+}: Pick<
+  JourneyRegimeVersion,
+  'absenceTreatment' | 'absenceFallback'
+>): string => {
+  const label =
+    ABSENCE_SHORT_LABELS[absenceTreatment as TAbsenceTreatment] ??
+    absenceTreatment
+  if (absenceTreatment !== 'rest' || !absenceFallback) return label
+  const fallback =
+    ABSENCE_SHORT_LABELS[absenceFallback as TAbsenceTreatment] ??
+    absenceFallback
+  return `${label}, senão ${fallback.toLowerCase()}`
 }
 
 export const formatRatio = (ratio: number): string =>
@@ -130,5 +166,7 @@ export const toFormValues = (
   bankDeadlineMode: version.bankDeadlineMode,
   bankDeadlineMonths: version.bankDeadlineMonths
     ? String(version.bankDeadlineMonths)
-    : ''
+    : '',
+  absenceTreatment: version.absenceTreatment,
+  absenceFallback: version.absenceFallback ?? ''
 })

@@ -125,6 +125,9 @@ describe('Hours Bank Model', () => {
       pis: scheduled.pis,
       previousBalance: 0,
       absence: 240,
+      salaryAbsence: 0,
+      salaryAbsenceDays: 0,
+      lostWeeklyRests: 0,
       lateness: 30,
       compensation: 240,
       overtime: [{ percentage: 50, minutes: 60 }],
@@ -387,7 +390,8 @@ describe('Hours Bank Overtime Destination', () => {
       policyPercentages: ['50', '100'],
       policyRatios: ['1,5', '1'],
       paidPercentages: ['100'],
-      bankDeadlineMode: 'same-month'
+      bankDeadlineMode: 'same-month',
+      absenceTreatment: 'bank'
     })
     await hoursBankModel.createInitialBalance({
       companyId: destinationCompanyId,
