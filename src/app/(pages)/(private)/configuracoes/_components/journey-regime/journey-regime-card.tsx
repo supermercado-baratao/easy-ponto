@@ -20,6 +20,7 @@ import {
   formatHolidayTreatment,
   formatOvertimeDestination,
   formatStartDate,
+  formatWeeklyRests,
   formatWeeks,
   getPolicyPercentages,
   getWeeklyLimitModeLabel,
@@ -111,7 +112,7 @@ export const JourneyRegimeCard = ({
                     {getWeeklyLimitModeLabel(version.weeklyLimitMode)}
                   </TableCell>
                   <TableCell className="tabular-nums">
-                    {`${version.weeklyRests} por semana`}
+                    {formatWeeklyRests(version)}
                   </TableCell>
                   <TableCell>
                     {`${formatWeeks(version.sundayRestInterval)} · mulheres: ${formatWeeks(version.womenSundayRestInterval)}`}

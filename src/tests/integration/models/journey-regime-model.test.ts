@@ -29,6 +29,7 @@ const VERSION_DATA = {
   weeklyLimit: '42:00',
   weeklyLimitMode: 'week',
   weeklyRests: '2',
+  weeklyRestMode: 'week',
   sundayRestInterval: '3',
   womenSundayRestInterval: '2',
   overtimeDestination: 'bank',
@@ -112,6 +113,7 @@ describe('Journey Regime Model', () => {
       companyId,
       ...VERSION_DATA,
       weeklyLimitMode: 'month-average',
+      weeklyRestMode: 'month-average',
       overtimeDestination: 'mixed',
       policyPercentages: ['50', '100'],
       policyRatios: ['1,5', '1'],
@@ -131,6 +133,7 @@ describe('Journey Regime Model', () => {
       startDate: '2026-11-01',
       dailyLimit: 504,
       weeklyLimitMode: 'month-average',
+      weeklyRestMode: 'month-average',
       overtimeDestination: 'mixed',
       overtimePolicies: [
         { percentage: 50, paid: false, ratio: 1.5 },

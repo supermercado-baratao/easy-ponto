@@ -81,6 +81,40 @@ describe('pendingItemModel', () => {
     ).toHaveLength(14)
   })
 
+  test('Lists the weeks below the rests of the regime and the Sundays worked past its interval', async () => {
+    const findRestItems = async (): Promise<
+      { type: string; intervalWeeks?: number }[]
+    > => {
+      const { open } = await pendingItemModel.findManyByCompanyId({
+        companyId,
+        canEdit: true
+      })
+      return open.filter(
+        (item) =>
+          (item.type === 'weekly-rest' || item.type === 'sunday-rest') &&
+          item.user.id === scheduledUserId
+      )
+    }
+
+    const items = await findRestItems()
+    expect(items).toContainEqual(
+      expect.objectContaining({ type: 'weekly-rest', kind: 'week', rests: 0 })
+    )
+    expect(items).toContainEqual(
+      expect.objectContaining({ type: 'sunday-rest', intervalWeeks: 3 })
+    )
+
+    await userModel.update({
+      id: scheduledUserId,
+      companyId,
+      status: 'registered',
+      sex: 'female'
+    })
+    expect(await findRestItems()).toContainEqual(
+      expect.objectContaining({ type: 'sunday-rest', intervalWeeks: 2 })
+    )
+  })
+
   test('Leaves a fixed case out of the list', async () => {
     await orchestrator.createOvertimeBands(companyId)
 

@@ -48,9 +48,13 @@ export type TInputData<T> = T extends readonly (infer U)[]
   ? Omit<U, TAutomaticFields>[]
   : Omit<T, TAutomaticFields>
 
-// The column has a default, so the device and the report imports don't need to send it
-export type TUserInputData = Omit<TInputData<User>, 'payrollPositionActive'> &
-  Partial<Pick<User, 'payrollPositionActive'>>
+// The columns have a default or are only edited in /funcionarios, so the device and the report imports
+// don't need to send them
+export type TUserInputData = Omit<
+  TInputData<User>,
+  'payrollPositionActive' | 'sex'
+> &
+  Partial<Pick<User, 'payrollPositionActive' | 'sex'>>
 
 export type TCompanyWithDeviceCredentials = Company & {
   deviceCredentials: DeviceCredentials | null

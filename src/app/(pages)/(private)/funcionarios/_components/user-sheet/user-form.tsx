@@ -13,16 +13,22 @@ import { showActionError } from '@/app/utils/action-error'
 import { STATUS_LABELS } from '@/app/utils/user-status'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 import { findPayrollFunction } from '@/models/job-function/utils'
-import { USER_STATUSES } from '@/models/user/utils'
+import { USER_SEXES, USER_STATUSES } from '@/models/user/utils'
 
 import { save } from './actions'
 import { GroupsField, JobFunctionsField } from './organization-fields'
 import type { TUserFormState, TUserFormValues } from './types'
+import { SEX_LABELS } from './utils'
 
 const STATUS_OPTIONS = USER_STATUSES.map((status) => ({
   value: status,
   label: STATUS_LABELS[status]
 }))
+
+const SEX_OPTIONS = [
+  { value: null, label: 'Não informado' },
+  ...USER_SEXES.map((sex) => ({ value: sex, label: SEX_LABELS[sex] }))
+]
 
 export const UserForm = ({
   groups,
@@ -85,6 +91,16 @@ export const UserForm = ({
           options={STATUS_OPTIONS}
           defaultValue={values.status}
           error={state.errors?.status}
+        />
+        <Select
+          id={`${id}-sex`}
+          name="sex"
+          label="Sexo"
+          placeholder="Selecione o sexo"
+          options={SEX_OPTIONS}
+          defaultValue={values.sex || null}
+          description="As funcionárias têm o domingo de descanso no intervalo das mulheres do regime de jornada."
+          error={state.errors?.sex}
         />
         <FormField
           id={`${id}-position`}

@@ -3,10 +3,12 @@ import { detectHolidayLimits } from './_utils/holiday-limit'
 import { detectRegimeLimits } from './_utils/regime-limit'
 import { detectRestRestrictionBreaks } from './_utils/rest-restriction-break'
 import { detectScheduleAlerts } from './_utils/schedule-alert'
+import { detectSundayRests } from './_utils/sunday-rest'
 import { detectUnjustifiedAbsences } from './_utils/unjustified-absence'
 import { detectUnmovedRests } from './_utils/unmoved-rest'
 import { detectUnnamedUsers } from './_utils/unnamed-user'
 import { detectUsersWithoutSchedule } from './_utils/user-without-schedule'
+import { detectWeeklyRests } from './_utils/weekly-rest'
 import type {
   TPendingItem,
   TPendingItemContext,
@@ -23,6 +25,8 @@ const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectHolidayLimits,
   detectScheduleAlerts,
   detectUnmovedRests,
+  detectWeeklyRests,
+  detectSundayRests,
   detectRestRestrictionBreaks,
   detectUnjustifiedAbsences
 ]

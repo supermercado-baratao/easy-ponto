@@ -108,6 +108,7 @@ export const journeyRegimeVersions = pgTable(
     weeklyLimit: integer('weekly_limit').notNull(),
     weeklyLimitMode: text('weekly_limit_mode').notNull(),
     weeklyRests: integer('weekly_rests').notNull(),
+    weeklyRestMode: text('weekly_rest_mode').notNull().default('week'),
     sundayRestInterval: integer('sunday_rest_interval').notNull(),
     womenSundayRestInterval: integer('women_sunday_rest_interval').notNull(),
     overtimeDestination: text('overtime_destination').notNull().default('bank'),
@@ -345,6 +346,7 @@ export const users = pgTable(
       .notNull()
       .default(true),
     status: text('status').notNull().default('registered'),
+    sex: text('sex'),
     companyId: text('companyId').notNull(),
     authUserId: text('auth_user_id'),
     ...timestamps()

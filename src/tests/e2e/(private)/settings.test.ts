@@ -111,7 +111,7 @@ test.describe('Settings', () => {
     ).toHaveValue('100')
   })
 
-  test('Saves the overtime destination and the bank deadline of a regime version, keeping them after a validation error', async ({
+  test('Saves the rest mode, the overtime destination and the bank deadline of a regime version, keeping them after a validation error', async ({
     page
   }) => {
     await page.goto('/configuracoes')
@@ -119,6 +119,12 @@ test.describe('Settings', () => {
     const sheet = page.getByRole('dialog', { name: 'Nova versão' })
 
     await sheet.getByLabel('Vigente a partir de').fill('2030-01-01')
+    await sheet
+      .getByRole('combobox', { name: 'Contar os descansos por' })
+      .click()
+    await page
+      .getByRole('option', { name: 'Média do mês (regime compensatório)' })
+      .click()
     await sheet.getByRole('combobox', { name: 'Destino da hora extra' }).click()
     await page
       .getByRole('option', {
@@ -156,6 +162,7 @@ test.describe('Settings', () => {
       'Paga 100%, o resto no banco · 50% vale 1,5'
     )
     await expect(row).toContainText('6 meses')
+    await expect(row).toContainText('por semana, na média do mês')
 
     await row
       .getByRole('button', { name: 'Remover a versão de 01/01/2030' })

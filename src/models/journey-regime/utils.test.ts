@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'vitest'
 
+import { dayjs } from '@/infra/dayjs'
 import type { TCycleDayTimes } from '@/models/shift-pattern/utils'
 
 import {
   findRegimeLimitBreaks,
+  findSundayRestBreaks,
+  findWeeklyRestBreaks,
   getAbsenceTreatment,
   getBankExpiryDate,
+  getMonthlyRests,
   getOvertimePolicy,
   selectRegimeVersionInEffect,
   type TOvertimeDestination
@@ -299,5 +303,191 @@ describe('findRegimeLimitBreaks', () => {
         minutes: Math.round((16 * 720 * 7) / 31)
       })
     ])
+  })
+})
+
+type TRestVersion = Parameters<
+  typeof findWeeklyRestBreaks
+>[0]['versions'][number]
+
+const restVersion = (
+  startDate: string,
+  weeklyRests: number,
+  weeklyRestMode: TRestVersion['weeklyRestMode'] = 'week'
+): TRestVersion => ({
+  startDate,
+  weeklyRests,
+  weeklyRestMode,
+  sundayRestInterval: 3,
+  womenSundayRestInterval: 2
+})
+
+const KINDS = { W: 'work', O: 'off', U: 'unassigned' } as const
+
+// One letter per day from `initialDate`: W works, O rests and U has no schedule
+const buildDays = (
+  initialDate: string,
+  pattern: string
+): { date: string; kind: 'work' | 'off' | 'unassigned' }[] =>
+  [...pattern].map((letter, index) => ({
+    date: dayjs(initialDate).add(index, 'day').format('YYYY-MM-DD'),
+    kind: KINDS[letter as keyof typeof KINDS]
+  }))
+
+const repeat = (week: string, length: number): string =>
+  week.repeat(Math.ceil(length / week.length)).slice(0, length)
+
+describe('getMonthlyRests', () => {
+  test.each([
+    ['2026-12-01', 9],
+    ['2026-11-01', 9],
+    ['2027-02-01', 8],
+    ['2028-02-01', 8]
+  ])('Averages 2 weekly rests in the month of %s as %i', (date, rests) => {
+    expect(getMonthlyRests(2, date)).toBe(rests)
+  })
+})
+
+describe('findWeeklyRestBreaks', () => {
+  test('Counts the rests of each Monday to Sunday week by the version in effect on its Monday', () => {
+    const breaks = findWeeklyRestBreaks({
+      versions: [restVersion('2026-12-16', 2), restVersion('1988-10-05', 1)],
+      days: buildDays('2026-11-30', repeat('WWWWWWO', 63)),
+      initialDate: '2026-12-01',
+      finalDate: '2027-01-31'
+    })
+    expect(breaks).toEqual(
+      [
+        '2026-12-21',
+        '2026-12-28',
+        '2027-01-04',
+        '2027-01-11',
+        '2027-01-18',
+        '2027-01-25'
+      ].map((date) => ({ kind: 'week', date, rests: 1, requiredRests: 2 }))
+    )
+  })
+
+  test('Skips the weeks that end before the initial date or after the final date, or have a day without a schedule', () => {
+    const breaks = findWeeklyRestBreaks({
+      versions: [restVersion('1988-10-05', 2)],
+      days: buildDays(
+        '2026-11-30',
+        `${'WWWWWWO'.repeat(2)}WWWUWWO${'WWWWWWO'.repeat(2)}`
+      ),
+      initialDate: '2026-12-08',
+      finalDate: '2026-12-26'
+    })
+    expect(breaks).toEqual([
+      { kind: 'week', date: '2026-12-07', rests: 1, requiredRests: 2 }
+    ])
+  })
+
+  test('Counts the rests of each calendar month in the month-average mode, without checking each week', () => {
+    const breaks = findWeeklyRestBreaks({
+      versions: [restVersion('1988-10-05', 2, 'month-average')],
+      days: buildDays('2026-11-30', repeat('WWWWWOO', 91)),
+      initialDate: '2026-12-01',
+      finalDate: '2027-02-28'
+    })
+    expect(breaks).toEqual([
+      { kind: 'month', date: '2026-12-01', rests: 8, requiredRests: 9 }
+    ])
+  })
+
+  test('Lists the runs of more than 6 workdays in the month-average mode only', () => {
+    const days = buildDays(
+      '2026-12-01',
+      `WWWWWWWWOO${repeat('WWWWWOO', 21)}WWWWWWWO`
+    )
+    expect(
+      findWeeklyRestBreaks({
+        versions: [restVersion('1988-10-05', 1, 'month-average')],
+        days,
+        initialDate: '2026-12-01',
+        finalDate: '2026-12-31'
+      })
+    ).toEqual([{ kind: 'workdays-in-a-row', date: '2026-12-01', days: 8 }])
+    expect(
+      findWeeklyRestBreaks({
+        versions: [restVersion('1988-10-05', 1)],
+        days,
+        initialDate: '2026-12-01',
+        finalDate: '2026-12-31'
+      }).filter(({ kind }) => kind === 'workdays-in-a-row')
+    ).toEqual([])
+  })
+
+  test('Lists a run that starts before the initial date when it passes 6 workdays after it', () => {
+    expect(
+      findWeeklyRestBreaks({
+        versions: [restVersion('1988-10-05', 1, 'month-average')],
+        days: buildDays('2026-11-27', 'WWWWWWWWO'),
+        initialDate: '2026-12-03',
+        finalDate: '2026-12-05'
+      }).filter(({ kind }) => kind === 'workdays-in-a-row')
+    ).toEqual([{ kind: 'workdays-in-a-row', date: '2026-11-27', days: 8 }])
+  })
+})
+
+describe('findSundayRestBreaks', () => {
+  const sundays = [
+    ['2026-11-22', 'work'],
+    ['2026-11-29', 'work'],
+    ['2026-12-06', 'work'],
+    ['2026-12-13', 'off'],
+    ['2026-12-20', 'work'],
+    ['2026-12-27', 'work'],
+    ['2027-01-03', 'work'],
+    ['2027-01-10', 'work']
+  ].map(([date, kind]) => ({ date, kind: kind as 'work' | 'off' }))
+
+  test('Lists the Sunday that completes the interval without a Sunday off, once per run', () => {
+    expect(
+      findSundayRestBreaks({
+        versions: [restVersion('1988-10-05', 2)],
+        female: false,
+        days: [...buildDays('2026-12-07', 'WWWWWO'), ...sundays],
+        initialDate: '2026-12-01',
+        finalDate: '2027-01-31'
+      })
+    ).toEqual([
+      { date: '2026-12-06', intervalWeeks: 3 },
+      { date: '2027-01-03', intervalWeeks: 3 }
+    ])
+  })
+
+  test('Uses the women interval for a female employee', () => {
+    expect(
+      findSundayRestBreaks({
+        versions: [restVersion('1988-10-05', 2)],
+        female: true,
+        days: sundays,
+        initialDate: '2026-12-01',
+        finalDate: '2027-01-31'
+      })
+    ).toEqual([
+      { date: '2026-12-06', intervalWeeks: 2 },
+      { date: '2026-12-27', intervalWeeks: 2 }
+    ])
+  })
+
+  test('Restarts the count after a Sunday without a schedule or missing from the days', () => {
+    expect(
+      findSundayRestBreaks({
+        versions: [restVersion('1988-10-05', 2)],
+        female: false,
+        days: [
+          { date: '2026-12-06', kind: 'work' },
+          { date: '2026-12-13', kind: 'work' },
+          { date: '2026-12-20', kind: 'unassigned' },
+          { date: '2026-12-27', kind: 'work' },
+          { date: '2027-01-03', kind: 'work' },
+          { date: '2027-01-17', kind: 'work' }
+        ],
+        initialDate: '2026-12-01',
+        finalDate: '2027-01-31'
+      })
+    ).toEqual([])
   })
 })

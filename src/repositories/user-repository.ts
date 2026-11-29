@@ -52,6 +52,7 @@ export const userRepository = {
     | 'id'
     | 'companyId'
     | 'status'
+    | 'sex'
     | 'position'
     | 'payrollPositionActive'
     | 'department'

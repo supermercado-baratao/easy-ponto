@@ -5,6 +5,7 @@ import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import type { TScheduleAlertLimits } from '@/models/journey/types'
 import { SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
+import { MAX_WORKDAYS_IN_A_ROW } from '@/models/journey-regime/utils'
 import type {
   TPendingItem,
   TPendingItemType
@@ -46,6 +47,15 @@ export const PENDING_ITEM_GROUPS: Record<
     title: 'Folgas não movidas',
     description:
       'Folgas da escala, de hoje até o fim do próximo mês, que as regras de folga mandam mover e ainda não têm um ajuste do dia.'
+  },
+  'weekly-rest': {
+    title: 'Descansos semanais abaixo do regime',
+    description: `Semanas e meses, de hoje até o fim do próximo mês, em que o funcionário tem menos descansos que o regime de jornada, contando a escala, os ajustes do dia e as regras de folga. Na média do mês, também as sequências de mais de ${MAX_WORKDAYS_IN_A_ROW} dias de trabalho.`
+  },
+  'sunday-rest': {
+    title: 'Funcionários sem domingo de descanso',
+    description:
+      'Funcionários que, de hoje até o fim do próximo mês, passam o intervalo do regime de jornada sem uma folga no domingo. Para as funcionárias, vale o intervalo das mulheres.'
   },
   'unjustified-absence': {
     title: 'Faltas que podem virar folga',
@@ -106,6 +116,18 @@ export const getPendingItemLabel = (
         description: `${dayjs(item.date).format('ddd, DD/MM')} · ${item.ruleName}`
       }
     }
+    case 'weekly-rest': {
+      return {
+        title: item.user.name,
+        description: getWeeklyRestLabel(item)
+      }
+    }
+    case 'sunday-rest': {
+      return {
+        title: item.user.name,
+        description: `${dayjs(item.date).format('ddd, DD/MM')} · ${item.intervalWeeks === 1 ? 'Trabalha no domingo' : `${item.intervalWeeks} domingos seguidos de trabalho`}, sem o domingo de descanso do regime`
+      }
+    }
     case 'unjustified-absence': {
       return {
         title: item.user.name,
@@ -131,6 +153,22 @@ const getRegimeLimitLabel = (
   if (item.mode === 'month-average')
     return `Média de ${minutes} por semana no mês, acima do limite semanal de ${limitMinutes}`
   return `Semana de até ${minutes}, acima do limite semanal de ${limitMinutes}`
+}
+
+const formatRests = (rests: number): string =>
+  rests === 1 ? '1 descanso' : `${rests} descansos`
+
+const getWeeklyRestLabel = (
+  item: Extract<TPendingItem, { type: 'weekly-rest' }>
+): string => {
+  const day = dayjs(item.date)
+  if (item.kind === 'workdays-in-a-row')
+    return `A partir de ${day.format('ddd, DD/MM')} · ${item.days} dias de trabalho seguidos, acima de ${MAX_WORKDAYS_IN_A_ROW}`
+  if (item.kind === 'month') {
+    const month = day.format('MMMM [de] YYYY')
+    return `${month.charAt(0).toUpperCase()}${month.slice(1)} · ${formatRests(item.rests)}, abaixo dos ${formatRests(item.requiredRests)} do mês`
+  }
+  return `Semana de ${day.format('DD/MM')} a ${day.add(6, 'day').format('DD/MM')} · ${formatRests(item.rests)}, abaixo de ${formatRests(item.requiredRests)}`
 }
 
 const withName = (path: string, name: string): string =>
@@ -162,7 +200,9 @@ export const getResolvePath = (item: TPendingItem): string => {
     case 'schedule-alert': {
       return withName('/expedientes', item.user.name)
     }
-    case 'unmoved-rest': {
+    case 'unmoved-rest':
+    case 'weekly-rest':
+    case 'sunday-rest': {
       return `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.user.id }).toString()}`
     }
     case 'unjustified-absence': {

@@ -8,6 +8,7 @@ type TJourneyRegimeFormField =
   | 'weeklyLimit'
   | 'weeklyLimitMode'
   | 'weeklyRests'
+  | 'weeklyRestMode'
   | 'sundayRestInterval'
   | 'womenSundayRestInterval'
   | 'overtimeDestination'

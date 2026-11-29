@@ -10,7 +10,8 @@ import {
   type THolidayRestMode,
   type THolidayTreatment,
   type TOvertimeDestination,
-  type TWeeklyLimitMode
+  type TWeeklyLimitMode,
+  type TWeeklyRestMode
 } from '@/models/journey-regime/utils'
 
 import type { TRegimeVersionFormValues } from './types'
@@ -19,6 +20,19 @@ export const WEEKLY_LIMIT_MODE_LABELS: Record<TWeeklyLimitMode, string> = {
   week: 'Cada semana (segunda a domingo)',
   'month-average': 'Média semanal do mês'
 }
+
+export const WEEKLY_REST_MODE_LABELS: Record<TWeeklyRestMode, string> = {
+  week: 'Cada semana (segunda a domingo)',
+  'month-average': 'Média do mês (regime compensatório)'
+}
+
+export const formatWeeklyRests = ({
+  weeklyRests,
+  weeklyRestMode
+}: Pick<JourneyRegimeVersion, 'weeklyRests' | 'weeklyRestMode'>): string =>
+  weeklyRestMode === 'month-average'
+    ? `${weeklyRests} por semana, na média do mês`
+    : `${weeklyRests} por semana`
 
 export const OVERTIME_DESTINATION_LABELS: Record<TOvertimeDestination, string> =
   {
@@ -195,6 +209,7 @@ export const toFormValues = (
   weeklyLimit: minutesToTime(version.weeklyLimit),
   weeklyLimitMode: version.weeklyLimitMode,
   weeklyRests: String(version.weeklyRests),
+  weeklyRestMode: version.weeklyRestMode,
   sundayRestInterval: String(version.sundayRestInterval),
   womenSundayRestInterval: String(version.womenSundayRestInterval),
   overtimeDestination: version.overtimeDestination,

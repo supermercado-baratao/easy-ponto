@@ -4,6 +4,7 @@ import type {
   JourneyRegimeVersion,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { getPlaceholderName } from '@/models/user/utils'
 
@@ -39,6 +40,9 @@ const createContext = (
   restRules: [],
   restDays: [],
   restRestrictions: [],
+  plannedDays: [],
+  plannedFinalDate: '2027-01-31',
+  femaleUserIds: new Set(),
   shiftPatterns: [],
   regimeVersions: [],
   restAbsences: [],
@@ -60,6 +64,7 @@ const regimeVersion = (
   weeklyLimit,
   weeklyLimitMode: 'week',
   weeklyRests: 1,
+  weeklyRestMode: 'week',
   sundayRestInterval: 3,
   womenSundayRestInterval: 2,
   overtimeDestination: 'bank',
@@ -461,6 +466,82 @@ describe('detectHolidayLimits', () => {
       getHolidayName: () => 'Feriado da cidade'
     })
     expect(detectPendingItems(context)).toEqual([])
+  })
+})
+
+// Two 6x1 weeks, from Monday 30/11 to Sunday 13/12
+const SIX_BY_ONE_DAYS = Array.from({ length: 14 }, (_, index) => {
+  const date = dayjs('2026-11-30').add(index, 'day')
+  return day(date.format('YYYY-MM-DD'), date.day() === 0 ? 'off' : 'work')
+})
+
+describe('detectWeeklyRests', () => {
+  test('Lists the weeks below the rests of the regime, for the active employees only', () => {
+    const items = detectPendingItems(
+      createContext({
+        users: [ana],
+        shiftDays: [{ userId: 'ana', days: [day(TODAY, 'work')] }],
+        regimeVersions: [
+          { ...regimeVersion('rests', '1988-10-05', 44 * 60), weeklyRests: 2 }
+        ],
+        plannedDays: [
+          { userId: 'ana', days: SIX_BY_ONE_DAYS },
+          { userId: 'bruno', days: SIX_BY_ONE_DAYS }
+        ],
+        plannedFinalDate: '2026-12-13'
+      })
+    )
+    expect(items).toEqual(
+      ['2026-11-30', '2026-12-07'].map((date) => ({
+        key: `weekly-rest:week:ana:${date}`,
+        type: 'weekly-rest',
+        user: ana,
+        kind: 'week',
+        date,
+        rests: 1,
+        requiredRests: 2
+      }))
+    )
+  })
+})
+
+describe('detectSundayRests', () => {
+  const sundays = ['2026-12-06', '2026-12-13', '2026-12-20'].map((date) =>
+    day(date, 'work')
+  )
+
+  test('Uses the women interval for the female employees', () => {
+    const items = detectPendingItems(
+      createContext({
+        users: [ana, bruno],
+        shiftDays: [
+          { userId: 'ana', days: [day(TODAY, 'work')] },
+          { userId: 'bruno', days: [day(TODAY, 'work')] }
+        ],
+        regimeVersions: [regimeVersion('law', '1988-10-05', 44 * 60)],
+        femaleUserIds: new Set(['ana']),
+        plannedDays: [
+          { userId: 'ana', days: sundays },
+          { userId: 'bruno', days: sundays }
+        ]
+      })
+    )
+    expect(items).toEqual([
+      {
+        key: 'sunday-rest:ana:2026-12-13',
+        type: 'sunday-rest',
+        user: ana,
+        date: '2026-12-13',
+        intervalWeeks: 2
+      },
+      {
+        key: 'sunday-rest:bruno:2026-12-20',
+        type: 'sunday-rest',
+        user: bruno,
+        date: '2026-12-20',
+        intervalWeeks: 3
+      }
+    ])
   })
 })
 

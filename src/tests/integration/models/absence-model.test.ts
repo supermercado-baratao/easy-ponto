@@ -38,6 +38,7 @@ const setAbsenceTreatment = async (
     weeklyLimit: minutesToTime(oldest.weeklyLimit),
     weeklyLimitMode: oldest.weeklyLimitMode,
     weeklyRests: String(oldest.weeklyRests),
+    weeklyRestMode: oldest.weeklyRestMode,
     sundayRestInterval: String(oldest.sundayRestInterval),
     womenSundayRestInterval: String(oldest.womenSundayRestInterval),
     overtimeDestination: oldest.overtimeDestination,

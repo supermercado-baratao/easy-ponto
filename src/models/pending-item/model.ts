@@ -12,6 +12,7 @@ import {
   toRestRuleInput
 } from '@/models/rest-rule/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
+import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { isInactiveUser } from '@/models/user/utils'
 import { holidayRepository } from '@/repositories/holiday-repository'
@@ -34,8 +35,47 @@ import { detectPendingItems, isDismissible, isEditOnly } from './utils'
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
+const MONTH_FORMAT = 'YYYY-MM'
+
+// The Sunday rest needs the weeks of the longest interval of the regime before today and the month
+// average needs the whole month, so a break that ends today is found
+const loadPlannedDays = async (
+  companyId: string,
+  today: string,
+  finalDate: string
+): Promise<TPendingItemContext['plannedDays']> => {
+  const versions = await journeyRegimeModel.findManyByCompanyId(companyId)
+  const weeks = Math.max(
+    1,
+    ...versions.flatMap(({ sundayRestInterval, womenSundayRestInterval }) => [
+      sundayRestInterval,
+      womenSundayRestInterval
+    ])
+  )
+  const months: string[] = []
+  for (
+    let month = dayjs(today).subtract(weeks, 'week').startOf('month');
+    month.format(DATE_FORMAT) <= finalDate;
+    month = month.add(1, 'month')
+  ) {
+    months.push(month.format(MONTH_FORMAT))
+  }
+  const plan = await restRuleModel.planMonths({ companyId, months })
+  const daysByUser = new Map<string, TResolvedDay[]>()
+  for (const { users } of plan.months) {
+    for (const { userId, days } of users) {
+      daysByUser.set(userId, [...(daysByUser.get(userId) ?? []), ...days])
+    }
+  }
+  return daysByUser
+    .entries()
+    .map(([userId, days]) => ({ userId, days }))
+    .toArray()
+}
+
 const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
   const today = wallClockNow().format(DATE_FORMAT)
+  const plannedFinalDate = getRestPlanningFinalDate(today)
   const [
     company,
     { journeyRules, overtimeBands },
@@ -48,7 +88,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     lastPunchDatetimes,
     shiftPatterns,
     regimeVersions,
-    restAbsences
+    restAbsences,
+    plannedDays
   ] = await Promise.all([
     companyModel.findUniqueById(companyId),
     journeyRulesModel.findByCompanyId(companyId),
@@ -65,13 +106,14 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     shiftAssignmentModel.findCompanyDays({
       companyId,
       initialDate: today,
-      finalDate: getRestPlanningFinalDate(today)
+      finalDate: plannedFinalDate
     }),
     restRestrictionModel.findInputsByCompanyId(companyId),
     punchRecordRepository.findLastDatetimesByCompanyId(companyId),
     shiftPatternModel.findManyByCompanyId(companyId),
     journeyRegimeModel.findManyByCompanyId(companyId),
-    absenceModel.findCompanyRestAbsences(companyId)
+    absenceModel.findCompanyRestAbsences(companyId),
+    loadPlannedDays(companyId, today, plannedFinalDate)
   ])
   return {
     today,
@@ -91,6 +133,11 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     restRules: restRules.map((rule) => toRestRuleInput(rule)),
     restDays,
     restRestrictions,
+    plannedDays,
+    plannedFinalDate,
+    femaleUserIds: new Set(
+      users.filter(({ sex }) => sex === 'female').map(({ id }) => id)
+    ),
     shiftPatterns,
     regimeVersions,
     restAbsences,

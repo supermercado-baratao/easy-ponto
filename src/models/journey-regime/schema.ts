@@ -16,7 +16,8 @@ import {
   MIN_COMPENSATION_RATIO,
   OVERTIME_DESTINATIONS,
   type TOvertimePolicy,
-  WEEKLY_LIMIT_MODES
+  WEEKLY_LIMIT_MODES,
+  WEEKLY_REST_MODES
 } from './utils'
 
 const MINUTES_PER_WEEK = 7 * 24 * 60
@@ -119,6 +120,9 @@ const dataSchema = z
       error: 'Selecione como medir o limite semanal'
     }),
     weeklyRests: countSchema(MAX_WEEKLY_RESTS, 'descansos'),
+    weeklyRestMode: z.enum(WEEKLY_REST_MODES, {
+      error: 'Selecione como contar os descansos'
+    }),
     sundayRestInterval: countSchema(MAX_SUNDAY_REST_INTERVAL, 'semanas'),
     womenSundayRestInterval: countSchema(MAX_SUNDAY_REST_INTERVAL, 'semanas'),
     overtimeDestination: z.enum(OVERTIME_DESTINATIONS, {

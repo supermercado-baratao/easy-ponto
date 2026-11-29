@@ -5,7 +5,7 @@ import { deviceUsers } from '@/tests/_mocks/device-users'
 const { name } = deviceUsers.at(-1)!
 
 test.describe('Users', () => {
-  test('Edits the status of a user and filters the list by it', async ({
+  test('Edits the status and the sex of a user and filters the list by the status', async ({
     page
   }) => {
     await page.goto('/funcionarios')
@@ -17,6 +17,8 @@ test.describe('Users', () => {
     await sheet.getByLabel('Cargo na folha', { exact: true }).fill('Repositor')
     await sheet.getByRole('combobox', { name: 'Situação' }).click()
     await page.getByRole('option', { name: 'Desligado' }).click()
+    await sheet.getByRole('combobox', { name: 'Sexo' }).click()
+    await page.getByRole('option', { name: 'Feminino' }).click()
     await sheet.getByLabel('Admissão').fill('2025-02-03')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(sheet).toBeHidden()
@@ -43,6 +45,12 @@ test.describe('Users', () => {
       'Desligado',
       ''
     ])
+    await table.getByRole('button', { name: `Editar ${name}` }).click()
+    await expect(sheet.getByRole('combobox', { name: 'Sexo' })).toContainText(
+      'Feminino'
+    )
+    await sheet.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(sheet).toBeHidden()
 
     await page.getByLabel('Nome').fill(name.slice(0, 4).toUpperCase())
     await page.getByRole('combobox', { name: 'Cargo na folha' }).click()
