@@ -4,6 +4,7 @@ import type { TCycleDayTimes } from '@/models/shift-pattern/utils'
 
 import {
   findRegimeLimitBreaks,
+  getAbsenceTreatment,
   getBankExpiryDate,
   getOvertimePolicy,
   selectRegimeVersionInEffect,
@@ -54,6 +55,29 @@ describe('getOvertimePolicy', () => {
       ).toEqual({ paid, ratio })
     }
   )
+})
+
+describe('getAbsenceTreatment', () => {
+  test('Sends the absence to the bank or the salary as the regime says', () => {
+    expect(
+      getAbsenceTreatment({ absenceTreatment: 'bank', absenceFallback: null })
+    ).toBe('bank')
+    expect(
+      getAbsenceTreatment({ absenceTreatment: 'salary', absenceFallback: null })
+    ).toBe('salary')
+  })
+
+  test('Follows the fallback of the rest treatment', () => {
+    expect(
+      getAbsenceTreatment({
+        absenceTreatment: 'rest',
+        absenceFallback: 'salary'
+      })
+    ).toBe('salary')
+    expect(
+      getAbsenceTreatment({ absenceTreatment: 'rest', absenceFallback: null })
+    ).toBe('bank')
+  })
 })
 
 describe('getBankExpiryDate', () => {

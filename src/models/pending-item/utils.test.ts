@@ -41,6 +41,7 @@ const createContext = (
   restRestrictions: [],
   shiftPatterns: [],
   regimeVersions: [],
+  restAbsences: [],
   isHoliday: () => false,
   ...context
 })
@@ -64,6 +65,8 @@ const regimeVersion = (
   overtimePolicies: [],
   bankDeadlineMode: 'none',
   bankDeadlineMonths: null,
+  absenceTreatment: 'bank',
+  absenceFallback: null,
   companyId: 'company',
   ...TIMESTAMPS
 })
@@ -224,6 +227,41 @@ describe('detectUnnamedUsers', () => {
         type: 'unnamed-user',
         user: unnamed,
         lastPunchDate: '2026-10-31'
+      }
+    ])
+  })
+})
+
+describe('detectUnjustifiedAbsences', () => {
+  test('Lists the absences a day off may replace, by date', () => {
+    const items = detectPendingItems(
+      createContext({
+        allUsers: [
+          { ...ana, pis: '000000000001' },
+          { ...bruno, pis: '000000000002' }
+        ],
+        restAbsences: [
+          { userId: 'bruno', date: '2026-11-03', availableRests: 2 },
+          { userId: 'ana', date: '2026-11-02', availableRests: 1 },
+          { userId: 'removed', date: '2026-11-02', availableRests: 1 }
+        ]
+      })
+    ).filter(({ type }) => type === 'unjustified-absence')
+
+    expect(items).toEqual([
+      {
+        key: 'unjustified-absence:ana:2026-11-02',
+        type: 'unjustified-absence',
+        user: { ...ana, pis: '000000000001' },
+        date: '2026-11-02',
+        availableRests: 1
+      },
+      {
+        key: 'unjustified-absence:bruno:2026-11-03',
+        type: 'unjustified-absence',
+        user: { ...bruno, pis: '000000000002' },
+        date: '2026-11-03',
+        availableRests: 2
       }
     ])
   })

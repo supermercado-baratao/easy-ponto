@@ -1,0 +1,217 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "2d92eb19-8f8c-417c-a8f2-93d4ce841ca1",
+  "prevIds": [
+    "e3f90a1f-67bf-4e30-9254-18e7534a6bac"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "salary_absence"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.salary_absence",
+        "n|col|public.hours_bank_balances.salary_absence",
+        "e|col|public.hours_bank_balances.salary_absence"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "salary_absence_days"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.salary_absence_days",
+        "n|col|public.hours_bank_balances.salary_absence_days",
+        "e|col|public.hours_bank_balances.salary_absence_days"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "lost_weekly_rests"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.lost_weekly_rests",
+        "n|col|public.hours_bank_balances.lost_weekly_rests",
+        "e|col|public.hours_bank_balances.lost_weekly_rests"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "absence_treatment"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.absence_treatment",
+        "n|col|public.journey_regime_versions.absence_treatment",
+        "e|col|public.journey_regime_versions.absence_treatment"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "absence_fallback"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.absence_fallback",
+        "n|col|public.journey_regime_versions.absence_fallback",
+        "e|col|public.journey_regime_versions.absence_fallback"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_adjustments",
+        "linked_date"
+      ],
+      "writes": [
+        "s|col|public.shift_adjustments.linked_date",
+        "n|col|public.shift_adjustments.linked_date",
+        "e|col|public.shift_adjustments.linked_date"
+      ],
+      "reads": [
+        "n|tbl|public.shift_adjustments",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "salary_absence",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "salary_absence_days",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "lost_weekly_rests",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "absence_treatment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'bank'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "absence_fallback",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_adjustments",
+        "name": "linked_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

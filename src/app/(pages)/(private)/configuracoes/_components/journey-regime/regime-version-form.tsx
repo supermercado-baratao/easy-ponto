@@ -18,6 +18,8 @@ import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import {
+  ABSENCE_FALLBACKS,
+  ABSENCE_TREATMENTS,
   BANK_DEADLINE_MODES,
   MAX_BANK_DEADLINE_MONTHS,
   MAX_SUNDAY_REST_INTERVAL,
@@ -29,6 +31,8 @@ import {
 import { save } from './actions'
 import type { TRegimeVersionFormState, TRegimeVersionFormValues } from './types'
 import {
+  ABSENCE_FALLBACK_LABELS,
+  ABSENCE_TREATMENT_LABELS,
   BANK_DEADLINE_MODE_LABELS,
   OVERTIME_DESTINATION_LABELS,
   WEEKLY_LIMIT_MODE_LABELS
@@ -49,6 +53,16 @@ const OVERTIME_DESTINATION_OPTIONS = OVERTIME_DESTINATIONS.map(
 const BANK_DEADLINE_MODE_OPTIONS = BANK_DEADLINE_MODES.map((mode) => ({
   value: mode,
   label: BANK_DEADLINE_MODE_LABELS[mode]
+}))
+
+const ABSENCE_TREATMENT_OPTIONS = ABSENCE_TREATMENTS.map((treatment) => ({
+  value: treatment,
+  label: ABSENCE_TREATMENT_LABELS[treatment]
+}))
+
+const ABSENCE_FALLBACK_OPTIONS = ABSENCE_FALLBACKS.map((fallback) => ({
+  value: fallback,
+  label: ABSENCE_FALLBACK_LABELS[fallback]
 }))
 
 const toggle = (list: string[], value: string, checked: boolean): string[] =>
@@ -90,6 +104,9 @@ export const RegimeVersionForm = ({
   )
   const [deadlineMode, setDeadlineMode] = useState(
     values.bankDeadlineMode ?? 'none'
+  )
+  const [absenceTreatment, setAbsenceTreatment] = useState(
+    values.absenceTreatment ?? 'bank'
   )
   const [ratios, setRatios] = useState(() =>
     Object.fromEntries(
@@ -356,6 +373,31 @@ export const RegimeVersionForm = ({
             label="Meses"
             defaultValue={values.bankDeadlineMonths}
             error={state.errors?.bankDeadlineMonths}
+          />
+        )}
+        <Select
+          id={`${id}-absence-treatment`}
+          name="absenceTreatment"
+          label="Falta injustificada"
+          placeholder="Selecione o tratamento"
+          options={ABSENCE_TREATMENT_OPTIONS}
+          defaultValue={values.absenceTreatment ?? 'bank'}
+          onValueChange={(value) => {
+            if (value) setAbsenceTreatment(value)
+          }}
+          description="A falta descontada do salário tira o descanso semanal remunerado da semana (Lei 605/1949, art. 6º) e conta para o 13º e as férias. Usar uma folga depende de o acordo coletivo permitir adiar as folgas no mês."
+          error={state.errors?.absenceTreatment}
+        />
+        {absenceTreatment === 'rest' && (
+          <Select
+            id={`${id}-absence-fallback`}
+            name="absenceFallback"
+            label="Quando não houver folga a usar"
+            placeholder="Selecione o tratamento"
+            options={ABSENCE_FALLBACK_OPTIONS}
+            defaultValue={values.absenceFallback || undefined}
+            description="Vale também para a falta em que ninguém usou a folga."
+            error={state.errors?.absenceFallback}
           />
         )}
       </form>

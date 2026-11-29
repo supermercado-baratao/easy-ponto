@@ -45,6 +45,7 @@ const adjustment = (date: string): ShiftAdjustment => ({
   exit3: null,
   userId: crypto.randomUUID(),
   shiftAssignmentId: null,
+  linkedDate: null,
   origin: 'manual',
   createdAt: new Date(),
   updatedAt: new Date()

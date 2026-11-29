@@ -19,12 +19,31 @@ export const MonthTotals = ({
   overtimePercentages: number[]
 }) => {
   const items = [
-    ...TOTALS.map(({ key, label }) => ({ key, label, minutes: totals[key] })),
+    ...TOTALS.map(({ key, label }) => ({
+      key,
+      label,
+      value: minutesToTime(totals[key])
+    })),
     ...overtimePercentages.map((percentage) => ({
       key: `overtime-${percentage}`,
       label: getOvertimeLabel(percentage),
-      minutes: getOvertimeMinutes(totals.overtime, percentage)
-    }))
+      value: minutesToTime(getOvertimeMinutes(totals.overtime, percentage))
+    })),
+    // The company decides where an absence goes (#136), so these only show when some went to the salary
+    ...(totals.salaryAbsence > 0
+      ? [
+          {
+            key: 'salary-absence',
+            label: 'Faltas no salário',
+            value: minutesToTime(totals.salaryAbsence)
+          },
+          {
+            key: 'lost-weekly-rests',
+            label: 'DSR perdidos',
+            value: String(totals.lostWeeklyRests)
+          }
+        ]
+      : [])
   ]
   return (
     <section
@@ -35,15 +54,13 @@ export const MonthTotals = ({
         Totais do mês
       </h3>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
-        {items.map(({ key, label, minutes }) => (
+        {items.map(({ key, label, value }) => (
           <div
             key={key}
             className="flex flex-col gap-1 rounded-lg border p-3 odd:last:col-span-2 sm:odd:last:col-span-1"
           >
             <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="font-mono text-lg tabular-nums">
-              {minutesToTime(minutes)}
-            </dd>
+            <dd className="font-mono text-lg tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>

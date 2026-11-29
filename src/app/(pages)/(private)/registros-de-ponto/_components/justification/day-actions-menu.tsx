@@ -1,7 +1,7 @@
 'use client'
 
 import { Ellipsis } from 'lucide-react'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
@@ -19,62 +19,100 @@ import {
 } from '@/app/utils/justification'
 import type { TJustificationWithType } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import type { TRestBalance } from '@/models/absence/utils'
 
+import { AbsenceRestDialog } from '../absence-rest/absence-rest-dialog'
 import { useJustificationActions } from './justification-provider'
 import { getDayActionsId } from './utils'
 
 export const DayActionsMenu = ({
+  userId,
   date,
-  justifications
+  justifications,
+  restBalance
 }: {
+  userId: string
   date: string
   justifications: TJustificationWithType[]
+  // Only an absence a day off may replace, in a month with one still to come, gets the balance, so the menu
+  // offers the swap only then
+  restBalance: TRestBalance | null
 }) => {
   const { openForm, openRemoval } = useJustificationActions()
+  const [restOpen, setRestOpen] = useState(false)
+  // Using the day off turns the absence into a day off, so the refreshed page brings no balance: the
+  // dialog keeps the one it opened with to show the result and return the focus
+  const [openedBalance, setOpenedBalance] = useState<TRestBalance | null>(null)
+  const [openCount, setOpenCount] = useState(0)
+  const triggerId = getDayActionsId(date)
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        id={getDayActionsId(date)}
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={`Ações de ${dayjs(date).format('DD/MM/YYYY')}`}
-          />
-        }
-      >
-        <Ellipsis aria-hidden="true" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto">
-        <DropdownMenuItem onClick={() => openForm({ date })}>
-          Justificar
-        </DropdownMenuItem>
-        {justifications.map((justification) => {
-          const label = getJustificationShortLabel(justification)
-          return (
-            <Fragment key={justification.id}>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuLabel className="sr-only">
-                  {getJustificationLabel(justification)}
-                </DropdownMenuLabel>
-                <DropdownMenuItem
-                  onClick={() => openForm({ date, justification })}
-                >
-                  Editar {label}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => openRemoval({ date, justification })}
-                >
-                  Remover {label}
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </Fragment>
-          )
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          id={triggerId}
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Ações de ${dayjs(date).format('DD/MM/YYYY')}`}
+            />
+          }
+        >
+          <Ellipsis aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto">
+          <DropdownMenuItem onClick={() => openForm({ date })}>
+            Justificar
+          </DropdownMenuItem>
+          {restBalance && (
+            <DropdownMenuItem
+              onClick={() => {
+                setOpenedBalance(restBalance)
+                setOpenCount((count) => count + 1)
+                setRestOpen(true)
+              }}
+            >
+              Usar uma folga
+            </DropdownMenuItem>
+          )}
+          {justifications.map((justification) => {
+            const label = getJustificationShortLabel(justification)
+            return (
+              <Fragment key={justification.id}>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="sr-only">
+                    {getJustificationLabel(justification)}
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={() => openForm({ date, justification })}
+                  >
+                    Editar {label}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => openRemoval({ date, justification })}
+                  >
+                    Remover {label}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </Fragment>
+            )
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {openedBalance && (
+        <AbsenceRestDialog
+          key={openCount}
+          open={restOpen}
+          onOpenChange={setRestOpen}
+          userId={userId}
+          date={date}
+          balance={openedBalance}
+          finalFocus={() => document.querySelector(`#${triggerId}`)}
+        />
+      )}
+    </>
   )
 }

@@ -4,7 +4,12 @@ import type {
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { TJourneyDay, TOvertime } from '@/models/journey/types'
-import { mergeOvertime, UNBANDED_PERCENTAGE } from '@/models/journey/utils'
+import {
+  getLostRestWeeks,
+  isSalaryAbsence,
+  mergeOvertime,
+  UNBANDED_PERCENTAGE
+} from '@/models/journey/utils'
 import {
   getBankExpiryDate,
   getOvertimePolicy,
@@ -30,18 +35,33 @@ export const BANK_TRANSITION_DATE = '2026-12-16'
 
 type TJourneyTotals = Pick<
   THoursBankRow,
-  'absence' | 'lateness' | 'compensation' | 'overtime'
+  | 'absence'
+  | 'salaryAbsence'
+  | 'salaryAbsenceDays'
+  | 'lostWeeklyRests'
+  | 'lateness'
+  | 'compensation'
+  | 'overtime'
 >
 
+// The absence discounted from the salary leaves the bank, and the accountant gets it apart (#136)
 export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
   const totals: TJourneyTotals = {
     absence: 0,
+    salaryAbsence: 0,
+    salaryAbsenceDays: 0,
+    lostWeeklyRests: getLostRestWeeks(days).length,
     lateness: 0,
     compensation: 0,
     overtime: []
   }
   for (const { journey } of days) {
-    totals.absence += journey.absence
+    if (isSalaryAbsence(journey)) {
+      totals.salaryAbsence += journey.absence
+      totals.salaryAbsenceDays += 1
+    } else {
+      totals.absence += journey.absence
+    }
     totals.lateness += journey.lateness
     totals.compensation += journey.compensation
     totals.overtime = mergeOvertime(totals.overtime, journey.overtime)
@@ -61,7 +81,8 @@ type TBankDay = {
   journey: Pick<
     TJourneyDay['journey'],
     'absence' | 'lateness' | 'compensation' | 'overtime'
-  >
+  > &
+    Partial<Pick<TJourneyDay['journey'], 'absenceTreatment'>>
 }
 
 type TBankEntry = {
@@ -89,7 +110,13 @@ const toEntries = (
   for (const { date, journey } of days) {
     const entry = getEntry(date)
     entry.overtime = mergeOvertime(entry.overtime, journey.overtime)
-    entry.debit += journey.absence + journey.lateness + journey.compensation
+    const absence = isSalaryAbsence({
+      absence: journey.absence,
+      absenceTreatment: journey.absenceTreatment ?? null
+    })
+      ? 0
+      : journey.absence
+    entry.debit += absence + journey.lateness + journey.compensation
   }
   for (const { date, minutes } of adjustments)
     getEntry(date).adjustment += minutes

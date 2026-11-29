@@ -166,4 +166,43 @@ test.describe('Settings', () => {
       .click()
     await expect(row).toHaveCount(0)
   })
+
+  test('Asks for the fallback of the rest treatment of an absence', async ({
+    page
+  }) => {
+    await page.goto('/configuracoes')
+    await page.getByRole('button', { name: 'Nova versão' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Nova versão' })
+
+    await sheet.getByLabel('Vigente a partir de').fill('2031-01-01')
+    await sheet.getByRole('combobox', { name: 'Falta injustificada' }).click()
+    await page
+      .getByRole('option', {
+        name: 'Usar uma folga do mês ainda não concedida'
+      })
+      .click()
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(
+      sheet.getByText('Selecione o tratamento quando não houver folga a usar')
+    ).toBeVisible()
+
+    await sheet
+      .getByRole('combobox', { name: 'Quando não houver folga a usar' })
+      .click()
+    await page.getByRole('option', { name: 'Descontar do salário' }).click()
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page.getByText('Versão salva com sucesso!')).toBeVisible()
+
+    const row = page.getByRole('row').filter({ hasText: '01/01/2031' })
+    await expect(row).toContainText('Folga do mês, senão salário')
+
+    await row
+      .getByRole('button', { name: 'Remover a versão de 01/01/2031' })
+      .click()
+    await page
+      .getByRole('alertdialog', { name: 'Remover versão?' })
+      .getByRole('button', { name: 'Remover' })
+      .click()
+    await expect(row).toHaveCount(0)
+  })
 })

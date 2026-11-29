@@ -6,6 +6,12 @@ import type {
   TJustificationWithType,
   User
 } from '@/infra/database/types'
+import { absenceModel } from '@/models/absence/model'
+import {
+  getMonth,
+  isRestAbsence,
+  type TRestBalance
+} from '@/models/absence/utils'
 import { isCompanyConfigured } from '@/models/company/utils'
 import { journeyModel } from '@/models/journey/model'
 import type { TJourneyDay } from '@/models/journey/types'
@@ -25,6 +31,7 @@ type TPunchRecordsPageData = {
   justifications: TJustificationWithType[]
   justificationTypes: JustificationType[]
   overtimePercentages: number[]
+  restBalances: TRestBalance[]
   canEdit: boolean
 }
 
@@ -66,6 +73,17 @@ export const getPunchRecordsPageData = async ({
   const justificationTypes = await justificationTypeModel.findManyByCompanyId(
     company.id
   )
+  // Only an editor can use a day off, so the viewer's page doesn't read the months
+  const restBalances =
+    canEdit && user
+      ? await absenceModel.findRestBalances({
+          companyId: company.id,
+          userId: user.id,
+          months: days
+            .filter(({ journey }) => isRestAbsence(journey))
+            .map(({ date }) => getMonth(date))
+        })
+      : []
   return {
     hasDevice: !!company.deviceCredentials,
     users,
@@ -75,6 +93,7 @@ export const getPunchRecordsPageData = async ({
     justifications,
     justificationTypes,
     overtimePercentages,
+    restBalances,
     canEdit
   }
 }

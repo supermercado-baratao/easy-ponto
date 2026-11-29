@@ -1,17 +1,26 @@
-import { wallClockNow } from '@/infra/dayjs'
+import type { User } from '@/infra/database/types'
+import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { holidayModel } from '@/models/holiday/model'
 import { findHoliday, findOptionalHoliday } from '@/models/holiday/utils'
+import { journeyRegimeModel } from '@/models/journey-regime/model'
+import { selectRegimeVersionInEffect } from '@/models/journey-regime/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { justificationModel } from '@/models/justification/model'
 import { coversDate } from '@/models/justification/utils'
 import { punchRecordModel } from '@/models/punch-record/model'
-import { getSurroundingPeriod } from '@/models/punch-record/utils'
+import type { TPunchRecordPeriod } from '@/models/punch-record/types'
+import { getSurroundingPeriod, groupByDay } from '@/models/punch-record/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
+import { holidayRepository } from '@/repositories/holiday-repository'
+import { justificationRepository } from '@/repositories/justification-repository'
+import { punchRecordRepository } from '@/repositories/punch-record-repository'
 
 import type {
   TJourneyCalculateDaysParams,
+  TJourneyCalculationRules,
   TJourneyDay,
   TJourneyFindUserDaysParams,
+  TJourneyRegimeVersion,
   TJourneyUserDays
 } from './types'
 import { calculateDay, getOvertimePercentages } from './utils'
@@ -22,6 +31,7 @@ const calculateDays = ({
   holidays,
   justifications,
   rules,
+  regimeVersions,
   today = wallClockNow().format('YYYY-MM-DD')
 }: TJourneyCalculateDaysParams): TJourneyDay[] =>
   days.map((day) => ({
@@ -35,6 +45,7 @@ const calculateDays = ({
         coversDate(justification, day.date)
       ),
       rules,
+      absenceRegime: selectRegimeVersionInEffect(regimeVersions, day.date),
       today
     })
   }))
@@ -46,16 +57,18 @@ const findUserDays = async ({
   finalDate
 }: TJourneyFindUserDaysParams): Promise<TJourneyUserDays> => {
   const period = { initialDate, finalDate }
-  const [shiftDays, justifications, holidays, rules] = await Promise.all([
-    shiftAssignmentModel.findUserDays({
-      companyId,
-      userId: user.id,
-      ...getSurroundingPeriod(period)
-    }),
-    justificationModel.findManyInPeriod({ userId: user.id, ...period }),
-    holidayModel.findManyByCompanyId(companyId),
-    journeyRulesModel.findByCompanyId(companyId)
-  ])
+  const [shiftDays, justifications, holidays, rules, regimeVersions] =
+    await Promise.all([
+      shiftAssignmentModel.findUserDays({
+        companyId,
+        userId: user.id,
+        ...getSurroundingPeriod(period)
+      }),
+      justificationModel.findManyInPeriod({ userId: user.id, ...period }),
+      holidayModel.findManyByCompanyId(companyId),
+      journeyRulesModel.findByCompanyId(companyId),
+      journeyRegimeModel.findManyByCompanyId(companyId)
+    ])
   const days = calculateDays({
     days: await punchRecordModel.findManyByDay(
       { companyId, pis: user.pis, ...period },
@@ -64,7 +77,8 @@ const findUserDays = async ({
     shiftDays,
     holidays,
     justifications,
-    rules
+    rules,
+    regimeVersions
   })
   return {
     days,
@@ -76,4 +90,69 @@ const findUserDays = async ({
   }
 }
 
-export const journeyModel = { calculateDays, findUserDays }
+// The caller passes users already read from the company, so the ids need no scoping here
+const findCompanyDays = async ({
+  companyId,
+  users,
+  period,
+  rules,
+  regimeVersions
+}: {
+  companyId: string
+  users: Pick<User, 'id' | 'pis'>[]
+  period: TPunchRecordPeriod
+  rules: TJourneyCalculationRules
+  regimeVersions: TJourneyRegimeVersion[]
+}): Promise<{ userId: string; days: TJourneyDay[] }[]> => {
+  if (users.length === 0) return []
+
+  const surroundingPeriod = getSurroundingPeriod(period)
+  const [punchRecords, shiftDays, justifications, holidays] = await Promise.all(
+    [
+      punchRecordRepository.findMany({
+        companyId,
+        initialDate: dayjs(surroundingPeriod.initialDate)
+          .startOf('day')
+          .toDate(),
+        finalDate: dayjs(surroundingPeriod.finalDate).endOf('day').toDate(),
+        pisList: users.map(({ pis }) => pis)
+      }),
+      shiftAssignmentModel.findCompanyDays({
+        companyId,
+        ...surroundingPeriod
+      }),
+      justificationRepository.findManyInPeriodByUserIds({
+        userIds: users.map(({ id }) => id),
+        ...period
+      }),
+      holidayRepository.findManyByCompanyId(companyId)
+    ]
+  )
+
+  return users.map((user) => {
+    const userShiftDays =
+      shiftDays.find(({ userId }) => userId === user.id)?.days ?? []
+    return {
+      userId: user.id,
+      days: calculateDays({
+        days: groupByDay(
+          punchRecords.filter(({ pis }) => pis === user.pis),
+          period,
+          {
+            shiftDays: userShiftDays,
+            maxContinuousWork: rules.journeyRules.maxContinuousWork
+          }
+        ),
+        shiftDays: userShiftDays,
+        holidays,
+        justifications: justifications.filter(
+          ({ userId }) => userId === user.id
+        ),
+        rules,
+        regimeVersions
+      })
+    }
+  })
+}
+
+export const journeyModel = { calculateDays, findUserDays, findCompanyDays }

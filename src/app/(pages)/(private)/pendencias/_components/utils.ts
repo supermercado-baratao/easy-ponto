@@ -42,6 +42,11 @@ export const PENDING_ITEM_GROUPS: Record<
     description:
       'Folgas da escala, de hoje até o fim do próximo mês, que as regras de folga mandam mover e ainda não têm um ajuste do dia.'
   },
+  'unjustified-absence': {
+    title: 'Faltas que podem virar folga',
+    description:
+      'Faltas injustificadas deste mês que o regime de jornada deixa trocar por uma folga do mês ainda não concedida. Sem a troca, a falta segue o tratamento de quando não há folga a usar.'
+  },
   'rest-restriction-break': {
     title: 'Restrições entre funcionários quebradas',
     description:
@@ -88,6 +93,12 @@ export const getPendingItemLabel = (
       return {
         title: item.user.name,
         description: `${dayjs(item.date).format('ddd, DD/MM')} · ${item.ruleName}`
+      }
+    }
+    case 'unjustified-absence': {
+      return {
+        title: item.user.name,
+        description: `${dayjs(item.date).format('ddd, DD/MM')} · ${item.availableRests === 1 ? '1 folga a conceder' : `${item.availableRests} folgas a conceder`} no mês`
       }
     }
     case 'rest-restriction-break': {
@@ -139,6 +150,14 @@ export const getResolvePath = (item: TPendingItem): string => {
     }
     case 'unmoved-rest': {
       return `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.user.id }).toString()}`
+    }
+    case 'unjustified-absence': {
+      const month = dayjs(item.date)
+      return `/registros-de-ponto?${new URLSearchParams({
+        pis: item.user.pis,
+        inicio: month.startOf('month').format('YYYY-MM-DD'),
+        fim: month.endOf('month').format('YYYY-MM-DD')
+      }).toString()}`
     }
     case 'rest-restriction-break': {
       return `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.users[0].id }).toString()}`

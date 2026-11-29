@@ -7,6 +7,7 @@ import type {
   TJustificationWithType,
   User
 } from '@/infra/database/types'
+import type { TRestBalance } from '@/models/absence/utils'
 import type { TJourneyDay } from '@/models/journey/types'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
@@ -15,6 +16,7 @@ import { JustificationProvider } from './justification/justification-provider'
 import { PeriodFilter } from './period-filter/period-filter'
 import { SynchronizationButton } from './synchronization-button/synchronization-button'
 import { UserHeader } from './user-header/user-header'
+import { getRestBalanceOfDay } from './utils'
 
 export const MainContent = ({
   hasDevice,
@@ -25,6 +27,7 @@ export const MainContent = ({
   justifications,
   justificationTypes,
   overtimePercentages,
+  restBalances,
   canEdit
 }: {
   hasDevice: boolean
@@ -35,6 +38,7 @@ export const MainContent = ({
   justifications: TJustificationWithType[]
   justificationTypes: JustificationType[]
   overtimePercentages: number[]
+  restBalances: TRestBalance[]
   canEdit: boolean
 }) => (
   <>
@@ -56,10 +60,16 @@ export const MainContent = ({
               overtimePercentages={overtimePercentages}
               renderActions={
                 canEdit
-                  ? (date, dayJustifications) => (
+                  ? (date, dayJustifications, journey) => (
                       <DayActionsMenu
+                        userId={user.id}
                         date={date}
                         justifications={dayJustifications}
+                        restBalance={getRestBalanceOfDay(
+                          restBalances,
+                          date,
+                          journey
+                        )}
                       />
                     )
                   : undefined

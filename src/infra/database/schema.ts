@@ -118,6 +118,9 @@ export const journeyRegimeVersions = pgTable(
       .default([]),
     bankDeadlineMode: text('bank_deadline_mode').notNull().default('none'),
     bankDeadlineMonths: integer('bank_deadline_months'),
+    absenceTreatment: text('absence_treatment').notNull().default('bank'),
+    // Only the `rest` treatment can fail (no day off left in the month), so the others keep it null
+    absenceFallback: text('absence_fallback'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -509,6 +512,8 @@ export const shiftAdjustments = pgTable(
     userId: text('user_id').notNull(),
     shiftAssignmentId: text('shift_assignment_id'),
     origin: text('origin').notNull().default('manual'),
+    // An absence that uses a day off swaps two days, so removing one of them removes the other (#136)
+    linkedDate: dateOnly('linked_date'),
     ...timestamps()
   },
   (table) => [
@@ -693,6 +698,9 @@ export const hoursBankBalances = pgTable(
       >()
       .notNull()
       .default([]),
+    salaryAbsence: integer('salary_absence').notNull().default(0),
+    salaryAbsenceDays: integer('salary_absence_days').notNull().default(0),
+    lostWeeklyRests: integer('lost_weekly_rests').notNull().default(0),
     balance: integer('balance').notNull(),
     closingId: text('closing_id').notNull(),
     userId: text('user_id').notNull(),

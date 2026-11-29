@@ -1,4 +1,5 @@
 import { dayjs, wallClockNow } from '@/infra/dayjs'
+import { absenceModel } from '@/models/absence/model'
 import { companyModel } from '@/models/company/model'
 import { findHoliday } from '@/models/holiday/utils'
 import { SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
@@ -46,7 +47,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     restRestrictions,
     lastPunchDatetimes,
     shiftPatterns,
-    regimeVersions
+    regimeVersions,
+    restAbsences
   ] = await Promise.all([
     companyModel.findUniqueById(companyId),
     journeyRulesModel.findByCompanyId(companyId),
@@ -68,7 +70,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     restRestrictionModel.findInputsByCompanyId(companyId),
     punchRecordRepository.findLastDatetimesByCompanyId(companyId),
     shiftPatternModel.findManyByCompanyId(companyId),
-    journeyRegimeModel.findManyByCompanyId(companyId)
+    journeyRegimeModel.findManyByCompanyId(companyId),
+    absenceModel.findCompanyRestAbsences(companyId)
   ])
   return {
     today,
@@ -90,6 +93,7 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     restRestrictions,
     shiftPatterns,
     regimeVersions,
+    restAbsences,
     isHoliday: (date) => !!findHoliday(date, holidays)
   }
 }

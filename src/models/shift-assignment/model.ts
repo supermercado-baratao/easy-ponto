@@ -278,7 +278,7 @@ const removeAdjustment = async (
       `ShiftAdjustment ${validParams.id} not found in company ${validParams.companyId}`
     )
   }
-  await shiftAssignmentRepository.removeAdjustment(adjustment.id)
+  await shiftAssignmentRepository.removeAdjustment(adjustment)
   return adjustment
 }
 
