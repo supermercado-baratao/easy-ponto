@@ -184,8 +184,43 @@ describe('resolveDay', () => {
       date: '2026-11-03',
       kind: 'work',
       pairs: pairs('08:00', '12:00', '13:00', '17:00'),
-      adjusted: false
+      adjusted: false,
+      usualMinutes: 480
     })
+  })
+
+  test('Keeps the workday of the patterns without the adjustment, or their usual one on a day off', () => {
+    const assignments = [
+      assignment({
+        versions: [
+          version('2026-01-01', [
+            work('08:00', '12:00', '13:00', '17:00'),
+            work('08:00', '12:00', '13:00', '17:00'),
+            work('08:00', '12:00'),
+            OFF
+          ])
+        ]
+      })
+    ]
+    const adjustments: TShiftAdjustmentInput[] = [
+      {
+        date: '2026-11-02',
+        kind: 'custom',
+        shiftAssignmentId: null,
+        ...work('08:00', '12:00')
+      }
+    ]
+
+    const days = resolveDays({
+      initialDate: '2026-11-02',
+      finalDate: '2026-11-05',
+      assignments,
+      adjustments
+    })
+
+    expect(days.map(({ usualMinutes }) => usualMinutes)).toEqual([
+      480, 480, 240, 480
+    ])
   })
 
   test('Follows the adjustment of the day over the patterns', () => {

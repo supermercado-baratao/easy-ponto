@@ -24,7 +24,8 @@ const workday = (date: string, ...times: string[]): TResolvedDay => ({
     entry: timeToMinutes(times[index * 2]),
     exit: timeToMinutes(times[index * 2 + 1])
   })),
-  adjusted: false
+  adjusted: false,
+  usualMinutes: 0
 })
 
 const MAX_CONTINUOUS_WORK = 6 * 60
@@ -33,7 +34,8 @@ const dayOff = (date: string): TResolvedDay => ({
   date,
   kind: 'off',
   pairs: [],
-  adjusted: false
+  adjusted: false,
+  usualMinutes: 0
 })
 
 const groupDates = (

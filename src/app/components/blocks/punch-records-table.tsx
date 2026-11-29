@@ -82,6 +82,17 @@ const SALARY_ABSENCE_LABEL = 'No salário'
 const formatMinutes = (minutes: number): string =>
   minutes === 0 ? '' : minutesToTime(minutes)
 
+const getHolidayNote = ({
+  holidayTreatment,
+  holidayRest
+}: TJourney): string | null => {
+  if (holidayTreatment === 'rest' && holidayRest > 0) {
+    return `Folga creditada de ${minutesToTime(holidayRest)}`
+  }
+  if (holidayTreatment === 'pay') return 'Pago em dobro'
+  return null
+}
+
 const ExpectedCell = ({ journey }: { journey: TJourney }) => {
   switch (journey.kind) {
     case 'workday': {
@@ -92,6 +103,7 @@ const ExpectedCell = ({ journey }: { journey: TJourney }) => {
       )
     }
     case 'holiday': {
+      const note = getHolidayNote(journey)
       return (
         <TableCell className="text-muted-foreground">
           {journey.holidayName ? (
@@ -104,6 +116,7 @@ const ExpectedCell = ({ journey }: { journey: TJourney }) => {
           ) : (
             'Feriado'
           )}
+          {note && <span className="block text-xs">{note}</span>}
         </TableCell>
       )
     }

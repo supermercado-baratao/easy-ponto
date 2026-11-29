@@ -37,7 +37,8 @@ const createDays = ({
       date,
       kind: isOff ? 'off' : 'work',
       pairs: isOff ? [] : pairs,
-      adjusted: adjusted.includes(date)
+      adjusted: adjusted.includes(date),
+      usualMinutes: 0
     }
   })
 

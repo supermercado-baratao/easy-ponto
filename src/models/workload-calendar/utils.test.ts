@@ -23,14 +23,16 @@ const workday = (date: string, adjusted = false): TResolvedDay => ({
   date,
   kind: 'work',
   pairs: MORNING,
-  adjusted
+  adjusted,
+  usualMinutes: 0
 })
 
 const dayOff = (date: string, adjusted = false): TResolvedDay => ({
   date,
   kind: 'off',
   pairs: [],
-  adjusted
+  adjusted,
+  usualMinutes: 0
 })
 
 const adjustment = (date: string): ShiftAdjustment => ({
@@ -167,7 +169,13 @@ describe('summarizeCalendarDays', () => {
         workday('2035-08-15'),
         dayOff('2035-08-16'),
         dayOff('2035-08-17', true),
-        { date: '2035-08-18', kind: 'unassigned', pairs: [], adjusted: false }
+        {
+          date: '2035-08-18',
+          kind: 'unassigned',
+          pairs: [],
+          adjusted: false,
+          usualMinutes: 0
+        }
       ],
       holidays: [
         { dateInYear: '2035-08-15', name: 'Feriado da cidade', optional: false }

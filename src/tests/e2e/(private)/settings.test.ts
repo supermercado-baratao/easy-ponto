@@ -205,4 +205,45 @@ test.describe('Settings', () => {
       .click()
     await expect(row).toHaveCount(0)
   })
+
+  test('Asks for the duration of the day off credited for a worked holiday', async ({
+    page
+  }) => {
+    await page.goto('/configuracoes')
+    await page.getByRole('button', { name: 'Nova versão' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Nova versão' })
+
+    await sheet.getByLabel('Vigente a partir de').fill('2032-01-01')
+    await sheet.getByRole('combobox', { name: 'Feriado trabalhado' }).click()
+    await page
+      .getByRole('option', { name: 'Crédito de uma folga no banco de horas' })
+      .click()
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(
+      sheet.getByText('Selecione a duração da folga creditada')
+    ).toBeVisible()
+
+    await sheet
+      .getByRole('combobox', { name: 'Duração da folga creditada' })
+      .click()
+    await page.getByRole('option', { name: 'Uma duração fixa' }).click()
+    await sheet.getByLabel('Duração fixa').fill('07:20')
+    await sheet
+      .getByLabel('Limite de horas no feriado (opcional)')
+      .fill('05:00')
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page.getByText('Versão salva com sucesso!')).toBeVisible()
+
+    const row = page.getByRole('row').filter({ hasText: '01/01/2032' })
+    await expect(row).toContainText('Folga de 07:20 · até 05:00')
+
+    await row
+      .getByRole('button', { name: 'Remover a versão de 01/01/2032' })
+      .click()
+    await page
+      .getByRole('alertdialog', { name: 'Remover versão?' })
+      .getByRole('button', { name: 'Remover' })
+      .click()
+    await expect(row).toHaveCount(0)
+  })
 })

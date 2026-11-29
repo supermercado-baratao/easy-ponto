@@ -1,4 +1,5 @@
 import { detectCompanySetup } from './_utils/company-setup'
+import { detectHolidayLimits } from './_utils/holiday-limit'
 import { detectRegimeLimits } from './_utils/regime-limit'
 import { detectRestRestrictionBreaks } from './_utils/rest-restriction-break'
 import { detectScheduleAlerts } from './_utils/schedule-alert'
@@ -19,6 +20,7 @@ const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectUsersWithoutSchedule,
   detectUnnamedUsers,
   detectRegimeLimits,
+  detectHolidayLimits,
   detectScheduleAlerts,
   detectUnmovedRests,
   detectRestRestrictionBreaks,

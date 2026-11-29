@@ -3,7 +3,12 @@ import type {
   TJustificationWithType
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
-import { getAbsenceTreatment } from '@/models/journey-regime/utils'
+import {
+  getAbsenceTreatment,
+  getHolidayRestMinutes,
+  getHolidayTreatment,
+  HOLIDAY_PAY_PERCENTAGE
+} from '@/models/journey-regime/utils'
 import type { TDayKind } from '@/models/journey-rules/utils'
 import { getMinutesFromDate } from '@/models/punch-record/utils'
 import type { TShiftPair } from '@/models/shift-assignment/utils'
@@ -167,6 +172,7 @@ export const calculateDay = ({
   justifications,
   rules,
   absenceRegime,
+  holidayRegime,
   today
 }: TJourneyDayInput): TJourney => {
   const pairs = buildPairs(punchRecords, date)
@@ -184,17 +190,39 @@ export const calculateDay = ({
     compensation: 0,
     absenceTreatment: null,
     canUseRest: false,
-    overtime: []
+    overtime: [],
+    holidayTreatment: null,
+    holidayRest: 0
   }
   if (date > today) return { ...journey, kind: 'future' }
   const getOvertime = (minutes: number, dayKind: TDayKind): TOvertime =>
     splitOvertime(minutes, dayKind, rules.overtimeBands)
 
   if (holiday) {
-    return {
+    if (punchRecords.length === 0) return { ...journey, kind: 'holiday' }
+    const holidayTreatment = getHolidayTreatment(holidayRegime)
+    const holidayJourney: TJourney = {
       ...journey,
       kind: 'holiday',
-      overtime: getOvertime(worked, 'holiday')
+      holidayTreatment
+    }
+    if (holidayTreatment === 'rest' && holidayRegime) {
+      return {
+        ...holidayJourney,
+        holidayRest: getHolidayRestMinutes(
+          holidayRegime,
+          shiftDay?.usualMinutes ?? 0
+        )
+      }
+    }
+    return {
+      ...holidayJourney,
+      overtime:
+        holidayTreatment === 'pay'
+          ? mergeOvertime([
+              { percentage: HOLIDAY_PAY_PERCENTAGE, minutes: worked }
+            ])
+          : getOvertime(worked, 'holiday')
     }
   }
   if (!shiftDay || shiftDay.kind === 'unassigned') {
@@ -296,6 +324,7 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     lateness: 0,
     compensation: 0,
     overtime: [],
+    holidayRest: 0,
     salaryAbsence: 0,
     lostWeeklyRests: getLostRestWeeks(days).length
   }
@@ -308,6 +337,7 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     totals.lateness += journey.lateness
     totals.compensation += journey.compensation
     totals.overtime = mergeOvertime(totals.overtime, journey.overtime)
+    totals.holidayRest += journey.holidayRest
   }
   return totals
 }

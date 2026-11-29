@@ -33,7 +33,8 @@ const VERSION_DATA = {
   womenSundayRestInterval: '2',
   overtimeDestination: 'bank',
   bankDeadlineMode: 'none',
-  absenceTreatment: 'bank'
+  absenceTreatment: 'bank',
+  holidayTreatment: 'overtime'
 }
 
 describe('Journey Regime Model', () => {
@@ -118,7 +119,11 @@ describe('Journey Regime Model', () => {
       bankDeadlineMode: 'months',
       bankDeadlineMonths: '6',
       absenceTreatment: 'rest',
-      absenceFallback: 'salary'
+      absenceFallback: 'salary',
+      holidayTreatment: 'rest',
+      holidayRestMode: 'fixed',
+      holidayRestMinutes: '07:20',
+      holidayLimit: '05:00'
     })
 
     expect(updated).toMatchObject({
@@ -134,7 +139,11 @@ describe('Journey Regime Model', () => {
       bankDeadlineMode: 'months',
       bankDeadlineMonths: 6,
       absenceTreatment: 'rest',
-      absenceFallback: 'salary'
+      absenceFallback: 'salary',
+      holidayTreatment: 'rest',
+      holidayRestMode: 'fixed',
+      holidayRestMinutes: 440,
+      holidayLimit: 300
     })
     await expect(
       journeyRegimeModel.update({

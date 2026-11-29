@@ -13,7 +13,8 @@ const DATA = {
   womenSundayRestInterval: '2',
   overtimeDestination: 'bank',
   bankDeadlineMode: 'none',
-  absenceTreatment: 'bank'
+  absenceTreatment: 'bank',
+  holidayTreatment: 'overtime'
 }
 
 const getPaths = (
@@ -34,7 +35,10 @@ describe('createSchema', () => {
       womenSundayRestInterval: 2,
       overtimePolicies: [],
       bankDeadlineMonths: null,
-      absenceFallback: null
+      absenceFallback: null,
+      holidayRestMode: null,
+      holidayRestMinutes: null,
+      holidayLimit: null
     })
   })
 
@@ -120,7 +124,10 @@ describe('createSchema', () => {
     ['womenSundayRestInterval', ''],
     ['overtimeDestination', 'none'],
     ['bankDeadlineMode', 'year'],
-    ['absenceTreatment', 'justify']
+    ['absenceTreatment', 'justify'],
+    ['holidayTreatment', 'double'],
+    ['holidayLimit', '25:00'],
+    ['holidayLimit', '5']
   ])('Refuses %s %j', (field, value) => {
     expect(getPaths({ [field]: value })).toEqual([field])
   })
@@ -159,5 +166,42 @@ describe('createSchema', () => {
         absenceFallback: 'bank'
       })
     ).toMatchObject({ absenceTreatment: 'salary', absenceFallback: null })
+  })
+
+  test('Requires the duration of the holiday day off and keeps it only there', () => {
+    expect(getPaths({ holidayTreatment: 'rest' })).toEqual(['holidayRestMode'])
+    expect(
+      getPaths({ holidayTreatment: 'rest', holidayRestMode: 'fixed' })
+    ).toEqual(['holidayRestMinutes'])
+    expect(
+      createSchema.parse({
+        ...DATA,
+        holidayTreatment: 'rest',
+        holidayRestMode: 'fixed',
+        holidayRestMinutes: '07:20',
+        holidayLimit: '05:00'
+      })
+    ).toMatchObject({
+      holidayTreatment: 'rest',
+      holidayRestMode: 'fixed',
+      holidayRestMinutes: 440,
+      holidayLimit: 300
+    })
+    expect(
+      createSchema.parse({
+        ...DATA,
+        holidayTreatment: 'rest',
+        holidayRestMode: 'schedule',
+        holidayRestMinutes: '07:20'
+      })
+    ).toMatchObject({ holidayRestMode: 'schedule', holidayRestMinutes: null })
+    expect(
+      createSchema.parse({
+        ...DATA,
+        holidayTreatment: 'pay',
+        holidayRestMode: 'fixed',
+        holidayRestMinutes: '07:20'
+      })
+    ).toMatchObject({ holidayRestMode: null, holidayRestMinutes: null })
   })
 })

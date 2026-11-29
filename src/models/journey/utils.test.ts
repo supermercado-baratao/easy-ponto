@@ -49,14 +49,16 @@ const WORKDAY: TResolvedDay = {
   date: MONDAY,
   kind: 'work',
   pairs: pairs('07:00', '11:00', '13:00', '17:00'),
-  adjusted: false
+  adjusted: false,
+  usualMinutes: 480
 }
 
 const DAY_OFF: TResolvedDay = {
   date: SUNDAY,
   kind: 'off',
   pairs: [],
-  adjusted: false
+  adjusted: false,
+  usualMinutes: 480
 }
 
 const RULES: TJourneyCalculationRules = {
@@ -93,6 +95,7 @@ const calculate = (input: Partial<TJourneyDayInput>): TJourney =>
     justifications: [],
     rules: RULES,
     absenceRegime: null,
+    holidayRegime: null,
     today: TODAY,
     ...input
   })
@@ -300,9 +303,76 @@ describe('calculateDay', () => {
       holidayName: 'Finados',
       expected: 0,
       lateness: 0,
-      overtime: overtime(100, 240)
+      overtime: overtime(100, 240),
+      holidayTreatment: 'overtime',
+      holidayRest: 0
     })
     expect(calculate({ holiday })).toMatchObject({ absence: 0 })
+  })
+
+  test('Credits a day off for a worked holiday, whatever the time worked', () => {
+    const holiday = { name: 'Finados' } as Holiday
+    const holidayRegime = {
+      holidayTreatment: 'rest',
+      holidayRestMode: 'schedule',
+      holidayRestMinutes: null
+    }
+    const halfShift = {
+      ...WORKDAY,
+      pairs: pairs('07:00', '11:00'),
+      adjusted: true
+    }
+    expect(
+      calculate({
+        holiday,
+        holidayRegime,
+        shiftDay: halfShift,
+        punchRecords: punches(MONDAY, '07:00', '11:00')
+      })
+    ).toMatchObject({
+      kind: 'holiday',
+      worked: 240,
+      overtime: [],
+      holidayTreatment: 'rest',
+      holidayRest: 480
+    })
+    expect(
+      calculate({
+        holiday,
+        holidayRegime: {
+          ...holidayRegime,
+          holidayRestMode: 'fixed',
+          holidayRestMinutes: 440
+        },
+        punchRecords: punches(MONDAY, '07:00', '09:00')
+      })
+    ).toMatchObject({ holidayRest: 440 })
+    expect(calculate({ holiday, holidayRegime })).toMatchObject({
+      holidayTreatment: null,
+      holidayRest: 0
+    })
+  })
+
+  test('Pays the hours of a worked holiday in double, whatever the bands', () => {
+    expect(
+      calculate({
+        holiday: { name: 'Finados' } as Holiday,
+        holidayRegime: {
+          holidayTreatment: 'pay',
+          holidayRestMode: null,
+          holidayRestMinutes: null
+        },
+        rules: {
+          ...RULES,
+          overtimeBands: [{ dayKind: 'holiday', upTo: null, percentage: 150 }]
+        },
+        punchRecords: punches(MONDAY, '07:00', '11:00')
+      })
+    ).toMatchObject({
+      holidayTreatment: 'pay',
+      holidayRest: 0,
+      overtime: overtime(100, 240)
+    })
   })
 
   test('Marks an optional holiday only when no holiday falls on the same day', () => {
@@ -554,6 +624,7 @@ describe('sumDays', () => {
       lateness: 0,
       compensation: 0,
       overtime: overtime(60, 60),
+      holidayRest: 0,
       salaryAbsence: 0,
       lostWeeklyRests: 0
     })

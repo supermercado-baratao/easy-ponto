@@ -50,6 +50,7 @@ export type THoursBankRow = TBankLedger & {
   salaryAbsence: number
   salaryAbsenceDays: number
   lostWeeklyRests: number
+  holidayRest: number
   lateness: number
   compensation: number
   overtime: TOvertime

@@ -21,6 +21,8 @@ import {
   ABSENCE_FALLBACKS,
   ABSENCE_TREATMENTS,
   BANK_DEADLINE_MODES,
+  HOLIDAY_REST_MODES,
+  HOLIDAY_TREATMENTS,
   MAX_BANK_DEADLINE_MONTHS,
   MAX_SUNDAY_REST_INTERVAL,
   MAX_WEEKLY_RESTS,
@@ -34,6 +36,8 @@ import {
   ABSENCE_FALLBACK_LABELS,
   ABSENCE_TREATMENT_LABELS,
   BANK_DEADLINE_MODE_LABELS,
+  HOLIDAY_REST_MODE_LABELS,
+  HOLIDAY_TREATMENT_LABELS,
   OVERTIME_DESTINATION_LABELS,
   WEEKLY_LIMIT_MODE_LABELS
 } from './utils'
@@ -63,6 +67,16 @@ const ABSENCE_TREATMENT_OPTIONS = ABSENCE_TREATMENTS.map((treatment) => ({
 const ABSENCE_FALLBACK_OPTIONS = ABSENCE_FALLBACKS.map((fallback) => ({
   value: fallback,
   label: ABSENCE_FALLBACK_LABELS[fallback]
+}))
+
+const HOLIDAY_TREATMENT_OPTIONS = HOLIDAY_TREATMENTS.map((treatment) => ({
+  value: treatment,
+  label: HOLIDAY_TREATMENT_LABELS[treatment]
+}))
+
+const HOLIDAY_REST_MODE_OPTIONS = HOLIDAY_REST_MODES.map((mode) => ({
+  value: mode,
+  label: HOLIDAY_REST_MODE_LABELS[mode]
 }))
 
 const toggle = (list: string[], value: string, checked: boolean): string[] =>
@@ -107,6 +121,12 @@ export const RegimeVersionForm = ({
   )
   const [absenceTreatment, setAbsenceTreatment] = useState(
     values.absenceTreatment ?? 'bank'
+  )
+  const [holidayTreatment, setHolidayTreatment] = useState(
+    values.holidayTreatment ?? 'overtime'
+  )
+  const [holidayRestMode, setHolidayRestMode] = useState(
+    values.holidayRestMode ?? ''
   )
   const [ratios, setRatios] = useState(() =>
     Object.fromEntries(
@@ -400,6 +420,53 @@ export const RegimeVersionForm = ({
             error={state.errors?.absenceFallback}
           />
         )}
+        <Select
+          id={`${id}-holiday-treatment`}
+          name="holidayTreatment"
+          label="Feriado trabalhado"
+          placeholder="Selecione o tratamento"
+          options={HOLIDAY_TREATMENT_OPTIONS}
+          defaultValue={values.holidayTreatment ?? 'overtime'}
+          onValueChange={(value) => {
+            if (value) setHolidayTreatment(value)
+          }}
+          description="Sem folga compensatória, o feriado trabalhado é pago em dobro (Lei 605/1949, art. 9º). A folga vale um dia, qualquer que seja o tempo trabalhado. No comércio, o trabalho no feriado depende da convenção coletiva e da lei municipal."
+          error={state.errors?.holidayTreatment}
+        />
+        {holidayTreatment === 'rest' && (
+          <Select
+            id={`${id}-holiday-rest-mode`}
+            name="holidayRestMode"
+            label="Duração da folga creditada"
+            placeholder="Selecione a duração"
+            options={HOLIDAY_REST_MODE_OPTIONS}
+            defaultValue={holidayRestMode || undefined}
+            onValueChange={(value) => {
+              if (value) setHolidayRestMode(value)
+            }}
+            description="O dia de trabalho da escala não conta o ajuste do feriado e, num dia de folga da escala, é o dia de trabalho mais comum dela."
+            error={state.errors?.holidayRestMode}
+          />
+        )}
+        {holidayTreatment === 'rest' && holidayRestMode === 'fixed' && (
+          <FormField
+            id={`${id}-holiday-rest-minutes`}
+            name="holidayRestMinutes"
+            type="time"
+            label="Duração fixa"
+            defaultValue={values.holidayRestMinutes}
+            error={state.errors?.holidayRestMinutes}
+          />
+        )}
+        <FormField
+          id={`${id}-holiday-limit`}
+          name="holidayLimit"
+          type="time"
+          label="Limite de horas no feriado (opcional)"
+          description="A central de pendências avisa do feriado em que a escala do funcionário passa dele."
+          defaultValue={values.holidayLimit}
+          error={state.errors?.holidayLimit}
+        />
       </form>
       <SheetFooter className="flex-row justify-end">
         <SheetClose render={<Button variant="outline" />}>Cancelar</SheetClose>

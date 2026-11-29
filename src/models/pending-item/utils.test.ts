@@ -19,7 +19,7 @@ const day = (
   date: string,
   kind: TResolvedDay['kind'],
   pairs: TResolvedDay['pairs'] = []
-): TResolvedDay => ({ date, kind, pairs, adjusted: false })
+): TResolvedDay => ({ date, kind, pairs, adjusted: false, usualMinutes: 0 })
 
 const createContext = (
   context: Partial<TPendingItemContext> = {}
@@ -43,6 +43,7 @@ const createContext = (
   regimeVersions: [],
   restAbsences: [],
   isHoliday: () => false,
+  getHolidayName: () => null,
   ...context
 })
 
@@ -67,6 +68,10 @@ const regimeVersion = (
   bankDeadlineMonths: null,
   absenceTreatment: 'bank',
   absenceFallback: null,
+  holidayTreatment: 'overtime',
+  holidayRestMode: null,
+  holidayRestMinutes: null,
+  holidayLimit: null,
   companyId: 'company',
   ...TIMESTAMPS
 })
@@ -391,6 +396,71 @@ describe('detectRestRestrictionBreaks', () => {
         limitMinutes: 42 * 60
       }
     ])
+  })
+})
+
+describe('detectHolidayLimits', () => {
+  test('Lists the holidays whose schedule passes the limit of the regime, for the active employees only', () => {
+    const fullDay = [
+      { entry: 480, exit: 720 },
+      { entry: 780, exit: 1020 }
+    ]
+    const halfDay = [{ entry: 480, exit: 780 }]
+    const items = detectPendingItems(
+      createContext({
+        users: [ana],
+        shiftDays: [{ userId: 'ana', days: [day(TODAY, 'work')] }],
+        regimeVersions: [
+          {
+            ...regimeVersion('limit', '1988-10-05', 44 * 60),
+            holidayLimit: 300
+          }
+        ],
+        restDays: [
+          {
+            userId: 'ana',
+            assignments: [],
+            days: [
+              day('2026-12-08', 'work', fullDay),
+              day('2026-12-24', 'work', fullDay),
+              day('2026-12-25', 'work', halfDay)
+            ]
+          },
+          {
+            userId: 'bruno',
+            assignments: [],
+            days: [day('2026-12-08', 'work', fullDay)]
+          }
+        ],
+        getHolidayName: (date) =>
+          ({ '2026-12-08': 'Feriado da cidade', '2026-12-25': 'Natal' })[
+            date
+          ] ?? null
+      })
+    )
+    expect(items).toEqual([
+      {
+        key: 'holiday-limit:ana:2026-12-08',
+        type: 'holiday-limit',
+        user: ana,
+        date: '2026-12-08',
+        holidayName: 'Feriado da cidade',
+        minutes: 480,
+        limitMinutes: 300
+      }
+    ])
+  })
+
+  test('Alerts nothing while the regime has no holiday limit', () => {
+    const holiday = day('2026-12-08', 'work', [{ entry: 480, exit: 1020 }])
+    const context = createContext({
+      users: [ana],
+      shiftDays: [{ userId: 'ana', days: [day(TODAY, 'work')] }],
+      regimeVersions: [regimeVersion('law', '1988-10-05', 44 * 60)],
+      restDays: [{ userId: 'ana', assignments: [], days: [holiday] }],
+      getHolidayName: () => 'Feriado da cidade'
+    })
+    expect(detectPendingItems(context)).toEqual([])
   })
 })
 

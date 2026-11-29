@@ -43,6 +43,7 @@ const setAbsenceTreatment = async (
     overtimeDestination: oldest.overtimeDestination,
     bankDeadlineMode: oldest.bankDeadlineMode,
     absenceTreatment,
+    holidayTreatment: oldest.holidayTreatment,
     absenceFallback
   })
 }

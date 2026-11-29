@@ -33,6 +33,11 @@ export const PENDING_ITEM_GROUPS: Record<
     description:
       'Escalas em vigor de hoje até o fim do próximo mês que passam do limite diário ou semanal do regime de jornada, seja qual for o dia do ciclo em que o funcionário começa.'
   },
+  'holiday-limit': {
+    title: 'Feriados acima do limite',
+    description:
+      'Feriados de hoje até o fim do próximo mês em que a escala do funcionário passa do limite de horas no feriado do regime de jornada. Ajuste o dia no calendário para encurtar o turno ou dar folga.'
+  },
   'schedule-alert': {
     title: 'Alertas da escala',
     description: `Dias de hoje até daqui a ${SCHEDULE_AGENDA_DAYS - 1} dias em que a escala passa dos limites das regras da jornada.`
@@ -80,6 +85,12 @@ export const getPendingItemLabel = (
       return {
         title: item.shiftPattern.name,
         description: `A partir de ${dayjs(item.date).format('DD/MM/YYYY')} · ${getRegimeLimitLabel(item)}`
+      }
+    }
+    case 'holiday-limit': {
+      return {
+        title: item.user.name,
+        description: `${dayjs(item.date).format('ddd, DD/MM')} · ${item.holidayName} · Escala de ${minutesToTime(item.minutes)}, acima do limite de ${minutesToTime(item.limitMinutes)}`
       }
     }
     case 'schedule-alert': {
@@ -144,6 +155,9 @@ export const getResolvePath = (item: TPendingItem): string => {
     }
     case 'regime-limit': {
       return '/escalas'
+    }
+    case 'holiday-limit': {
+      return `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.user.id }).toString()}`
     }
     case 'schedule-alert': {
       return withName('/expedientes', item.user.name)

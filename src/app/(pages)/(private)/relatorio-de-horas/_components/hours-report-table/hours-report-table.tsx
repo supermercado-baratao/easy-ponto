@@ -54,6 +54,16 @@ const getTotalColumns = (
         }
       ]
     : []),
+  // The day off of a worked holiday enters the balance apart from the banked overtime, for the accountant (#137)
+  ...(rows.some(({ holidayRest }) => holidayRest !== 0)
+    ? [
+        {
+          key: 'holiday-rest',
+          label: 'Folgas de feriado',
+          getMinutes: (row: THoursBankRow) => row.holidayRest
+        }
+      ]
+    : []),
   { key: 'adjustment', label: 'Ajustes', getMinutes: (row) => row.adjustment },
   ...(rows.some(({ expired }) => expired !== 0)
     ? [

@@ -1,0 +1,183 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "dd83ef32-988c-47b1-9df0-9e4f9318c848",
+  "prevIds": [
+    "2d92eb19-8f8c-417c-a8f2-93d4ce841ca1"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "holiday_rest"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.holiday_rest",
+        "n|col|public.hours_bank_balances.holiday_rest",
+        "e|col|public.hours_bank_balances.holiday_rest"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "holiday_treatment"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.holiday_treatment",
+        "n|col|public.journey_regime_versions.holiday_treatment",
+        "e|col|public.journey_regime_versions.holiday_treatment"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "holiday_rest_mode"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.holiday_rest_mode",
+        "n|col|public.journey_regime_versions.holiday_rest_mode",
+        "e|col|public.journey_regime_versions.holiday_rest_mode"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "holiday_rest_minutes"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.holiday_rest_minutes",
+        "n|col|public.journey_regime_versions.holiday_rest_minutes",
+        "e|col|public.journey_regime_versions.holiday_rest_minutes"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "holiday_limit"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.holiday_limit",
+        "n|col|public.journey_regime_versions.holiday_limit",
+        "e|col|public.journey_regime_versions.holiday_limit"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "holiday_rest",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "holiday_treatment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'overtime'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "holiday_rest_mode",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "holiday_rest_minutes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "holiday_limit",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
