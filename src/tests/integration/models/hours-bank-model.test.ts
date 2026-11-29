@@ -245,6 +245,45 @@ describe('Hours Bank Model', () => {
     expect(report.closing).toBeNull()
     expect(report.lastClosing?.id).toBe(firstClosingId)
   })
+
+  test('Matches a shift past midnight to its punches of the next day, across the edges of the period', async () => {
+    const nightCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(3, 4), nightCompanyId)
+    )
+    const [nightEmployee] = await userModel.findManyByCompanyId(nightCompanyId)
+    await orchestrator.assignShift({
+      companyId: nightCompanyId,
+      userId: nightEmployee.id,
+      startDate: '2026-10-01',
+      days: [['22:00', '06:00']]
+    })
+    await punchRecordModel.createManyNonExistentInAfd(
+      [
+        '2026-10-09T22:00',
+        '2026-10-10T06:00',
+        '2026-10-10T22:00',
+        '2026-10-11T06:00'
+      ].map((datetime) => ({
+        companyId: nightCompanyId,
+        pis: nightEmployee.pis,
+        datetime: new Date(`${datetime}:00.000Z`)
+      }))
+    )
+
+    const report = await hoursBankModel.generate({
+      companyId: nightCompanyId,
+      initialDate: '2026-10-10',
+      finalDate: '2026-10-10'
+    })
+
+    expect(findRow(report.rows, nightEmployee.id)).toMatchObject({
+      absence: 0,
+      lateness: 0,
+      overtime: [],
+      balance: 0
+    })
+  })
 })
 
 describe('Hours Bank Adjustments', () => {

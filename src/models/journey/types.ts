@@ -34,7 +34,10 @@ export type TScheduleAlertLimits = Pick<
 >
 
 export type TJourneyCalculationRules = {
-  journeyRules: Pick<JourneyRules, 'punchTolerance' | 'dailyTolerance'>
+  journeyRules: Pick<
+    JourneyRules,
+    'punchTolerance' | 'dailyTolerance' | 'maxContinuousWork'
+  >
   overtimeBands: Pick<OvertimeBand, 'dayKind' | 'upTo' | 'percentage'>[]
 }
 

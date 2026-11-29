@@ -5,6 +5,7 @@ import { journeyRulesModel } from '@/models/journey-rules/model'
 import { justificationModel } from '@/models/justification/model'
 import { coversDate } from '@/models/justification/utils'
 import { punchRecordModel } from '@/models/punch-record/model'
+import { getSurroundingPeriod } from '@/models/punch-record/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 
 import type {
@@ -45,20 +46,21 @@ const findUserDays = async ({
   finalDate
 }: TJourneyFindUserDaysParams): Promise<TJourneyUserDays> => {
   const period = { initialDate, finalDate }
-  const [punchRecordDays, shiftDays, justifications, holidays, rules] =
-    await Promise.all([
-      punchRecordModel.findManyByDay({ companyId, pis: user.pis, ...period }),
-      shiftAssignmentModel.findUserDays({
-        companyId,
-        userId: user.id,
-        ...period
-      }),
-      justificationModel.findManyInPeriod({ userId: user.id, ...period }),
-      holidayModel.findManyByCompanyId(companyId),
-      journeyRulesModel.findByCompanyId(companyId)
-    ])
+  const [shiftDays, justifications, holidays, rules] = await Promise.all([
+    shiftAssignmentModel.findUserDays({
+      companyId,
+      userId: user.id,
+      ...getSurroundingPeriod(period)
+    }),
+    justificationModel.findManyInPeriod({ userId: user.id, ...period }),
+    holidayModel.findManyByCompanyId(companyId),
+    journeyRulesModel.findByCompanyId(companyId)
+  ])
   const days = calculateDays({
-    days: punchRecordDays,
+    days: await punchRecordModel.findManyByDay(
+      { companyId, pis: user.pis, ...period },
+      { shiftDays, maxContinuousWork: rules.journeyRules.maxContinuousWork }
+    ),
     shiftDays,
     holidays,
     justifications,
