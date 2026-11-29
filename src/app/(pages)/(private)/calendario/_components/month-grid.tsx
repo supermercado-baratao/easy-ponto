@@ -46,6 +46,7 @@ const getDayLabel = (day: TCalendarDay): string =>
   [
     `${day.day}:`,
     day.holidayName && `${day.holidayName},`,
+    day.optionalHolidayName && `${day.optionalHolidayName}, ponto facultativo,`,
     getDaySchedule(day),
     day.adjusted && '(ajustado)'
   ]
@@ -59,6 +60,12 @@ const CalendarDay = ({ day }: { day: TCalendarDay }) => (
     </span>
     {day.holidayName && (
       <span className="text-sm font-medium">{day.holidayName}</span>
+    )}
+    {day.optionalHolidayName && (
+      <span className="flex flex-col">
+        <span className="text-sm font-medium">{day.optionalHolidayName}</span>
+        <span className="text-xs text-muted-foreground">Ponto facultativo</span>
+      </span>
     )}
     {day.kind === 'work' ? (
       <span

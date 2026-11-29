@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   findConflictingHoliday,
   findHoliday,
+  findOptionalHoliday,
   getEasterDate,
   getHolidayDateInYear,
   getNationalHolidays
@@ -12,7 +13,8 @@ const rule = {
   date: null,
   easterOffset: null,
   firstYear: null,
-  lastYear: null
+  lastYear: null,
+  optional: false
 }
 const christmas = { ...rule, recurrence: 'yearly' as const, date: '2026-12-25' }
 const tiradentes = {
@@ -71,6 +73,18 @@ describe('findHoliday', () => {
       findHoliday('2027-04-03', [goodFriday, localHoliday])
     ).toBeUndefined()
     expect(findHoliday('2027-08-15', [cityFestival])).toBeUndefined()
+  })
+
+  test('Leaves out an optional holiday, which follows the schedule', () => {
+    const carnival = {
+      ...rule,
+      recurrence: 'easter' as const,
+      easterOffset: -47,
+      optional: true
+    }
+    expect(findHoliday('2026-02-17', [carnival])).toBeUndefined()
+    expect(findOptionalHoliday('2026-02-17', [carnival])).toBe(carnival)
+    expect(findOptionalHoliday('2026-12-25', [christmas])).toBeUndefined()
   })
 })
 
@@ -142,28 +156,29 @@ describe('getEasterDate', () => {
 })
 
 describe('getNationalHolidays', () => {
-  test('Returns the fixed holidays as fixed and the Easter-based ones as moveable', () => {
+  test('Returns the fixed holidays as fixed, the Easter-based ones as moveable and Carnaval and Corpus Christi as optional', () => {
     const holidays = getNationalHolidays()
     expect(
-      holidays.map(({ name, recurrence, easterOffset }) => [
+      holidays.map(({ name, recurrence, easterOffset, optional }) => [
         name,
         recurrence,
-        easterOffset
+        easterOffset,
+        optional
       ])
     ).toEqual([
-      ['Confraternização Universal', 'yearly', null],
-      ['Tiradentes', 'yearly', null],
-      ['Dia do Trabalho', 'yearly', null],
-      ['Independência do Brasil', 'yearly', null],
-      ['Nossa Senhora Aparecida', 'yearly', null],
-      ['Finados', 'yearly', null],
-      ['Proclamação da República', 'yearly', null],
-      ['Dia Nacional de Zumbi e da Consciência Negra', 'yearly', null],
-      ['Natal', 'yearly', null],
-      ['Carnaval', 'easter', -48],
-      ['Carnaval', 'easter', -47],
-      ['Paixão de Cristo', 'easter', -2],
-      ['Corpus Christi', 'easter', 60]
+      ['Confraternização Universal', 'yearly', null, false],
+      ['Tiradentes', 'yearly', null, false],
+      ['Dia do Trabalho', 'yearly', null, false],
+      ['Independência do Brasil', 'yearly', null, false],
+      ['Nossa Senhora Aparecida', 'yearly', null, false],
+      ['Finados', 'yearly', null, false],
+      ['Proclamação da República', 'yearly', null, false],
+      ['Dia Nacional de Zumbi e da Consciência Negra', 'yearly', null, false],
+      ['Natal', 'yearly', null, false],
+      ['Carnaval', 'easter', -48, true],
+      ['Carnaval', 'easter', -47, true],
+      ['Paixão de Cristo', 'easter', -2, false],
+      ['Corpus Christi', 'easter', 60, true]
     ])
     expect(
       holidays.map((holiday) => getHolidayDateInYear(holiday, 2026)).slice(9)

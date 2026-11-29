@@ -79,7 +79,9 @@ describe('buildCalendarDays', () => {
   test('Keeps the schedule of a holiday without its load', () => {
     const [day] = buildCalendarDays({
       days: [workday('2035-08-15')],
-      holidays: [{ dateInYear: '2035-08-15', name: 'Feriado da cidade' }],
+      holidays: [
+        { dateInYear: '2035-08-15', name: 'Feriado da cidade', optional: false }
+      ],
       adjustments: []
     })
 
@@ -88,6 +90,31 @@ describe('buildCalendarDays', () => {
       pairs: MORNING,
       workload: 0,
       holidayName: 'Feriado da cidade'
+    })
+  })
+
+  test('Keeps the load of an optional holiday, which follows the schedule', () => {
+    const days = buildCalendarDays({
+      days: [workday('2035-02-05'), workday('2035-02-06')],
+      holidays: [
+        { dateInYear: '2035-02-05', name: 'Carnaval', optional: true },
+        { dateInYear: '2035-02-06', name: 'Carnaval', optional: true },
+        { dateInYear: '2035-02-06', name: 'Feriado da cidade', optional: false }
+      ],
+      adjustments: []
+    })
+
+    expect(days).toMatchObject([
+      { workload: 444, holidayName: null, optionalHolidayName: 'Carnaval' },
+      {
+        workload: 0,
+        holidayName: 'Feriado da cidade',
+        optionalHolidayName: null
+      }
+    ])
+    expect(summarizeCalendarDays(days)).toMatchObject({
+      workdays: 1,
+      holidays: 1
     })
   })
 
@@ -141,7 +168,9 @@ describe('summarizeCalendarDays', () => {
         dayOff('2035-08-17', true),
         { date: '2035-08-18', kind: 'unassigned', pairs: [], adjusted: false }
       ],
-      holidays: [{ dateInYear: '2035-08-15', name: 'Feriado da cidade' }],
+      holidays: [
+        { dateInYear: '2035-08-15', name: 'Feriado da cidade', optional: false }
+      ],
       adjustments: []
     })
 
@@ -237,7 +266,9 @@ describe('buildYearMonth', () => {
         moves: [move('2035-08-15', '2035-08-16', 'holiday')]
       }),
       userId: USER_ID,
-      holidays: [{ dateInYear: '2035-08-15', name: 'Feriado da cidade' }]
+      holidays: [
+        { dateInYear: '2035-08-15', name: 'Feriado da cidade', optional: false }
+      ]
     })
 
     expect(month).toMatchObject({

@@ -241,7 +241,21 @@ export const PunchRecordsTable = ({
               >
                 {day.format('DD/MM/YYYY')}
               </TableCell>
-              <TableCell className="capitalize">{day.format('ddd')}</TableCell>
+              <TableCell>
+                <span className="capitalize">{day.format('ddd')}</span>
+                {journey.optionalHolidayName && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      title={journey.optionalHolidayName}
+                      className="block text-xs text-muted-foreground"
+                    >
+                      Ponto facultativo
+                    </span>
+                    <span className="sr-only">{`, ponto facultativo: ${journey.optionalHolidayName}`}</span>
+                  </>
+                )}
+              </TableCell>
               {Array.from({ length: columns }, (_, index) => (
                 <PunchRecordCell key={index} record={punchRecords[index]} />
               ))}

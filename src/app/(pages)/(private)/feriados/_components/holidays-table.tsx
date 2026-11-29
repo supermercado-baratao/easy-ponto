@@ -1,3 +1,4 @@
+import { Badge } from '@/app/components/ui/shadcn/badge'
 import {
   Table,
   TableBody,
@@ -29,7 +30,8 @@ const getFormValues = (holiday: THolidayInYear): THolidayFormValues => ({
       ? 'before'
       : 'after',
   firstYear: holiday.firstYear?.toString(),
-  lastYear: holiday.lastYear?.toString()
+  lastYear: holiday.lastYear?.toString(),
+  optional: String(holiday.optional)
 })
 
 export const HolidaysTable = ({
@@ -66,7 +68,15 @@ export const HolidaysTable = ({
             </TableCell>
             <TableCell className="capitalize">{day.format('ddd')}</TableCell>
             <TableHead scope="row" className="font-normal">
-              {holiday.name}
+              <span className="flex flex-wrap items-center gap-2">
+                {holiday.name}
+                {holiday.optional && (
+                  <>
+                    <span className="sr-only">, </span>
+                    <Badge variant="outline">Ponto facultativo</Badge>
+                  </>
+                )}
+              </span>
             </TableHead>
             <TableCell>{getScopeLabel(holiday.scope)}</TableCell>
             <TableCell>{getRecurrenceLabel(holiday)}</TableCell>

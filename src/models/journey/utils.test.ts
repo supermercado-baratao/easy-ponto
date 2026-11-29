@@ -86,6 +86,7 @@ const calculate = (input: Partial<TJourneyDayInput>): TJourney =>
     punchRecords: [],
     shiftDay: WORKDAY,
     holiday: null,
+    optionalHoliday: null,
     justifications: [],
     rules: RULES,
     today: TODAY,
@@ -216,6 +217,26 @@ describe('calculateDay', () => {
       overtime: overtime(100, 240)
     })
     expect(calculate({ holiday })).toMatchObject({ absence: 0 })
+  })
+
+  test('Marks an optional holiday only when no holiday falls on the same day', () => {
+    const optionalHoliday = { name: 'Corpus Christi' } as Holiday
+    expect(calculate({ optionalHoliday })).toMatchObject({
+      kind: 'workday',
+      holidayName: null,
+      optionalHolidayName: 'Corpus Christi',
+      expected: 480
+    })
+    expect(
+      calculate({
+        holiday: { name: 'Feriado da cidade' } as Holiday,
+        optionalHoliday
+      })
+    ).toMatchObject({
+      kind: 'holiday',
+      holidayName: 'Feriado da cidade',
+      optionalHolidayName: null
+    })
   })
 
   test('Excuses the whole day of a justification without times', () => {

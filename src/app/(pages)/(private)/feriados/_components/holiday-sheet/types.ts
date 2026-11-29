@@ -11,6 +11,7 @@ export type THolidayFormValues = Partial<
     | 'easterSide'
     | 'firstYear'
     | 'lastYear'
+    | 'optional'
     | 'fromYear',
     string
   >

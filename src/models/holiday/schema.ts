@@ -24,7 +24,8 @@ const dateSchema = z.iso.date({ error: 'Informe uma data válida' })
 const baseSchema = z.object({
   companyId: z.uuidv4(),
   name: z.string().trim().min(1, 'Informe o nome'),
-  scope: z.enum(HOLIDAY_SCOPES, { error: 'Selecione a abrangência' })
+  scope: z.enum(HOLIDAY_SCOPES, { error: 'Selecione a abrangência' }),
+  optional: z.stringbool().default(false)
 })
 
 const validitySchema = z.object({
@@ -67,6 +68,7 @@ const dataSchema = z
           companyId: data.companyId,
           name: data.name,
           scope: data.scope,
+          optional: data.optional,
           recurrence: data.recurrence,
           date: null,
           easterOffset:
@@ -78,6 +80,7 @@ const dataSchema = z
           companyId: data.companyId,
           name: data.name,
           scope: data.scope,
+          optional: data.optional,
           recurrence: data.recurrence,
           date: data.date,
           easterOffset: null,

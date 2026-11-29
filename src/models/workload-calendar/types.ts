@@ -21,6 +21,7 @@ export type TCalendarDay = Pick<
   day: number
   workload: number
   holidayName: string | null
+  optionalHolidayName: string | null
   adjustment: ShiftAdjustment | null
 }
 

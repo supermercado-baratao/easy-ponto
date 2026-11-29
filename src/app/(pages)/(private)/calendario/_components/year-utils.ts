@@ -14,10 +14,27 @@ export const DAY_MARKS = {
   movedRest: { code: 'FM', label: 'Nova folga' },
   workedRest: { code: 'FT', label: 'Folga da escala trabalhada' },
   holiday: { code: 'Fer', label: 'Feriado' },
+  optionalHoliday: { code: 'PF', label: 'Ponto facultativo' },
   unassigned: { code: 'SE', label: 'Sem escala' }
 } as const
 
 type TDayMark = { code: string; label: string }
+
+const getScheduleMark = (day: TCalendarYearDay): TDayMark | null => {
+  if (day.restMovedFrom) {
+    return {
+      code: DAY_MARKS.movedRest.code,
+      label: `Folga movida de ${formatDate(day.restMovedFrom)}`
+    }
+  }
+  if (day.restMovedTo && day.kind === 'work') {
+    return {
+      code: DAY_MARKS.workedRest.code,
+      label: `Folga da escala trabalhada, tirada em ${formatDate(day.restMovedTo)}`
+    }
+  }
+  return day.kind === 'work' ? null : DAY_MARKS[day.kind]
+}
 
 export const getDayMark = (day: TCalendarYearDay): TDayMark | null => {
   if (day.holidayName) {
@@ -32,19 +49,14 @@ export const getDayMark = (day: TCalendarYearDay): TDayMark | null => {
         .join(', ')
     }
   }
-  if (day.restMovedFrom) {
-    return {
-      code: DAY_MARKS.movedRest.code,
-      label: `Folga movida de ${formatDate(day.restMovedFrom)}`
-    }
-  }
-  if (day.restMovedTo && day.kind === 'work') {
-    return {
-      code: DAY_MARKS.workedRest.code,
-      label: `Folga da escala trabalhada, tirada em ${formatDate(day.restMovedTo)}`
-    }
-  }
-  if (day.kind === 'off') return DAY_MARKS.off
-  if (day.kind === 'unassigned') return DAY_MARKS.unassigned
-  return null
+  const mark = getScheduleMark(day)
+  const name = day.optionalHolidayName
+  if (!name) return mark
+  // The mark of the schedule tells more about the day, so the optional holiday only takes the code of a plain workday
+  return mark
+    ? { code: mark.code, label: `${mark.label}, ponto facultativo, ${name}` }
+    : {
+        code: DAY_MARKS.optionalHoliday.code,
+        label: `${DAY_MARKS.optionalHoliday.label}, ${name}`
+      }
 }

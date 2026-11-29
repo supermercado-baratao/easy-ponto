@@ -9,6 +9,7 @@ const FULL_DAY = ['08:00', '12:00', '14:00', '18:00']
 
 let user: User
 let holiday: Holiday
+let optionalHoliday: Holiday
 
 test.beforeAll(async () => {
   const companyId = await orchestrator.findMockedCompanyId()
@@ -36,10 +37,20 @@ test.beforeAll(async () => {
     scope: 'municipal',
     recurrence: 'once'
   })
+  optionalHoliday = await holidayModel.create({
+    companyId,
+    date: '2035-08-20',
+    name: 'Facultativo do calendário',
+    scope: 'municipal',
+    recurrence: 'once',
+    optional: 'true'
+  })
 })
 
 test.afterAll(async () => {
-  await holidayModel.remove({ id: holiday.id, companyId: holiday.companyId })
+  for (const { id, companyId } of [holiday, optionalHoliday]) {
+    await holidayModel.remove({ id, companyId })
+  }
 })
 
 const openCalendar = async (page: Page): Promise<void> => {
@@ -92,6 +103,11 @@ test.describe('Calendar', () => {
     await expect(
       grid.getByRole('button', {
         name: /^Ajustar o dia 15: Feriado do calendário,/
+      })
+    ).toBeVisible()
+    await expect(
+      grid.getByRole('button', {
+        name: 'Ajustar o dia 20: Facultativo do calendário, ponto facultativo, 08:00–12:00, 14:00–18:00, carga 08:00'
       })
     ).toBeVisible()
 

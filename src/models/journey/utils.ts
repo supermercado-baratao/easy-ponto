@@ -161,6 +161,7 @@ export const calculateDay = ({
   punchRecords,
   shiftDay,
   holiday,
+  optionalHoliday,
   justifications,
   rules,
   today
@@ -170,6 +171,7 @@ export const calculateDay = ({
   const journey: TJourney = {
     kind: 'workday',
     holidayName: holiday?.name ?? null,
+    optionalHolidayName: holiday ? null : (optionalHoliday?.name ?? null),
     pairs,
     hasOddPunches: punchRecords.length % 2 !== 0,
     expected: 0,

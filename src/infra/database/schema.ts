@@ -500,6 +500,7 @@ export const holidays = pgTable(
     easterOffset: integer('easter_offset'),
     firstYear: integer('first_year'),
     lastYear: integer('last_year'),
+    optional: boolean('optional').notNull().default(false),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },

@@ -32,27 +32,33 @@ beforeAll(async () => {
 })
 
 describe('Holiday Model', () => {
-  test('Adds the national holidays with the moveable ones in every year', async () => {
+  test('Adds the national holidays, with the moveable ones in every year and the optional days off marked as optional', async () => {
     expect(await holidayModel.addNationalHolidays(companyId)).toBe(13)
 
     const holidays = await holidayModel.findManyByYear({
       companyId,
       year: 2027
     })
-    expect(holidays.map(({ dateInYear, name }) => [dateInYear, name])).toEqual([
-      ['2027-01-01', 'Confraternização Universal'],
-      ['2027-02-08', 'Carnaval'],
-      ['2027-02-09', 'Carnaval'],
-      ['2027-03-26', 'Paixão de Cristo'],
-      ['2027-04-21', 'Tiradentes'],
-      ['2027-05-01', 'Dia do Trabalho'],
-      ['2027-05-27', 'Corpus Christi'],
-      ['2027-09-07', 'Independência do Brasil'],
-      ['2027-10-12', 'Nossa Senhora Aparecida'],
-      ['2027-11-02', 'Finados'],
-      ['2027-11-15', 'Proclamação da República'],
-      ['2027-11-20', 'Dia Nacional de Zumbi e da Consciência Negra'],
-      ['2027-12-25', 'Natal']
+    expect(
+      holidays.map(({ dateInYear, name, optional }) => [
+        dateInYear,
+        name,
+        optional
+      ])
+    ).toEqual([
+      ['2027-01-01', 'Confraternização Universal', false],
+      ['2027-02-08', 'Carnaval', true],
+      ['2027-02-09', 'Carnaval', true],
+      ['2027-03-26', 'Paixão de Cristo', false],
+      ['2027-04-21', 'Tiradentes', false],
+      ['2027-05-01', 'Dia do Trabalho', false],
+      ['2027-05-27', 'Corpus Christi', true],
+      ['2027-09-07', 'Independência do Brasil', false],
+      ['2027-10-12', 'Nossa Senhora Aparecida', false],
+      ['2027-11-02', 'Finados', false],
+      ['2027-11-15', 'Proclamação da República', false],
+      ['2027-11-20', 'Dia Nacional de Zumbi e da Consciência Negra', false],
+      ['2027-12-25', 'Natal', false]
     ])
   })
 
@@ -124,6 +130,7 @@ describe('Holiday Model', () => {
       scope: 'municipal',
       recurrence: 'yearly'
     })
+    expect(holiday.optional).toBe(false)
 
     const updated = await holidayModel.update({
       id: holiday.id,
@@ -132,12 +139,14 @@ describe('Holiday Model', () => {
       name: 'Aniversário do município',
       scope: 'municipal',
       recurrence: 'once',
+      optional: 'true',
       fromYear: 'all'
     })
     expect(updated).toMatchObject({
       date: '2026-01-26',
       name: 'Aniversário do município',
-      recurrence: 'once'
+      recurrence: 'once',
+      optional: true
     })
 
     await holidayModel.remove({ id: holiday.id, companyId })
