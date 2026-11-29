@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest'
 
+import type {
+  JourneyRegimeVersion,
+  TShiftPatternWithVersions
+} from '@/infra/database/types'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { getPlaceholderName } from '@/models/user/utils'
 
@@ -35,9 +39,59 @@ const createContext = (
   restRules: [],
   restDays: [],
   restRestrictions: [],
+  shiftPatterns: [],
+  regimeVersions: [],
   isHoliday: () => false,
   ...context
 })
+
+const TIMESTAMPS = { createdAt: new Date(), updatedAt: new Date() }
+
+const regimeVersion = (
+  id: string,
+  startDate: string,
+  weeklyLimit: number
+): JourneyRegimeVersion => ({
+  id,
+  startDate,
+  dailyLimit: 480,
+  weeklyLimit,
+  weeklyLimitMode: 'week',
+  weeklyRests: 1,
+  sundayRestInterval: 3,
+  womenSundayRestInterval: 2,
+  companyId: 'company',
+  ...TIMESTAMPS
+})
+
+const sixByOne: TShiftPatternWithVersions = {
+  id: 'six-by-one',
+  name: '6x1',
+  monthlyCompensation: false,
+  companyId: 'company',
+  ...TIMESTAMPS,
+  versions: [
+    {
+      id: 'six-by-one-version',
+      startDate: '2026-01-05',
+      cycleLength: 7,
+      shiftPatternId: 'six-by-one',
+      ...TIMESTAMPS,
+      days: Array.from({ length: 6 }, (_, index) => ({
+        id: `day-${index + 1}`,
+        cycleDay: index + 1,
+        entry1: 480,
+        exit1: 720,
+        entry2: 780,
+        exit2: 980,
+        entry3: null,
+        exit3: null,
+        versionId: 'six-by-one-version',
+        ...TIMESTAMPS
+      }))
+    }
+  ]
+}
 
 describe('detectPendingItems', () => {
   test('Finds nothing in a configured company with no employees', () => {
@@ -272,6 +326,30 @@ describe('detectRestRestrictionBreaks', () => {
       }
     ])
   })
+
+  test('Lists the patterns over the weekly limit of the regime from the version that lowers it', () => {
+    const items = detectPendingItems(
+      createContext({
+        shiftPatterns: [sixByOne],
+        regimeVersions: [
+          regimeVersion('forty-four', '1988-10-05', 44 * 60),
+          regimeVersion('forty-two', '2026-12-16', 42 * 60)
+        ]
+      })
+    )
+    expect(items).toEqual([
+      {
+        key: 'regime-limit:weekly:six-by-one-version:forty-two',
+        type: 'regime-limit',
+        shiftPattern: { id: 'six-by-one', name: '6x1' },
+        limit: 'weekly',
+        mode: 'week',
+        date: '2026-12-16',
+        minutes: 6 * 440,
+        limitMinutes: 42 * 60
+      }
+    ])
+  })
 })
 
 describe('isDismissible', () => {
@@ -281,5 +359,6 @@ describe('isDismissible', () => {
     expect(isDismissible({ type: 'schedule-alert' })).toBe(true)
     expect(isDismissible({ type: 'unmoved-rest' })).toBe(true)
     expect(isDismissible({ type: 'rest-restriction-break' })).toBe(true)
+    expect(isDismissible({ type: 'regime-limit' })).toBe(true)
   })
 })

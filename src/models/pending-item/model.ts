@@ -2,6 +2,7 @@ import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { companyModel } from '@/models/company/model'
 import { findHoliday } from '@/models/holiday/utils'
 import { SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
+import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { restRestrictionModel } from '@/models/rest-restriction/model'
 import { restRuleModel } from '@/models/rest-rule/model'
@@ -10,6 +11,7 @@ import {
   toRestRuleInput
 } from '@/models/rest-rule/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
+import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { isInactiveUser } from '@/models/user/utils'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { pendingItemRepository } from '@/repositories/pending-item-repository'
@@ -42,7 +44,9 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     holidays,
     restDays,
     restRestrictions,
-    lastPunchDatetimes
+    lastPunchDatetimes,
+    shiftPatterns,
+    regimeVersions
   ] = await Promise.all([
     companyModel.findUniqueById(companyId),
     journeyRulesModel.findByCompanyId(companyId),
@@ -62,7 +66,9 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
       finalDate: getRestPlanningFinalDate(today)
     }),
     restRestrictionModel.findInputsByCompanyId(companyId),
-    punchRecordRepository.findLastDatetimesByCompanyId(companyId)
+    punchRecordRepository.findLastDatetimesByCompanyId(companyId),
+    shiftPatternModel.findManyByCompanyId(companyId),
+    journeyRegimeModel.findManyByCompanyId(companyId)
   ])
   return {
     today,
@@ -82,6 +88,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     restRules: restRules.map((rule) => toRestRuleInput(rule)),
     restDays,
     restRestrictions,
+    shiftPatterns,
+    regimeVersions,
     isHoliday: (date) => !!findHoliday(date, holidays)
   }
 }

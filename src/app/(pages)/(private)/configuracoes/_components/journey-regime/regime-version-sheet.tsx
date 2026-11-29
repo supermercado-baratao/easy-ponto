@@ -1,0 +1,59 @@
+'use client'
+
+import { Pencil } from 'lucide-react'
+import { useState } from 'react'
+
+import { Button } from '@/app/components/ui/shadcn/button'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger
+} from '@/app/components/ui/shadcn/sheet'
+
+import { RegimeVersionForm } from './regime-version-form'
+import type { TRegimeVersionFormValues } from './types'
+
+export const RegimeVersionSheet = ({
+  label,
+  description = 'Os limites e os descansos do regime de jornada a partir de uma data.',
+  triggerId,
+  defaultValues
+}: {
+  // The edit trigger is an icon, so it takes the version in its accessible name
+  label?: string
+  description?: string
+  triggerId?: string
+  defaultValues: TRegimeVersionFormValues
+}) => {
+  const [open, setOpen] = useState(false)
+  const title = label ? 'Editar versão' : 'Nova versão'
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      {label ? (
+        <SheetTrigger
+          render={<Button variant="ghost" size="icon" aria-label={label} />}
+        >
+          <Pencil aria-hidden="true" />
+        </SheetTrigger>
+      ) : (
+        <SheetTrigger render={<Button id={triggerId} variant="outline" />}>
+          {title}
+        </SheetTrigger>
+      )}
+      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle>{title}</SheetTitle>
+          <SheetDescription>{description}</SheetDescription>
+        </SheetHeader>
+        <RegimeVersionForm
+          defaultValues={defaultValues}
+          onSaved={() => setOpen(false)}
+        />
+      </SheetContent>
+    </Sheet>
+  )
+}

@@ -68,6 +68,7 @@ const toSavedPattern = ({
 >['shiftPatterns'][number]): TShiftPatternWithVersions => ({
   id: SAVED_ID,
   name,
+  monthlyCompensation: false,
   companyId: COMPANY_ID,
   createdAt: new Date(),
   updatedAt: new Date(),

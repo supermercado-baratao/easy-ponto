@@ -1,3 +1,4 @@
+import { Badge } from '@/app/components/ui/shadcn/badge'
 import type {
   TShiftPatternVersionWithDays,
   TShiftPatternWithVersions
@@ -51,9 +52,14 @@ export const ShiftPatternSection = ({
       className="flex flex-col gap-4 rounded-lg border p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={titleId} className="text-base font-medium">
-          {shiftPattern.name}
-        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 id={titleId} className="text-base font-medium">
+            {shiftPattern.name}
+          </h2>
+          {shiftPattern.monthlyCompensation && (
+            <Badge variant="outline">Compensada no mês</Badge>
+          )}
+        </div>
         {canEdit && (
           <div className="flex items-center gap-1">
             {versionInEffect && (
@@ -65,6 +71,7 @@ export const ShiftPatternSection = ({
                 defaultValues={{
                   id: shiftPattern.id,
                   name: shiftPattern.name,
+                  monthlyCompensation: String(shiftPattern.monthlyCompensation),
                   startDate: today,
                   ...getVersionFormValues(versionInEffect)
                 }}
@@ -115,6 +122,9 @@ export const ShiftPatternSection = ({
                       id: shiftPattern.id,
                       versionId: version.id,
                       name: shiftPattern.name,
+                      monthlyCompensation: String(
+                        shiftPattern.monthlyCompensation
+                      ),
                       startDate: version.startDate,
                       ...getVersionFormValues(version)
                     }}

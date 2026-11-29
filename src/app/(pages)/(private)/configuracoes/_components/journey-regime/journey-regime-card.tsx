@@ -1,0 +1,131 @@
+import { FormCard } from '@/app/components/ui/custom/form'
+import { CardContent } from '@/app/components/ui/shadcn/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/app/components/ui/shadcn/table'
+import type { JourneyRegimeVersion } from '@/infra/database/types'
+import { minutesToTime } from '@/infra/time'
+import { selectRegimeVersionInEffect } from '@/models/journey-regime/utils'
+
+import { RegimeVersionSheet } from './regime-version-sheet'
+import { RemoveVersionButton } from './remove-version-button'
+import {
+  formatStartDate,
+  formatWeeks,
+  getWeeklyLimitModeLabel,
+  toFormValues
+} from './utils'
+
+const NEW_VERSION_BUTTON_ID = 'journey-regime-new-version'
+
+const getStatus = (
+  version: JourneyRegimeVersion,
+  versionInEffect: JourneyRegimeVersion | null,
+  today: string
+): string | undefined => {
+  if (version.id === versionInEffect?.id && version.startDate <= today)
+    return 'Em vigor'
+  if (version.startDate > today) return 'Futura'
+}
+
+export const JourneyRegimeCard = ({
+  versions,
+  today
+}: {
+  versions: JourneyRegimeVersion[]
+  today: string
+}) => {
+  const versionInEffect = selectRegimeVersionInEffect(versions, today)
+  const hasManyVersions = versions.length > 1
+
+  return (
+    <FormCard
+      title="Regime de jornada"
+      description="Os limites da jornada e os descansos que a lei, a convenção ou o acordo coletivo garantem, a partir de cada data. A central de pendências avisa das escalas que passam dos limites. Confirme os valores com a contabilidade."
+      className="h-fit lg:col-span-2"
+    >
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex justify-end">
+          {versionInEffect && (
+            <RegimeVersionSheet
+              triggerId={NEW_VERSION_BUTTON_ID}
+              defaultValues={{
+                ...toFormValues(versionInEffect),
+                id: undefined,
+                startDate: today
+              }}
+            />
+          )}
+        </div>
+        <Table aria-label="Versões do regime de jornada">
+          <TableHeader>
+            <TableRow>
+              <TableHead>A partir de</TableHead>
+              <TableHead>Limite diário</TableHead>
+              <TableHead>Limite semanal</TableHead>
+              <TableHead>Medido por</TableHead>
+              <TableHead>Descansos</TableHead>
+              <TableHead>Domingo de descanso a cada</TableHead>
+              <TableHead>
+                <span className="sr-only">Ações</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {versions.map((version, index) => {
+              const startDate = formatStartDate(version)
+              const status = getStatus(version, versionInEffect, today)
+              return (
+                <TableRow key={version.id}>
+                  <TableHead scope="row" className="font-normal">
+                    <span className="font-mono tabular-nums">{startDate}</span>
+                    {status && (
+                      <span className="text-muted-foreground">{` · ${status}`}</span>
+                    )}
+                  </TableHead>
+                  <TableCell className="font-mono tabular-nums">
+                    {minutesToTime(version.dailyLimit)}
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums">
+                    {minutesToTime(version.weeklyLimit)}
+                  </TableCell>
+                  <TableCell>
+                    {getWeeklyLimitModeLabel(version.weeklyLimitMode)}
+                  </TableCell>
+                  <TableCell className="tabular-nums">
+                    {`${version.weeklyRests} por semana`}
+                  </TableCell>
+                  <TableCell>
+                    {`${formatWeeks(version.sundayRestInterval)} · mulheres: ${formatWeeks(version.womenSundayRestInterval)}`}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      <RegimeVersionSheet
+                        label={`Editar a versão de ${startDate}`}
+                        description={`Versão de ${startDate}`}
+                        defaultValues={toFormValues(version)}
+                      />
+                      {hasManyVersions && (
+                        <RemoveVersionButton
+                          id={version.id}
+                          startDate={startDate}
+                          isOldest={index === versions.length - 1}
+                          focusAfterRemovalId={NEW_VERSION_BUTTON_ID}
+                        />
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </FormCard>
+  )
+}

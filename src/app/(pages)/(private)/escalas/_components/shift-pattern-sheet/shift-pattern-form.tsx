@@ -6,7 +6,9 @@ import { toast } from 'sonner'
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
+import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import { Input } from '@/app/components/ui/shadcn/input'
+import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
 import { TIME_FIELD_LABELS } from '@/app/utils/time-field'
@@ -135,6 +137,26 @@ export const ShiftPatternForm = ({
           defaultValue={values.name}
           error={state.errors?.name}
         />
+        <div className="grid gap-3">
+          <Label className="font-normal">
+            <Checkbox
+              name="monthlyCompensation"
+              value="true"
+              uncheckedValue="false"
+              defaultChecked={values.monthlyCompensation === 'true'}
+              aria-describedby={`${id}-monthly-compensation-description`}
+            />
+            Compensada no mês (12x36)
+          </Label>
+          <p
+            id={`${id}-monthly-compensation-description`}
+            className="-mt-1 text-sm text-muted-foreground"
+          >
+            Vale para todas as versões. A central de pendências confere o limite
+            semanal pela média de cada mês e não aplica o limite diário do
+            regime de jornada.
+          </p>
+        </div>
         <Select
           key={templateKey}
           id={`${id}-template`}

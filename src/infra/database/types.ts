@@ -10,6 +10,8 @@ export type HoursBankAdjustment =
 export type HoursBankBalance = typeof schema.hoursBankBalances.$inferSelect
 export type HoursBankClosing = typeof schema.hoursBankClosings.$inferSelect
 export type JobFunction = typeof schema.jobFunctions.$inferSelect
+export type JourneyRegimeVersion =
+  typeof schema.journeyRegimeVersions.$inferSelect
 export type JourneyRules = typeof schema.journeyRules.$inferSelect
 export type Justification = typeof schema.justifications.$inferSelect
 export type JustificationType = typeof schema.justificationTypes.$inferSelect

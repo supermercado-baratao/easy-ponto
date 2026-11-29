@@ -7,11 +7,13 @@ import {
 } from '@/infra/database/client'
 import {
   companies,
+  journeyRegimeVersions,
   journeyRules,
   justificationTypes
 } from '@/infra/database/schema'
 import type {
   Company,
+  JourneyRegimeVersion,
   JourneyRules,
   JustificationType,
   TCompanyWithDeviceCredentials,
@@ -25,6 +27,7 @@ export type TCompanyCreateData = {
   company: TCompanyInsert
   justificationTypes: Omit<TInputData<JustificationType>, 'companyId'>[]
   journeyRules: Omit<TInputData<JourneyRules>, 'companyId'>
+  journeyRegimeVersions: Omit<TInputData<JourneyRegimeVersion>, 'companyId'>[]
 }
 
 export const companyRepository = {
@@ -32,7 +35,8 @@ export const companyRepository = {
     {
       company,
       justificationTypes: types,
-      journeyRules: rules
+      journeyRules: rules,
+      journeyRegimeVersions: regimeVersions
     }: TCompanyCreateData,
     transaction?: TTransaction
   ): Promise<Company> =>
@@ -44,6 +48,12 @@ export const companyRepository = {
           .values(types.map((type) => ({ ...type, companyId: created.id })))
       }
       await tx.insert(journeyRules).values({ ...rules, companyId: created.id })
+      await tx.insert(journeyRegimeVersions).values(
+        regimeVersions.map((version) => ({
+          ...version,
+          companyId: created.id
+        }))
+      )
       return created
     }),
 

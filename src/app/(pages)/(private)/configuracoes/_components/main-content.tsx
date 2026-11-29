@@ -9,6 +9,7 @@ import {
 } from '@/app/components/ui/shadcn/alert'
 import { COMPANY_SETUP_STEP_LABELS } from '@/app/utils/company-setup'
 import type {
+  JourneyRegimeVersion,
   JourneyRules,
   OvertimeBand,
   TCompanyWithDeviceCredentials
@@ -21,17 +22,22 @@ import {
 import { CompanyForm } from './company-form/form'
 import { DeviceForm } from './device-form/device-form'
 import { ImportFileButton } from './import-file-button/import-file-button'
+import { JourneyRegimeCard } from './journey-regime/journey-regime-card'
 import { JourneyRulesForm } from './journey-rules-form/journey-rules-form'
 import { OvertimeBandsForm } from './overtime-bands-form/overtime-bands-form'
 
 export const MainContent = ({
   company: { deviceCredentials, ...company },
   journeyRules,
-  overtimeBands
+  overtimeBands,
+  regimeVersions,
+  today
 }: {
   company: TCompanyWithDeviceCredentials
   journeyRules: JourneyRules
   overtimeBands: OvertimeBand[]
+  regimeVersions: JourneyRegimeVersion[]
+  today: string
 }) => (
   <>
     <Header title="Configurações">
@@ -65,6 +71,7 @@ export const MainContent = ({
       <CompanyForm company={company} hasDevice={!!deviceCredentials} />
       <JourneyRulesForm journeyRules={journeyRules} />
       <OvertimeBandsForm overtimeBands={overtimeBands} />
+      <JourneyRegimeCard versions={regimeVersions} today={today} />
     </_MainContent>
   </>
 )

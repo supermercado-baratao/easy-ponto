@@ -202,12 +202,20 @@ const toVersion = ({
 
 const nameSchema = z.string().trim().min(1, 'Informe o nome')
 
+const monthlyCompensationSchema = z.stringbool().default(false)
+
 export const createSchema = z
-  .object({ companyId: z.uuidv4(), name: nameSchema, ...versionShape })
+  .object({
+    companyId: z.uuidv4(),
+    name: nameSchema,
+    monthlyCompensation: monthlyCompensationSchema,
+    ...versionShape
+  })
   .superRefine(refineCycle)
-  .transform(({ companyId, name, ...version }) => ({
+  .transform(({ companyId, name, monthlyCompensation, ...version }) => ({
     companyId,
     name,
+    monthlyCompensation,
     version: toVersion(version)
   }))
 
@@ -217,15 +225,19 @@ export const updateSchema = z
     versionId: z.uuidv4().optional(),
     companyId: z.uuidv4(),
     name: nameSchema,
+    monthlyCompensation: monthlyCompensationSchema,
     ...versionShape
   })
   .superRefine(refineCycle)
-  .transform(({ id, versionId, companyId, name, ...version }) => ({
-    id,
-    companyId,
-    name,
-    version: { id: versionId, ...toVersion(version) }
-  }))
+  .transform(
+    ({ id, versionId, companyId, name, monthlyCompensation, ...version }) => ({
+      id,
+      companyId,
+      name,
+      monthlyCompensation,
+      version: { id: versionId, ...toVersion(version) }
+    })
+  )
 
 export const removeSchema = z.object({
   id: z.uuidv4(),
