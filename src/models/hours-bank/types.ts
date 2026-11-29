@@ -2,7 +2,9 @@ import { z } from 'zod'
 
 import type {
   HoursBankAdjustment,
-  HoursBankClosing
+  HoursBankBalance,
+  HoursBankClosing,
+  JourneyRegimeVersion
 } from '@/infra/database/types'
 import type { TOvertime } from '@/models/journey/types'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
@@ -20,20 +22,36 @@ import { HOURS_BANK_ORDERS } from './utils'
 
 export type THoursBankOrder = (typeof HOURS_BANK_ORDERS)[number]
 
-export type THoursBankTotals = {
+export type TBankLot = HoursBankBalance['lots'][number]
+
+export type TBankRegime = Pick<
+  JourneyRegimeVersion,
+  | 'startDate'
+  | 'overtimeDestination'
+  | 'overtimePolicies'
+  | 'bankDeadlineMode'
+  | 'bankDeadlineMonths'
+>
+
+export type TBankLedger = {
+  banked: number
+  expired: number
+  payable: TOvertime
+  lots: TBankLot[]
+  balance: number
+}
+
+export type THoursBankRow = TBankLedger & {
+  userId: string
+  name: string
+  pis: string
+  previousBalance: number
   absence: number
   lateness: number
   compensation: number
   overtime: TOvertime
   adjustment: number
-}
-
-export type THoursBankRow = THoursBankTotals & {
-  userId: string
-  name: string
-  pis: string
-  previousBalance: number
-  balance: number
+  balanceBeforeTransition: number
 }
 
 export type THoursBankReport = {
@@ -44,6 +62,7 @@ export type THoursBankReport = {
   closeIssue: string | null
   rows: THoursBankRow[]
   overtimePercentages: number[]
+  payablePercentages: number[]
   adjustments: HoursBankAdjustment[]
 }
 

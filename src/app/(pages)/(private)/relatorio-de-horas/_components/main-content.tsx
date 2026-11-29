@@ -76,6 +76,7 @@ export const MainContent = ({
               rows={report.rows}
               period={report.period}
               overtimePercentages={report.overtimePercentages}
+              payablePercentages={report.payablePercentages}
               adjustments={report.adjustments}
               editable={canEdit && report.closing === null}
             />

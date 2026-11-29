@@ -1,13 +1,95 @@
-import type { JourneyRegimeVersion } from '@/infra/database/types'
+import type { JourneyRegimeVersion, OvertimeBand } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
-import type { TWeeklyLimitMode } from '@/models/journey-regime/utils'
+import { UNBANDED_PERCENTAGE } from '@/models/journey/utils'
+import {
+  getOvertimePolicy,
+  type TBankDeadlineMode,
+  type TOvertimeDestination,
+  type TWeeklyLimitMode
+} from '@/models/journey-regime/utils'
 
 import type { TRegimeVersionFormValues } from './types'
 
 export const WEEKLY_LIMIT_MODE_LABELS: Record<TWeeklyLimitMode, string> = {
   week: 'Cada semana (segunda a domingo)',
   'month-average': 'Média semanal do mês'
+}
+
+export const OVERTIME_DESTINATION_LABELS: Record<TOvertimeDestination, string> =
+  {
+    bank: 'Banco de horas',
+    pay: 'Pagamento pelos adicionais',
+    mixed: 'Pagamento dos adicionais escolhidos, o resto no banco'
+  }
+
+export const BANK_DEADLINE_MODE_LABELS: Record<TBankDeadlineMode, string> = {
+  none: 'Sem prazo',
+  'same-month': 'O mesmo mês',
+  months: 'Um número de meses'
+}
+
+export const formatRatio = (ratio: number): string =>
+  ratio.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+
+const formatPercentage = (percentage: number): string =>
+  percentage === UNBANDED_PERCENTAGE ? 'sem adicional' : `${percentage}%`
+
+export const getPolicyPercentages = (
+  overtimeBands: Pick<OvertimeBand, 'percentage'>[],
+  versions: Pick<JourneyRegimeVersion, 'overtimePolicies'>[]
+): number[] =>
+  [
+    ...new Set([
+      UNBANDED_PERCENTAGE,
+      ...overtimeBands.map(({ percentage }) => percentage),
+      ...versions.flatMap(({ overtimePolicies }) =>
+        overtimePolicies.map(({ percentage }) => percentage)
+      )
+    ])
+  ].toSorted((a, b) => a - b)
+
+export const formatOvertimeDestination = (
+  version: Pick<
+    JourneyRegimeVersion,
+    'overtimeDestination' | 'overtimePolicies'
+  >,
+  percentages: number[]
+): string => {
+  if (version.overtimeDestination === 'pay') return 'Paga'
+  const paid = percentages.filter(
+    (percentage) => getOvertimePolicy(version, percentage).paid
+  )
+  const ratios = percentages
+    .filter((percentage) => !paid.includes(percentage))
+    .map((percentage) => ({
+      percentage,
+      ratio: getOvertimePolicy(version, percentage).ratio
+    }))
+    .filter(({ ratio }) => ratio !== 1)
+    .map(
+      ({ percentage, ratio }) =>
+        `${formatPercentage(percentage)} vale ${formatRatio(ratio)}`
+    )
+  const destination =
+    paid.length > 0
+      ? `Paga ${paid.map((percentage) => formatPercentage(percentage)).join(', ')}, o resto no banco`
+      : 'Banco de horas'
+  return [destination, ...ratios].join(' · ')
+}
+
+export const formatBankDeadline = ({
+  bankDeadlineMode,
+  bankDeadlineMonths
+}: Pick<
+  JourneyRegimeVersion,
+  'bankDeadlineMode' | 'bankDeadlineMonths'
+>): string => {
+  if (bankDeadlineMode === 'same-month') return 'O mesmo mês'
+  if (bankDeadlineMode === 'months' && bankDeadlineMonths) {
+    return bankDeadlineMonths === 1 ? '1 mês' : `${bankDeadlineMonths} meses`
+  }
+  return 'Sem prazo'
 }
 
 export const formatStartDate = ({
@@ -36,5 +118,17 @@ export const toFormValues = (
   weeklyLimitMode: version.weeklyLimitMode,
   weeklyRests: String(version.weeklyRests),
   sundayRestInterval: String(version.sundayRestInterval),
-  womenSundayRestInterval: String(version.womenSundayRestInterval)
+  womenSundayRestInterval: String(version.womenSundayRestInterval),
+  overtimeDestination: version.overtimeDestination,
+  policyPercentages: version.overtimePolicies.map(({ percentage }) =>
+    String(percentage)
+  ),
+  policyRatios: version.overtimePolicies.map(({ ratio }) => formatRatio(ratio)),
+  paidPercentages: version.overtimePolicies
+    .filter(({ paid }) => paid)
+    .map(({ percentage }) => String(percentage)),
+  bankDeadlineMode: version.bankDeadlineMode,
+  bankDeadlineMonths: version.bankDeadlineMonths
+    ? String(version.bankDeadlineMonths)
+    : ''
 })

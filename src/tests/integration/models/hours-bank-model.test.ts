@@ -12,6 +12,7 @@ import {
   HoursBankReopenError
 } from '@/models/hours-bank/errors'
 import { hoursBankModel } from '@/models/hours-bank/model'
+import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchRecordModel } from '@/models/punch-record/model'
@@ -128,7 +129,12 @@ describe('Hours Bank Model', () => {
       compensation: 240,
       overtime: [{ percentage: 50, minutes: 60 }],
       adjustment: 60,
-      balance: -390
+      banked: 60,
+      expired: 0,
+      payable: [],
+      lots: [],
+      balance: -390,
+      balanceBeforeTransition: 0
     })
     expect(findRow(report.rows, unscheduled.id)).toMatchObject({ balance: 0 })
     expect(report.adjustments.map(({ id }) => id)).toEqual([adjustmentId])
@@ -343,6 +349,120 @@ describe('Hours Bank Adjustments', () => {
       })
     ).rejects.toMatchObject({
       cause: expect.stringMatching(/not found in company/)
+    })
+  })
+})
+
+describe('Hours Bank Overtime Destination', () => {
+  let destinationCompanyId: string
+  let employee: User
+
+  beforeAll(async () => {
+    destinationCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(3, 4), destinationCompanyId)
+    )
+    ;[employee] = await userModel.findManyByCompanyId(destinationCompanyId)
+    await orchestrator.createOvertimeBands(destinationCompanyId)
+    await orchestrator.assignShift({
+      companyId: destinationCompanyId,
+      userId: employee.id,
+      startDate: '2026-01-05',
+      days: [['07:00', '11:00'], [], [], [], [], [], []]
+    })
+    const versions =
+      await journeyRegimeModel.findManyByCompanyId(destinationCompanyId)
+    const oldest = versions.at(-1)!
+    await journeyRegimeModel.update({
+      id: oldest.id,
+      companyId: destinationCompanyId,
+      startDate: oldest.startDate,
+      dailyLimit: '08:00',
+      weeklyLimit: '44:00',
+      weeklyLimitMode: 'week',
+      weeklyRests: '1',
+      sundayRestInterval: '3',
+      womenSundayRestInterval: '2',
+      overtimeDestination: 'mixed',
+      policyPercentages: ['50', '100'],
+      policyRatios: ['1,5', '1'],
+      paidPercentages: ['100'],
+      bankDeadlineMode: 'same-month'
+    })
+    await hoursBankModel.createInitialBalance({
+      companyId: destinationCompanyId,
+      startDate: '2026-09-01',
+      endDate: '2026-09-30',
+      balances: [
+        {
+          userId: employee.id,
+          absence: 0,
+          compensation: 0,
+          overtime: [{ percentage: 60, minutes: 120 }],
+          adjustment: 0
+        }
+      ]
+    })
+
+    companyId = destinationCompanyId
+    await punch(employee.pis, '2026-10-05', '07:00', '14:00')
+    await punch(employee.pis, '2026-10-06', '08:00', '09:00')
+    for (const date of ['2026-10-12', '2026-10-19', '2026-10-26']) {
+      await punch(employee.pis, date, '07:00', '11:00')
+    }
+  })
+
+  test('Banks the overtime by its ratio, pays the paid percentages and the expired hours', async () => {
+    const period = { initialDate: '2026-10-01', finalDate: '2026-10-06' }
+    const report = await hoursBankModel.generate({
+      companyId: destinationCompanyId,
+      ...period
+    })
+
+    expect(report.payablePercentages).toEqual([60, 100])
+    expect(findRow(report.rows, employee.id)).toMatchObject({
+      previousBalance: 120,
+      overtime: [
+        { percentage: 50, minutes: 180 },
+        { percentage: 100, minutes: 60 }
+      ],
+      banked: 270,
+      expired: 120,
+      payable: [
+        { percentage: 60, minutes: 120 },
+        { percentage: 100, minutes: 60 }
+      ],
+      lots: [{ date: '2026-10-05', percentage: 50, ratio: 1.5, minutes: 270 }],
+      balance: 270,
+      balanceBeforeTransition: 270
+    })
+
+    await hoursBankModel.close({ companyId: destinationCompanyId, ...period })
+    const closed = await hoursBankModel.generate({
+      companyId: destinationCompanyId,
+      ...period
+    })
+    expect(findRow(closed.rows, employee.id)).toMatchObject({
+      banked: 270,
+      expired: 120,
+      lots: [{ date: '2026-10-05', percentage: 50, ratio: 1.5, minutes: 270 }],
+      balance: 270
+    })
+  })
+
+  test('Pays the hours of the closed period that expire in the next one, at the original amount', async () => {
+    const report = await hoursBankModel.generate({
+      companyId: destinationCompanyId,
+      finalDate: '2026-11-01'
+    })
+
+    expect(findRow(report.rows, employee.id)).toMatchObject({
+      previousBalance: 270,
+      absence: 0,
+      expired: 270,
+      payable: [{ percentage: 50, minutes: 180 }],
+      lots: [],
+      balance: 0
     })
   })
 })

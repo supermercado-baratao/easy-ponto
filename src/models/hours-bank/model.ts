@@ -11,6 +11,7 @@ import { NotFoundError } from '@/infra/errors'
 import { journeyModel } from '@/models/journey/model'
 import type { TJourneyCalculationRules } from '@/models/journey/types'
 import { getOvertimePercentages } from '@/models/journey/utils'
+import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import {
@@ -42,6 +43,7 @@ import {
   updateAdjustmentSchema
 } from './schema'
 import type {
+  TBankRegime,
   THoursBankAdjustmentCreateData,
   THoursBankAdjustmentRemoveParams,
   THoursBankAdjustmentUpdateData,
@@ -53,10 +55,11 @@ import type {
   THoursBankRow
 } from './types'
 import {
-  calculateBalance,
   findCloseIssue,
+  getBalanceBeforeTransition,
   getNextStartDate,
   isInClosedPeriod,
+  runBankLedger,
   sortRows,
   sumJourneys
 } from './utils'
@@ -74,7 +77,12 @@ const toSavedRows = (closing: THoursBankClosingWithBalances): THoursBankRow[] =>
     compensation: balance.compensation,
     overtime: balance.overtime,
     adjustment: balance.adjustment,
-    balance: balance.balance
+    banked: balance.banked,
+    expired: balance.expired,
+    payable: balance.payable,
+    lots: balance.lots,
+    balance: balance.balance,
+    balanceBeforeTransition: getBalanceBeforeTransition(balance.lots)
   }))
 
 const calculateRows = async ({
@@ -82,13 +90,15 @@ const calculateRows = async ({
   users,
   period,
   adjustments,
-  rules
+  rules,
+  regimeVersions
 }: {
   companyId: string
   users: User[]
   period: TPunchRecordPeriod
   adjustments: HoursBankAdjustment[]
   rules: TJourneyCalculationRules
+  regimeVersions: TBankRegime[]
 }): Promise<THoursBankRow[]> => {
   if (users.length === 0) return []
 
@@ -138,22 +148,33 @@ const calculateRows = async ({
       justifications: justifications.filter(({ userId }) => userId === user.id),
       rules
     })
-    const totals = {
-      ...sumJourneys(days),
-      adjustment: adjustments
-        .filter(({ userId }) => userId === user.id)
-        .reduce((total, { minutes }) => total + minutes, 0)
-    }
-    const previousBalance =
-      previousClosing?.balances.find(({ userId }) => userId === user.id)
-        ?.balance ?? 0
+    const userAdjustments = adjustments.filter(
+      ({ userId }) => userId === user.id
+    )
+    const previous = previousClosing?.balances.find(
+      ({ userId }) => userId === user.id
+    )
+    const previousBalance = previous?.balance ?? 0
+    const ledger = runBankLedger({
+      previousBalance,
+      previousLots: previous?.lots ?? [],
+      days,
+      adjustments: userAdjustments,
+      regimeVersions,
+      finalDate
+    })
     return {
       userId: user.id,
       name: user.name,
       pis: user.pis,
       previousBalance,
-      ...totals,
-      balance: calculateBalance({ previousBalance, ...totals })
+      ...sumJourneys(days),
+      adjustment: userAdjustments.reduce(
+        (total, { minutes }) => total + minutes,
+        0
+      ),
+      ...ledger,
+      balanceBeforeTransition: getBalanceBeforeTransition(ledger.lots)
     }
   })
 }
@@ -178,10 +199,20 @@ const generate = async (
     startDate: period.initialDate,
     endDate: period.finalDate
   })
-  const rules = await journeyRulesModel.findByCompanyId(companyId)
+  const [rules, regimeVersions] = await Promise.all([
+    journeyRulesModel.findByCompanyId(companyId),
+    journeyRegimeModel.findManyByCompanyId(companyId)
+  ])
   const rows = closing
     ? toSavedRows(closing)
-    : await calculateRows({ companyId, users, period, adjustments, rules })
+    : await calculateRows({
+        companyId,
+        users,
+        period,
+        adjustments,
+        rules,
+        regimeVersions
+      })
   return {
     period,
     order,
@@ -194,6 +225,10 @@ const generate = async (
     overtimePercentages: getOvertimePercentages({
       overtimeBands: rules.overtimeBands,
       overtimes: rows.map(({ overtime }) => overtime)
+    }),
+    payablePercentages: getOvertimePercentages({
+      overtimeBands: [],
+      overtimes: rows.map(({ payable }) => payable)
     }),
     adjustments
   }
@@ -217,7 +252,8 @@ const close = async (
     users,
     period,
     adjustments,
-    rules: await journeyRulesModel.findByCompanyId(companyId)
+    rules: await journeyRulesModel.findByCompanyId(companyId),
+    regimeVersions: await journeyRegimeModel.findManyByCompanyId(companyId)
   })
   return await hoursBankClosingRepository.create({
     companyId,
@@ -232,6 +268,10 @@ const close = async (
       compensation: row.compensation,
       overtime: row.overtime,
       adjustment: row.adjustment,
+      banked: row.banked,
+      expired: row.expired,
+      payable: row.payable,
+      lots: row.lots,
       balance: row.balance
     }))
   })
@@ -250,10 +290,23 @@ const createInitialBalance = async (
     startDate,
     endDate,
     initial: true,
-    balances: balances.map((totals) => {
-      const balance = { previousBalance: 0, lateness: 0, ...totals }
-      return { ...balance, balance: calculateBalance(balance) }
-    })
+    // The totals of the source system are its bank, so every overtime hour goes to the bank 1 by 1 and
+    // the deadline counts from the last day of the report
+    balances: balances.map(({ userId, adjustment, ...totals }) => ({
+      userId,
+      previousBalance: 0,
+      lateness: 0,
+      adjustment,
+      ...totals,
+      ...runBankLedger({
+        previousBalance: 0,
+        previousLots: [],
+        days: [{ date: endDate, journey: { lateness: 0, ...totals } }],
+        adjustments: [{ date: endDate, minutes: adjustment }],
+        regimeVersions: [],
+        finalDate: endDate
+      })
+    }))
   })
 }
 

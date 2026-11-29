@@ -2,10 +2,11 @@ import { describe, expect, test } from 'vitest'
 
 import type { TJourney, TJourneyDay } from '@/models/journey/types'
 
-import type { THoursBankRow } from './types'
+import type { TBankRegime, THoursBankRow } from './types'
 import {
-  calculateBalance,
   findCloseIssue,
+  getBalanceBeforeTransition,
+  runBankLedger,
   sortRows,
   sumJourneys
 } from './utils'
@@ -44,21 +45,242 @@ describe('sumJourneys', () => {
   })
 })
 
-describe('calculateBalance', () => {
-  test('Adds the overtime and the adjustments and discounts the absences, lateness and days off', () => {
+const REGIME: TBankRegime = {
+  startDate: '2026-01-01',
+  overtimeDestination: 'bank',
+  overtimePolicies: [],
+  bankDeadlineMode: 'none',
+  bankDeadlineMonths: null
+}
+
+const bankDay = (
+  date: string,
+  journey: Partial<TJourney>
+): Pick<TJourneyDay, 'date' | 'journey'> => ({ ...day(journey), date })
+
+type TLedgerInput = Parameters<typeof runBankLedger>[0]
+
+const ledger = (
+  input: Partial<TLedgerInput>
+): ReturnType<typeof runBankLedger> =>
+  runBankLedger({
+    previousBalance: 0,
+    previousLots: [],
+    days: [],
+    adjustments: [],
+    regimeVersions: [REGIME],
+    finalDate: '2026-11-30',
+    ...input
+  })
+
+describe('runBankLedger', () => {
+  test('Adds the overtime and the adjustments and discounts the absences, lateness and compensations', () => {
+    const result = ledger({
+      previousBalance: 100,
+      previousLots: [
+        { date: '2026-10-31', percentage: 0, ratio: 1, minutes: 100 }
+      ],
+      days: [
+        bankDay('2026-11-02', {
+          overtime: [
+            { percentage: 60, minutes: 300 },
+            { percentage: 100, minutes: 120 }
+          ]
+        }),
+        bankDay('2026-11-03', { absence: 440, lateness: 15 }),
+        bankDay('2026-11-04', { compensation: 200 })
+      ],
+      adjustments: [{ date: '2026-11-05', minutes: -30 }]
+    })
+
+    expect(result).toMatchObject({
+      banked: 420,
+      expired: 0,
+      payable: [],
+      balance: 100 + 300 + 120 - 30 - 440 - 15 - 200
+    })
+  })
+
+  test('Compensates the oldest hours first', () => {
+    const result = ledger({
+      previousBalance: 60,
+      previousLots: [
+        { date: '2026-10-10', percentage: 0, ratio: 1, minutes: 60 }
+      ],
+      days: [
+        bankDay('2026-11-02', { overtime: [{ percentage: 50, minutes: 90 }] }),
+        bankDay('2026-11-03', { absence: 80 })
+      ]
+    })
+
+    expect(result.lots).toEqual([
+      { date: '2026-11-02', percentage: 50, ratio: 1, minutes: 70 }
+    ])
+    expect(result.balance).toBe(70)
+  })
+
+  test('Pays the debt of a negative balance before keeping new hours', () => {
+    const result = ledger({
+      previousBalance: -50,
+      days: [
+        bankDay('2026-11-02', { overtime: [{ percentage: 50, minutes: 80 }] })
+      ]
+    })
+
+    expect(result.lots).toEqual([
+      { date: '2026-11-02', percentage: 50, ratio: 1, minutes: 30 }
+    ])
+    expect(result.balance).toBe(30)
+  })
+
+  test('Credits the overtime by the ratio of its percentage', () => {
+    const result = ledger({
+      regimeVersions: [
+        {
+          ...REGIME,
+          overtimePolicies: [{ percentage: 100, paid: false, ratio: 1.5 }]
+        }
+      ],
+      days: [
+        bankDay('2026-11-02', {
+          overtime: [
+            { percentage: 50, minutes: 60 },
+            { percentage: 100, minutes: 60 }
+          ]
+        })
+      ]
+    })
+
+    expect(result).toMatchObject({ banked: 150, balance: 150 })
+  })
+
+  test('Pays the overtime of the paid percentages instead of keeping it', () => {
+    const result = ledger({
+      regimeVersions: [
+        {
+          ...REGIME,
+          overtimeDestination: 'mixed',
+          overtimePolicies: [{ percentage: 100, paid: true, ratio: 1 }]
+        }
+      ],
+      days: [
+        bankDay('2026-11-02', {
+          overtime: [
+            { percentage: 50, minutes: 60 },
+            { percentage: 100, minutes: 30 }
+          ]
+        })
+      ]
+    })
+
+    expect(result).toMatchObject({
+      banked: 60,
+      payable: [{ percentage: 100, minutes: 30 }],
+      balance: 60
+    })
+  })
+
+  test('Pays every overtime hour when the destination is pay', () => {
+    const result = ledger({
+      regimeVersions: [{ ...REGIME, overtimeDestination: 'pay' }],
+      days: [
+        bankDay('2026-11-02', { overtime: [{ percentage: 50, minutes: 60 }] }),
+        bankDay('2026-11-03', { absence: 20 })
+      ]
+    })
+
+    expect(result).toMatchObject({
+      banked: 0,
+      payable: [{ percentage: 50, minutes: 60 }],
+      balance: -20
+    })
+  })
+
+  test('Pays the hours not compensated by the end of the month they were made', () => {
+    const result = ledger({
+      regimeVersions: [{ ...REGIME, bankDeadlineMode: 'same-month' }],
+      finalDate: '2026-12-31',
+      days: [
+        bankDay('2026-11-10', { overtime: [{ percentage: 50, minutes: 90 }] }),
+        bankDay('2026-11-20', { absence: 30 }),
+        bankDay('2026-12-02', { absence: 20 })
+      ]
+    })
+
+    expect(result).toMatchObject({
+      expired: 60,
+      payable: [{ percentage: 50, minutes: 60 }],
+      lots: [],
+      balance: -20
+    })
+  })
+
+  test('Pays the expired hours at the original amount, undoing the ratio', () => {
+    const result = ledger({
+      regimeVersions: [
+        {
+          ...REGIME,
+          overtimePolicies: [{ percentage: 50, paid: false, ratio: 1.5 }],
+          bankDeadlineMode: 'months',
+          bankDeadlineMonths: 1
+        }
+      ],
+      finalDate: '2026-12-31',
+      days: [
+        bankDay('2026-11-10', { overtime: [{ percentage: 50, minutes: 60 }] })
+      ]
+    })
+
+    expect(result).toMatchObject({
+      banked: 90,
+      expired: 90,
+      payable: [{ percentage: 50, minutes: 60 }],
+      balance: 0
+    })
+  })
+
+  test('Keeps the hours that expire after the period', () => {
+    const result = ledger({
+      regimeVersions: [
+        { ...REGIME, bankDeadlineMode: 'months', bankDeadlineMonths: 6 }
+      ],
+      days: [
+        bankDay('2026-11-10', { overtime: [{ percentage: 50, minutes: 60 }] })
+      ]
+    })
+
+    expect(result).toMatchObject({ expired: 0, balance: 60 })
+  })
+
+  test('Takes the deadline of the regime in effect on the day the hours were made', () => {
+    const result = ledger({
+      regimeVersions: [
+        REGIME,
+        { ...REGIME, startDate: '2026-12-16', bankDeadlineMode: 'same-month' }
+      ],
+      finalDate: '2027-01-31',
+      days: [
+        bankDay('2026-12-10', { overtime: [{ percentage: 50, minutes: 60 }] }),
+        bankDay('2026-12-20', { overtime: [{ percentage: 50, minutes: 30 }] })
+      ]
+    })
+
+    expect(result).toMatchObject({
+      expired: 30,
+      lots: [{ date: '2026-12-10', percentage: 50, ratio: 1, minutes: 60 }],
+      balance: 60
+    })
+  })
+})
+
+describe('getBalanceBeforeTransition', () => {
+  test('Sums the hours made until 15/12/2026', () => {
     expect(
-      calculateBalance({
-        previousBalance: 100,
-        absence: 440,
-        lateness: 15,
-        compensation: 200,
-        overtime: [
-          { percentage: 60, minutes: 300 },
-          { percentage: 100, minutes: 120 }
-        ],
-        adjustment: -30
-      })
-    ).toBe(100 + 300 + 120 - 30 - 440 - 15 - 200)
+      getBalanceBeforeTransition([
+        { date: '2026-12-15', percentage: 50, ratio: 1, minutes: 60 },
+        { date: '2026-12-16', percentage: 50, ratio: 1, minutes: 30 }
+      ])
+    ).toBe(60)
   })
 })
 

@@ -13,12 +13,24 @@ import type {
   TRemoveRegimeVersionState
 } from './types'
 
+const getValues = (formData: FormData): TRegimeVersionFormValues => ({
+  ...(Object.fromEntries(
+    [...formData].filter(([key]) => !key.endsWith('[]'))
+  ) as Omit<
+    TRegimeVersionFormValues,
+    'policyPercentages' | 'policyRatios' | 'paidPercentages'
+  >),
+  policyPercentages: formData.getAll('policyPercentages[]') as string[],
+  policyRatios: formData.getAll('policyRatios[]') as string[],
+  paidPercentages: formData.getAll('paidPercentages[]') as string[]
+})
+
 export const save = async (
   state: TRegimeVersionFormState,
   formData: FormData
 ): Promise<TRegimeVersionFormState> => {
   const { company } = await requireEditor()
-  const values = Object.fromEntries(formData) as TRegimeVersionFormValues
+  const values = getValues(formData)
   formData.set('companyId', company.id)
   const { success, errors, fatalError, message, action } = formData.get('id')
     ? await handleFormAction(journeyRegimeModel.update, state, formData)

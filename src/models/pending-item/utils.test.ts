@@ -60,6 +60,10 @@ const regimeVersion = (
   weeklyRests: 1,
   sundayRestInterval: 3,
   womenSundayRestInterval: 2,
+  overtimeDestination: 'bank',
+  overtimePolicies: [],
+  bankDeadlineMode: 'none',
+  bankDeadlineMonths: null,
   companyId: 'company',
   ...TIMESTAMPS
 })

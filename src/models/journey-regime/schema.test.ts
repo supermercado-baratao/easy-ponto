@@ -10,10 +10,14 @@ const DATA = {
   weeklyLimitMode: 'week',
   weeklyRests: '2',
   sundayRestInterval: '3',
-  womenSundayRestInterval: '2'
+  womenSundayRestInterval: '2',
+  overtimeDestination: 'bank',
+  bankDeadlineMode: 'none'
 }
 
-const getPaths = (data: Record<string, string>): string[] | undefined =>
+const getPaths = (
+  data: Record<string, string | string[]>
+): string[] | undefined =>
   createSchema
     .safeParse({ ...DATA, ...data })
     .error?.issues.map(({ path }) => path.join('.'))
@@ -26,8 +30,79 @@ describe('createSchema', () => {
       weeklyLimit: 2520,
       weeklyRests: 2,
       sundayRestInterval: 3,
-      womenSundayRestInterval: 2
+      womenSundayRestInterval: 2,
+      overtimePolicies: [],
+      bankDeadlineMonths: null
     })
+  })
+
+  test('Pairs each percentage with its ratio and paid flag', () => {
+    expect(
+      createSchema.parse({
+        ...DATA,
+        overtimeDestination: 'mixed',
+        policyPercentages: ['0', '50', '100'],
+        policyRatios: ['1', '1,5', ''],
+        paidPercentages: ['100'],
+        bankDeadlineMode: 'months',
+        bankDeadlineMonths: '6'
+      })
+    ).toMatchObject({
+      overtimeDestination: 'mixed',
+      overtimePolicies: [
+        { percentage: 0, paid: false, ratio: 1 },
+        { percentage: 50, paid: false, ratio: 1.5 },
+        { percentage: 100, paid: true, ratio: 1 }
+      ],
+      bankDeadlineMode: 'months',
+      bankDeadlineMonths: 6
+    })
+  })
+
+  test('Ignores the months unless the deadline is a number of months', () => {
+    expect(
+      createSchema.parse({
+        ...DATA,
+        bankDeadlineMode: 'same-month',
+        bankDeadlineMonths: '6'
+      }).bankDeadlineMonths
+    ).toBeNull()
+  })
+
+  test.each([
+    ['bank', '0,5'],
+    ['bank', '6'],
+    ['bank', '1.555'],
+    ['mixed', 'x']
+  ])(
+    'Refuses the ratio %j of a percentage that goes to the bank under %s',
+    (overtimeDestination, ratio) => {
+      expect(
+        getPaths({
+          overtimeDestination,
+          policyPercentages: ['50'],
+          policyRatios: [ratio]
+        })
+      ).toEqual(['policyRatios'])
+    }
+  )
+
+  test('Ignores the ratio of a percentage that is paid', () => {
+    expect(
+      getPaths({
+        overtimeDestination: 'mixed',
+        policyPercentages: ['50'],
+        policyRatios: ['x'],
+        paidPercentages: ['50']
+      })
+    ).toBeUndefined()
+    expect(
+      getPaths({
+        overtimeDestination: 'pay',
+        policyPercentages: ['50'],
+        policyRatios: ['x']
+      })
+    ).toBeUndefined()
   })
 
   test.each([
@@ -40,7 +115,9 @@ describe('createSchema', () => {
     ['weeklyRests', '0'],
     ['weeklyRests', '7'],
     ['sundayRestInterval', '1.5'],
-    ['womenSundayRestInterval', '']
+    ['womenSundayRestInterval', ''],
+    ['overtimeDestination', 'none'],
+    ['bankDeadlineMode', 'year']
   ])('Refuses %s %j', (field, value) => {
     expect(getPaths({ [field]: value })).toEqual([field])
   })
@@ -50,4 +127,13 @@ describe('createSchema', () => {
       'weeklyLimit'
     ])
   })
+
+  test.each(['', '0', '13', '1.5'])(
+    'Refuses %j months of deadline',
+    (bankDeadlineMonths) => {
+      expect(
+        getPaths({ bankDeadlineMode: 'months', bankDeadlineMonths })
+      ).toEqual(['bankDeadlineMonths'])
+    }
+  )
 })

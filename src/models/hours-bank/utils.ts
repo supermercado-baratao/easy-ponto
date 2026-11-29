@@ -1,19 +1,40 @@
-import type { HoursBankClosing } from '@/infra/database/types'
+import type {
+  HoursBankAdjustment,
+  HoursBankClosing
+} from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
-import type { TJourneyDay } from '@/models/journey/types'
-import { mergeOvertime, sumOvertime } from '@/models/journey/utils'
+import type { TJourneyDay, TOvertime } from '@/models/journey/types'
+import { mergeOvertime, UNBANDED_PERCENTAGE } from '@/models/journey/utils'
+import {
+  getBankExpiryDate,
+  getOvertimePolicy,
+  MIN_COMPENSATION_RATIO,
+  selectRegimeVersionInEffect
+} from '@/models/journey-regime/utils'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
-import type { THoursBankOrder, THoursBankRow, THoursBankTotals } from './types'
+import type {
+  TBankLedger,
+  TBankLot,
+  TBankRegime,
+  THoursBankOrder,
+  THoursBankRow
+} from './types'
 
 export const HOURS_BANK_ORDERS = ['balance', 'name'] as const
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
-export const sumJourneys = (
-  days: TJourneyDay[]
-): Omit<THoursBankTotals, 'adjustment'> => {
-  const totals: Omit<THoursBankTotals, 'adjustment'> = {
+// Portaria MTE 2.041/2026: the balance made until 15/12/2026 follows the agreement that created the bank
+export const BANK_TRANSITION_DATE = '2026-12-16'
+
+type TJourneyTotals = Pick<
+  THoursBankRow,
+  'absence' | 'lateness' | 'compensation' | 'overtime'
+>
+
+export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
+  const totals: TJourneyTotals = {
     absence: 0,
     lateness: 0,
     compensation: 0,
@@ -28,20 +49,152 @@ export const sumJourneys = (
   return totals
 }
 
-export const calculateBalance = ({
+const DEFAULT_BANK_REGIME: Omit<TBankRegime, 'startDate'> = {
+  overtimeDestination: 'bank',
+  overtimePolicies: [],
+  bankDeadlineMode: 'none',
+  bankDeadlineMonths: null
+}
+
+type TBankDay = {
+  date: string
+  journey: Pick<
+    TJourneyDay['journey'],
+    'absence' | 'lateness' | 'compensation' | 'overtime'
+  >
+}
+
+type TBankEntry = {
+  date: string
+  overtime: TOvertime
+  debit: number
+  adjustment: number
+}
+
+const toEntries = (
+  days: TBankDay[],
+  adjustments: Pick<HoursBankAdjustment, 'date' | 'minutes'>[]
+): TBankEntry[] => {
+  const entries = new Map<string, TBankEntry>()
+  const getEntry = (date: string): TBankEntry => {
+    const entry = entries.get(date) ?? {
+      date,
+      overtime: [],
+      debit: 0,
+      adjustment: 0
+    }
+    entries.set(date, entry)
+    return entry
+  }
+  for (const { date, journey } of days) {
+    const entry = getEntry(date)
+    entry.overtime = mergeOvertime(entry.overtime, journey.overtime)
+    entry.debit += journey.absence + journey.lateness + journey.compensation
+  }
+  for (const { date, minutes } of adjustments)
+    getEntry(date).adjustment += minutes
+  return entries
+    .values()
+    .toArray()
+    .toSorted((a, b) => a.date.localeCompare(b.date))
+}
+
+const sumLots = (lots: TBankLot[]): number =>
+  lots.reduce((total, { minutes }) => total + minutes, 0)
+
+export const runBankLedger = ({
   previousBalance,
-  absence,
-  lateness,
-  compensation,
-  overtime,
-  adjustment
-}: THoursBankTotals & { previousBalance: number }): number =>
-  previousBalance +
-  sumOvertime(overtime) +
-  adjustment -
-  absence -
-  lateness -
-  compensation
+  previousLots,
+  days,
+  adjustments,
+  regimeVersions,
+  finalDate
+}: {
+  previousBalance: number
+  previousLots: TBankLot[]
+  days: TBankDay[]
+  adjustments: Pick<HoursBankAdjustment, 'date' | 'minutes'>[]
+  regimeVersions: TBankRegime[]
+  finalDate: string
+}): TBankLedger => {
+  const getRegime = (date: string): Omit<TBankRegime, 'startDate'> =>
+    selectRegimeVersionInEffect(regimeVersions, date) ?? DEFAULT_BANK_REGIME
+  let lots = previousLots
+    .map((lot) => ({ ...lot }))
+    .toSorted((a, b) => a.date.localeCompare(b.date))
+  let debt = Math.min(previousBalance - sumLots(lots), 0)
+  let banked = 0
+  let expired = 0
+  let payable: TOvertime = []
+
+  const expireBefore = (date: string): void => {
+    lots = lots.filter((lot) => {
+      const expiryDate = getBankExpiryDate(getRegime(lot.date), lot.date)
+      if (expiryDate === null || expiryDate >= date) return true
+      expired += lot.minutes
+      payable = mergeOvertime(payable, [
+        {
+          percentage: lot.percentage,
+          minutes: Math.round(lot.minutes / lot.ratio)
+        }
+      ])
+      return false
+    })
+  }
+
+  const debit = (minutes: number): void => {
+    let remaining = minutes
+    for (const lot of lots) {
+      const used = Math.min(lot.minutes, remaining)
+      lot.minutes -= used
+      remaining -= used
+    }
+    lots = lots.filter(({ minutes: lotMinutes }) => lotMinutes > 0)
+    debt -= remaining
+  }
+
+  const credit = (lot: TBankLot): void => {
+    if (lot.minutes < 0) {
+      debit(-lot.minutes)
+      return
+    }
+    const paidDebt = Math.min(lot.minutes, -debt)
+    debt += paidDebt
+    if (lot.minutes > paidDebt) {
+      lots.push({ ...lot, minutes: lot.minutes - paidDebt })
+    }
+  }
+
+  for (const { date, overtime, debit: debitMinutes, adjustment } of toEntries(
+    days,
+    adjustments
+  )) {
+    expireBefore(date)
+    for (const { percentage, minutes } of overtime) {
+      const { paid, ratio } = getOvertimePolicy(getRegime(date), percentage)
+      if (paid) {
+        payable = mergeOvertime(payable, [{ percentage, minutes }])
+        continue
+      }
+      const bankMinutes = Math.round(minutes * ratio)
+      banked += bankMinutes
+      credit({ date, percentage, ratio, minutes: bankMinutes })
+    }
+    credit({
+      date,
+      percentage: UNBANDED_PERCENTAGE,
+      ratio: MIN_COMPENSATION_RATIO,
+      minutes: adjustment
+    })
+    debit(debitMinutes)
+  }
+  expireBefore(dayjs(finalDate).add(1, 'day').format(DATE_FORMAT))
+
+  return { banked, expired, payable, lots, balance: sumLots(lots) + debt }
+}
+
+export const getBalanceBeforeTransition = (lots: TBankLot[]): number =>
+  sumLots(lots.filter(({ date }) => date < BANK_TRANSITION_DATE))
 
 export const sortRows = (
   rows: THoursBankRow[],

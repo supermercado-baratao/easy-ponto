@@ -2,7 +2,13 @@ import { describe, expect, test } from 'vitest'
 
 import type { TCycleDayTimes } from '@/models/shift-pattern/utils'
 
-import { findRegimeLimitBreaks, selectRegimeVersionInEffect } from './utils'
+import {
+  findRegimeLimitBreaks,
+  getBankExpiryDate,
+  getOvertimePolicy,
+  selectRegimeVersionInEffect,
+  type TOvertimeDestination
+} from './utils'
 
 type TInput = Parameters<typeof findRegimeLimitBreaks>[0]
 
@@ -21,6 +27,61 @@ describe('selectRegimeVersionInEffect', () => {
     ['1980-01-01', 'forty-four']
   ])('Picks on %s the version %s', (date, id) => {
     expect(selectRegimeVersionInEffect(VERSIONS, date)?.id).toBe(id)
+  })
+})
+
+describe('getOvertimePolicy', () => {
+  const policies = [
+    { percentage: 50, paid: false, ratio: 1.5 },
+    { percentage: 100, paid: true, ratio: 2 }
+  ]
+
+  test.each<[TOvertimeDestination, number, boolean, number]>([
+    ['bank', 50, false, 1.5],
+    ['bank', 100, false, 2],
+    ['pay', 50, true, 1.5],
+    ['mixed', 50, false, 1.5],
+    ['mixed', 100, true, 2],
+    ['mixed', 60, false, 1]
+  ])(
+    'Under %s, the overtime at %i percent is paid: %s, at the ratio %s',
+    (overtimeDestination, percentage, paid, ratio) => {
+      expect(
+        getOvertimePolicy(
+          { overtimeDestination, overtimePolicies: policies },
+          percentage
+        )
+      ).toEqual({ paid, ratio })
+    }
+  )
+})
+
+describe('getBankExpiryDate', () => {
+  test('Has no expiry when the bank has no deadline', () => {
+    expect(
+      getBankExpiryDate(
+        { bankDeadlineMode: 'none', bankDeadlineMonths: null },
+        '2026-11-10'
+      )
+    ).toBeNull()
+  })
+
+  test('Expires on the last day of the month', () => {
+    expect(
+      getBankExpiryDate(
+        { bankDeadlineMode: 'same-month', bankDeadlineMonths: null },
+        '2027-02-10'
+      )
+    ).toBe('2027-02-28')
+  })
+
+  test('Expires the day before the same date some months later', () => {
+    expect(
+      getBankExpiryDate(
+        { bankDeadlineMode: 'months', bankDeadlineMonths: 6 },
+        '2026-12-16'
+      )
+    ).toBe('2027-06-15')
   })
 
   test('Has no version without versions', () => {
