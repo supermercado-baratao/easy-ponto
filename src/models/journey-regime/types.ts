@@ -10,11 +10,18 @@ type TJourneyRegimeFormField =
   | 'weeklyRests'
   | 'sundayRestInterval'
   | 'womenSundayRestInterval'
+  | 'overtimeDestination'
+  | 'bankDeadlineMode'
 
 export type TJourneyRegimeCreateData = { companyId: string } & Record<
   TJourneyRegimeFormField,
   string
->
+> & {
+    bankDeadlineMonths?: string
+    policyPercentages?: string[]
+    policyRatios?: string[]
+    paidPercentages?: string[]
+  }
 
 export type TJourneyRegimeUpdateData = TJourneyRegimeCreateData & {
   id: string

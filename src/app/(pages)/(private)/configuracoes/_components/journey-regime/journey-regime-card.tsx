@@ -8,15 +8,18 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
-import type { JourneyRegimeVersion } from '@/infra/database/types'
+import type { JourneyRegimeVersion, OvertimeBand } from '@/infra/database/types'
 import { minutesToTime } from '@/infra/time'
 import { selectRegimeVersionInEffect } from '@/models/journey-regime/utils'
 
 import { RegimeVersionSheet } from './regime-version-sheet'
 import { RemoveVersionButton } from './remove-version-button'
 import {
+  formatBankDeadline,
+  formatOvertimeDestination,
   formatStartDate,
   formatWeeks,
+  getPolicyPercentages,
   getWeeklyLimitModeLabel,
   toFormValues
 } from './utils'
@@ -35,18 +38,21 @@ const getStatus = (
 
 export const JourneyRegimeCard = ({
   versions,
+  overtimeBands,
   today
 }: {
   versions: JourneyRegimeVersion[]
+  overtimeBands: OvertimeBand[]
   today: string
 }) => {
+  const percentages = getPolicyPercentages(overtimeBands, versions)
   const versionInEffect = selectRegimeVersionInEffect(versions, today)
   const hasManyVersions = versions.length > 1
 
   return (
     <FormCard
       title="Regime de jornada"
-      description="Os limites da jornada e os descansos que a lei, a convenção ou o acordo coletivo garantem, a partir de cada data. A central de pendências avisa das escalas que passam dos limites. Confirme os valores com a contabilidade."
+      description="Os limites da jornada, os descansos, o destino da hora extra e o prazo do banco de horas que a lei, a convenção ou o acordo coletivo definem, a partir de cada data. A central de pendências avisa das escalas que passam dos limites. Confirme os valores com a contabilidade."
       className="h-fit lg:col-span-2"
     >
       <CardContent className="flex flex-col gap-4">
@@ -59,6 +65,7 @@ export const JourneyRegimeCard = ({
                 id: undefined,
                 startDate: today
               }}
+              percentages={percentages}
             />
           )}
         </div>
@@ -71,6 +78,8 @@ export const JourneyRegimeCard = ({
               <TableHead>Medido por</TableHead>
               <TableHead>Descansos</TableHead>
               <TableHead>Domingo de descanso a cada</TableHead>
+              <TableHead>Hora extra</TableHead>
+              <TableHead>Prazo do banco</TableHead>
               <TableHead>
                 <span className="sr-only">Ações</span>
               </TableHead>
@@ -104,11 +113,16 @@ export const JourneyRegimeCard = ({
                     {`${formatWeeks(version.sundayRestInterval)} · mulheres: ${formatWeeks(version.womenSundayRestInterval)}`}
                   </TableCell>
                   <TableCell>
+                    {formatOvertimeDestination(version, percentages)}
+                  </TableCell>
+                  <TableCell>{formatBankDeadline(version)}</TableCell>
+                  <TableCell>
                     <div className="flex justify-end gap-1">
                       <RegimeVersionSheet
                         label={`Editar a versão de ${startDate}`}
                         description={`Versão de ${startDate}`}
                         defaultValues={toFormValues(version)}
+                        percentages={percentages}
                       />
                       {hasManyVersions && (
                         <RemoveVersionButton

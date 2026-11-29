@@ -18,15 +18,17 @@ import type { TRegimeVersionFormValues } from './types'
 
 export const RegimeVersionSheet = ({
   label,
-  description = 'Os limites e os descansos do regime de jornada a partir de uma data.',
+  description = 'Os limites, os descansos e o destino da hora extra do regime de jornada a partir de uma data.',
   triggerId,
-  defaultValues
+  defaultValues,
+  percentages
 }: {
   // The edit trigger is an icon, so it takes the version in its accessible name
   label?: string
   description?: string
   triggerId?: string
   defaultValues: TRegimeVersionFormValues
+  percentages: number[]
 }) => {
   const [open, setOpen] = useState(false)
   const title = label ? 'Editar versão' : 'Nova versão'
@@ -51,6 +53,7 @@ export const RegimeVersionSheet = ({
         </SheetHeader>
         <RegimeVersionForm
           defaultValues={defaultValues}
+          percentages={percentages}
           onSaved={() => setOpen(false)}
         />
       </SheetContent>

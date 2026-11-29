@@ -30,7 +30,9 @@ const VERSION_DATA = {
   weeklyLimitMode: 'week',
   weeklyRests: '2',
   sundayRestInterval: '3',
-  womenSundayRestInterval: '2'
+  womenSundayRestInterval: '2',
+  overtimeDestination: 'bank',
+  bankDeadlineMode: 'none'
 }
 
 describe('Journey Regime Model', () => {
@@ -107,14 +109,27 @@ describe('Journey Regime Model', () => {
       id: middle.id,
       companyId,
       ...VERSION_DATA,
-      weeklyLimitMode: 'month-average'
+      weeklyLimitMode: 'month-average',
+      overtimeDestination: 'mixed',
+      policyPercentages: ['50', '100'],
+      policyRatios: ['1,5', '1'],
+      paidPercentages: ['100'],
+      bankDeadlineMode: 'months',
+      bankDeadlineMonths: '6'
     })
 
     expect(updated).toMatchObject({
       id: middle.id,
       startDate: '2026-11-01',
       dailyLimit: 504,
-      weeklyLimitMode: 'month-average'
+      weeklyLimitMode: 'month-average',
+      overtimeDestination: 'mixed',
+      overtimePolicies: [
+        { percentage: 50, paid: false, ratio: 1.5 },
+        { percentage: 100, paid: true, ratio: 1 }
+      ],
+      bankDeadlineMode: 'months',
+      bankDeadlineMonths: 6
     })
     await expect(
       journeyRegimeModel.update({

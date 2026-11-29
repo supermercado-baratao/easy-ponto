@@ -1,8 +1,17 @@
 import { z } from 'zod'
 
+import { UNBANDED_PERCENTAGE } from '@/models/journey/utils'
+
 import {
+  BANK_DEADLINE_MODES,
+  getOvertimePolicy,
+  MAX_BANK_DEADLINE_MONTHS,
+  MAX_COMPENSATION_RATIO,
   MAX_SUNDAY_REST_INTERVAL,
   MAX_WEEKLY_RESTS,
+  MIN_COMPENSATION_RATIO,
+  OVERTIME_DESTINATIONS,
+  type TOvertimePolicy,
   WEEKLY_LIMIT_MODES
 } from './utils'
 
@@ -45,6 +54,34 @@ const countSchema = (max: number, unit: string): z.ZodCoercedNumber =>
     .min(1, 'Informe pelo menos 1')
     .max(max, `Informe no máximo ${max}`)
 
+const RATIO_PATTERN = /^\d+([.,]\d{1,2})?$/
+
+const parseRatio = (value: string): number | null => {
+  if (!RATIO_PATTERN.test(value)) return null
+  const ratio = Number(value.replace(',', '.'))
+  return ratio >= MIN_COMPENSATION_RATIO && ratio <= MAX_COMPENSATION_RATIO
+    ? ratio
+    : null
+}
+
+const toPolicies = ({
+  policyPercentages,
+  policyRatios,
+  paidPercentages
+}: {
+  policyPercentages: number[]
+  policyRatios: string[]
+  paidPercentages: number[]
+}): TOvertimePolicy[] =>
+  policyPercentages.map((percentage, index) => ({
+    percentage,
+    paid: paidPercentages.includes(percentage),
+    ratio: parseRatio(policyRatios[index] ?? '') ?? MIN_COMPENSATION_RATIO
+  }))
+
+const formatPercentage = (percentage: number): string =>
+  percentage === UNBANDED_PERCENTAGE ? 'sem adicional' : `de ${percentage}%`
+
 const dataSchema = z
   .object({
     companyId: z.uuidv4(),
@@ -56,7 +93,17 @@ const dataSchema = z
     }),
     weeklyRests: countSchema(MAX_WEEKLY_RESTS, 'descansos'),
     sundayRestInterval: countSchema(MAX_SUNDAY_REST_INTERVAL, 'semanas'),
-    womenSundayRestInterval: countSchema(MAX_SUNDAY_REST_INTERVAL, 'semanas')
+    womenSundayRestInterval: countSchema(MAX_SUNDAY_REST_INTERVAL, 'semanas'),
+    overtimeDestination: z.enum(OVERTIME_DESTINATIONS, {
+      error: 'Selecione o destino da hora extra'
+    }),
+    policyPercentages: z.array(z.coerce.number().int().min(0)).default([]),
+    policyRatios: z.array(z.string().trim()).default([]),
+    paidPercentages: z.array(z.coerce.number().int().min(0)).default([]),
+    bankDeadlineMode: z.enum(BANK_DEADLINE_MODES, {
+      error: 'Selecione o prazo do banco de horas'
+    }),
+    bankDeadlineMonths: z.string().trim().optional()
   })
   .refine(
     ({ dailyLimit, weeklyLimit }) =>
@@ -65,6 +112,58 @@ const dataSchema = z
       path: ['weeklyLimit'],
       message: 'O limite semanal deve ser pelo menos o diário'
     }
+  )
+  .superRefine((data, context) => {
+    const overtimePolicies = toPolicies(data)
+    const invalidRatio = overtimePolicies.find(
+      ({ percentage }, index) =>
+        parseRatio(data.policyRatios[index] ?? '') === null &&
+        !getOvertimePolicy(
+          { overtimeDestination: data.overtimeDestination, overtimePolicies },
+          percentage
+        ).paid
+    )
+    if (invalidRatio) {
+      context.addIssue({
+        code: 'custom',
+        path: ['policyRatios'],
+        message: `Informe a proporção da hora extra ${formatPercentage(invalidRatio.percentage)} entre ${MIN_COMPENSATION_RATIO} e ${MAX_COMPENSATION_RATIO}, por exemplo 1,5`
+      })
+    }
+
+    const months = Number(data.bankDeadlineMonths)
+    if (
+      data.bankDeadlineMode === 'months' &&
+      !(
+        Number.isSafeInteger(months) &&
+        months >= 1 &&
+        months <= MAX_BANK_DEADLINE_MONTHS
+      )
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['bankDeadlineMonths'],
+        message: `Informe um número inteiro de meses entre 1 e ${MAX_BANK_DEADLINE_MONTHS}`
+      })
+    }
+  })
+  .transform(
+    ({
+      policyPercentages,
+      policyRatios,
+      paidPercentages,
+      bankDeadlineMonths,
+      ...data
+    }) => ({
+      ...data,
+      overtimePolicies: toPolicies({
+        policyPercentages,
+        policyRatios,
+        paidPercentages
+      }),
+      bankDeadlineMonths:
+        data.bankDeadlineMode === 'months' ? Number(bankDeadlineMonths) : null
+    })
   )
 
 export const createSchema = dataSchema

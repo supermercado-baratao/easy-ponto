@@ -18,6 +18,28 @@ export const WEEKLY_LIMIT_MODES = ['week', 'month-average'] as const
 
 export type TWeeklyLimitMode = (typeof WEEKLY_LIMIT_MODES)[number]
 
+export const OVERTIME_DESTINATIONS = ['bank', 'pay', 'mixed'] as const
+
+export type TOvertimeDestination = (typeof OVERTIME_DESTINATIONS)[number]
+
+// CLT, art. 59: up to 1 year by a collective agreement (§ 2º), 6 months by a written individual one
+// (§ 5º) or the same month (§ 6º)
+export const BANK_DEADLINE_MODES = ['none', 'same-month', 'months'] as const
+
+export type TBankDeadlineMode = (typeof BANK_DEADLINE_MODES)[number]
+
+export const MAX_BANK_DEADLINE_MONTHS = 12
+
+export const MIN_COMPENSATION_RATIO = 1
+
+export const MAX_COMPENSATION_RATIO = 5
+
+export type TOvertimePolicy = {
+  percentage: number
+  paid: boolean
+  ratio: number
+}
+
 export const MAX_WEEKLY_RESTS = 6
 
 export const MAX_SUNDAY_REST_INTERVAL = 52
@@ -25,7 +47,11 @@ export const MAX_SUNDAY_REST_INTERVAL = 52
 export type TJourneyRegimeVersionData = Omit<
   JourneyRegimeVersion,
   'id' | 'companyId' | 'createdAt' | 'updatedAt'
-> & { weeklyLimitMode: TWeeklyLimitMode }
+> & {
+  weeklyLimitMode: TWeeklyLimitMode
+  overtimeDestination: TOvertimeDestination
+  bankDeadlineMode: TBankDeadlineMode
+}
 
 const LEGAL_VERSION = {
   // CF/88, art. 7º, XIII
@@ -33,7 +59,11 @@ const LEGAL_VERSION = {
   weeklyLimitMode: 'week',
   // Lei 10.101/2000, art. 6º, parágrafo único (commerce), and CLT, art. 386 (women)
   sundayRestInterval: 3,
-  womenSundayRestInterval: 2
+  womenSundayRestInterval: 2,
+  overtimeDestination: 'bank',
+  overtimePolicies: [] as TOvertimePolicy[],
+  bankDeadlineMode: 'none',
+  bankDeadlineMonths: null
 } as const
 
 // CF/88 (44 hours and 1 rest) and EC 141/2026, art. 6º (42 hours and 2 rests from 16/12/2026, 40 hours
@@ -71,6 +101,43 @@ export const selectRegimeVersionInEffect = <T extends { startDate: string }>(
   return (
     sorted.find(({ startDate }) => startDate <= date) ?? sorted.at(-1) ?? null
   )
+}
+
+type TOvertimeRegime = Pick<
+  JourneyRegimeVersion,
+  'overtimeDestination' | 'overtimePolicies'
+>
+
+export const getOvertimePolicy = (
+  { overtimeDestination, overtimePolicies }: TOvertimeRegime,
+  percentage: number
+): Omit<TOvertimePolicy, 'percentage'> => {
+  const policy = overtimePolicies.find((item) => item.percentage === percentage)
+  return {
+    paid:
+      overtimeDestination === 'pay' ||
+      (overtimeDestination === 'mixed' && (policy?.paid ?? false)),
+    ratio: policy?.ratio ?? MIN_COMPENSATION_RATIO
+  }
+}
+
+export const getBankExpiryDate = (
+  {
+    bankDeadlineMode,
+    bankDeadlineMonths
+  }: Pick<JourneyRegimeVersion, 'bankDeadlineMode' | 'bankDeadlineMonths'>,
+  date: string
+): string | null => {
+  if (bankDeadlineMode === 'same-month') {
+    return dayjs(date).endOf('month').format(DATE_FORMAT)
+  }
+  if (bankDeadlineMode === 'months' && bankDeadlineMonths) {
+    return dayjs(date)
+      .add(bankDeadlineMonths, 'month')
+      .subtract(1, 'day')
+      .format(DATE_FORMAT)
+  }
+  return null
 }
 
 export const getDayWorkMinutes = (day: TCycleDayTimes): number => {

@@ -110,6 +110,14 @@ export const journeyRegimeVersions = pgTable(
     weeklyRests: integer('weekly_rests').notNull(),
     sundayRestInterval: integer('sunday_rest_interval').notNull(),
     womenSundayRestInterval: integer('women_sunday_rest_interval').notNull(),
+    overtimeDestination: text('overtime_destination').notNull().default('bank'),
+    // A percentage without a policy goes to the bank 1 by 1, so a new overtime band needs no new version
+    overtimePolicies: jsonb('overtime_policies')
+      .$type<{ percentage: number; paid: boolean; ratio: number }[]>()
+      .notNull()
+      .default([]),
+    bankDeadlineMode: text('bank_deadline_mode').notNull().default('none'),
+    bankDeadlineMonths: integer('bank_deadline_months'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -673,6 +681,18 @@ export const hoursBankBalances = pgTable(
       .$type<{ percentage: number; minutes: number }[]>()
       .notNull(),
     adjustment: integer('adjustment').notNull(),
+    banked: integer('banked').notNull().default(0),
+    expired: integer('expired').notNull().default(0),
+    payable: jsonb('payable')
+      .$type<{ percentage: number; minutes: number }[]>()
+      .notNull()
+      .default([]),
+    lots: jsonb('lots')
+      .$type<
+        { date: string; percentage: number; ratio: number; minutes: number }[]
+      >()
+      .notNull()
+      .default([]),
     balance: integer('balance').notNull(),
     closingId: text('closing_id').notNull(),
     userId: text('user_id').notNull(),

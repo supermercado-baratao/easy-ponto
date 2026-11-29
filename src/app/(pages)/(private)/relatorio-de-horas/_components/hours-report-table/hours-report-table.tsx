@@ -10,8 +10,10 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import type { HoursBankAdjustment } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
 import type { THoursBankRow } from '@/models/hours-bank/types'
-import { getOvertimeMinutes } from '@/models/journey/utils'
+import { BANK_TRANSITION_DATE } from '@/models/hours-bank/utils'
+import { getOvertimeMinutes, sumOvertime } from '@/models/journey/utils'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 import { RowActionsMenu } from '../adjustment/row-actions-menu'
@@ -23,7 +25,12 @@ type TTotalColumn = {
   getMinutes: (row: THoursBankRow) => number
 }
 
-const getTotalColumns = (overtimePercentages: number[]): TTotalColumn[] => [
+const TRANSITION_LABEL = `Saldo até ${dayjs(BANK_TRANSITION_DATE).subtract(1, 'day').format('DD/MM/YYYY')}`
+
+const getTotalColumns = (
+  rows: THoursBankRow[],
+  overtimePercentages: number[]
+): TTotalColumn[] => [
   { key: 'absence', label: 'Faltas', getMinutes: (row) => row.absence },
   { key: 'lateness', label: 'Atrasos', getMinutes: (row) => row.lateness },
   {
@@ -37,7 +44,46 @@ const getTotalColumns = (overtimePercentages: number[]): TTotalColumn[] => [
     getMinutes: (row: THoursBankRow) =>
       getOvertimeMinutes(row.overtime, percentage)
   })),
-  { key: 'adjustment', label: 'Ajustes', getMinutes: (row) => row.adjustment }
+  ...(rows.some((row) => row.banked !== sumOvertime(row.overtime))
+    ? [
+        {
+          key: 'banked',
+          label: 'Extras no banco',
+          getMinutes: (row: THoursBankRow) => row.banked
+        }
+      ]
+    : []),
+  { key: 'adjustment', label: 'Ajustes', getMinutes: (row) => row.adjustment },
+  ...(rows.some(({ expired }) => expired !== 0)
+    ? [
+        {
+          key: 'expired',
+          label: 'Extras vencidas',
+          getMinutes: (row: THoursBankRow) => row.expired
+        }
+      ]
+    : [])
+]
+
+const getAfterBalanceColumns = (
+  rows: THoursBankRow[],
+  payablePercentages: number[]
+): TTotalColumn[] => [
+  ...(rows.some(({ balanceBeforeTransition }) => balanceBeforeTransition !== 0)
+    ? [
+        {
+          key: 'before-transition',
+          label: TRANSITION_LABEL,
+          getMinutes: (row: THoursBankRow) => row.balanceBeforeTransition
+        }
+      ]
+    : []),
+  ...payablePercentages.map((percentage) => ({
+    key: `payable-${percentage}`,
+    label: `A pagar: ${getOvertimeLabel(percentage).toLowerCase()}`,
+    getMinutes: (row: THoursBankRow) =>
+      getOvertimeMinutes(row.payable, percentage)
+  }))
 ]
 
 const formatTotal = (minutes: number): string =>
@@ -47,16 +93,19 @@ export const HoursReportTable = ({
   rows,
   period,
   overtimePercentages,
+  payablePercentages,
   adjustments,
   editable
 }: {
   rows: THoursBankRow[]
   period: TPunchRecordPeriod
   overtimePercentages: number[]
+  payablePercentages: number[]
   adjustments: HoursBankAdjustment[]
   editable: boolean
 }) => {
-  const totalColumns = getTotalColumns(overtimePercentages)
+  const totalColumns = getTotalColumns(rows, overtimePercentages)
+  const afterBalanceColumns = getAfterBalanceColumns(rows, payablePercentages)
   return (
     <Table aria-label="Relatório de horas">
       <TableHeader>
@@ -67,6 +116,9 @@ export const HoursReportTable = ({
             <TableHead key={key}>{label}</TableHead>
           ))}
           <TableHead>Saldo</TableHead>
+          {afterBalanceColumns.map(({ key, label }) => (
+            <TableHead key={key}>{label}</TableHead>
+          ))}
           {editable && (
             <TableHead>
               <span className="sr-only">Ações</span>
@@ -102,6 +154,11 @@ export const HoursReportTable = ({
             >
               {formatSignedMinutes(row.balance)}
             </TableCell>
+            {afterBalanceColumns.map(({ key, getMinutes }) => (
+              <TableCell key={key} className="font-mono tabular-nums">
+                {formatTotal(getMinutes(row))}
+              </TableCell>
+            ))}
             {editable && (
               <TableCell>
                 <div className="flex justify-end">

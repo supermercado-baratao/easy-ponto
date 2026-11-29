@@ -1,33 +1,79 @@
 'use client'
 
-import { useActionState, useEffect, useId, useRef } from 'react'
+import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
+import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
+import {
+  FieldDescription,
+  FieldError,
+  FieldLegend,
+  FieldSet
+} from '@/app/components/ui/shadcn/field'
+import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import { getOvertimeLabel } from '@/app/utils/overtime'
 import {
+  BANK_DEADLINE_MODES,
+  MAX_BANK_DEADLINE_MONTHS,
   MAX_SUNDAY_REST_INTERVAL,
   MAX_WEEKLY_RESTS,
+  OVERTIME_DESTINATIONS,
   WEEKLY_LIMIT_MODES
 } from '@/models/journey-regime/utils'
 
 import { save } from './actions'
 import type { TRegimeVersionFormState, TRegimeVersionFormValues } from './types'
-import { WEEKLY_LIMIT_MODE_LABELS } from './utils'
+import {
+  BANK_DEADLINE_MODE_LABELS,
+  OVERTIME_DESTINATION_LABELS,
+  WEEKLY_LIMIT_MODE_LABELS
+} from './utils'
 
 const WEEKLY_LIMIT_MODE_OPTIONS = WEEKLY_LIMIT_MODES.map((mode) => ({
   value: mode,
   label: WEEKLY_LIMIT_MODE_LABELS[mode]
 }))
 
+const OVERTIME_DESTINATION_OPTIONS = OVERTIME_DESTINATIONS.map(
+  (destination) => ({
+    value: destination,
+    label: OVERTIME_DESTINATION_LABELS[destination]
+  })
+)
+
+const BANK_DEADLINE_MODE_OPTIONS = BANK_DEADLINE_MODES.map((mode) => ({
+  value: mode,
+  label: BANK_DEADLINE_MODE_LABELS[mode]
+}))
+
+const toggle = (list: string[], value: string, checked: boolean): string[] =>
+  checked ? [...list, value] : list.filter((item) => item !== value)
+
+const PolicyHiddenInputs = ({
+  percentage,
+  ratio
+}: {
+  percentage: string
+  ratio: string
+}) => (
+  <>
+    <input type="hidden" name="policyPercentages[]" value={percentage} />
+    <input type="hidden" name="policyRatios[]" value={ratio} />
+  </>
+)
+
 export const RegimeVersionForm = ({
   defaultValues,
+  percentages,
   onSaved
 }: {
   defaultValues: TRegimeVersionFormValues
+  percentages: number[]
   onSaved: () => void
 }) => {
   const initialState: TRegimeVersionFormState = {}
@@ -36,6 +82,32 @@ export const RegimeVersionForm = ({
   const id = useId()
   const formId = `${id}-form`
   const formReference = useRef<HTMLFormElement>(null)
+  const [destination, setDestination] = useState(
+    values.overtimeDestination ?? 'bank'
+  )
+  const [paidPercentages, setPaidPercentages] = useState(
+    values.paidPercentages ?? []
+  )
+  const [deadlineMode, setDeadlineMode] = useState(
+    values.bankDeadlineMode ?? 'none'
+  )
+  const [ratios, setRatios] = useState(() =>
+    Object.fromEntries(
+      percentages.map((percentage) => {
+        const index = values.policyPercentages?.indexOf(String(percentage))
+        return [
+          String(percentage),
+          index === undefined || index === -1
+            ? '1'
+            : (values.policyRatios?.[index] ?? '1')
+        ]
+      })
+    )
+  )
+  const getRatio = (percentage: string): string => ratios[percentage] ?? '1'
+  const isPaid = (percentage: string): boolean =>
+    destination === 'pay' ||
+    (destination === 'mixed' && paidPercentages.includes(percentage))
 
   useEffect(() => {
     if (pending) return
@@ -48,7 +120,9 @@ export const RegimeVersionForm = ({
 
     if (state.errors) {
       formReference.current
-        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.querySelector<HTMLElement>(
+          '[aria-invalid="true"], [data-invalid="true"]'
+        )
         ?.focus()
       return
     }
@@ -66,6 +140,15 @@ export const RegimeVersionForm = ({
         className="flex flex-col gap-4 overflow-y-auto px-4"
       >
         {values.id && <input type="hidden" name="id" value={values.id} />}
+        {/* React resets the form after the action, which unchecks the inputs of the checkboxes, so the list goes in hidden inputs */}
+        {paidPercentages.map((percentage) => (
+          <input
+            key={percentage}
+            type="hidden"
+            name="paidPercentages[]"
+            value={percentage}
+          />
+        ))}
         <FormField
           id={`${id}-start-date`}
           name="startDate"
@@ -145,6 +228,136 @@ export const RegimeVersionForm = ({
             />
           </div>
         </fieldset>
+        <Select
+          id={`${id}-overtime-destination`}
+          name="overtimeDestination"
+          label="Destino da hora extra"
+          placeholder="Selecione o destino"
+          options={OVERTIME_DESTINATION_OPTIONS}
+          defaultValue={values.overtimeDestination ?? 'bank'}
+          onValueChange={(value) => {
+            if (value) setDestination(value)
+          }}
+          description="A hora extra paga não entra no banco: o relatório de horas a mostra nas horas a pagar, por adicional."
+          error={state.errors?.overtimeDestination}
+        />
+        {destination === 'pay' ? (
+          percentages
+            .map(String)
+            .map((percentage) => (
+              <PolicyHiddenInputs
+                key={percentage}
+                percentage={percentage}
+                ratio={getRatio(percentage)}
+              />
+            ))
+        ) : (
+          // A fieldset takes no aria-invalid, so it gets the focus and the description of its error itself
+          <FieldSet
+            tabIndex={-1}
+            data-invalid={!!state.errors?.policyRatios}
+            aria-describedby={
+              state.errors?.policyRatios ? `${id}-ratios-error` : undefined
+            }
+          >
+            <FieldLegend variant="label">Proporção da compensação</FieldLegend>
+            <FieldDescription>
+              Quanto vale no banco cada hora extra, por exemplo 1,5 para uma
+              hora e meia de folga por hora.
+            </FieldDescription>
+            <div className="flex flex-col gap-3">
+              {percentages.map(String).map((percentage) => {
+                const label = getOvertimeLabel(Number(percentage))
+                const paid = isPaid(percentage)
+                return (
+                  <div
+                    key={percentage}
+                    className="grid grid-cols-2 items-end gap-4"
+                  >
+                    {paid ? (
+                      <>
+                        <PolicyHiddenInputs
+                          percentage={percentage}
+                          ratio={getRatio(percentage)}
+                        />
+                        <p className="flex h-9 items-center text-sm">
+                          {`${label}: paga`}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <input
+                          type="hidden"
+                          name="policyPercentages[]"
+                          value={percentage}
+                        />
+                        <FormField
+                          id={`${id}-ratio-${percentage}`}
+                          name="policyRatios[]"
+                          inputMode="decimal"
+                          label={label}
+                          value={getRatio(percentage)}
+                          onChange={(event) => {
+                            const { value } = event.target
+                            setRatios((current) => ({
+                              ...current,
+                              [percentage]: value
+                            }))
+                          }}
+                        />
+                      </>
+                    )}
+                    {destination === 'mixed' && (
+                      <Label className="h-9 font-normal">
+                        <Checkbox
+                          checked={paidPercentages.includes(percentage)}
+                          onCheckedChange={(checked) =>
+                            setPaidPercentages((current) =>
+                              toggle(current, percentage, checked)
+                            )
+                          }
+                        />
+                        Pagar
+                        <span className="sr-only">{` a ${label.toLowerCase()}`}</span>
+                      </Label>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            {state.errors?.policyRatios && (
+              <FieldError id={`${id}-ratios-error`}>
+                {state.errors.policyRatios}
+              </FieldError>
+            )}
+          </FieldSet>
+        )}
+        <Select
+          id={`${id}-bank-deadline-mode`}
+          name="bankDeadlineMode"
+          label="Prazo do banco de horas"
+          placeholder="Selecione o prazo"
+          options={BANK_DEADLINE_MODE_OPTIONS}
+          defaultValue={values.bankDeadlineMode ?? 'none'}
+          onValueChange={(value) => {
+            if (value) setDeadlineMode(value)
+          }}
+          description="Até 1 ano por convenção ou acordo coletivo, 6 meses por acordo individual escrito ou o mesmo mês (CLT, art. 59). A hora que vence sem compensar é paga pelo seu adicional."
+          error={state.errors?.bankDeadlineMode}
+        />
+        {deadlineMode === 'months' && (
+          <FormField
+            id={`${id}-bank-deadline-months`}
+            name="bankDeadlineMonths"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_BANK_DEADLINE_MONTHS}
+            label="Meses"
+            defaultValue={values.bankDeadlineMonths}
+            error={state.errors?.bankDeadlineMonths}
+          />
+        )}
       </form>
       <SheetFooter className="flex-row justify-end">
         <SheetClose render={<Button variant="outline" />}>Cancelar</SheetClose>

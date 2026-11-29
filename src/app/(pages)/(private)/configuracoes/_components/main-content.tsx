@@ -71,7 +71,11 @@ export const MainContent = ({
       <CompanyForm company={company} hasDevice={!!deviceCredentials} />
       <JourneyRulesForm journeyRules={journeyRules} />
       <OvertimeBandsForm overtimeBands={overtimeBands} />
-      <JourneyRegimeCard versions={regimeVersions} today={today} />
+      <JourneyRegimeCard
+        versions={regimeVersions}
+        overtimeBands={overtimeBands}
+        today={today}
+      />
     </_MainContent>
   </>
 )
