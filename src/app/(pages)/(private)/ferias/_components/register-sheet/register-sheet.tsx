@@ -20,13 +20,15 @@ import type { TRegisterFormValues } from './types'
 export const RegisterSheet = ({
   focusAfterRegisterId,
   registered,
-  userName,
+  label,
+  description,
   types,
   defaultValues
 }: {
   focusAfterRegisterId: string
   registered: boolean
-  userName: string
+  label: string
+  description: string
   types: JustificationType[]
   defaultValues: TRegisterFormValues
 }) => {
@@ -41,7 +43,7 @@ export const RegisterSheet = ({
             <Button
               variant="outline"
               size="sm"
-              aria-label={`Registrar as férias de ${userName}`}
+              aria-label={`Registrar as férias ${label}`}
             />
           }
         >
@@ -60,7 +62,7 @@ export const RegisterSheet = ({
         <SheetHeader>
           <SheetTitle>Registrar férias</SheetTitle>
           <SheetDescription>
-            {userName}. As férias viram uma justificativa nos registros de
+            {description}. As férias viram uma justificativa nos registros de
             ponto.
           </SheetDescription>
         </SheetHeader>

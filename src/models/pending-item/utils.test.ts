@@ -60,6 +60,7 @@ const createContext = (
   shiftPatterns: [],
   regimeVersions: [],
   restAbsences: [],
+  vacationDeadlines: [],
   punchAlerts: [],
   isHoliday: () => false,
   getHolidayName: () => null,
@@ -294,6 +295,48 @@ describe('detectUnjustifiedAbsences', () => {
         user: { ...bruno, pis: '000000000002' },
         date: '2026-11-03',
         availableRests: 2
+      }
+    ])
+  })
+})
+
+describe('detectVacationDeadlines', () => {
+  test('Lists the vacations to plan by the end of the concession period', () => {
+    const items = detectPendingItems(
+      createContext({
+        vacationDeadlines: [
+          {
+            user: bruno,
+            acquisitionStart: '2025-03-10',
+            concessionEnd: '2027-03-09',
+            remainingDays: 30
+          },
+          {
+            user: ana,
+            acquisitionStart: '2025-02-01',
+            concessionEnd: '2027-01-31',
+            remainingDays: 16
+          }
+        ]
+      })
+    ).filter(({ type }) => type === 'vacation-deadline')
+
+    expect(items).toEqual([
+      {
+        key: 'vacation-deadline:ana:2025-02-01',
+        type: 'vacation-deadline',
+        user: ana,
+        date: '2027-01-31',
+        acquisitionStart: '2025-02-01',
+        remainingDays: 16
+      },
+      {
+        key: 'vacation-deadline:bruno:2025-03-10',
+        type: 'vacation-deadline',
+        user: bruno,
+        date: '2027-03-09',
+        acquisitionStart: '2025-03-10',
+        remainingDays: 30
       }
     ])
   })

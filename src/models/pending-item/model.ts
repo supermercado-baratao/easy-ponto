@@ -16,6 +16,7 @@ import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { isInactiveUser } from '@/models/user/utils'
+import { vacationPlanModel } from '@/models/vacation-plan/model'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { pendingItemRepository } from '@/repositories/pending-item-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
@@ -124,7 +125,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     regimeVersions,
     restAbsences,
     plannedDays,
-    punchAlerts
+    punchAlerts,
+    vacationDeadlines
   ] = await Promise.all([
     companyModel.findUniqueById(companyId),
     journeyRulesModel.findByCompanyId(companyId),
@@ -149,7 +151,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     journeyRegimeModel.findManyByCompanyId(companyId),
     absenceModel.findCompanyRestAbsences(companyId),
     loadPlannedDays(companyId, today, plannedFinalDate),
-    loadPunchAlerts(companyId, today)
+    loadPunchAlerts(companyId, today),
+    vacationPlanModel.findDeadlines(companyId)
   ])
   return {
     today,
@@ -177,6 +180,7 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     shiftPatterns,
     regimeVersions,
     restAbsences,
+    vacationDeadlines,
     punchAlerts,
     isHoliday: (date) => !!findHoliday(date, holidays),
     getHolidayName: (date) => findHoliday(date, holidays)?.name ?? null

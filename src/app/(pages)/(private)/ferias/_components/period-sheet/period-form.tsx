@@ -3,26 +3,23 @@
 import { useActionState, useEffect, useId, useRef } from 'react'
 import { toast } from 'sonner'
 
-import { Select } from '@/app/components/ui/custom/form'
+import { FormField } from '@/app/components/ui/custom/form'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
 
-import { MONTH_OPTIONS } from '../utils'
 import { save } from './actions'
-import type { TPlanFormState, TPlanFormValues } from './types'
+import type { TPeriodFormState, TPeriodFormValues } from './types'
 
-export const PlanForm = ({
-  registered,
+export const PeriodForm = ({
   defaultValues,
   onSaved
 }: {
-  registered: boolean
-  defaultValues: TPlanFormValues
+  defaultValues: TPeriodFormValues
   onSaved: () => void
 }) => {
-  const initialState: TPlanFormState = {}
+  const initialState: TPeriodFormState = {}
   const [state, formAction, pending] = useActionState(save, initialState)
   const values = state.values ?? defaultValues
   const id = useId()
@@ -33,7 +30,7 @@ export const PlanForm = ({
     if (pending) return
 
     if (state.success) {
-      toast.success('Planejamento salvo com sucesso!')
+      toast.success('Férias salvas com sucesso!')
       onSaved()
       return
     }
@@ -57,25 +54,43 @@ export const PlanForm = ({
         noValidate
         className="flex flex-col gap-4 overflow-y-auto px-4"
       >
-        <input type="hidden" name="userId" value={values.userId} />
-        <input type="hidden" name="year" value={values.year} />
-        <Select
-          id={`${id}-month`}
-          name="month"
-          label="Mês"
-          placeholder="Selecione o mês"
-          options={MONTH_OPTIONS}
-          defaultValue={values.month || null}
-          disabled={registered}
-          error={state.errors?.month}
-        />
+        {values.id ? (
+          <input type="hidden" name="id" value={values.id} />
+        ) : (
+          <>
+            <input type="hidden" name="userId" value={values.userId} />
+            <input
+              type="hidden"
+              name="acquisitionStart"
+              value={values.acquisitionStart}
+            />
+          </>
+        )}
+        <div className="grid grid-cols-2 gap-x-2">
+          <FormField
+            id={`${id}-startDate`}
+            name="startDate"
+            type="date"
+            label="Data inicial"
+            defaultValue={values.startDate}
+            error={state.errors?.startDate}
+          />
+          <FormField
+            id={`${id}-endDate`}
+            name="endDate"
+            type="date"
+            label="Data final"
+            defaultValue={values.endDate}
+            error={state.errors?.endDate}
+          />
+        </div>
       </form>
       <SheetFooter className="flex-row justify-end">
         <SheetClose render={<Button variant="outline" />}>Cancelar</SheetClose>
         <Button
           type="submit"
           form={formId}
-          disabled={pending || registered}
+          disabled={pending}
           focusableWhenDisabled
         >
           {pending ? <Loader mode="inline" label="Salvar" /> : 'Salvar'}

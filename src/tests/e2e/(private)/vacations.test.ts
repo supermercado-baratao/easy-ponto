@@ -1,8 +1,13 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
 import type { User } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
 import { userModel } from '@/models/user/model'
 import orchestrator from '@/tests/orchestrator'
+
+// Acquisition period from 2032-03-01 to 2033-02-28, in the future, so no absence reduces the days
+const ADMISSION_DATE = '2032-03-01'
+const ACQUISITION = 'de 01/03/2032 a 28/02/2033'
 
 let first: User
 let second: User
@@ -10,74 +15,104 @@ let second: User
 test.beforeAll(async () => {
   const companyId = await orchestrator.findMockedCompanyId()
   const users = await userModel.findManyByCompanyId(companyId)
-  ;[first, second] = users.slice(6, 8)
+  ;[first, second] = users.slice(20, 22)
+  await userModel.updateMany(
+    [first, second].map(({ id }) => ({
+      id,
+      admissionDate: dayjs(ADMISSION_DATE).toDate()
+    }))
+  )
 })
 
+const planVacation = async (
+  page: Page,
+  user: User,
+  startDate: string,
+  endDate: string
+) => {
+  await page
+    .getByRole('button', {
+      name: `Planejar as férias de ${user.name} do período aquisitivo ${ACQUISITION}`
+    })
+    .click()
+  const sheet = page.getByRole('dialog', { name: 'Planejar férias' })
+  await sheet.getByLabel('Data inicial').fill(startDate)
+  await sheet.getByLabel('Data final').fill(endDate)
+  await sheet.getByRole('button', { name: 'Salvar' }).click()
+  return sheet
+}
+
 test.describe('Vacations', () => {
-  test('Plans the vacation month of each employee and shows the year by month', async ({
+  test('Plans the vacation periods of each acquisition period and shows the year by month', async ({
     page
   }) => {
-    await page.goto('/ferias?ano=2031')
+    await page.goto('/ferias?ano=2033')
     const table = page.getByRole('table', {
-      name: 'Planejamento das férias de 2031'
+      name: 'Planejamento das férias de 2033'
     })
     const july = page.getByRole('listitem', { name: 'Julho' })
     const getRow = (user: User) => table.getByRole('row', { name: user.name })
 
-    for (const [user, month] of [
-      [first, 'Julho'],
-      [second, 'Julho']
-    ] as const) {
-      await page
-        .getByRole('button', { name: `Planejar as férias de ${user.name}` })
-        .click()
-      const sheet = page.getByRole('dialog', { name: 'Planejar férias' })
-      await sheet.getByRole('combobox', { name: 'Mês' }).click()
-      await page.getByRole('option', { name: month }).click()
-      await sheet.getByRole('button', { name: 'Salvar' }).click()
-      await expect(sheet).toBeHidden()
-    }
-    await expect(july).toContainText('2 funcionários')
-    await expect(july.getByText(first.name)).toBeVisible()
     await expect(getRow(first).locator('th, td')).toHaveText([
       first.name,
-      first.position ?? '—',
-      'Julho',
-      'Planejadas',
-      'Registrar'
+      '01/03/2032 a 28/02/2033',
+      '28/02/2034',
+      '0',
+      '30 dias',
+      '30 dias',
+      'Sem planejamento',
+      'Vender 1/3'
     ])
 
-    await page
-      .getByRole('button', { name: `Planejar as férias de ${second.name}` })
-      .click()
-    const sheet = page.getByRole('dialog', { name: 'Planejar férias' })
-    await sheet.getByRole('combobox', { name: 'Mês' }).click()
-    await page.getByRole('option', { name: 'Janeiro' }).click()
+    const sheet = await planVacation(page, first, '2033-07-01', '2033-07-27')
+    await expect(sheet.getByLabel('Data final')).toHaveAccessibleDescription(
+      'Sobrariam 3 dias de férias, que não formam outro período de pelo menos 5 dias'
+    )
+    await sheet.getByLabel('Data final').fill('2033-07-20')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(sheet).toBeHidden()
-    await expect(july).toContainText('1 funcionário')
+    await expect(getRow(first).getByRole('cell').nth(5)).toContainText(
+      '01/07/2033 a 20/07/2033 (20 dias)Planejadas'
+    )
+    await expect(getRow(first).getByRole('cell').nth(4)).toHaveText('10 dias')
+
+    await getRow(first)
+      .getByRole('button', {
+        name: `Vender 1/3 das férias de ${first.name} do período aquisitivo ${ACQUISITION}`
+      })
+      .click()
+    await expect(getRow(first).getByRole('cell').nth(3)).toHaveText(
+      '20 dias10 dias vendidos'
+    )
+    await expect(getRow(first).getByRole('cell').nth(4)).toHaveText('0 dias')
+
+    await planVacation(page, second, '2033-07-15', '2033-08-13')
+    await expect(july).toContainText('2 funcionários')
+    await expect(july.getByText(first.name)).toBeVisible()
     await expect(
-      page.getByRole('listitem', { name: 'Janeiro' }).getByText(second.name)
+      page.getByRole('listitem', { name: 'Agosto' }).getByText(second.name)
     ).toBeVisible()
 
     await page
-      .getByRole('button', { name: `Planejar as férias de ${first.name}` })
+      .getByRole('button', {
+        name: `Remover as férias de ${second.name} de 15/07/2033 a 13/08/2033`
+      })
       .click()
-    await sheet.getByRole('combobox', { name: 'Mês' }).click()
-    await page.getByRole('option', { name: 'Sem planejamento' }).click()
-    await sheet.getByRole('button', { name: 'Salvar' }).click()
-    await expect(sheet).toBeHidden()
-    await expect(july).toContainText('Ninguém de férias')
-    await expect(getRow(first).getByRole('cell').nth(2)).toHaveText(
+    await page
+      .getByRole('alertdialog', { name: 'Remover férias?' })
+      .getByRole('button', { name: 'Remover' })
+      .click()
+    await expect(july).toContainText('1 funcionário')
+    await expect(getRow(second).getByRole('cell').nth(5)).toHaveText(
       'Sem planejamento'
     )
 
     await page.getByRole('link', { name: 'Próximo ano' }).click()
     await expect(
-      page.getByRole('table', { name: 'Planejamento das férias de 2032' })
+      page
+        .getByRole('table', { name: 'Planejamento das férias de 2034' })
+        .getByRole('row', { name: first.name })
+        .filter({ hasText: '01/03/2033 a 28/02/2034' })
     ).toBeVisible()
-    await expect(page.getByRole('listitem', { name: 'Janeiro' })).toContainText(
-      'Ninguém de férias'
-    )
   })
 })

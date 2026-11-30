@@ -40,7 +40,9 @@ export type User = typeof schema.users.$inferSelect
 export type UserGroup = typeof schema.userGroups.$inferSelect
 export type UserGroupMember = typeof schema.userGroupMembers.$inferSelect
 export type UserJobFunction = typeof schema.userJobFunctions.$inferSelect
-export type VacationPlan = typeof schema.vacationPlans.$inferSelect
+export type VacationPeriod = typeof schema.vacationPeriods.$inferSelect
+
+export type VacationSale = typeof schema.vacationSales.$inferSelect
 
 type TAutomaticFields = 'id' | 'createdAt' | 'updatedAt'
 
@@ -84,7 +86,7 @@ export type TJustificationWithType = Justification & {
   type: JustificationType
 }
 
-export type TVacationPlanWithJustification = VacationPlan & {
+export type TVacationPeriodWithJustification = VacationPeriod & {
   justification: TJustificationWithType | null
 }
 

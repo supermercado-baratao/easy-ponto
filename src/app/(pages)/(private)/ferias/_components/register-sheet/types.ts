@@ -1,15 +1,12 @@
 import type { TState } from '@/entry/form-action'
-import type { TVacationPlanRegisterJustificationData } from '@/models/vacation-plan/types'
+import type { TVacationRegisterJustificationData } from '@/models/vacation-plan/types'
 
 export type TRegisterFormValues = Partial<
-  Record<
-    'userId' | 'year' | 'typeId' | 'startDate' | 'endDate' | 'note',
-    string
-  >
+  Record<'id' | 'typeId' | 'note', string>
 >
 
 export type TRegisterFormState = Omit<
-  TState<TVacationPlanRegisterJustificationData, never>,
+  TState<TVacationRegisterJustificationData, never>,
   'data'
 > & {
   values?: TRegisterFormValues

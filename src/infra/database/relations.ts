@@ -91,10 +91,15 @@ export const relations = defineRelations(schema, (r) => ({
       optional: false
     })
   },
-  vacationPlans: {
+  vacationPeriods: {
     justification: r.one.justifications({
-      from: r.vacationPlans.justificationId,
+      from: r.vacationPeriods.justificationId,
       to: r.justifications.id
+    }),
+    user: r.one.users({
+      from: r.vacationPeriods.userId,
+      to: r.users.id,
+      optional: false
     })
   },
   hoursBankClosings: {

@@ -1,5 +1,5 @@
 import { dayjs } from '@/infra/dayjs'
-import { MONTHS } from '@/models/vacation-plan/utils'
+import type { TAcquisitionPeriod } from '@/models/vacation-plan/types'
 
 export const getMonthLabel = (month: number): string => {
   const label = dayjs(`2000-${String(month).padStart(2, '0')}-01`).format(
@@ -8,13 +8,11 @@ export const getMonthLabel = (month: number): string => {
   return label.charAt(0).toLocaleUpperCase('pt-BR') + label.slice(1)
 }
 
-export const MONTH_OPTIONS = [
-  { value: null, label: 'Sem planejamento' },
-  ...MONTHS.map((month) => ({
-    value: String(month),
-    label: getMonthLabel(month)
-  }))
-]
-
 export const formatDate = (date: string): string =>
   dayjs(date).format('DD/MM/YYYY')
+
+export const getAcquisitionLabel = ({
+  start,
+  end
+}: Pick<TAcquisitionPeriod, 'start' | 'end'>): string =>
+  `${formatDate(start)} a ${formatDate(end)}`

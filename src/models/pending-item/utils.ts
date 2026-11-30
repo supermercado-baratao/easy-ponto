@@ -9,6 +9,7 @@ import { detectUnjustifiedAbsences } from './_utils/unjustified-absence'
 import { detectUnmovedRests } from './_utils/unmoved-rest'
 import { detectUnnamedUsers } from './_utils/unnamed-user'
 import { detectUsersWithoutSchedule } from './_utils/user-without-schedule'
+import { detectVacationDeadlines } from './_utils/vacation-deadline'
 import { detectWeeklyRests } from './_utils/weekly-rest'
 import type {
   TPendingItem,
@@ -33,7 +34,8 @@ const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectWeeklyRests,
   detectSundayRests,
   detectRestRestrictionBreaks,
-  detectUnjustifiedAbsences
+  detectUnjustifiedAbsences,
+  detectVacationDeadlines
 ]
 
 // The setup is what lets the rest work, so it stays until it is done

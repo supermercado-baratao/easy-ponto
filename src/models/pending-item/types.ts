@@ -27,6 +27,7 @@ import type {
 import type { TRestRuleInput, TRestUserDays } from '@/models/rest-rule/utils'
 import type { TUserShiftDays } from '@/models/shift-assignment/types'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
+import type { TVacationDeadline } from '@/models/vacation-plan/types'
 
 import { dismissSchema, findManyByCompanyIdSchema, keySchema } from './schema'
 
@@ -79,6 +80,14 @@ export type TPendingItem = { key: string } & (
   | ({ type: 'weekly-rest'; user: TPendingItemUser } & TWeeklyRestBreak)
   | ({ type: 'sunday-rest'; user: TPendingItemUser } & TSundayRestBreak)
   | {
+      type: 'vacation-deadline'
+      user: TPendingItemUser
+      // The end of the concession period (CLT art. 134)
+      date: string
+      acquisitionStart: string
+      remainingDays: number
+    }
+  | {
       type: 'rest-restriction-break'
       users: TPendingItemUser[]
       date: string
@@ -121,6 +130,7 @@ export type TPendingItemContext = {
   shiftPatterns: TShiftPatternWithVersions[]
   regimeVersions: JourneyRegimeVersion[]
   restAbsences: TRestAbsence[]
+  vacationDeadlines: TVacationDeadline[]
   // The alerts of the punches of the active employees, in the days of PUNCH_ALERT_DAYS
   punchAlerts: { userId: string; date: string; alerts: TLegalAlert[] }[]
   isHoliday: (date: string) => boolean
