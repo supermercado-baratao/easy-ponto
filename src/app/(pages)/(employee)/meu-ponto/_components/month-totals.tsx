@@ -1,7 +1,7 @@
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import { minutesToTime } from '@/infra/time'
 import type { TJourneyTotals } from '@/models/journey/types'
-import { getOvertimeMinutes } from '@/models/journey/utils'
+import { getPercentageMinutes } from '@/models/journey/utils'
 
 const TOTALS = [
   { key: 'expected', label: 'Esperado' },
@@ -27,7 +27,7 @@ export const MonthTotals = ({
     ...overtimePercentages.map((percentage) => ({
       key: `overtime-${percentage}`,
       label: getOvertimeLabel(percentage),
-      value: minutesToTime(getOvertimeMinutes(totals.overtime, percentage))
+      value: minutesToTime(getPercentageMinutes(totals.overtime, percentage))
     })),
     ...(totals.holidayRest > 0
       ? [
@@ -47,6 +47,11 @@ export const MonthTotals = ({
           }
         ]
       : []),
+    ...totals.night.map(({ percentage, minutes }) => ({
+      key: `night-${percentage}`,
+      label: `Horas noturnas (${percentage}%)`,
+      value: minutesToTime(minutes)
+    })),
     // The company decides where an absence goes (#136), so these only show when some went to the salary
     ...(totals.salaryAbsence > 0
       ? [

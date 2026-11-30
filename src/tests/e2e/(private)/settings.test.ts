@@ -253,4 +253,40 @@ test.describe('Settings', () => {
       .click()
     await expect(row).toHaveCount(0)
   })
+
+  test('Saves the night work period of a regime version', async ({ page }) => {
+    await page.goto('/configuracoes')
+    await page.getByRole('button', { name: 'Nova versão' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Nova versão' })
+
+    await sheet.getByLabel('Vigente a partir de').fill('2033-01-01')
+    await sheet
+      .getByRole('checkbox', { name: 'Calcular o trabalho noturno' })
+      .click()
+    await sheet
+      .getByRole('checkbox', { name: 'Contar a hora noturna como 52min30s' })
+      .click()
+    await sheet.getByLabel('Adicional (%)').fill('0')
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(
+      sheet.getByText('Informe um percentual inteiro entre 1 e 200')
+    ).toBeVisible()
+
+    await sheet.getByLabel('Adicional (%)').fill('25')
+    await sheet.getByLabel('Início', { exact: true }).fill('21:00')
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page.getByText('Versão salva com sucesso!')).toBeVisible()
+
+    const row = page.getByRole('row').filter({ hasText: '01/01/2033' })
+    await expect(row).toContainText('21:00 às 05:00 · 25% · com prorrogação')
+
+    await row
+      .getByRole('button', { name: 'Remover a versão de 01/01/2033' })
+      .click()
+    await page
+      .getByRole('alertdialog', { name: 'Remover versão?' })
+      .getByRole('button', { name: 'Remover' })
+      .click()
+    await expect(row).toHaveCount(0)
+  })
 })

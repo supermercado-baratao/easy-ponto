@@ -6,6 +6,7 @@ import type {
   TJustificationWithType
 } from '@/infra/database/types'
 import { timeToMinutes } from '@/infra/time'
+import type { TNightRegime } from '@/models/journey-regime/utils'
 import { DEFAULT_JOURNEY_RULES } from '@/models/journey-rules/utils'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 
@@ -22,7 +23,7 @@ import {
   getLostRestWeeks,
   getOvertimePercentages,
   getWeekStart,
-  mergeOvertime,
+  mergeByPercentage,
   splitOvertime,
   sumDays,
   summarizeScheduleDay,
@@ -51,7 +52,8 @@ const WORKDAY: TResolvedDay = {
   kind: 'work',
   pairs: pairs('07:00', '11:00', '13:00', '17:00'),
   adjusted: false,
-  usualMinutes: 480
+  usualMinutes: 480,
+  monthlyCompensation: false
 }
 
 const DAY_OFF: TResolvedDay = {
@@ -59,7 +61,8 @@ const DAY_OFF: TResolvedDay = {
   kind: 'off',
   pairs: [],
   adjusted: false,
-  usualMinutes: 480
+  usualMinutes: 480,
+  monthlyCompensation: false
 }
 
 const RULES: TJourneyCalculationRules = {
@@ -97,6 +100,7 @@ const calculate = (input: Partial<TJourneyDayInput>): TJourney =>
     rules: RULES,
     absenceRegime: null,
     holidayRegime: null,
+    nightRegime: null,
     previousExit: null,
     today: TODAY,
     ...input
@@ -772,6 +776,112 @@ const journeyDay = (input: Partial<TJourneyDayInput>): TJourneyDay => ({
   journey: calculate(input)
 })
 
+describe('calculateDay with the night work', () => {
+  const NIGHT_REGIME: TNightRegime = {
+    nightWork: true,
+    nightStart: timeToMinutes('22:00'),
+    nightEnd: timeToMinutes('05:00'),
+    nightReducedHour: true,
+    nightPercentage: 20,
+    nightExtension: true
+  }
+  const NIGHT_SHIFT: TResolvedDay = {
+    ...WORKDAY,
+    pairs: pairs('22:00', '30:00')
+  }
+
+  const calculateNight = (
+    times: [string, string],
+    input: Partial<TJourneyDayInput> = {}
+  ): TOvertime =>
+    calculate({
+      shiftDay: NIGHT_SHIFT,
+      nightRegime: NIGHT_REGIME,
+      punchRecords: [
+        ...punches(MONDAY, times[0]),
+        ...punches(TUESDAY, times[1])
+      ],
+      ...input
+    }).night
+
+  test('Counts no night hours while the regime has no night work', () => {
+    expect(
+      calculateNight(['22:00', '06:00'], {
+        nightRegime: { ...NIGHT_REGIME, nightWork: false }
+      })
+    ).toEqual([])
+  })
+
+  test('Counts the night period with the reduced hour', () => {
+    expect(calculateNight(['22:00', '05:00'])).toEqual([
+      { percentage: 20, minutes: 480 }
+    ])
+  })
+
+  test('Counts the hours after the night period of a journey that started by the start of the period', () => {
+    expect(calculateNight(['22:00', '06:00'])).toEqual([
+      { percentage: 20, minutes: 549 }
+    ])
+  })
+
+  test('Leaves out the hours after the night period without the extension', () => {
+    expect(
+      calculateNight(['22:00', '06:00'], {
+        nightRegime: { ...NIGHT_REGIME, nightExtension: false }
+      })
+    ).toEqual([{ percentage: 20, minutes: 480 }])
+  })
+
+  test('Leaves out the hours after the night period of a journey that started after its start', () => {
+    expect(
+      calculateNight(['23:00', '06:00'], {
+        nightRegime: { ...NIGHT_REGIME, nightReducedHour: false }
+      })
+    ).toEqual([{ percentage: 20, minutes: 360 }])
+  })
+
+  test('Leaves out the hours after the night period in a monthly compensated schedule', () => {
+    expect(
+      calculateNight(['19:00', '07:00'], {
+        shiftDay: {
+          ...NIGHT_SHIFT,
+          pairs: pairs('19:00', '31:00'),
+          monthlyCompensation: true
+        }
+      })
+    ).toEqual([{ percentage: 20, minutes: 480 }])
+  })
+
+  test('Counts the night hours before the end of the period in the morning', () => {
+    expect(
+      calculate({
+        nightRegime: NIGHT_REGIME,
+        punchRecords: punches(MONDAY, '04:00', '08:00', '09:00', '12:00')
+      }).night
+    ).toEqual([{ percentage: 20, minutes: 69 }])
+  })
+
+  test('Uses the night period and the percentage of the regime', () => {
+    expect(
+      calculateNight(['20:00', '04:00'], {
+        nightRegime: {
+          ...NIGHT_REGIME,
+          nightStart: timeToMinutes('21:00'),
+          nightReducedHour: false,
+          nightPercentage: 25,
+          nightExtension: false
+        }
+      })
+    ).toEqual([{ percentage: 25, minutes: 420 }])
+  })
+
+  test('Counts the night hours of a day off', () => {
+    expect(calculateNight(['22:00', '05:00'], { shiftDay: DAY_OFF })).toEqual([
+      { percentage: 20, minutes: 480 }
+    ])
+  })
+})
+
 describe('sumDays', () => {
   test('Sums the calculated days and leaves out the ones without a schedule', () => {
     const days = [
@@ -793,9 +903,34 @@ describe('sumDays', () => {
       overtime: overtime(60, 60),
       holidayRest: 0,
       suppressedBreak: 0,
+      night: [],
       salaryAbsence: 0,
       lostWeeklyRests: 0
     })
+  })
+
+  test('Sums the night hours by the percentage of each day', () => {
+    const nightRegime: TNightRegime = {
+      nightWork: true,
+      nightStart: timeToMinutes('22:00'),
+      nightEnd: timeToMinutes('05:00'),
+      nightReducedHour: false,
+      nightPercentage: 20,
+      nightExtension: false
+    }
+    const night = (date: string, percentage: number): TJourneyDay =>
+      journeyDay({
+        date,
+        nightRegime: { ...nightRegime, nightPercentage: percentage },
+        punchRecords: punches(date, '04:00', '08:00', '09:00', '13:00')
+      })
+    expect(
+      sumDays([night(MONDAY, 20), night(TUESDAY, 20), night('2026-11-11', 30)])
+        .night
+    ).toEqual([
+      { percentage: 20, minutes: 120 },
+      { percentage: 30, minutes: 60 }
+    ])
   })
 
   test('Keeps the absences discounted from the salary apart, with the weeks that lose the paid rest', () => {
@@ -884,10 +1019,10 @@ describe('splitOvertime', () => {
   })
 })
 
-describe('mergeOvertime', () => {
+describe('mergeByPercentage', () => {
   test('Sums the minutes by percentage and leaves out the empty ones', () => {
     expect(
-      mergeOvertime(
+      mergeByPercentage(
         [{ percentage: 100, minutes: 30 }],
         [
           { percentage: 50, minutes: 20 },

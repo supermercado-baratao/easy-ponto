@@ -65,6 +65,16 @@ export type THolidayRestMode = (typeof HOLIDAY_REST_MODES)[number]
 // Lei 605/1949, art. 9º: the worked holiday without a day off is paid in double
 export const HOLIDAY_PAY_PERCENTAGE = 100
 
+// CLT art. 73: the urban night work runs from 22:00 to 05:00 (§ 2º), with a premium of at least 20%. A
+// rural worker has other periods and no reduced hour (Lei 5.889/1973, art. 7º), so each one is editable
+export const DEFAULT_NIGHT_START = 22 * 60
+
+export const DEFAULT_NIGHT_END = 5 * 60
+
+export const DEFAULT_NIGHT_PERCENTAGE = 20
+
+export const MAX_NIGHT_PERCENTAGE = 200
+
 export const MIN_COMPENSATION_RATIO = 1
 
 export const MAX_COMPENSATION_RATIO = 5
@@ -110,7 +120,13 @@ const LEGAL_VERSION = {
   holidayTreatment: 'overtime',
   holidayRestMode: null,
   holidayRestMinutes: null,
-  holidayLimit: null
+  holidayLimit: null,
+  nightWork: false,
+  nightStart: null,
+  nightEnd: null,
+  nightReducedHour: null,
+  nightPercentage: null,
+  nightExtension: null
 } as const
 
 // CF/88 (44 hours and 1 rest) and EC 141/2026, art. 6º (42 hours and 2 rests from 16/12/2026, 40 hours
@@ -221,6 +237,35 @@ export const getHolidayRestMinutes = (
   holidayRestMode === 'fixed' && holidayRestMinutes !== null
     ? holidayRestMinutes
     : usualMinutes
+
+export type TNightRegime = Pick<
+  JourneyRegimeVersion,
+  | 'nightWork'
+  | 'nightStart'
+  | 'nightEnd'
+  | 'nightReducedHour'
+  | 'nightPercentage'
+  | 'nightExtension'
+>
+
+export type TNightWork = {
+  start: number
+  end: number
+  reducedHour: boolean
+  percentage: number
+  extension: boolean
+}
+
+export const getNightWork = (regime: TNightRegime | null): TNightWork | null =>
+  regime?.nightWork
+    ? {
+        start: regime.nightStart ?? DEFAULT_NIGHT_START,
+        end: regime.nightEnd ?? DEFAULT_NIGHT_END,
+        reducedHour: regime.nightReducedHour ?? true,
+        percentage: regime.nightPercentage ?? DEFAULT_NIGHT_PERCENTAGE,
+        extension: regime.nightExtension ?? true
+      }
+    : null
 
 export const getDayWorkMinutes = (day: TCycleDayTimes): number => {
   let total = 0

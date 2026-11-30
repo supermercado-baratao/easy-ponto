@@ -65,6 +65,7 @@ const calculateDays = ({
         rules,
         absenceRegime: regime,
         holidayRegime: regime,
+        nightRegime: regime,
         previousExit: isDayBefore ? getLastExit(previous.journey.pairs) : null,
         today
       })

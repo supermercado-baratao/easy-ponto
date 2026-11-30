@@ -3,6 +3,10 @@ import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import { UNBANDED_PERCENTAGE } from '@/models/journey/utils'
 import {
+  DEFAULT_NIGHT_END,
+  DEFAULT_NIGHT_PERCENTAGE,
+  DEFAULT_NIGHT_START,
+  getNightWork,
   getOvertimePolicy,
   type TAbsenceFallback,
   type TAbsenceTreatment,
@@ -121,6 +125,27 @@ export const formatHolidayTreatment = ({
     : `${label} · até ${minutesToTime(holidayLimit)}`
 }
 
+export const formatNightWork = (
+  version: Pick<
+    JourneyRegimeVersion,
+    | 'nightWork'
+    | 'nightStart'
+    | 'nightEnd'
+    | 'nightReducedHour'
+    | 'nightPercentage'
+    | 'nightExtension'
+  >
+): string => {
+  const nightWork = getNightWork(version)
+  if (!nightWork) return 'Não se aplica'
+  return [
+    `${minutesToTime(nightWork.start)} às ${minutesToTime(nightWork.end)}`,
+    `${nightWork.percentage}%`,
+    ...(nightWork.reducedHour ? ['hora reduzida'] : []),
+    ...(nightWork.extension ? ['com prorrogação'] : [])
+  ].join(' · ')
+}
+
 export const formatRatio = (ratio: number): string =>
   ratio.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
 
@@ -233,5 +258,11 @@ export const toFormValues = (
       ? ''
       : minutesToTime(version.holidayRestMinutes),
   holidayLimit:
-    version.holidayLimit === null ? '' : minutesToTime(version.holidayLimit)
+    version.holidayLimit === null ? '' : minutesToTime(version.holidayLimit),
+  nightWork: String(version.nightWork),
+  nightStart: minutesToTime(version.nightStart ?? DEFAULT_NIGHT_START),
+  nightEnd: minutesToTime(version.nightEnd ?? DEFAULT_NIGHT_END),
+  nightReducedHour: String(version.nightReducedHour ?? true),
+  nightPercentage: String(version.nightPercentage ?? DEFAULT_NIGHT_PERCENTAGE),
+  nightExtension: String(version.nightExtension ?? true)
 })

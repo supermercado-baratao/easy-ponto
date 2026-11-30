@@ -20,6 +20,7 @@ const day = (journey: Partial<TJourney>): TJourneyDay =>
       overtime: [],
       holidayRest: 0,
       suppressedBreak: 0,
+      night: [],
       ...journey
     }
   }) as TJourneyDay
@@ -33,7 +34,12 @@ describe('sumJourneys', () => {
       sumJourneys([
         day({ absence: 440, overtime: [{ percentage: 100, minutes: 60 }] }),
         day({ lateness: 15, overtime: [{ percentage: 60, minutes: 30 }] }),
-        day({ compensation: 200, overtime: [{ percentage: 60, minutes: 10 }] })
+        day({
+          compensation: 200,
+          overtime: [{ percentage: 60, minutes: 10 }],
+          night: [{ percentage: 20, minutes: 69 }]
+        }),
+        day({ night: [{ percentage: 20, minutes: 11 }] })
       ])
     ).toEqual({
       absence: 440,
@@ -42,6 +48,7 @@ describe('sumJourneys', () => {
       lostWeeklyRests: 0,
       holidayRest: 0,
       suppressedBreak: 0,
+      night: [{ percentage: 20, minutes: 80 }],
       lateness: 15,
       compensation: 200,
       overtime: [

@@ -20,7 +20,14 @@ const day = (
   date: string,
   kind: TResolvedDay['kind'],
   pairs: TResolvedDay['pairs'] = []
-): TResolvedDay => ({ date, kind, pairs, adjusted: false, usualMinutes: 0 })
+): TResolvedDay => ({
+  date,
+  kind,
+  pairs,
+  adjusted: false,
+  usualMinutes: 0,
+  monthlyCompensation: false
+})
 
 const createContext = (
   context: Partial<TPendingItemContext> = {}
@@ -85,6 +92,12 @@ const regimeVersion = (
   holidayRestMode: null,
   holidayRestMinutes: null,
   holidayLimit: null,
+  nightWork: false,
+  nightStart: null,
+  nightEnd: null,
+  nightReducedHour: null,
+  nightPercentage: null,
+  nightExtension: null,
   companyId: 'company',
   ...TIMESTAMPS
 })
@@ -329,7 +342,7 @@ describe('detectUnmovedRests', () => {
     startDate: '2026-12-01',
     endDate: null,
     cycleStartDay: 1,
-    shiftPattern: { versions: [] }
+    shiftPattern: { monthlyCompensation: false, versions: [] }
   }
   const restRule = {
     id: 'rule',

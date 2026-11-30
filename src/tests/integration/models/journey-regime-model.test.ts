@@ -125,7 +125,13 @@ describe('Journey Regime Model', () => {
       holidayTreatment: 'rest',
       holidayRestMode: 'fixed',
       holidayRestMinutes: '07:20',
-      holidayLimit: '05:00'
+      holidayLimit: '05:00',
+      nightWork: 'true',
+      nightStart: '21:00',
+      nightEnd: '05:00',
+      nightReducedHour: 'false',
+      nightPercentage: '25',
+      nightExtension: 'true'
     })
 
     expect(updated).toMatchObject({
@@ -146,7 +152,13 @@ describe('Journey Regime Model', () => {
       holidayTreatment: 'rest',
       holidayRestMode: 'fixed',
       holidayRestMinutes: 440,
-      holidayLimit: 300
+      holidayLimit: 300,
+      nightWork: true,
+      nightStart: 1260,
+      nightEnd: 300,
+      nightReducedHour: false,
+      nightPercentage: 25,
+      nightExtension: true
     })
     await expect(
       journeyRegimeModel.update({

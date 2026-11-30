@@ -18,6 +18,7 @@ import {
   formatAbsenceTreatment,
   formatBankDeadline,
   formatHolidayTreatment,
+  formatNightWork,
   formatOvertimeDestination,
   formatStartDate,
   formatWeeklyRests,
@@ -55,7 +56,7 @@ export const JourneyRegimeCard = ({
   return (
     <FormCard
       title="Regime de jornada"
-      description="Os limites da jornada, os descansos, o destino da hora extra, o prazo do banco de horas, os tratamentos da falta injustificada e do feriado trabalhado que a lei, a convenção ou o acordo coletivo definem, a partir de cada data. A central de pendências avisa das escalas que passam dos limites, inclusive o de horas no feriado. Confirme os valores com a contabilidade."
+      description="Os limites da jornada, os descansos, o destino da hora extra, o prazo do banco de horas, os tratamentos da falta injustificada e do feriado trabalhado e o trabalho noturno que a lei, a convenção ou o acordo coletivo definem, a partir de cada data. A central de pendências avisa das escalas que passam dos limites, inclusive o de horas no feriado. Confirme os valores com a contabilidade."
       className="h-fit lg:col-span-2"
     >
       <CardContent className="flex flex-col gap-4">
@@ -85,6 +86,7 @@ export const JourneyRegimeCard = ({
               <TableHead>Prazo do banco</TableHead>
               <TableHead>Falta injustificada</TableHead>
               <TableHead>Feriado trabalhado</TableHead>
+              <TableHead>Trabalho noturno</TableHead>
               <TableHead>
                 <span className="sr-only">Ações</span>
               </TableHead>
@@ -123,6 +125,7 @@ export const JourneyRegimeCard = ({
                   <TableCell>{formatBankDeadline(version)}</TableCell>
                   <TableCell>{formatAbsenceTreatment(version)}</TableCell>
                   <TableCell>{formatHolidayTreatment(version)}</TableCell>
+                  <TableCell>{formatNightWork(version)}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
                       <RegimeVersionSheet

@@ -132,6 +132,13 @@ export const journeyRegimeVersions = pgTable(
     holidayRestMode: text('holiday_rest_mode'),
     holidayRestMinutes: integer('holiday_rest_minutes'),
     holidayLimit: integer('holiday_limit'),
+    nightWork: boolean('night_work').notNull().default(false),
+    // Only a version with the night work turned on has these settings, so the others keep them null
+    nightStart: integer('night_start'),
+    nightEnd: integer('night_end'),
+    nightReducedHour: boolean('night_reduced_hour'),
+    nightPercentage: integer('night_percentage'),
+    nightExtension: boolean('night_extension'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -715,6 +722,11 @@ export const hoursBankBalances = pgTable(
     lostWeeklyRests: integer('lost_weekly_rests').notNull().default(0),
     holidayRest: integer('holiday_rest').notNull().default(0),
     suppressedBreak: integer('suppressed_break').notNull().default(0),
+    // The night hours by the percentage of the regime in effect, since a period may cross two versions
+    night: jsonb('night')
+      .$type<{ percentage: number; minutes: number }[]>()
+      .notNull()
+      .default([]),
     balance: integer('balance').notNull(),
     closingId: text('closing_id').notNull(),
     userId: text('user_id').notNull(),

@@ -58,6 +58,10 @@ export const ShiftPatternForm = ({
   onSaved: () => void
 }) => {
   const [values, setValues] = useState(defaultValues)
+  // React resets the form after the action, which unchecks the input of a checkbox while it still shows checked
+  const [monthlyCompensation, setMonthlyCompensation] = useState(
+    defaultValues.monthlyCompensation === 'true'
+  )
   const [cycleLength, setCycleLength] = useState(
     defaultValues.cycleLength ?? ''
   )
@@ -138,12 +142,15 @@ export const ShiftPatternForm = ({
           error={state.errors?.name}
         />
         <div className="grid gap-3">
+          <input
+            type="hidden"
+            name="monthlyCompensation"
+            value={String(monthlyCompensation)}
+          />
           <Label className="font-normal">
             <Checkbox
-              name="monthlyCompensation"
-              value="true"
-              uncheckedValue="false"
-              defaultChecked={values.monthlyCompensation === 'true'}
+              checked={monthlyCompensation}
+              onCheckedChange={setMonthlyCompensation}
               aria-describedby={`${id}-monthly-compensation-description`}
             />
             Compensada no mês (12x36)

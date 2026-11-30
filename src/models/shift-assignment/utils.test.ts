@@ -72,6 +72,7 @@ const assignment = (
   cycleStartDay: 1,
   ...data,
   shiftPattern: {
+    monthlyCompensation: false,
     versions: data.versions.toSorted((a, b) =>
       b.startDate.localeCompare(a.startDate)
     )
@@ -185,7 +186,8 @@ describe('resolveDay', () => {
       kind: 'work',
       pairs: pairs('08:00', '12:00', '13:00', '17:00'),
       adjusted: false,
-      usualMinutes: 480
+      usualMinutes: 480,
+      monthlyCompensation: false
     })
   })
 
