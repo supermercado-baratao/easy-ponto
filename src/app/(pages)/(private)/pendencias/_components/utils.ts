@@ -1,15 +1,16 @@
 import { COMPANY_SETUP_STEP_LABELS } from '@/app/utils/company-setup'
+import { getAlertLabel } from '@/app/utils/journey-alert'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
-import { getAlertLabel } from '@/app/utils/schedule-alert'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
-import type { TScheduleAlertLimits } from '@/models/journey/types'
+import type { TAlertLimits } from '@/models/journey/types'
 import { SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
 import { MAX_WORKDAYS_IN_A_ROW } from '@/models/journey-regime/utils'
 import type {
   TPendingItem,
   TPendingItemType
 } from '@/models/pending-item/types'
+import { PUNCH_ALERT_DAYS } from '@/models/pending-item/utils'
 
 export const PENDING_ITEM_GROUPS: Record<
   TPendingItemType,
@@ -43,6 +44,10 @@ export const PENDING_ITEM_GROUPS: Record<
     title: 'Alertas da escala',
     description: `Dias de hoje até daqui a ${SCHEDULE_AGENDA_DAYS - 1} dias em que a escala passa dos limites das regras da jornada.`
   },
+  'punch-alert': {
+    title: 'Alertas das batidas',
+    description: `Dias até ontem, dentro dos últimos ${PUNCH_ALERT_DAYS}, em que as batidas passam dos limites da CLT das regras da jornada: o intervalo, o descanso entre jornadas e as horas extras do dia.`
+  },
   'unmoved-rest': {
     title: 'Folgas não movidas',
     description:
@@ -71,7 +76,7 @@ export const PENDING_ITEM_GROUPS: Record<
 
 export const getPendingItemLabel = (
   item: TPendingItem,
-  limits: TScheduleAlertLimits
+  limits: TAlertLimits
 ): { title: string; description: string | null } => {
   switch (item.type) {
     case 'company-setup': {
@@ -108,6 +113,12 @@ export const getPendingItemLabel = (
       return {
         title: item.user.name,
         description: `${day.format('ddd, DD/MM')} · ${getAlertLabel(item.alert, limits)}`
+      }
+    }
+    case 'punch-alert': {
+      return {
+        title: item.user.name,
+        description: `${dayjs(item.date).format('ddd, DD/MM')} · ${getAlertLabel(item.alert, limits)}`
       }
     }
     case 'unmoved-rest': {
@@ -205,6 +216,7 @@ export const getResolvePath = (item: TPendingItem): string => {
     case 'sunday-rest': {
       return `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.user.id }).toString()}`
     }
+    case 'punch-alert':
     case 'unjustified-absence': {
       const month = dayjs(item.date)
       return `/registros-de-ponto?${new URLSearchParams({
@@ -219,9 +231,11 @@ export const getResolvePath = (item: TPendingItem): string => {
   }
 }
 
-// Nothing in the app fixes these, so their link only shows the case, even to an editor
+// Nothing in the app fixes these (a punch alert is a day already worked), so their link only shows the
+// case, even to an editor
 const VIEW_ONLY_PENDING_ITEM_TYPES: ReadonlySet<TPendingItemType> = new Set([
-  'unnamed-user'
+  'unnamed-user',
+  'punch-alert'
 ])
 
 export const getLinkText = (

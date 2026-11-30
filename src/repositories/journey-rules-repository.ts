@@ -34,6 +34,9 @@ export const journeyRulesRepository = {
           maxLunch: data.maxLunch,
           maxDailyJourney: data.maxDailyJourney,
           maxContinuousWork: data.maxContinuousWork,
+          minBreak: data.minBreak,
+          minRestBetweenJourneys: data.minRestBetweenJourneys,
+          maxDailyOvertime: data.maxDailyOvertime,
           updatedAt: new Date()
         }
       })

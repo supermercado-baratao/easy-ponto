@@ -45,7 +45,10 @@ describe('Journey Rules Model', () => {
       dailyTolerance: '15',
       maxLunch: '01:30',
       maxDailyJourney: '10:00',
-      maxContinuousWork: '05:00'
+      maxContinuousWork: '05:00',
+      minBreak: '00:30',
+      minRestBetweenJourneys: '12:00',
+      maxDailyOvertime: '01:00'
     })
 
     expect(await findRules(companyId)).toMatchObject({
@@ -53,7 +56,10 @@ describe('Journey Rules Model', () => {
       dailyTolerance: 15,
       maxLunch: 90,
       maxDailyJourney: 600,
-      maxContinuousWork: 300
+      maxContinuousWork: 300,
+      minBreak: 30,
+      minRestBetweenJourneys: 720,
+      maxDailyOvertime: 60
     })
     expect(await findRules(otherId)).toMatchObject(DEFAULT_JOURNEY_RULES)
   })

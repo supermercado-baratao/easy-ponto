@@ -51,6 +51,8 @@ export type THoursBankRow = TBankLedger & {
   salaryAbsenceDays: number
   lostWeeklyRests: number
   holidayRest: number
+  // CLT art. 71, § 4º: paid apart, with 50% more, so it stays outside the balance (#139)
+  suppressedBreak: number
   lateness: number
   compensation: number
   overtime: TOvertime

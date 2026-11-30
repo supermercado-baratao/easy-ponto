@@ -3,7 +3,7 @@ import { requireCompany } from '@/entry/session'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { timeSchema, timeToMinutes } from '@/infra/time'
-import type { TScheduleAlertLimits } from '@/models/journey/types'
+import type { TAlertLimits } from '@/models/journey/types'
 import { SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
@@ -28,7 +28,7 @@ type TAgendaPageData = {
   groups: UserGroup[]
   jobFunctions: JobFunction[]
   filters: TAgendaFilters
-  limits: TScheduleAlertLimits
+  limits: TAlertLimits
   canEdit: boolean
 }
 
@@ -56,7 +56,7 @@ export const getAgendaPageData = async (searchParameters: {
     userModel.findManyWithOrganization(companyId),
     shiftAssignmentModel.findCompanyDays({
       companyId,
-      initialDate: dates[0],
+      initialDate: today.subtract(1, 'day').format(DATE_FORMAT),
       finalDate: dates.at(-1)!
     }),
     journeyRulesModel.findByCompanyId(companyId)
@@ -84,7 +84,8 @@ export const getAgendaPageData = async (searchParameters: {
       buildAgendaRow({
         user,
         shiftDays: companyDays.find(({ userId }) => userId === user.id),
-        limits
+        limits,
+        initialDate: dates[0]
       })
     )
     .filter(({ days }) => !time || hasEntryOrExitAt(days, timeToMinutes(time)))

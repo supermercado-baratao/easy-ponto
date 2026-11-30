@@ -2,6 +2,7 @@ import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { absenceModel } from '@/models/absence/model'
 import { companyModel } from '@/models/company/model'
 import { findHoliday } from '@/models/holiday/utils'
+import { journeyModel } from '@/models/journey/model'
 import { SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
@@ -31,7 +32,12 @@ import type {
   TPendingItemKey,
   TPendingItems
 } from './types'
-import { detectPendingItems, isDismissible, isEditOnly } from './utils'
+import {
+  detectPendingItems,
+  isDismissible,
+  isEditOnly,
+  PUNCH_ALERT_DAYS
+} from './utils'
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
@@ -73,6 +79,34 @@ const loadPlannedDays = async (
     .toArray()
 }
 
+const loadPunchAlerts = async (
+  companyId: string,
+  today: string
+): Promise<TPendingItemContext['punchAlerts']> => {
+  const [savedUsers, rules, regimeVersions] = await Promise.all([
+    userRepository.findManyByCompanyId(companyId),
+    journeyRulesModel.findByCompanyId(companyId),
+    journeyRegimeModel.findManyByCompanyId(companyId)
+  ])
+  const companyDays = await journeyModel.findCompanyDays({
+    companyId,
+    users: savedUsers.filter((user) => !isInactiveUser(user)),
+    period: {
+      initialDate: dayjs(today)
+        .subtract(PUNCH_ALERT_DAYS, 'day')
+        .format(DATE_FORMAT),
+      finalDate: dayjs(today).subtract(1, 'day').format(DATE_FORMAT)
+    },
+    rules,
+    regimeVersions
+  })
+  return companyDays.flatMap(({ userId, days }) =>
+    days
+      .filter(({ journey }) => journey.alerts.length > 0)
+      .map(({ date, journey }) => ({ userId, date, alerts: journey.alerts }))
+  )
+}
+
 const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
   const today = wallClockNow().format(DATE_FORMAT)
   const plannedFinalDate = getRestPlanningFinalDate(today)
@@ -89,14 +123,15 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     shiftPatterns,
     regimeVersions,
     restAbsences,
-    plannedDays
+    plannedDays,
+    punchAlerts
   ] = await Promise.all([
     companyModel.findUniqueById(companyId),
     journeyRulesModel.findByCompanyId(companyId),
     userRepository.findManyByCompanyId(companyId),
     shiftAssignmentModel.findCompanyDays({
       companyId,
-      initialDate: today,
+      initialDate: dayjs(today).subtract(1, 'day').format(DATE_FORMAT),
       finalDate: dayjs(today)
         .add(SCHEDULE_AGENDA_DAYS - 1, 'day')
         .format(DATE_FORMAT)
@@ -113,7 +148,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     shiftPatternModel.findManyByCompanyId(companyId),
     journeyRegimeModel.findManyByCompanyId(companyId),
     absenceModel.findCompanyRestAbsences(companyId),
-    loadPlannedDays(companyId, today, plannedFinalDate)
+    loadPlannedDays(companyId, today, plannedFinalDate),
+    loadPunchAlerts(companyId, today)
   ])
   return {
     today,
@@ -141,6 +177,7 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     shiftPatterns,
     regimeVersions,
     restAbsences,
+    punchAlerts,
     isHoliday: (date) => !!findHoliday(date, holidays),
     getHolidayName: (date) => findHoliday(date, holidays)?.name ?? null
   }
@@ -176,11 +213,25 @@ const findManyByCompanyId = async (
       open.push(item)
     }
   }
-  const { maxLunch, maxDailyJourney, maxContinuousWork } = context.limits
+  const {
+    maxLunch,
+    maxDailyJourney,
+    maxContinuousWork,
+    minBreak,
+    minRestBetweenJourneys,
+    maxDailyOvertime
+  } = context.limits
   return {
     open,
     dismissed,
-    limits: { maxLunch, maxDailyJourney, maxContinuousWork }
+    limits: {
+      maxLunch,
+      maxDailyJourney,
+      maxContinuousWork,
+      minBreak,
+      minRestBetweenJourneys,
+      maxDailyOvertime
+    }
   }
 }
 

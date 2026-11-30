@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { getAlertLabel } from '@/app/utils/journey-alert'
 import {
   getJustificationLabel,
   getJustificationShortLabel
@@ -22,7 +23,11 @@ import type {
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
-import type { TJourney, TJourneyDay } from '@/models/journey/types'
+import type {
+  TAlertLimits,
+  TJourney,
+  TJourneyDay
+} from '@/models/journey/types'
 import {
   getOvertimeMinutes,
   isCalculated,
@@ -176,16 +181,40 @@ const JustificationsCell = ({
   </TableCell>
 )
 
+const AlertsCell = ({
+  journey,
+  limits
+}: {
+  journey: TJourney
+  limits: TAlertLimits
+}) => (
+  <TableCell>
+    {journey.alerts.length > 0 && (
+      <ul className="flex flex-col gap-1 text-xs font-medium text-destructive">
+        {journey.alerts.map((alert) => (
+          <li key={alert} className="flex items-center gap-1">
+            <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+            {getAlertLabel(alert, limits)}
+          </li>
+        ))}
+      </ul>
+    )}
+  </TableCell>
+)
+
+// The alerts are for the company, so the employee's page doesn't pass the limits that show them (#139)
 export const PunchRecordsTable = ({
   days,
   justifications,
   overtimePercentages,
+  alertLimits,
   labelledBy,
   renderActions
 }: {
   days: TJourneyDay[]
   justifications: TJustificationWithType[]
   overtimePercentages: number[]
+  alertLimits?: TAlertLimits
   labelledBy?: string
   renderActions?: (
     date: string,
@@ -204,6 +233,8 @@ export const PunchRecordsTable = ({
     punchRecords.some((record) => isNextDay(record, date))
   )
   const hasOddPunchDays = days.some(({ journey }) => journey.hasOddPunches)
+  const showAlerts =
+    !!alertLimits && days.some(({ journey }) => journey.alerts.length > 0)
   const name = labelledBy
     ? { 'aria-labelledby': labelledBy }
     : { 'aria-label': 'Registros de ponto' }
@@ -258,6 +289,7 @@ export const PunchRecordsTable = ({
             </TableHead>
           ))}
           <TableHead>Justificativa</TableHead>
+          {showAlerts && <TableHead>Alertas</TableHead>}
           {renderActions && (
             <TableHead>
               <span className="sr-only">Ações</span>
@@ -323,6 +355,9 @@ export const PunchRecordsTable = ({
                 </TableCell>
               ))}
               <JustificationsCell justifications={dayJustifications} />
+              {showAlerts && (
+                <AlertsCell journey={journey} limits={alertLimits} />
+              )}
               {renderActions && (
                 <TableCell>
                   <div className="flex justify-end">

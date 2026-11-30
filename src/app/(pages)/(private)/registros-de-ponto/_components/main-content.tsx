@@ -8,7 +8,7 @@ import type {
   User
 } from '@/infra/database/types'
 import type { TRestBalance } from '@/models/absence/utils'
-import type { TJourneyDay } from '@/models/journey/types'
+import type { TAlertLimits, TJourneyDay } from '@/models/journey/types'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 import { DayActionsMenu } from './justification/day-actions-menu'
@@ -27,6 +27,7 @@ export const MainContent = ({
   justifications,
   justificationTypes,
   overtimePercentages,
+  alertLimits,
   restBalances,
   canEdit
 }: {
@@ -38,6 +39,7 @@ export const MainContent = ({
   justifications: TJustificationWithType[]
   justificationTypes: JustificationType[]
   overtimePercentages: number[]
+  alertLimits: TAlertLimits | null
   restBalances: TRestBalance[]
   canEdit: boolean
 }) => (
@@ -58,6 +60,7 @@ export const MainContent = ({
               days={days}
               justifications={justifications}
               overtimePercentages={overtimePercentages}
+              alertLimits={alertLimits ?? undefined}
               renderActions={
                 canEdit
                   ? (date, dayJustifications, journey) => (

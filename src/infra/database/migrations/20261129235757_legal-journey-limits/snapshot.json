@@ -1,0 +1,149 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "db45d0f5-45ab-40a4-a340-82a1d5f4b690",
+  "prevIds": [
+    "f16df4bd-6916-4ed0-b970-cd9891b65cbb"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "suppressed_break"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.suppressed_break",
+        "n|col|public.hours_bank_balances.suppressed_break",
+        "e|col|public.hours_bank_balances.suppressed_break"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_rules",
+        "min_break"
+      ],
+      "writes": [
+        "s|col|public.journey_rules.min_break",
+        "n|col|public.journey_rules.min_break",
+        "e|col|public.journey_rules.min_break"
+      ],
+      "reads": [
+        "n|tbl|public.journey_rules",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_rules",
+        "min_rest_between_journeys"
+      ],
+      "writes": [
+        "s|col|public.journey_rules.min_rest_between_journeys",
+        "n|col|public.journey_rules.min_rest_between_journeys",
+        "e|col|public.journey_rules.min_rest_between_journeys"
+      ],
+      "reads": [
+        "n|tbl|public.journey_rules",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_rules",
+        "max_daily_overtime"
+      ],
+      "writes": [
+        "s|col|public.journey_rules.max_daily_overtime",
+        "n|col|public.journey_rules.max_daily_overtime",
+        "e|col|public.journey_rules.max_daily_overtime"
+      ],
+      "reads": [
+        "n|tbl|public.journey_rules",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "suppressed_break",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_rules",
+        "name": "min_break",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "60",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_rules",
+        "name": "min_rest_between_journeys",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "660",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_rules",
+        "name": "max_daily_overtime",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "120",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -85,6 +85,11 @@ export const journeyRules = pgTable(
     maxLunch: integer('max_lunch').notNull(),
     maxDailyJourney: integer('max_daily_journey').notNull(),
     maxContinuousWork: integer('max_continuous_work').notNull(),
+    minBreak: integer('min_break').notNull().default(60),
+    minRestBetweenJourneys: integer('min_rest_between_journeys')
+      .notNull()
+      .default(660),
+    maxDailyOvertime: integer('max_daily_overtime').notNull().default(120),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -709,6 +714,7 @@ export const hoursBankBalances = pgTable(
     salaryAbsenceDays: integer('salary_absence_days').notNull().default(0),
     lostWeeklyRests: integer('lost_weekly_rests').notNull().default(0),
     holidayRest: integer('holiday_rest').notNull().default(0),
+    suppressedBreak: integer('suppressed_break').notNull().default(0),
     balance: integer('balance').notNull(),
     closingId: text('closing_id').notNull(),
     userId: text('user_id').notNull(),

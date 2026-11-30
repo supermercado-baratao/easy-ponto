@@ -98,6 +98,16 @@ const getAfterBalanceColumns = (
     getMinutes: (row: THoursBankRow) =>
       getOvertimeMinutes(row.payable, percentage)
   })),
+  // CLT art. 71, § 4º: the break not granted is paid apart, with 50% more, outside the balance (#139)
+  ...(rows.some(({ suppressedBreak }) => suppressedBreak !== 0)
+    ? [
+        {
+          key: 'suppressed-break',
+          label: 'Intervalo suprimido (50%)',
+          getMinutes: (row: THoursBankRow) => row.suppressedBreak
+        }
+      ]
+    : []),
   // The absences discounted from the salary are outside the balance, for the accountant (#136)
   ...(rows.some(({ salaryAbsenceDays }) => salaryAbsenceDays !== 0)
     ? [
