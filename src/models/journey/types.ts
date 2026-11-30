@@ -25,8 +25,15 @@ export type TJourneyPair = {
 
 export type TOvertime = { percentage: number; minutes: number }[]
 
+// The limits of the CLT, checked both in the schedule and in the punches (#139)
+export type TLegalAlert =
+  | 'short-meal-break'
+  | 'short-rest-break'
+  | 'short-rest-between-journeys'
+  | 'long-overtime'
+
 export type TScheduleAlert =
-  'long-lunch' | 'long-journey' | 'long-continuous-work'
+  'long-lunch' | 'long-journey' | 'long-continuous-work' | TLegalAlert
 
 export type TScheduleDaySummary = {
   pairs: TShiftPair[]
@@ -35,16 +42,23 @@ export type TScheduleDaySummary = {
   alerts: TScheduleAlert[]
 }
 
-export type TScheduleAlertLimits = Pick<
+export type TLegalAlertLimits = Pick<
+  JourneyRules,
+  'minBreak' | 'minRestBetweenJourneys' | 'maxDailyOvertime'
+>
+
+export type TAlertLimits = Pick<
   JourneyRules,
   'maxLunch' | 'maxDailyJourney' | 'maxContinuousWork'
->
+> &
+  TLegalAlertLimits
 
 export type TJourneyCalculationRules = {
   journeyRules: Pick<
     JourneyRules,
     'punchTolerance' | 'dailyTolerance' | 'maxContinuousWork'
-  >
+  > &
+    TLegalAlertLimits
   overtimeBands: Pick<OvertimeBand, 'dayKind' | 'upTo' | 'percentage'>[]
 }
 
@@ -68,6 +82,9 @@ export type TJourney = {
   // Set on a holiday with punches, so the hours bank knows the hours to pay and the day off to credit
   holidayTreatment: THolidayTreatment | null
   holidayRest: number
+  alerts: TLegalAlert[]
+  // CLT art. 71, § 4º: the break not granted is paid for the suppressed time only, with 50% more
+  suppressedBreak: number
 }
 
 export type TJourneyTotals = Pick<
@@ -79,6 +96,7 @@ export type TJourneyTotals = Pick<
   | 'compensation'
   | 'overtime'
   | 'holidayRest'
+  | 'suppressedBreak'
 > & {
   salaryAbsence: number
   lostWeeklyRests: number
@@ -94,6 +112,8 @@ export type TJourneyDayInput = {
   rules: TJourneyCalculationRules
   absenceRegime: TAbsenceRegime | null
   holidayRegime: THolidayRegime | null
+  // The last exit of the day before, in minutes from its midnight, for the rest between journeys
+  previousExit: number | null
   today: string
 }
 
@@ -122,4 +142,5 @@ export type TJourneyUserDays = {
   days: TJourneyDay[]
   justifications: TJustificationWithType[]
   overtimePercentages: number[]
+  alertLimits: TAlertLimits
 }

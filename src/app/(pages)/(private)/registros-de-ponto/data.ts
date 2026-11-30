@@ -14,7 +14,7 @@ import {
 } from '@/models/absence/utils'
 import { isCompanyConfigured } from '@/models/company/utils'
 import { journeyModel } from '@/models/journey/model'
-import type { TJourneyDay } from '@/models/journey/types'
+import type { TAlertLimits, TJourneyDay } from '@/models/journey/types'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchRecordModel } from '@/models/punch-record/model'
@@ -31,6 +31,7 @@ type TPunchRecordsPageData = {
   justifications: TJustificationWithType[]
   justificationTypes: JustificationType[]
   overtimePercentages: number[]
+  alertLimits: TAlertLimits | null
   restBalances: TRestBalance[]
   canEdit: boolean
 }
@@ -63,13 +64,18 @@ export const getPunchRecordsPageData = async ({
   )
   const user = users.find((user) => user.pis === pis) ?? users[0] ?? null
   const period = punchRecordModel.resolvePeriod({ initialDate, finalDate })
-  const { days, justifications, overtimePercentages } = user
+  const { days, justifications, overtimePercentages, alertLimits } = user
     ? await journeyModel.findUserDays({
         companyId: company.id,
         user,
         ...period
       })
-    : { days: [], justifications: [], overtimePercentages: [] }
+    : {
+        days: [],
+        justifications: [],
+        overtimePercentages: [],
+        alertLimits: null
+      }
   const justificationTypes = await justificationTypeModel.findManyByCompanyId(
     company.id
   )
@@ -93,6 +99,7 @@ export const getPunchRecordsPageData = async ({
     justifications,
     justificationTypes,
     overtimePercentages,
+    alertLimits,
     restBalances,
     canEdit
   }

@@ -19,6 +19,7 @@ const FRIDAY = '2026-03-06'
 let companyId: string
 let employee: User
 let nightEmployee: User
+let unscheduledEmployee: User
 
 beforeAll(async () => {
   await orchestrator.waitForAllServices()
@@ -28,11 +29,12 @@ beforeAll(async () => {
     orchestrator.createCompanyData()
   ))
   await userModel.createMany(
-    mapDeviceUserToUser(deviceUsers.slice(0, 2), companyId)
+    mapDeviceUserToUser(deviceUsers.slice(0, 3), companyId)
   )
-  const [first, second] = await userModel.findManyByCompanyId(companyId)
+  const [first, second, third] = await userModel.findManyByCompanyId(companyId)
   employee = first
   nightEmployee = second
+  unscheduledEmployee = third
 
   await orchestrator.createOvertimeBands(companyId)
   await orchestrator.assignShift({
@@ -91,7 +93,10 @@ describe('Journey Model', () => {
         dailyTolerance: '0',
         maxLunch: '02:00',
         maxDailyJourney: '08:00',
-        maxContinuousWork: '06:00'
+        maxContinuousWork: '06:00',
+        minBreak: '01:00',
+        minRestBetweenJourneys: '11:00',
+        maxDailyOvertime: '02:00'
       })
       await punchRecordModel.createManyNonExistentInAfd(
         [
@@ -187,6 +192,41 @@ describe('Journey Model', () => {
         lateness: 0,
         overtime: []
       })
+    })
+
+    test('Checks the rest between journeys of the first day against the day before the period', async () => {
+      const day = '2026-03-17'
+      await punchRecordModel.createManyNonExistentInAfd(
+        [
+          '2026-03-16T13:00',
+          '2026-03-16T22:00',
+          '2026-03-17T07:00',
+          '2026-03-17T11:00'
+        ].map((datetime) => ({
+          companyId,
+          pis: unscheduledEmployee.pis,
+          datetime: new Date(`${datetime}:00.000Z`)
+        }))
+      )
+      const period = { initialDate: day, finalDate: day }
+
+      const { days } = await journeyModel.findUserDays({
+        companyId,
+        user: unscheduledEmployee,
+        ...period
+      })
+      const [companyDays] = await journeyModel.findCompanyDays({
+        companyId,
+        users: [unscheduledEmployee],
+        period,
+        rules: await journeyRulesModel.findByCompanyId(companyId),
+        regimeVersions: []
+      })
+
+      for (const { date, journey } of [days, companyDays.days].flat()) {
+        expect(date).toBe(day)
+        expect(journey.alerts).toEqual(['short-rest-between-journeys'])
+      }
     })
   })
 })

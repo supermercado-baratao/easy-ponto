@@ -19,6 +19,7 @@ const day = (journey: Partial<TJourney>): TJourneyDay =>
       compensation: 0,
       overtime: [],
       holidayRest: 0,
+      suppressedBreak: 0,
       ...journey
     }
   }) as TJourneyDay
@@ -40,6 +41,7 @@ describe('sumJourneys', () => {
       salaryAbsenceDays: 0,
       lostWeeklyRests: 0,
       holidayRest: 0,
+      suppressedBreak: 0,
       lateness: 15,
       compensation: 200,
       overtime: [

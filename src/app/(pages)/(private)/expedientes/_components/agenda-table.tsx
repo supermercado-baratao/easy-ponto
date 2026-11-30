@@ -9,10 +9,10 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
-import { getAlertLabel } from '@/app/utils/schedule-alert'
+import { getAlertLabel } from '@/app/utils/journey-alert'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
-import type { TScheduleAlertLimits } from '@/models/journey/types'
+import type { TAlertLimits } from '@/models/journey/types'
 import { formatCycleTime, isPastMidnight } from '@/models/shift-pattern/utils'
 
 import type { TAgendaDay, TAgendaRow } from './types'
@@ -36,7 +36,7 @@ const AgendaDay = ({
   limits
 }: {
   day: TAgendaDay
-  limits: TScheduleAlertLimits
+  limits: TAlertLimits
 }) => {
   const adjusted = day.adjusted && (
     <p className="text-xs text-muted-foreground">Dia ajustado</p>
@@ -95,7 +95,7 @@ export const AgendaTable = ({
 }: {
   rows: TAgendaRow[]
   dates: string[]
-  limits: TScheduleAlertLimits
+  limits: TAlertLimits
 }) => (
   <Table aria-label="Expedientes dos funcionários">
     <TableHeader>

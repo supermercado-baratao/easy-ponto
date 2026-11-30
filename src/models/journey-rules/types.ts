@@ -9,6 +9,9 @@ export type TJourneyRulesFormData = {
   maxLunch: string
   maxDailyJourney: string
   maxContinuousWork: string
+  minBreak: string
+  minRestBetweenJourneys: string
+  maxDailyOvertime: string
 }
 
 export type TOvertimeBandsFormData = { companyId: string } & Record<

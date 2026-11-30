@@ -36,7 +36,14 @@ const createContext = (
   allUsers: [],
   lastPunchDates: new Map(),
   shiftDays: [],
-  limits: { maxLunch: 120, maxDailyJourney: 600, maxContinuousWork: 360 },
+  limits: {
+    maxLunch: 120,
+    maxDailyJourney: 600,
+    maxContinuousWork: 360,
+    minBreak: 60,
+    minRestBetweenJourneys: 660,
+    maxDailyOvertime: 120
+  },
   restRules: [],
   restDays: [],
   restRestrictions: [],
@@ -46,6 +53,7 @@ const createContext = (
   shiftPatterns: [],
   regimeVersions: [],
   restAbsences: [],
+  punchAlerts: [],
   isHoliday: () => false,
   getHolidayName: () => null,
   ...context
@@ -184,6 +192,7 @@ describe('detectPendingItems', () => {
       `schedule-alert:long-lunch:ana:${TODAY}`,
       'schedule-alert:long-journey:ana:2026-12-02',
       'schedule-alert:long-continuous-work:ana:2026-12-02',
+      'schedule-alert:short-meal-break:ana:2026-12-02',
       'schedule-alert:long-lunch:bruno:2026-12-02'
     ])
     expect(items[0]).toEqual({
@@ -274,6 +283,42 @@ describe('detectUnjustifiedAbsences', () => {
         availableRests: 2
       }
     ])
+  })
+})
+
+describe('detectPunchAlerts', () => {
+  test('Lists each alert of the punches of each day, by date', () => {
+    const items = detectPendingItems(
+      createContext({
+        allUsers: [{ ...ana, pis: '000000000001' }],
+        punchAlerts: [
+          {
+            userId: 'ana',
+            date: '2026-11-20',
+            alerts: ['short-meal-break', 'long-overtime']
+          },
+          {
+            userId: 'ana',
+            date: '2026-11-18',
+            alerts: ['short-rest-between-journeys']
+          },
+          { userId: 'removed', date: '2026-11-18', alerts: ['long-overtime'] }
+        ]
+      })
+    ).filter(({ type }) => type === 'punch-alert')
+
+    expect(items.map(({ key }) => key)).toEqual([
+      'punch-alert:short-rest-between-journeys:ana:2026-11-18',
+      'punch-alert:short-meal-break:ana:2026-11-20',
+      'punch-alert:long-overtime:ana:2026-11-20'
+    ])
+    expect(items[0]).toEqual({
+      key: 'punch-alert:short-rest-between-journeys:ana:2026-11-18',
+      type: 'punch-alert',
+      user: { ...ana, pis: '000000000001' },
+      date: '2026-11-18',
+      alert: 'short-rest-between-journeys'
+    })
   })
 })
 

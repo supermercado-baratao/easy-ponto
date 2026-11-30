@@ -26,6 +26,7 @@ import {
   splitOvertime,
   sumDays,
   summarizeScheduleDay,
+  summarizeScheduleDays,
   UNBANDED_PERCENTAGE
 } from './utils'
 
@@ -96,6 +97,7 @@ const calculate = (input: Partial<TJourneyDayInput>): TJourney =>
     rules: RULES,
     absenceRegime: null,
     holidayRegime: null,
+    previousExit: null,
     today: TODAY,
     ...input
   })
@@ -511,11 +513,7 @@ describe('calculateDay', () => {
   })
 })
 
-const LIMITS = {
-  maxLunch: DEFAULT_JOURNEY_RULES.maxLunch,
-  maxDailyJourney: DEFAULT_JOURNEY_RULES.maxDailyJourney,
-  maxContinuousWork: DEFAULT_JOURNEY_RULES.maxContinuousWork
-}
+const LIMITS = DEFAULT_JOURNEY_RULES
 
 const summarize = (
   ...times: string[]
@@ -577,12 +575,16 @@ describe('summarizeScheduleDay', () => {
     expect(summarize('06:00', '12:01', '14:00', '15:00').alerts).toEqual([
       'long-continuous-work'
     ])
-    expect(summarize('08:00', '15:00').alerts).toEqual(['long-continuous-work'])
+    expect(summarize('08:00', '15:00').alerts).toEqual([
+      'long-continuous-work',
+      'short-meal-break'
+    ])
   })
 
   test('Follows the limits of the company', () => {
     expect(
       summarizeScheduleDay(pairs('07:00', '11:00', '12:30', '16:00'), {
+        ...LIMITS,
         maxLunch: 60,
         maxDailyJourney: 420,
         maxContinuousWork: 240
@@ -596,6 +598,171 @@ describe('summarizeScheduleDay', () => {
       'long-journey',
       'long-continuous-work'
     ])
+  })
+})
+
+describe('summarizeScheduleDay with the limits of the CLT', () => {
+  test('Alerts a break below the minimum in a journey over 6 hours', () => {
+    expect(summarize('07:00', '11:00', '11:30', '14:30').alerts).toEqual([
+      'short-meal-break'
+    ])
+  })
+
+  test('Counts only the longest break of the day', () => {
+    expect(
+      summarize('07:00', '10:00', '10:30', '13:00', '13:30', '15:00').alerts
+    ).toEqual(['short-meal-break'])
+  })
+
+  test('Follows the break a collective agreement reduces', () => {
+    expect(
+      summarizeScheduleDay(pairs('07:00', '11:00', '11:30', '14:30'), {
+        ...LIMITS,
+        minBreak: 30
+      }).alerts
+    ).toEqual([])
+  })
+
+  test('Alerts a journey over 4 hours and up to 6 without a break of 15 minutes', () => {
+    expect(summarize('08:00', '13:00').alerts).toEqual(['short-rest-break'])
+    expect(summarize('08:00', '10:00', '10:10', '13:00').alerts).toEqual([
+      'short-rest-break'
+    ])
+    expect(summarize('08:00', '10:00', '10:15', '13:00').alerts).toEqual([])
+    expect(summarize('08:00', '12:00').alerts).toEqual([])
+  })
+
+  test('Alerts less than 11 hours since the last exit of the day before', () => {
+    const day = pairs('07:00', '11:00', '12:00', '16:00')
+    expect(
+      summarizeScheduleDay(
+        day,
+        LIMITS,
+        pairs('14:00', '18:00', '19:00', '22:00')
+      ).alerts
+    ).toEqual(['short-rest-between-journeys'])
+    expect(
+      summarizeScheduleDay(
+        day,
+        LIMITS,
+        pairs('12:00', '16:00', '17:00', '20:00')
+      ).alerts
+    ).toEqual([])
+  })
+
+  test('Counts the rest from the exit of a night shift of the day before', () => {
+    expect(
+      summarizeScheduleDay(
+        pairs('14:00', '18:00', '19:00', '22:00'),
+        LIMITS,
+        pairs('22:00', '30:00')
+      ).alerts
+    ).toEqual(['short-rest-between-journeys'])
+  })
+
+  test('Alerts a journey past the daily journey plus the overtime limit', () => {
+    expect(summarize('06:00', '12:00', '13:00', '17:00').alerts).toEqual([
+      'long-journey'
+    ])
+    expect(summarize('06:00', '12:00', '13:00', '17:01').alerts).toEqual([
+      'long-journey',
+      'long-overtime'
+    ])
+  })
+})
+
+describe('summarizeScheduleDays', () => {
+  const late = pairs('14:00', '18:00', '19:00', '22:00')
+  const early = pairs('07:00', '11:00', '12:00', '16:00')
+
+  test('Checks the rest from the day before and leaves it out', () => {
+    expect(
+      summarizeScheduleDays(
+        [
+          { date: SUNDAY, pairs: late },
+          { date: MONDAY, pairs: early }
+        ],
+        LIMITS,
+        MONDAY
+      ).map(({ date, alerts }) => ({ date, alerts }))
+    ).toEqual([{ date: MONDAY, alerts: ['short-rest-between-journeys'] }])
+  })
+
+  test('Checks no rest when the day before is missing', () => {
+    expect(
+      summarizeScheduleDays(
+        [
+          { date: '2026-11-07', pairs: late },
+          { date: MONDAY, pairs: early }
+        ],
+        LIMITS,
+        MONDAY
+      ).map(({ alerts }) => alerts)
+    ).toEqual([[]])
+  })
+})
+
+describe('calculateDay with the limits of the CLT', () => {
+  test('Alerts a break below the minimum and keeps the suppressed time', () => {
+    expect(
+      calculate({
+        punchRecords: punches(MONDAY, '07:00', '11:00', '11:30', '15:30')
+      })
+    ).toMatchObject({ alerts: ['short-meal-break'], suppressedBreak: 30 })
+  })
+
+  test('Alerts a journey over 4 hours without a break of 15 minutes', () => {
+    expect(
+      calculate({ punchRecords: punches(MONDAY, '07:00', '12:00') })
+    ).toMatchObject({ alerts: ['short-rest-break'], suppressedBreak: 15 })
+  })
+
+  test('Alerts less than 11 hours since the last exit of the day before', () => {
+    const punchRecords = punches(MONDAY, '07:00', '11:00', '13:00', '17:00')
+    expect(
+      calculate({ punchRecords, previousExit: timeToMinutes('22:00') }).alerts
+    ).toEqual(['short-rest-between-journeys'])
+    expect(
+      calculate({ punchRecords, previousExit: timeToMinutes('20:00') }).alerts
+    ).toEqual([])
+  })
+
+  test('Alerts more overtime than the limit on a workday only', () => {
+    expect(
+      calculate({
+        punchRecords: punches(MONDAY, '07:00', '11:00', '13:00', '19:00')
+      }).alerts
+    ).toEqual([])
+    expect(
+      calculate({
+        punchRecords: punches(MONDAY, '07:00', '11:00', '13:00', '19:01')
+      }).alerts
+    ).toEqual(['long-overtime'])
+    expect(
+      calculate({
+        shiftDay: { ...DAY_OFF, date: MONDAY },
+        punchRecords: punches(MONDAY, '07:00', '11:00', '13:00', '19:01')
+      }).alerts
+    ).toEqual([])
+  })
+
+  test('Checks no break of the day in progress or of a day with odd punches', () => {
+    expect(
+      calculate({
+        date: TODAY,
+        shiftDay: { ...WORKDAY, date: TODAY },
+        punchRecords: punches(TODAY, '07:00', '12:00')
+      })
+    ).toMatchObject({ alerts: [], suppressedBreak: 0 })
+    expect(
+      calculate({
+        punchRecords: punches(MONDAY, '07:00', '12:00', '13:00'),
+        previousExit: timeToMinutes('22:00')
+      })
+    ).toMatchObject({
+      alerts: ['short-rest-between-journeys'],
+      suppressedBreak: 0
+    })
   })
 })
 
@@ -625,6 +792,7 @@ describe('sumDays', () => {
       compensation: 0,
       overtime: overtime(60, 60),
       holidayRest: 0,
+      suppressedBreak: 0,
       salaryAbsence: 0,
       lostWeeklyRests: 0
     })

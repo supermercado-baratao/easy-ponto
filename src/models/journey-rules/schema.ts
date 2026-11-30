@@ -7,6 +7,7 @@ import {
   getOvertimeBandFieldName,
   MAX_OVERTIME_PERCENTAGE,
   MAX_TOLERANCE,
+  MIN_BREAK_LIMIT,
   OVERTIME_BAND_INDEXES,
   type TDayKind
 } from './utils'
@@ -31,7 +32,12 @@ export const journeyRulesSchema = z
     dailyTolerance: toleranceSchema,
     maxLunch: durationSchema,
     maxDailyJourney: durationSchema,
-    maxContinuousWork: durationSchema
+    maxContinuousWork: durationSchema,
+    minBreak: durationSchema.refine((minutes) => minutes >= MIN_BREAK_LIMIT, {
+      message: `Informe pelo menos ${MIN_BREAK_LIMIT} minutos`
+    }),
+    minRestBetweenJourneys: durationSchema,
+    maxDailyOvertime: durationSchema
   })
   .refine(
     ({ punchTolerance, dailyTolerance }) =>
@@ -42,6 +48,10 @@ export const journeyRulesSchema = z
       message: 'A tolerância do dia deve ser pelo menos a da batida'
     }
   )
+  .refine(({ minBreak, maxLunch }) => !(maxLunch > 0) || minBreak <= maxLunch, {
+    path: ['minBreak'],
+    message: 'O intervalo mínimo deve ser no máximo a pausa máxima'
+  })
 
 const percentageSchema = z.coerce
   .number({ error: 'Informe o adicional' })

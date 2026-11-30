@@ -1,21 +1,29 @@
 import type { User } from '@/infra/database/types'
-import type { TScheduleAlertLimits } from '@/models/journey/types'
-import { summarizeScheduleDay } from '@/models/journey/utils'
+import type { TAlertLimits } from '@/models/journey/types'
+import { summarizeScheduleDays } from '@/models/journey/utils'
 import type { TUserShiftDays } from '@/models/shift-assignment/types'
 import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
 
 import type { TAgendaDay, TAgendaRow } from './types'
 
+// The shift days start the day before the agenda, for the rest between journeys of its first day
 export const buildAgendaRow = ({
   user,
   shiftDays,
-  limits
+  limits,
+  initialDate
 }: {
   user: User
   shiftDays: Pick<TUserShiftDays, 'assignments' | 'days'> | undefined
-  limits: TScheduleAlertLimits
+  limits: TAlertLimits
+  initialDate: string
 }): TAgendaRow => {
-  const days = shiftDays?.days ?? []
+  const summaries = summarizeScheduleDays(
+    shiftDays?.days ?? [],
+    limits,
+    initialDate
+  )
+  const days = summaries
   const firstDate = days[0]?.date ?? ''
   const lastDate = days.at(-1)?.date ?? ''
   return {
@@ -33,11 +41,14 @@ export const buildAgendaRow = ({
     ],
     days: days.every(({ kind }) => kind === 'unassigned')
       ? null
-      : days.map(({ date, kind, adjusted, pairs }) => ({
+      : days.map(({ date, kind, adjusted, pairs, lunch, journey, alerts }) => ({
           date,
           kind,
           adjusted,
-          ...summarizeScheduleDay(pairs, limits)
+          pairs,
+          lunch,
+          journey,
+          alerts
         }))
   }
 }

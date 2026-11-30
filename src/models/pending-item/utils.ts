@@ -1,5 +1,6 @@
 import { detectCompanySetup } from './_utils/company-setup'
 import { detectHolidayLimits } from './_utils/holiday-limit'
+import { detectPunchAlerts } from './_utils/punch-alert'
 import { detectRegimeLimits } from './_utils/regime-limit'
 import { detectRestRestrictionBreaks } from './_utils/rest-restriction-break'
 import { detectScheduleAlerts } from './_utils/schedule-alert'
@@ -16,6 +17,9 @@ import type {
   TPendingItemType
 } from './types'
 
+// The punches of the day in progress aren't checked, so the period ends the day before today
+export const PUNCH_ALERT_DAYS = 30
+
 // The order of the list is the order of the groups on the page
 const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectCompanySetup,
@@ -24,6 +28,7 @@ const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectRegimeLimits,
   detectHolidayLimits,
   detectScheduleAlerts,
+  detectPunchAlerts,
   detectUnmovedRests,
   detectWeeklyRests,
   detectSundayRests,

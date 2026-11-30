@@ -9,7 +9,7 @@ import {
   CardTitle
 } from '@/app/components/ui/shadcn/card'
 import { toWallClock } from '@/infra/dayjs'
-import type { TScheduleAlertLimits } from '@/models/journey/types'
+import type { TAlertLimits } from '@/models/journey/types'
 import type {
   TDismissedPendingItem,
   TPendingItem
@@ -47,7 +47,7 @@ export const PendingItemGroups = ({
 }: {
   items: TPendingItem[] | TDismissedPendingItem[]
   idPrefix: string
-  limits: TScheduleAlertLimits
+  limits: TAlertLimits
   canEdit: boolean
 }) => {
   return groupPendingItems<TPendingItem | TDismissedPendingItem>(items).map(

@@ -130,6 +130,7 @@ describe('Hours Bank Model', () => {
       salaryAbsenceDays: 0,
       lostWeeklyRests: 0,
       holidayRest: 0,
+      suppressedBreak: 15,
       lateness: 30,
       compensation: 240,
       overtime: [{ percentage: 50, minutes: 60 }],
@@ -549,5 +550,56 @@ describe('Hours Bank Worked Holiday', () => {
       ...PERIOD
     })
     expect(findRow(closed.rows, employee.id)).toMatchObject(expected)
+  })
+})
+
+describe('Hours Bank Suppressed Break', () => {
+  const DAY = '2026-11-02'
+  const PERIOD = { initialDate: DAY, finalDate: DAY }
+  let breakCompanyId: string
+  let employee: User
+
+  beforeAll(async () => {
+    breakCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(0, 1), breakCompanyId)
+    )
+    ;[employee] = await userModel.findManyByCompanyId(breakCompanyId)
+    await orchestrator.createOvertimeBands(breakCompanyId)
+    const workday = ['07:00', '11:00', '12:00', '16:00']
+    await orchestrator.assignShift({
+      companyId: breakCompanyId,
+      userId: employee.id,
+      startDate: '2026-01-05',
+      days: [workday, workday, workday, workday, workday, [], []]
+    })
+    await punchRecordModel.createManyNonExistentInAfd(
+      ['07:00', '11:00', '11:30', '15:30'].map((time) => ({
+        companyId: breakCompanyId,
+        pis: employee.pis,
+        datetime: new Date(`${DAY}T${time}:00.000Z`)
+      }))
+    )
+  })
+
+  test('Keeps the break not granted outside the balance and in the closing', async () => {
+    const report = await hoursBankModel.generate({
+      companyId: breakCompanyId,
+      ...PERIOD
+    })
+    expect(findRow(report.rows, employee.id)).toMatchObject({
+      suppressedBreak: 30,
+      balance: 0
+    })
+
+    await hoursBankModel.close({ companyId: breakCompanyId, ...PERIOD })
+    const closed = await hoursBankModel.generate({
+      companyId: breakCompanyId,
+      ...PERIOD
+    })
+    expect(closed.closing).not.toBeNull()
+    expect(findRow(closed.rows, employee.id)).toMatchObject({
+      suppressedBreak: 30
+    })
   })
 })

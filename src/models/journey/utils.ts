@@ -12,17 +12,20 @@ import {
 import type { TDayKind } from '@/models/journey-rules/utils'
 import { getMinutesFromDate } from '@/models/punch-record/utils'
 import type { TShiftPair } from '@/models/shift-assignment/utils'
+import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
 
 import type {
+  TAlertLimits,
   TJourney,
   TJourneyCalculationRules,
   TJourneyDay,
   TJourneyDayInput,
   TJourneyPair,
   TJourneyTotals,
+  TLegalAlert,
+  TLegalAlertLimits,
   TOvertime,
   TScheduleAlert,
-  TScheduleAlertLimits,
   TScheduleDaySummary
 } from './types'
 
@@ -163,7 +166,7 @@ export const getOvertimePercentages = ({
     ])
   ].toSorted((a, b) => a - b)
 
-export const calculateDay = ({
+const calculateJourney = ({
   date,
   punchRecords,
   shiftDay,
@@ -192,7 +195,9 @@ export const calculateDay = ({
     canUseRest: false,
     overtime: [],
     holidayTreatment: null,
-    holidayRest: 0
+    holidayRest: 0,
+    alerts: [],
+    suppressedBreak: 0
   }
   if (date > today) return { ...journey, kind: 'future' }
   const getOvertime = (minutes: number, dayKind: TDayKind): TOvertime =>
@@ -289,6 +294,83 @@ export const calculateDay = ({
   }
 }
 
+// CLT art. 71: a journey over 6 hours has a break of at least 1 hour (or the one of the agreement, art.
+// 611-A, III), and one over 4 hours, of 15 minutes (§ 1º)
+const SHORT_BREAK_JOURNEY = 240
+
+const LONG_BREAK_JOURNEY = 360
+
+const SHORT_BREAK = 15
+
+const getLongestBreak = (intervals: TInterval[]): number =>
+  Math.max(
+    0,
+    ...intervals
+      .slice(1)
+      .map(({ start }, index) => start - intervals[index].end)
+  )
+
+// Two breaks of 30 minutes don't make the break of 1 hour, so only the longest one counts
+const findSuppressedBreak = (
+  intervals: TInterval[],
+  minBreak: number
+): { alert: TLegalAlert; suppressed: number } | null => {
+  const journey = sumIntervals(intervals)
+  if (journey <= SHORT_BREAK_JOURNEY) return null
+  const isLong = journey > LONG_BREAK_JOURNEY
+  const suppressed =
+    (isLong ? minBreak : SHORT_BREAK) - getLongestBreak(intervals)
+  if (suppressed <= 0) return null
+  return {
+    alert: isLong ? 'short-meal-break' : 'short-rest-break',
+    suppressed
+  }
+}
+
+export const findLegalAlerts = ({
+  intervals,
+  firstEntry,
+  previousExit,
+  overtime,
+  limits
+}: {
+  intervals: TInterval[]
+  firstEntry: number | null
+  previousExit: number | null
+  overtime: number
+  limits: TLegalAlertLimits
+}): { alerts: TLegalAlert[]; suppressedBreak: number } => {
+  const alerts: TLegalAlert[] = []
+  const suppressedBreak = findSuppressedBreak(intervals, limits.minBreak)
+  if (suppressedBreak) alerts.push(suppressedBreak.alert)
+  if (
+    firstEntry !== null &&
+    previousExit !== null &&
+    firstEntry + MINUTES_PER_DAY - previousExit < limits.minRestBetweenJourneys
+  ) {
+    alerts.push('short-rest-between-journeys')
+  }
+  if (overtime > limits.maxDailyOvertime) alerts.push('long-overtime')
+  return { alerts, suppressedBreak: suppressedBreak?.suppressed ?? 0 }
+}
+
+export const getLastExit = (pairs: { exit: number | null }[]): number | null =>
+  pairs.at(-1)?.exit ?? null
+
+// The day in progress has the breaks still to come, so only the days before today are checked
+export const calculateDay = (input: TJourneyDayInput): TJourney => {
+  const journey = calculateJourney(input)
+  if (input.date >= input.today || journey.pairs.length === 0) return journey
+  const { alerts, suppressedBreak } = findLegalAlerts({
+    intervals: journey.hasOddPunches ? [] : getWorkedIntervals(journey.pairs),
+    firstEntry: journey.pairs[0].entry,
+    previousExit: input.previousExit,
+    overtime: journey.kind === 'workday' ? sumOvertime(journey.overtime) : 0,
+    limits: input.rules.journeyRules
+  })
+  return { ...journey, alerts, suppressedBreak }
+}
+
 export const isSalaryAbsence = ({
   absence,
   absenceTreatment
@@ -325,6 +407,7 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     compensation: 0,
     overtime: [],
     holidayRest: 0,
+    suppressedBreak: 0,
     salaryAbsence: 0,
     lostWeeklyRests: getLostRestWeeks(days).length
   }
@@ -338,6 +421,7 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     totals.compensation += journey.compensation
     totals.overtime = mergeOvertime(totals.overtime, journey.overtime)
     totals.holidayRest += journey.holidayRest
+    totals.suppressedBreak += journey.suppressedBreak
   }
   return totals
 }
@@ -347,8 +431,10 @@ export const SCHEDULE_AGENDA_DAYS = 7
 
 export const summarizeScheduleDay = (
   pairs: TShiftPair[],
-  { maxLunch, maxDailyJourney, maxContinuousWork }: TScheduleAlertLimits
+  limits: TAlertLimits,
+  previousPairs: TShiftPair[] = []
 ): TScheduleDaySummary => {
+  const { maxLunch, maxDailyJourney, maxContinuousWork } = limits
   const scheduled = toIntervals(pairs)
   const lunch = scheduled
     .slice(1)
@@ -363,5 +449,38 @@ export const summarizeScheduleDay = (
   if (scheduled.some(({ start, end }) => end - start > maxContinuousWork)) {
     alerts.push('long-continuous-work')
   }
+  // The schedule makes the expected hours, so its overtime is the journey past the daily limit
+  alerts.push(
+    ...findLegalAlerts({
+      intervals: scheduled,
+      firstEntry: pairs[0]?.entry ?? null,
+      previousExit: getLastExit(previousPairs),
+      overtime: journey - maxDailyJourney,
+      limits
+    }).alerts
+  )
   return { pairs, lunch, journey, alerts }
 }
+
+// Each day takes the pairs of the day before for the rest between journeys, so the first one is left out
+export const summarizeScheduleDays = <
+  T extends { date: string; pairs: TShiftPair[] }
+>(
+  days: T[],
+  limits: TAlertLimits,
+  initialDate: string
+): (T & TScheduleDaySummary)[] =>
+  days
+    .map((day, index) => {
+      const previous = days[index - 1]
+      const previousPairs =
+        previous &&
+        dayjs(previous.date).add(1, 'day').format('YYYY-MM-DD') === day.date
+          ? previous.pairs
+          : []
+      return {
+        ...day,
+        ...summarizeScheduleDay(day.pairs, limits, previousPairs)
+      }
+    })
+    .filter(({ date }) => date >= initialDate)

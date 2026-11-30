@@ -11,7 +11,10 @@ const RULES = {
   dailyTolerance: '10',
   maxLunch: '02:00',
   maxDailyJourney: '08:00',
-  maxContinuousWork: '06:00'
+  maxContinuousWork: '06:00',
+  minBreak: '01:00',
+  minRestBetweenJourneys: '11:00',
+  maxDailyOvertime: '02:00'
 }
 
 const BANDS = {
@@ -41,8 +44,17 @@ describe('journeyRulesSchema', () => {
       dailyTolerance: 10,
       maxLunch: 120,
       maxDailyJourney: 480,
-      maxContinuousWork: 360
+      maxContinuousWork: 360,
+      minBreak: 60,
+      minRestBetweenJourneys: 660,
+      maxDailyOvertime: 120
     })
+  })
+
+  test('Accepts the break of 30 minutes a collective agreement allows', () => {
+    expect(
+      journeyRulesSchema.parse({ ...RULES, minBreak: '00:30' }).minBreak
+    ).toBe(30)
   })
 
   test('Accepts no tolerance', () => {
@@ -61,7 +73,11 @@ describe('journeyRulesSchema', () => {
     ['punchTolerance', '2.5'],
     ['maxLunch', '00:00'],
     ['maxLunch', ''],
-    ['maxDailyJourney', '8h']
+    ['maxDailyJourney', '8h'],
+    ['minBreak', '00:29'],
+    ['minBreak', '02:01'],
+    ['minRestBetweenJourneys', '00:00'],
+    ['maxDailyOvertime', '']
   ])('Refuses %s %j', (field, value) => {
     const result = journeyRulesSchema.safeParse({ ...RULES, [field]: value })
     expect(result.error?.issues.map(({ path }) => path.join('.'))).toEqual([

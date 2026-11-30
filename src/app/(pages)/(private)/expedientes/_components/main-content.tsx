@@ -7,7 +7,7 @@ import { Typography } from '@/app/components/ui/custom/typography'
 import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
-import type { TScheduleAlertLimits } from '@/models/journey/types'
+import type { TAlertLimits } from '@/models/journey/types'
 
 import { AgendaTable } from './agenda-table'
 import type { TAgendaFilters, TAgendaRow } from './types'
@@ -30,7 +30,7 @@ export const MainContent = ({
   groups: UserGroup[]
   jobFunctions: JobFunction[]
   filters: TAgendaFilters
-  limits: TScheduleAlertLimits
+  limits: TAlertLimits
   canEdit: boolean
 }) => (
   <>

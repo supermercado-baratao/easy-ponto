@@ -73,12 +73,20 @@ describe('pendingItemModel', () => {
     expect(keys).toContain(`user-without-schedule:${unscheduledUserId}`)
     expect(keys).not.toContain(`user-without-schedule:${scheduledUserId}`)
     expect(keys.some((key) => key.includes(dismissedUserId))).toBe(false)
-    expect(
-      open.filter(
-        (item) =>
-          item.type === 'schedule-alert' && item.user.id === scheduledUserId
-      )
-    ).toHaveLength(14)
+    const scheduleAlerts = open.flatMap((item) =>
+      item.type === 'schedule-alert' && item.user.id === scheduledUserId
+        ? [item.alert]
+        : []
+    )
+    expect(scheduleAlerts).toHaveLength(28)
+    expect(new Set(scheduleAlerts)).toEqual(
+      new Set([
+        'long-journey',
+        'long-continuous-work',
+        'short-meal-break',
+        'long-overtime'
+      ])
+    )
   })
 
   test('Lists the weeks below the rests of the regime and the Sundays worked past its interval', async () => {

@@ -11,8 +11,9 @@ import type {
 import type { TRestAbsence } from '@/models/absence/types'
 import type { TCompanySetupStep } from '@/models/company/utils'
 import type {
-  TScheduleAlert,
-  TScheduleAlertLimits
+  TAlertLimits,
+  TLegalAlert,
+  TScheduleAlert
 } from '@/models/journey/types'
 import type {
   TRegimeLimitBreak,
@@ -44,6 +45,12 @@ export type TPendingItem = { key: string } & (
       user: TPendingItemUser
       date: string
       alert: TScheduleAlert
+    }
+  | {
+      type: 'punch-alert'
+      user: TPendingItemUser & Pick<User, 'pis'>
+      date: string
+      alert: TLegalAlert
     }
   | {
       type: 'unmoved-rest'
@@ -89,7 +96,7 @@ export type TDismissedPendingItem = TPendingItem & {
 export type TPendingItems = {
   open: TPendingItem[]
   dismissed: TDismissedPendingItem[]
-  limits: TScheduleAlertLimits
+  limits: TAlertLimits
 }
 
 export type TPendingItemContext = {
@@ -102,7 +109,7 @@ export type TPendingItemContext = {
   // The date (YYYY-MM-DD) of the last punch of each PIS
   lastPunchDates: Map<string, string>
   shiftDays: Pick<TUserShiftDays, 'userId' | 'days'>[]
-  limits: TScheduleAlertLimits
+  limits: TAlertLimits
   restRules: TRestRuleInput[]
   restDays: TRestUserDays[]
   restRestrictions: TRestRestrictionInput[]
@@ -114,6 +121,8 @@ export type TPendingItemContext = {
   shiftPatterns: TShiftPatternWithVersions[]
   regimeVersions: JourneyRegimeVersion[]
   restAbsences: TRestAbsence[]
+  // The alerts of the punches of the active employees, in the days of PUNCH_ALERT_DAYS
+  punchAlerts: { userId: string; date: string; alerts: TLegalAlert[] }[]
   isHoliday: (date: string) => boolean
   getHolidayName: (date: string) => string | null
 }

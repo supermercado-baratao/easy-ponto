@@ -10,7 +10,7 @@ import { CardContent, CardFooter } from '@/app/components/ui/shadcn/card'
 import { showActionError } from '@/app/utils/action-error'
 import type { JourneyRules } from '@/infra/database/types'
 import { minutesToTime } from '@/infra/time'
-import { MAX_TOLERANCE } from '@/models/journey-rules/utils'
+import { MAX_TOLERANCE, MIN_BREAK_LIMIT } from '@/models/journey-rules/utils'
 
 import { save } from './actions'
 import type { TJourneyRulesFormState, TJourneyRulesFormValues } from './types'
@@ -20,7 +20,10 @@ const toFormValues = (rules: JourneyRules): TJourneyRulesFormValues => ({
   dailyTolerance: String(rules.dailyTolerance),
   maxLunch: minutesToTime(rules.maxLunch),
   maxDailyJourney: minutesToTime(rules.maxDailyJourney),
-  maxContinuousWork: minutesToTime(rules.maxContinuousWork)
+  maxContinuousWork: minutesToTime(rules.maxContinuousWork),
+  minBreak: minutesToTime(rules.minBreak),
+  minRestBetweenJourneys: minutesToTime(rules.minRestBetweenJourneys),
+  maxDailyOvertime: minutesToTime(rules.maxDailyOvertime)
 })
 
 export const JourneyRulesForm = ({
@@ -111,6 +114,30 @@ export const JourneyRulesForm = ({
             description="A página Expedientes avisa quando um turno passa disso (em horas e minutos, por exemplo 02:00)."
             defaultValue={values.maxContinuousWork}
             error={state.errors?.maxContinuousWork}
+          />
+          <FormField
+            name="minBreak"
+            type="time"
+            label="Intervalo mínimo"
+            description={`O intervalo da jornada acima de 6 horas. A CLT pede 1 hora, e a convenção pode reduzi-lo até ${MIN_BREAK_LIMIT} minutos. O intervalo não concedido é pago com 50% de adicional e aparece à parte no relatório de horas (em horas e minutos, por exemplo 01:00).`}
+            defaultValue={values.minBreak}
+            error={state.errors?.minBreak}
+          />
+          <FormField
+            name="minRestBetweenJourneys"
+            type="time"
+            label="Descanso mínimo entre jornadas"
+            description="O tempo entre a saída de um dia e a entrada do dia seguinte, 11 horas pela CLT (em horas e minutos, por exemplo 11:00)."
+            defaultValue={values.minRestBetweenJourneys}
+            error={state.errors?.minRestBetweenJourneys}
+          />
+          <FormField
+            name="maxDailyOvertime"
+            type="time"
+            label="Horas extras máximas por dia"
+            description="O limite de horas extras do dia, 2 horas pela CLT. A página Expedientes avisa quando a jornada da escala passa da jornada diária máxima mais esse limite, e Registros de Ponto, quando as horas extras do dia passam dele (em horas e minutos, por exemplo 02:00)."
+            defaultValue={values.maxDailyOvertime}
+            error={state.errors?.maxDailyOvertime}
           />
         </form>
       </CardContent>

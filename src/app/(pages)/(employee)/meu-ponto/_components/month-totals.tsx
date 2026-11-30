@@ -38,6 +38,15 @@ export const MonthTotals = ({
           }
         ]
       : []),
+    ...(totals.suppressedBreak > 0
+      ? [
+          {
+            key: 'suppressed-break',
+            label: 'Intervalo suprimido',
+            value: minutesToTime(totals.suppressedBreak)
+          }
+        ]
+      : []),
     // The company decides where an absence goes (#136), so these only show when some went to the salary
     ...(totals.salaryAbsence > 0
       ? [

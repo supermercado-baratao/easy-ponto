@@ -23,7 +23,19 @@ import type {
   TJourneyRegimeVersion,
   TJourneyUserDays
 } from './types'
-import { calculateDay, getOvertimePercentages } from './utils'
+import { calculateDay, getLastExit, getOvertimePercentages } from './utils'
+
+const DATE_FORMAT = 'YYYY-MM-DD'
+
+// The rest between journeys of the first day needs the last exit of the day before, so the days are
+// calculated from it and it is left out (#139)
+const withDayBefore = ({
+  initialDate,
+  finalDate
+}: TPunchRecordPeriod): TPunchRecordPeriod => ({
+  initialDate: dayjs(initialDate).subtract(1, 'day').format(DATE_FORMAT),
+  finalDate
+})
 
 const calculateDays = ({
   days,
@@ -32,11 +44,15 @@ const calculateDays = ({
   justifications,
   rules,
   regimeVersions,
-  today = wallClockNow().format('YYYY-MM-DD')
-}: TJourneyCalculateDaysParams): TJourneyDay[] =>
-  days.map((day) => {
+  today = wallClockNow().format(DATE_FORMAT)
+}: TJourneyCalculateDaysParams): TJourneyDay[] => {
+  const calculated: TJourneyDay[] = []
+  for (const day of days) {
     const regime = selectRegimeVersionInEffect(regimeVersions, day.date)
-    return {
+    const previous = calculated.at(-1)
+    const isDayBefore =
+      previous?.date === dayjs(day.date).subtract(1, 'day').format(DATE_FORMAT)
+    calculated.push({
       ...day,
       journey: calculateDay({
         ...day,
@@ -49,10 +65,13 @@ const calculateDays = ({
         rules,
         absenceRegime: regime,
         holidayRegime: regime,
+        previousExit: isDayBefore ? getLastExit(previous.journey.pairs) : null,
         today
       })
-    }
-  })
+    })
+  }
+  return calculated
+}
 
 const findUserDays = async ({
   companyId,
@@ -61,12 +80,13 @@ const findUserDays = async ({
   finalDate
 }: TJourneyFindUserDaysParams): Promise<TJourneyUserDays> => {
   const period = { initialDate, finalDate }
+  const calculatedPeriod = withDayBefore(period)
   const [shiftDays, justifications, holidays, rules, regimeVersions] =
     await Promise.all([
       shiftAssignmentModel.findUserDays({
         companyId,
         userId: user.id,
-        ...getSurroundingPeriod(period)
+        ...getSurroundingPeriod(calculatedPeriod)
       }),
       justificationModel.findManyInPeriod({ userId: user.id, ...period }),
       holidayModel.findManyByCompanyId(companyId),
@@ -75,7 +95,7 @@ const findUserDays = async ({
     ])
   const days = calculateDays({
     days: await punchRecordModel.findManyByDay(
-      { companyId, pis: user.pis, ...period },
+      { companyId, pis: user.pis, ...calculatedPeriod },
       { shiftDays, maxContinuousWork: rules.journeyRules.maxContinuousWork }
     ),
     shiftDays,
@@ -83,14 +103,15 @@ const findUserDays = async ({
     justifications,
     rules,
     regimeVersions
-  })
+  }).filter(({ date }) => date >= initialDate)
   return {
     days,
     justifications,
     overtimePercentages: getOvertimePercentages({
       overtimeBands: rules.overtimeBands,
       overtimes: days.map(({ journey }) => journey.overtime)
-    })
+    }),
+    alertLimits: rules.journeyRules
   }
 }
 
@@ -110,7 +131,7 @@ const findCompanyDays = async ({
 }): Promise<{ userId: string; days: TJourneyDay[] }[]> => {
   if (users.length === 0) return []
 
-  const surroundingPeriod = getSurroundingPeriod(period)
+  const surroundingPeriod = getSurroundingPeriod(withDayBefore(period))
   const [punchRecords, shiftDays, justifications, holidays] = await Promise.all(
     [
       punchRecordRepository.findMany({
@@ -141,7 +162,7 @@ const findCompanyDays = async ({
       days: calculateDays({
         days: groupByDay(
           punchRecords.filter(({ pis }) => pis === user.pis),
-          period,
+          withDayBefore(period),
           {
             shiftDays: userShiftDays,
             maxContinuousWork: rules.journeyRules.maxContinuousWork
@@ -154,7 +175,7 @@ const findCompanyDays = async ({
         ),
         rules,
         regimeVersions
-      })
+      }).filter(({ date }) => date >= period.initialDate)
     }
   })
 }
