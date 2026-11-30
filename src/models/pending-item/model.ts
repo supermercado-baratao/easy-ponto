@@ -2,6 +2,7 @@ import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { absenceModel } from '@/models/absence/model'
 import { companyModel } from '@/models/company/model'
 import { findHoliday } from '@/models/holiday/utils'
+import { hoursBankModel } from '@/models/hours-bank/model'
 import { journeyModel } from '@/models/journey/model'
 import { SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
@@ -126,7 +127,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     restAbsences,
     plannedDays,
     punchAlerts,
-    vacationDeadlines
+    vacationDeadlines,
+    outdatedTerminations
   ] = await Promise.all([
     companyModel.findUniqueById(companyId),
     journeyRulesModel.findByCompanyId(companyId),
@@ -152,7 +154,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     absenceModel.findCompanyRestAbsences(companyId),
     loadPlannedDays(companyId, today, plannedFinalDate),
     loadPunchAlerts(companyId, today),
-    vacationPlanModel.findDeadlines(companyId)
+    vacationPlanModel.findDeadlines(companyId),
+    hoursBankModel.findOutdatedTerminations(companyId)
   ])
   return {
     today,
@@ -181,6 +184,13 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     regimeVersions,
     restAbsences,
     vacationDeadlines,
+    outdatedTerminations: outdatedTerminations.map(
+      ({ user: { id, name }, termination: { startDate, endDate } }) => ({
+        user: { id, name },
+        startDate,
+        endDate
+      })
+    ),
     punchAlerts,
     isHoliday: (date) => !!findHoliday(date, holidays),
     getHolidayName: (date) => findHoliday(date, holidays)?.name ?? null

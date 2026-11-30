@@ -132,6 +132,9 @@ export const journeyRegimeVersions = pgTable(
     holidayRestMode: text('holiday_rest_mode'),
     holidayRestMinutes: integer('holiday_rest_minutes'),
     holidayLimit: integer('holiday_limit'),
+    terminationNegativeBalance: text('termination_negative_balance')
+      .notNull()
+      .default('waive'),
     nightWork: boolean('night_work').notNull().default(false),
     // Only a version with the night work turned on has these settings, so the others keep them null
     nightStart: integer('night_start'),
@@ -358,6 +361,8 @@ export const users = pgTable(
       .notNull()
       .default(true),
     status: text('status').notNull().default('registered'),
+    // The former employees saved from the AFD are dismissed without a date, so they have no termination
+    dismissalDate: dateOnly('dismissal_date'),
     sex: text('sex'),
     companyId: text('companyId').notNull(),
     authUserId: text('auth_user_id'),
@@ -748,6 +753,61 @@ export const hoursBankBalances = pgTable(
       name: 'hours_bank_balances_user_id_fkey',
       columns: [table.userId],
       foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
+// CLT art. 59, § 3º: the termination closes one employee's bank on the dismissal date, apart from the
+// company's closings, since the termination is paid before the period closes (#142)
+export const hoursBankTerminations = pgTable(
+  'hours_bank_terminations',
+  {
+    id: id(),
+    startDate: dateOnly('start_date').notNull(),
+    endDate: dateOnly('end_date').notNull(),
+    previousBalance: integer('previous_balance').notNull(),
+    absence: integer('absence').notNull(),
+    salaryAbsence: integer('salary_absence').notNull(),
+    salaryAbsenceDays: integer('salary_absence_days').notNull(),
+    lostWeeklyRests: integer('lost_weekly_rests').notNull(),
+    holidayRest: integer('holiday_rest').notNull(),
+    suppressedBreak: integer('suppressed_break').notNull(),
+    night: jsonb('night')
+      .$type<{ percentage: number; minutes: number }[]>()
+      .notNull(),
+    lateness: integer('lateness').notNull(),
+    compensation: integer('compensation').notNull(),
+    overtime: jsonb('overtime')
+      .$type<{ percentage: number; minutes: number }[]>()
+      .notNull(),
+    adjustment: integer('adjustment').notNull(),
+    banked: integer('banked').notNull(),
+    expired: integer('expired').notNull(),
+    payable: jsonb('payable')
+      .$type<{ percentage: number; minutes: number }[]>()
+      .notNull(),
+    // The balance before the settlement: the positive one goes to `payable`, the negative one to `discount`
+    finalBalance: integer('final_balance').notNull(),
+    discount: integer('discount').notNull(),
+    negativeBalanceTreatment: text('negative_balance_treatment'),
+    // The result of a recalculation the editor chose not to apply, so the same difference isn't warned again
+    keptHash: text('kept_hash'),
+    userId: text('user_id').notNull(),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('hours_bank_terminations_user_id_key').on(table.userId),
+    index('hours_bank_terminations_company_id_idx').on(table.companyId),
+    foreignKey({
+      name: 'hours_bank_terminations_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'hours_bank_terminations_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
     }).onDelete('cascade')
   ]
 )

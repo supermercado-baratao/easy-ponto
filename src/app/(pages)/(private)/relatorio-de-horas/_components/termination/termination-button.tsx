@@ -1,0 +1,65 @@
+'use client'
+
+import { useActionState } from 'react'
+import { toast } from 'sonner'
+
+import { Loader } from '@/app/components/ui/custom/loader'
+import { Button } from '@/app/components/ui/shadcn/button'
+import { showActionError } from '@/app/utils/action-error'
+
+import type { TTerminationState } from './types'
+
+export const TerminationButton = ({
+  userId,
+  label,
+  accessibleLabel,
+  successMessage,
+  action,
+  variant = 'outline',
+  onSuccess
+}: {
+  userId: string
+  label: string
+  accessibleLabel: string
+  successMessage: string
+  action: (
+    state: TTerminationState,
+    formData: FormData
+  ) => Promise<TTerminationState>
+  variant?: 'outline' | 'default'
+  onSuccess?: () => void
+}) => {
+  const initialState: TTerminationState = {}
+  const [, formAction, pending] = useActionState(
+    async (
+      previousState: TTerminationState,
+      formData: FormData
+    ): Promise<TTerminationState> => {
+      const result = await action(previousState, formData)
+      if (result.success) {
+        toast.success(successMessage)
+        onSuccess?.()
+      } else {
+        showActionError(result)
+      }
+      return result
+    },
+    initialState
+  )
+
+  return (
+    <form action={formAction}>
+      <input type="hidden" name="userId" value={userId} />
+      <Button
+        type="submit"
+        size="sm"
+        variant={variant}
+        disabled={pending}
+        focusableWhenDisabled
+        aria-label={accessibleLabel}
+      >
+        {pending ? <Loader mode="inline" label={label} /> : label}
+      </Button>
+    </form>
+  )
+}

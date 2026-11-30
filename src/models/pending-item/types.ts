@@ -88,6 +88,13 @@ export type TPendingItem = { key: string } & (
       remainingDays: number
     }
   | {
+      type: 'outdated-termination'
+      user: TPendingItemUser
+      // The dismissal date, the last day of the termination
+      date: string
+      startDate: string
+    }
+  | {
       type: 'rest-restriction-break'
       users: TPendingItemUser[]
       date: string
@@ -131,6 +138,12 @@ export type TPendingItemContext = {
   regimeVersions: JourneyRegimeVersion[]
   restAbsences: TRestAbsence[]
   vacationDeadlines: TVacationDeadline[]
+  // The saved terminations whose recalculation differs, which the editor hasn't recalculated or kept
+  outdatedTerminations: {
+    user: TPendingItemUser
+    startDate: string
+    endDate: string
+  }[]
   // The alerts of the punches of the active employees, in the days of PUNCH_ALERT_DAYS
   punchAlerts: { userId: string; date: string; alerts: TLegalAlert[] }[]
   isHoliday: (date: string) => boolean

@@ -74,6 +74,7 @@ describe('User Model', () => {
         id,
         companyId,
         status: 'dismissed',
+        dismissalDate: '2025-06-30',
         position: ' Repositor ',
         department: '',
         payrollNumber: '20',
@@ -83,6 +84,7 @@ describe('User Model', () => {
       expect(user).toMatchObject({
         id,
         status: 'dismissed',
+        dismissalDate: '2025-06-30',
         position: 'Repositor',
         department: null,
         payrollNumber: '20',

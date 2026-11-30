@@ -4,9 +4,12 @@ import type {
   HoursBankAdjustment,
   HoursBankBalance,
   HoursBankClosing,
-  JourneyRegimeVersion
+  HoursBankTermination,
+  JourneyRegimeVersion,
+  User
 } from '@/infra/database/types'
 import type { TMinutesByPercentage, TOvertime } from '@/models/journey/types'
+import type { TTerminationNegativeBalance } from '@/models/journey-regime/utils'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 import {
@@ -16,6 +19,7 @@ import {
   initialBalanceSchema,
   removeAdjustmentSchema,
   reopenSchema,
+  terminationSchema,
   updateAdjustmentSchema
 } from './schema'
 import { HOURS_BANK_ORDERS } from './utils'
@@ -41,6 +45,24 @@ export type TBankLedger = {
   balance: number
 }
 
+export type TTerminationSettlement = Pick<
+  TBankLedger,
+  'payable' | 'lots' | 'balance'
+> & {
+  finalBalance: number
+  discount: number
+  negativeBalanceTreatment: TTerminationNegativeBalance | null
+}
+
+export type THoursBankRowTermination = Pick<
+  TTerminationSettlement,
+  'finalBalance' | 'discount' | 'negativeBalanceTreatment'
+> & {
+  date: string
+  // The data changed since the termination was saved and the editor hasn't recalculated or kept it
+  outdated: boolean
+}
+
 export type THoursBankRow = TBankLedger & {
   userId: string
   name: string
@@ -60,6 +82,7 @@ export type THoursBankRow = TBankLedger & {
   overtime: TOvertime
   adjustment: number
   balanceBeforeTransition: number
+  termination: THoursBankRowTermination | null
 }
 
 export type THoursBankReport = {
@@ -77,6 +100,14 @@ export type THoursBankReport = {
 export type THoursBankGenerateParams = z.input<typeof generateSchema>
 
 export type THoursBankCloseParams = z.input<typeof closeSchema>
+
+export type THoursBankTerminationParams = z.infer<typeof terminationSchema>
+
+export type THoursBankTerminationStatus = {
+  user: User
+  termination: HoursBankTermination
+  outdated: boolean
+}
 
 export type THoursBankReopenParams = z.infer<typeof reopenSchema>
 

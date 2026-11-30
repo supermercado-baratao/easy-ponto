@@ -1,8 +1,12 @@
+import { z } from 'zod'
+
 import type { TInputData, TUserInputData, User } from '@/infra/database/types'
 import { NotFoundError } from '@/infra/errors'
+import { hoursBankModel } from '@/models/hours-bank/model'
 import { JobFunctionNotFoundError } from '@/models/job-function/errors'
 import { findPayrollFunction } from '@/models/job-function/utils'
 import { UserGroupNotFoundError } from '@/models/user-group/errors'
+import { hoursBankTerminationRepository } from '@/repositories/hours-bank-termination-repository'
 import { jobFunctionRepository } from '@/repositories/job-function-repository'
 import { userGroupRepository } from '@/repositories/user-group-repository'
 import { userRepository } from '@/repositories/user-repository'
@@ -66,8 +70,74 @@ const updateMany = async (
   await userRepository.updateMany(data)
 }
 
+const throwUserNotFound = (id: string, companyId: string): never => {
+  throw new NotFoundError({
+    message: 'O funcionário não foi encontrado.',
+    cause: `User ${id} not found in company ${companyId}`
+  })
+}
+
+// CLT art. 59, § 3º: dismissing an employee closes their hours bank on the dismissal date (#142). The
+// former employees saved from the AFD are dismissed without a date, so they keep having none
+const resolveTermination = async ({
+  saved,
+  status,
+  dismissalDate
+}: {
+  saved: User
+  status: string
+  dismissalDate: string | null
+}): Promise<{
+  dismissalDate: string | null
+  termination:
+    | Awaited<ReturnType<typeof hoursBankModel.prepareTermination>>
+    | null
+    | undefined
+}> => {
+  const savedTermination =
+    await hoursBankTerminationRepository.findUniqueByUserId(saved.id)
+  const date = status === 'dismissed' ? dismissalDate : null
+  if (
+    status === 'dismissed' &&
+    date === null &&
+    !(saved.status === 'dismissed' && saved.dismissalDate === null)
+  ) {
+    throw new z.ZodError([
+      {
+        code: 'custom',
+        path: ['dismissalDate'],
+        message: 'Informe a data do desligamento',
+        input: dismissalDate
+      }
+    ])
+  }
+  if (date !== null && savedTermination?.endDate === date) {
+    return { dismissalDate: date, termination: undefined }
+  }
+  if (savedTermination)
+    await hoursBankModel.assertTerminationOpen(savedTermination)
+  if (date === null) {
+    return {
+      dismissalDate: null,
+      termination: savedTermination ? null : undefined
+    }
+  }
+  return {
+    dismissalDate: date,
+    termination: await hoursBankModel.prepareTermination({
+      companyId: saved.companyId,
+      user: saved,
+      dismissalDate: date
+    })
+  }
+}
+
 const update = async (data: TUserUpdateData): Promise<User> => {
   const validData = updateSchema.parse(data)
+  const saved = await userRepository.findUniqueById(validData.id)
+  if (saved?.companyId !== validData.companyId) {
+    return throwUserNotFound(validData.id, validData.companyId)
+  }
   const [groups, jobFunctions] = await Promise.all([
     userGroupRepository.findManyByCompanyId(validData.companyId),
     jobFunctionRepository.findManyByCompanyId(validData.companyId)
@@ -89,20 +159,20 @@ const update = async (data: TUserUpdateData): Promise<User> => {
     )
   }
   const payrollFunction = findPayrollFunction(jobFunctions, validData.position)
+  const termination = await resolveTermination({
+    saved: { ...saved, admissionDate: validData.admissionDate },
+    status: validData.status,
+    dismissalDate: validData.dismissalDate
+  })
   const user = await userRepository.update({
     ...validData,
+    ...termination,
     // The payroll position already stands for its function, with its own active flag
     jobFunctions: validData.jobFunctions.filter(
       ({ jobFunctionId }) => jobFunctionId !== payrollFunction?.id
     )
   })
-  if (!user) {
-    throw new NotFoundError({
-      message: 'O funcionário não foi encontrado.',
-      cause: `User ${validData.id} not found in company ${validData.companyId}`
-    })
-  }
-  return user
+  return user ?? throwUserNotFound(validData.id, validData.companyId)
 }
 
 export const userModel = {

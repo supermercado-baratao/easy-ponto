@@ -61,6 +61,7 @@ const createContext = (
   regimeVersions: [],
   restAbsences: [],
   vacationDeadlines: [],
+  outdatedTerminations: [],
   punchAlerts: [],
   isHoliday: () => false,
   getHolidayName: () => null,
@@ -93,6 +94,7 @@ const regimeVersion = (
   holidayRestMode: null,
   holidayRestMinutes: null,
   holidayLimit: null,
+  terminationNegativeBalance: 'waive',
   nightWork: false,
   nightStart: null,
   nightEnd: null,
@@ -339,6 +341,37 @@ describe('detectVacationDeadlines', () => {
         remainingDays: 30
       }
     ])
+  })
+})
+
+describe('detectOutdatedTerminations', () => {
+  test('Lists the outdated terminations by the dismissal date', () => {
+    const items = detectPendingItems(
+      createContext({
+        outdatedTerminations: [
+          { user: bruno, startDate: '2026-10-01', endDate: '2026-10-20' },
+          { user: ana, startDate: '2026-10-01', endDate: '2026-10-06' }
+        ]
+      })
+    ).filter(({ type }) => type === 'outdated-termination')
+
+    expect(items).toEqual([
+      {
+        key: 'outdated-termination:ana:2026-10-06',
+        type: 'outdated-termination',
+        user: ana,
+        date: '2026-10-06',
+        startDate: '2026-10-01'
+      },
+      {
+        key: 'outdated-termination:bruno:2026-10-20',
+        type: 'outdated-termination',
+        user: bruno,
+        date: '2026-10-20',
+        startDate: '2026-10-01'
+      }
+    ])
+    expect(items.every((item) => !isDismissible(item))).toBe(true)
   })
 })
 

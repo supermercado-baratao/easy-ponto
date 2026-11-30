@@ -1,5 +1,6 @@
 import { detectCompanySetup } from './_utils/company-setup'
 import { detectHolidayLimits } from './_utils/holiday-limit'
+import { detectOutdatedTerminations } from './_utils/outdated-termination'
 import { detectPunchAlerts } from './_utils/punch-alert'
 import { detectRegimeLimits } from './_utils/regime-limit'
 import { detectRestRestrictionBreaks } from './_utils/rest-restriction-break'
@@ -35,12 +36,14 @@ const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectSundayRests,
   detectRestRestrictionBreaks,
   detectUnjustifiedAbsences,
-  detectVacationDeadlines
+  detectVacationDeadlines,
+  detectOutdatedTerminations
 ]
 
-// The setup is what lets the rest work, so it stays until it is done
+// The setup is what lets the rest work, so it stays until it is done. An outdated termination is
+// dismissed by keeping its saved value, so the warning comes back when the calculation changes again
 const UNDISMISSIBLE_PENDING_ITEM_TYPES: ReadonlySet<TPendingItemType> = new Set(
-  ['company-setup']
+  ['company-setup', 'outdated-termination']
 )
 
 // The setup is done in /configuracoes, which only edits, so only the editors see it

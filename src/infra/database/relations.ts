@@ -134,5 +134,12 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.users.id,
       optional: false
     })
+  },
+  hoursBankTerminations: {
+    user: r.one.users({
+      from: r.hoursBankTerminations.userId,
+      to: r.users.id,
+      optional: false
+    })
   }
 }))

@@ -29,6 +29,7 @@ import {
   MAX_WEEKLY_RESTS,
   MAX_WORKDAYS_IN_A_ROW,
   OVERTIME_DESTINATIONS,
+  TERMINATION_NEGATIVE_BALANCES,
   WEEKLY_LIMIT_MODES,
   WEEKLY_REST_MODES
 } from '@/models/journey-regime/utils'
@@ -42,6 +43,7 @@ import {
   HOLIDAY_REST_MODE_LABELS,
   HOLIDAY_TREATMENT_LABELS,
   OVERTIME_DESTINATION_LABELS,
+  TERMINATION_NEGATIVE_BALANCE_LABELS,
   WEEKLY_LIMIT_MODE_LABELS,
   WEEKLY_REST_MODE_LABELS
 } from './utils'
@@ -87,6 +89,13 @@ const HOLIDAY_REST_MODE_OPTIONS = HOLIDAY_REST_MODES.map((mode) => ({
   value: mode,
   label: HOLIDAY_REST_MODE_LABELS[mode]
 }))
+
+const TERMINATION_NEGATIVE_BALANCE_OPTIONS = TERMINATION_NEGATIVE_BALANCES.map(
+  (treatment) => ({
+    value: treatment,
+    label: TERMINATION_NEGATIVE_BALANCE_LABELS[treatment]
+  })
+)
 
 const toggle = (list: string[], value: string, checked: boolean): string[] =>
   checked ? [...list, value] : list.filter((item) => item !== value)
@@ -492,6 +501,16 @@ export const RegimeVersionForm = ({
           description="A central de pendências avisa do feriado em que a escala do funcionário passa dele."
           defaultValue={values.holidayLimit}
           error={state.errors?.holidayLimit}
+        />
+        <Select
+          id={`${id}-termination-negative-balance`}
+          name="terminationNegativeBalance"
+          label="Saldo negativo na rescisão"
+          placeholder="Selecione o tratamento"
+          options={TERMINATION_NEGATIVE_BALANCE_OPTIONS}
+          defaultValue={values.terminationNegativeBalance ?? 'waive'}
+          description="O saldo positivo é pago como hora extra (CLT, art. 59, § 3º). A lei não trata do negativo: o desconto depende do acordo ou da convenção coletiva."
+          error={state.errors?.terminationNegativeBalance}
         />
         <div className="grid gap-3">
           <input type="hidden" name="nightWork" value={String(nightWork)} />

@@ -11,7 +11,8 @@ export type TUserFormValues = Partial<
     | 'payrollPositionActive'
     | 'department'
     | 'payrollNumber'
-    | 'admissionDate',
+    | 'admissionDate'
+    | 'dismissalDate',
     string
   >
 > & {

@@ -30,6 +30,28 @@ export class HoursBankAdjustmentClosedError extends ValidationError {
   }
 }
 
+export class HoursBankTerminationClosedError extends ValidationError {
+  constructor(cause: string) {
+    super({
+      message: 'A rescisão do funcionário está num período fechado.',
+      action: 'Reabra o período para mudar a rescisão.',
+      cause
+    })
+    this.name = 'HoursBankTerminationClosedError'
+  }
+}
+
+export class HoursBankTerminationOutdatedError extends ValidationError {
+  constructor(message: string) {
+    super({
+      message,
+      action:
+        'Recalcule ou mantenha a rescisão no relatório de horas e tente novamente.'
+    })
+    this.name = 'HoursBankTerminationOutdatedError'
+  }
+}
+
 export class HoursBankInitialBalanceError extends ValidationError {
   constructor() {
     super({

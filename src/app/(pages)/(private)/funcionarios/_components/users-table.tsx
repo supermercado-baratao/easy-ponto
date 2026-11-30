@@ -121,7 +121,14 @@ export const UsersTable = ({
                 : EMPTY_VALUE}
             </TableCell>
             <TableCell>{getCurrentShiftPatterns(user.id)}</TableCell>
-            <TableCell>{getStatusLabel(user.status)}</TableCell>
+            <TableCell>
+              {getStatusLabel(user.status)}
+              {user.dismissalDate && (
+                <span className="block text-muted-foreground">
+                  {`Em ${dayjs(user.dismissalDate).format('DD/MM/YYYY')}`}
+                </span>
+              )}
+            </TableCell>
             {canEdit && (
               <TableCell>
                 <div className="flex justify-end">
@@ -152,7 +159,8 @@ export const UsersTable = ({
                       payrollNumber: user.payrollNumber ?? '',
                       admissionDate: user.admissionDate
                         ? dayjs(user.admissionDate).format('YYYY-MM-DD')
-                        : ''
+                        : '',
+                      dismissalDate: user.dismissalDate ?? ''
                     }}
                   />
                 </div>

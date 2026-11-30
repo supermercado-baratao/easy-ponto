@@ -14,6 +14,7 @@ import {
   type THolidayRestMode,
   type THolidayTreatment,
   type TOvertimeDestination,
+  type TTerminationNegativeBalance,
   type TWeeklyLimitMode,
   type TWeeklyRestMode
 } from '@/models/journey-regime/utils'
@@ -124,6 +125,21 @@ export const formatHolidayTreatment = ({
     ? label
     : `${label} · até ${minutesToTime(holidayLimit)}`
 }
+
+export const TERMINATION_NEGATIVE_BALANCE_LABELS: Record<
+  TTerminationNegativeBalance,
+  string
+> = {
+  waive: 'Zerar',
+  discount: 'Descontar na rescisão'
+}
+
+export const formatTerminationNegativeBalance = ({
+  terminationNegativeBalance
+}: Pick<JourneyRegimeVersion, 'terminationNegativeBalance'>): string =>
+  TERMINATION_NEGATIVE_BALANCE_LABELS[
+    terminationNegativeBalance as TTerminationNegativeBalance
+  ] ?? terminationNegativeBalance
 
 export const formatNightWork = (
   version: Pick<
@@ -259,6 +275,7 @@ export const toFormValues = (
       : minutesToTime(version.holidayRestMinutes),
   holidayLimit:
     version.holidayLimit === null ? '' : minutesToTime(version.holidayLimit),
+  terminationNegativeBalance: version.terminationNegativeBalance,
   nightWork: String(version.nightWork),
   nightStart: minutesToTime(version.nightStart ?? DEFAULT_NIGHT_START),
   nightEnd: minutesToTime(version.nightEnd ?? DEFAULT_NIGHT_END),

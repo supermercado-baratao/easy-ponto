@@ -17,14 +17,17 @@ import { getPercentageMinutes, sumOvertime } from '@/models/journey/utils'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 import { RowActionsMenu } from '../adjustment/row-actions-menu'
-import { formatSignedMinutes, getPunchRecordsHref } from '../utils'
+import { formatDate, formatSignedMinutes, getPunchRecordsHref } from '../utils'
 
 type TTotalColumn = {
   key: string
   label: string
   getMinutes: (row: THoursBankRow) => number
-  format?: (value: number) => string
+  format?: (value: number, row: THoursBankRow) => string
 }
+
+const formatTotal = (minutes: number): string =>
+  minutes === 0 ? '' : formatSignedMinutes(minutes)
 
 const TRANSITION_LABEL = `Saldo até ${dayjs(BANK_TRANSITION_DATE).subtract(1, 'day').format('DD/MM/YYYY')}`
 
@@ -86,10 +89,37 @@ const getNightPercentages = (rows: THoursBankRow[]): number[] =>
     )
   ].toSorted((a, b) => a - b)
 
+// CLT art. 59, § 3º: the positive balance is paid at the termination and the negative one follows the
+// regime, so the balance before the settlement stays apart, for the accountant (#142)
+const getTerminationColumns = (rows: THoursBankRow[]): TTotalColumn[] =>
+  rows.some(({ termination }) => termination)
+    ? [
+        {
+          key: 'termination-balance',
+          label: 'Saldo na rescisão',
+          getMinutes: (row: THoursBankRow) =>
+            row.termination?.finalBalance ?? 0,
+          format: (value: number, row: THoursBankRow) =>
+            row.termination ? formatSignedMinutes(value) : ''
+        },
+        {
+          key: 'termination-discount',
+          label: 'Desconto na rescisão',
+          getMinutes: (row: THoursBankRow) => row.termination?.discount ?? 0,
+          format: (value: number, row: THoursBankRow) =>
+            row.termination?.negativeBalanceTreatment === 'waive' &&
+            row.termination.finalBalance < 0
+              ? 'Zerado'
+              : formatTotal(value)
+        }
+      ]
+    : []
+
 const getAfterBalanceColumns = (
   rows: THoursBankRow[],
   payablePercentages: number[]
 ): TTotalColumn[] => [
+  ...getTerminationColumns(rows),
   ...(rows.some(({ balanceBeforeTransition }) => balanceBeforeTransition !== 0)
     ? [
         {
@@ -146,9 +176,6 @@ const getAfterBalanceColumns = (
     : [])
 ]
 
-const formatTotal = (minutes: number): string =>
-  minutes === 0 ? '' : formatSignedMinutes(minutes)
-
 export const HoursReportTable = ({
   rows,
   period,
@@ -196,6 +223,12 @@ export const HoursReportTable = ({
               >
                 {row.name}
               </Link>
+              {row.termination && (
+                <span className="block text-muted-foreground">
+                  {`Rescisão em ${formatDate(row.termination.date)}`}
+                  {row.termination.outdated && ' · desatualizada'}
+                </span>
+              )}
             </TableCell>
             <TableCell className="font-mono tabular-nums">
               {formatSignedMinutes(row.previousBalance)}
@@ -216,7 +249,9 @@ export const HoursReportTable = ({
             </TableCell>
             {afterBalanceColumns.map(({ key, getMinutes, format }) => (
               <TableCell key={key} className="font-mono tabular-nums">
-                {(format ?? formatTotal)(getMinutes(row))}
+                {format
+                  ? format(getMinutes(row), row)
+                  : formatTotal(getMinutes(row))}
               </TableCell>
             ))}
             {editable && (
@@ -227,6 +262,7 @@ export const HoursReportTable = ({
                     adjustments={adjustments.filter(
                       ({ userId }) => userId === row.userId
                     )}
+                    terminated={row.termination !== null}
                   />
                 </div>
               </TableCell>

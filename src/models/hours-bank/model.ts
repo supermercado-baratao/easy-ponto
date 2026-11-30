@@ -1,8 +1,11 @@
+import { createHash } from 'node:crypto'
+
 import { z } from 'zod'
 
 import type {
   HoursBankAdjustment,
   HoursBankClosing,
+  HoursBankTermination,
   JourneyRegimeVersion,
   THoursBankClosingWithBalances,
   User
@@ -13,18 +16,29 @@ import { journeyModel } from '@/models/journey/model'
 import type { TJourneyCalculationRules } from '@/models/journey/types'
 import { getOvertimePercentages } from '@/models/journey/utils'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
+import {
+  selectRegimeVersionInEffect,
+  type TTerminationNegativeBalance
+} from '@/models/journey-regime/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { resolvePeriod } from '@/models/punch-record/utils'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
+import {
+  hoursBankTerminationRepository,
+  type THoursBankTerminationSaveData
+} from '@/repositories/hours-bank-termination-repository'
+import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { userRepository } from '@/repositories/user-repository'
 
 import {
   HoursBankAdjustmentClosedError,
   HoursBankCloseError,
   HoursBankInitialBalanceError,
-  HoursBankReopenError
+  HoursBankReopenError,
+  HoursBankTerminationClosedError,
+  HoursBankTerminationOutdatedError
 } from './errors'
 import {
   closeSchema,
@@ -33,6 +47,7 @@ import {
   initialBalanceSchema,
   removeAdjustmentSchema,
   reopenSchema,
+  terminationSchema,
   updateAdjustmentSchema
 } from './schema'
 import type {
@@ -44,7 +59,10 @@ import type {
   THoursBankInitialBalanceData,
   THoursBankReopenParams,
   THoursBankReport,
-  THoursBankRow
+  THoursBankRow,
+  THoursBankRowTermination,
+  THoursBankTerminationParams,
+  THoursBankTerminationStatus
 } from './types'
 import {
   findCloseIssue,
@@ -52,36 +70,97 @@ import {
   getNextStartDate,
   isInClosedPeriod,
   runBankLedger,
+  settleTermination,
   sortRows,
   sumJourneys
 } from './utils'
 
-const today = (): string => wallClockNow().format('YYYY-MM-DD')
+const DATE_FORMAT = 'YYYY-MM-DD'
 
-const toSavedRows = (closing: THoursBankClosingWithBalances): THoursBankRow[] =>
-  closing.balances.map(({ user, ...balance }) => ({
-    userId: user.id,
-    name: user.name,
-    pis: user.pis,
-    previousBalance: balance.previousBalance,
-    absence: balance.absence,
-    salaryAbsence: balance.salaryAbsence,
-    salaryAbsenceDays: balance.salaryAbsenceDays,
-    lostWeeklyRests: balance.lostWeeklyRests,
-    holidayRest: balance.holidayRest,
-    suppressedBreak: balance.suppressedBreak,
-    night: balance.night,
-    lateness: balance.lateness,
-    compensation: balance.compensation,
-    overtime: balance.overtime,
-    adjustment: balance.adjustment,
-    banked: balance.banked,
-    expired: balance.expired,
-    payable: balance.payable,
-    lots: balance.lots,
-    balance: balance.balance,
-    balanceBeforeTransition: getBalanceBeforeTransition(balance.lots)
-  }))
+const today = (): string => wallClockNow().format(DATE_FORMAT)
+
+const toRowTermination = (
+  termination: HoursBankTermination,
+  outdated: boolean
+): THoursBankRowTermination => ({
+  date: termination.endDate,
+  finalBalance: termination.finalBalance,
+  discount: termination.discount,
+  negativeBalanceTreatment:
+    termination.negativeBalanceTreatment as TTerminationNegativeBalance | null,
+  outdated
+})
+
+const isInPeriod = (date: string, period: TPunchRecordPeriod): boolean =>
+  date >= period.initialDate && date <= period.finalDate
+
+const toSavedRows = (
+  closing: THoursBankClosingWithBalances,
+  terminations: HoursBankTermination[]
+): THoursBankRow[] =>
+  closing.balances.map(({ user, ...balance }) => {
+    const termination = terminations.find(
+      ({ userId, endDate }) =>
+        userId === user.id &&
+        isInPeriod(endDate, {
+          initialDate: closing.startDate,
+          finalDate: closing.endDate
+        })
+    )
+    return {
+      userId: user.id,
+      name: user.name,
+      pis: user.pis,
+      previousBalance: balance.previousBalance,
+      absence: balance.absence,
+      salaryAbsence: balance.salaryAbsence,
+      salaryAbsenceDays: balance.salaryAbsenceDays,
+      lostWeeklyRests: balance.lostWeeklyRests,
+      holidayRest: balance.holidayRest,
+      suppressedBreak: balance.suppressedBreak,
+      night: balance.night,
+      lateness: balance.lateness,
+      compensation: balance.compensation,
+      overtime: balance.overtime,
+      adjustment: balance.adjustment,
+      banked: balance.banked,
+      expired: balance.expired,
+      payable: balance.payable,
+      lots: balance.lots,
+      balance: balance.balance,
+      balanceBeforeTransition: getBalanceBeforeTransition(balance.lots),
+      termination: termination ? toRowTermination(termination, false) : null
+    }
+  })
+
+const toTerminationRow = (
+  user: User,
+  termination: HoursBankTermination,
+  outdated: boolean
+): THoursBankRow => ({
+  userId: user.id,
+  name: user.name,
+  pis: user.pis,
+  previousBalance: termination.previousBalance,
+  absence: termination.absence,
+  salaryAbsence: termination.salaryAbsence,
+  salaryAbsenceDays: termination.salaryAbsenceDays,
+  lostWeeklyRests: termination.lostWeeklyRests,
+  holidayRest: termination.holidayRest,
+  suppressedBreak: termination.suppressedBreak,
+  night: termination.night,
+  lateness: termination.lateness,
+  compensation: termination.compensation,
+  overtime: termination.overtime,
+  adjustment: termination.adjustment,
+  banked: termination.banked,
+  expired: termination.expired,
+  payable: termination.payable,
+  lots: [],
+  balance: 0,
+  balanceBeforeTransition: 0,
+  termination: toRowTermination(termination, outdated)
+})
 
 const calculateRows = async ({
   companyId,
@@ -143,9 +222,238 @@ const calculateRows = async ({
         0
       ),
       ...ledger,
-      balanceBeforeTransition: getBalanceBeforeTransition(ledger.lots)
+      balanceBeforeTransition: getBalanceBeforeTransition(ledger.lots),
+      termination: null
     }
   })
+}
+
+const findTerminationStart = async ({
+  companyId,
+  user,
+  dismissalDate
+}: {
+  companyId: string
+  user: User
+  dismissalDate: string
+}): Promise<string> => {
+  const lastClosing = await hoursBankClosingRepository.findLastEndedBefore({
+    companyId,
+    date: dismissalDate
+  })
+  const nextStartDate = getNextStartDate(lastClosing)
+  if (nextStartDate) return nextStartDate
+  // Without a closing the bank starts with the employee's punches, since the days before the device
+  // data would count as absences
+  const firstPunch = await punchRecordRepository.findFirstDatetime({
+    companyId,
+    pis: user.pis
+  })
+  const firstDate = firstPunch ? dayjs(firstPunch).format(DATE_FORMAT) : null
+  return firstDate && firstDate < dismissalDate ? firstDate : dismissalDate
+}
+
+const calculateTermination = async ({
+  companyId,
+  user,
+  dismissalDate
+}: {
+  companyId: string
+  user: User
+  dismissalDate: string
+}): Promise<THoursBankTerminationSaveData> => {
+  const period = {
+    initialDate: await findTerminationStart({ companyId, user, dismissalDate }),
+    finalDate: dismissalDate
+  }
+  const [adjustments, rules, regimeVersions] = await Promise.all([
+    hoursBankAdjustmentRepository.findManyInPeriod({
+      userIds: [user.id],
+      ...period
+    }),
+    journeyRulesModel.findByCompanyId(companyId),
+    journeyRegimeModel.findManyByCompanyId(companyId)
+  ])
+  const [row] = await calculateRows({
+    companyId,
+    users: [user],
+    period,
+    adjustments,
+    rules,
+    regimeVersions
+  })
+  const settlement = settleTermination({
+    ledger: row,
+    negativeBalanceTreatment: (selectRegimeVersionInEffect(
+      regimeVersions,
+      dismissalDate
+    )?.terminationNegativeBalance ?? 'waive') as TTerminationNegativeBalance
+  })
+  return {
+    userId: user.id,
+    companyId,
+    startDate: period.initialDate,
+    endDate: dismissalDate,
+    previousBalance: row.previousBalance,
+    absence: row.absence,
+    salaryAbsence: row.salaryAbsence,
+    salaryAbsenceDays: row.salaryAbsenceDays,
+    lostWeeklyRests: row.lostWeeklyRests,
+    holidayRest: row.holidayRest,
+    suppressedBreak: row.suppressedBreak,
+    night: row.night,
+    lateness: row.lateness,
+    compensation: row.compensation,
+    overtime: row.overtime,
+    adjustment: row.adjustment,
+    banked: row.banked,
+    expired: row.expired,
+    payable: settlement.payable,
+    finalBalance: settlement.finalBalance,
+    discount: settlement.discount,
+    negativeBalanceTreatment: settlement.negativeBalanceTreatment
+  }
+}
+
+const toMinutesKey = (
+  items: { percentage: number; minutes: number }[]
+): string =>
+  items
+    .map(({ percentage, minutes }) => `${percentage}:${minutes}`)
+    .toSorted((a, b) => a.localeCompare(b))
+    .join(',')
+
+// The jsonb columns come back with their keys reordered, so the lists are compared by their values
+const getTerminationHash = (
+  termination: THoursBankTerminationSaveData | HoursBankTermination
+): string =>
+  createHash('sha256')
+    .update(
+      JSON.stringify([
+        termination.startDate,
+        termination.endDate,
+        termination.previousBalance,
+        termination.absence,
+        termination.salaryAbsence,
+        termination.salaryAbsenceDays,
+        termination.lostWeeklyRests,
+        termination.holidayRest,
+        termination.suppressedBreak,
+        toMinutesKey(termination.night),
+        termination.lateness,
+        termination.compensation,
+        toMinutesKey(termination.overtime),
+        termination.adjustment,
+        termination.banked,
+        termination.expired,
+        toMinutesKey(termination.payable),
+        termination.finalBalance,
+        termination.discount,
+        termination.negativeBalanceTreatment
+      ])
+    )
+    .digest('hex')
+
+// A termination in a closed period is part of the closing, so only the open ones are recalculated
+const findTerminationStatuses = async ({
+  companyId,
+  users,
+  terminations,
+  lastClosing
+}: {
+  companyId: string
+  users: User[]
+  terminations: HoursBankTermination[]
+  lastClosing: Pick<HoursBankClosing, 'endDate'> | null
+}): Promise<THoursBankTerminationStatus[]> =>
+  await Promise.all(
+    terminations
+      .filter(({ endDate }) => !isInClosedPeriod(endDate, lastClosing))
+      .flatMap((termination) => {
+        const user = users.find(({ id }) => id === termination.userId)
+        if (!user) return []
+        return [
+          (async (): Promise<THoursBankTerminationStatus> => {
+            const hash = getTerminationHash(
+              await calculateTermination({
+                companyId,
+                user,
+                dismissalDate: termination.endDate
+              })
+            )
+            return {
+              user,
+              termination,
+              outdated:
+                hash !== getTerminationHash(termination) &&
+                hash !== termination.keptHash
+            }
+          })()
+        ]
+      })
+  )
+
+const buildRows = async ({
+  companyId,
+  users,
+  period,
+  adjustments,
+  rules,
+  regimeVersions,
+  terminations,
+  lastClosing
+}: Parameters<typeof calculateRows>[0] & {
+  terminations: HoursBankTermination[]
+  lastClosing: HoursBankClosing | null
+}): Promise<THoursBankRow[]> => {
+  const findTermination = (userId: string): HoursBankTermination | undefined =>
+    terminations.find((termination) => termination.userId === userId)
+  // The bank of a dismissed employee ends with the termination, so the later periods leave them out
+  const activeUsers = users.filter(
+    ({ id }) =>
+      (findTermination(id)?.endDate ?? period.initialDate) >= period.initialDate
+  )
+  const terminatedUsers = activeUsers.filter(({ id }) => {
+    const termination = findTermination(id)
+    return termination !== undefined && isInPeriod(termination.endDate, period)
+  })
+  const [rows, statuses] = await Promise.all([
+    calculateRows({
+      companyId,
+      users: activeUsers.filter((user) => !terminatedUsers.includes(user)),
+      period,
+      adjustments,
+      rules,
+      regimeVersions
+    }),
+    findTerminationStatuses({
+      companyId,
+      users: terminatedUsers,
+      terminations: terminations.filter(({ userId }) =>
+        terminatedUsers.some(({ id }) => id === userId)
+      ),
+      lastClosing
+    })
+  ])
+  return [
+    ...rows,
+    ...terminatedUsers.map((user) => {
+      const termination = findTermination(user.id) as HoursBankTermination
+      const outdated = statuses.some(
+        (status) => status.user.id === user.id && status.outdated
+      )
+      return toTerminationRow(user, termination, outdated)
+    })
+  ]
+}
+
+const getOutdatedTerminationIssue = (rows: THoursBankRow[]): string | null => {
+  const names = rows
+    .filter(({ termination }) => termination?.outdated)
+    .map(({ name }) => name)
+  return names.length === 0
+    ? null
+    : `Os dados da rescisão de ${new Intl.ListFormat('pt-BR').format(names)} mudaram desde o cálculo. Recalcule ou mantenha o saldo salvo antes de fechar o período.`
 }
 
 const generate = async (
@@ -168,19 +476,22 @@ const generate = async (
     startDate: period.initialDate,
     endDate: period.finalDate
   })
-  const [rules, regimeVersions] = await Promise.all([
+  const [rules, regimeVersions, terminations] = await Promise.all([
     journeyRulesModel.findByCompanyId(companyId),
-    journeyRegimeModel.findManyByCompanyId(companyId)
+    journeyRegimeModel.findManyByCompanyId(companyId),
+    hoursBankTerminationRepository.findManyByCompanyId(companyId)
   ])
   const rows = closing
-    ? toSavedRows(closing)
-    : await calculateRows({
+    ? toSavedRows(closing, terminations)
+    : await buildRows({
         companyId,
         users,
         period,
         adjustments,
         rules,
-        regimeVersions
+        regimeVersions,
+        terminations,
+        lastClosing
       })
   return {
     period,
@@ -189,7 +500,8 @@ const generate = async (
     lastClosing,
     closeIssue: closing
       ? null
-      : findCloseIssue({ period, lastClosing, today: today() }),
+      : (findCloseIssue({ period, lastClosing, today: today() }) ??
+        getOutdatedTerminationIssue(rows)),
     rows: sortRows(rows, order),
     overtimePercentages: getOvertimePercentages({
       overtimeBands: rules.overtimeBands,
@@ -216,14 +528,20 @@ const close = async (
     userIds: users.map(({ id }) => id),
     ...period
   })
-  const rows = await calculateRows({
+  const rows = await buildRows({
     companyId,
     users,
     period,
     adjustments,
     rules: await journeyRulesModel.findByCompanyId(companyId),
-    regimeVersions: await journeyRegimeModel.findManyByCompanyId(companyId)
+    regimeVersions: await journeyRegimeModel.findManyByCompanyId(companyId),
+    terminations:
+      await hoursBankTerminationRepository.findManyByCompanyId(companyId),
+    lastClosing
   })
+  const outdatedIssue = getOutdatedTerminationIssue(rows)
+  if (outdatedIssue) throw new HoursBankTerminationOutdatedError(outdatedIssue)
+
   return await hoursBankClosingRepository.create({
     companyId,
     startDate: period.initialDate,
@@ -402,6 +720,133 @@ const removeAdjustment = async (
   return adjustment
 }
 
+const assertTerminationDate = async ({
+  companyId,
+  user,
+  dismissalDate
+}: {
+  companyId: string
+  user: User
+  dismissalDate: string
+}): Promise<void> => {
+  const lastClosing = await hoursBankClosingRepository.findLast(companyId)
+  const admissionDate = user.admissionDate
+    ? dayjs(user.admissionDate).format(DATE_FORMAT)
+    : null
+  let message: string | null = null
+  if (dismissalDate > today()) {
+    message = 'A data do desligamento não pode ser depois de hoje'
+  } else if (admissionDate && dismissalDate < admissionDate) {
+    message = `A data do desligamento deve ser depois da admissão (${dayjs(admissionDate).format('DD/MM/YYYY')})`
+  } else if (isInClosedPeriod(dismissalDate, lastClosing)) {
+    message = `A data está num período fechado do banco de horas (até ${dayjs(lastClosing?.endDate).format('DD/MM/YYYY')})`
+  }
+  if (!message) return
+
+  throw new z.ZodError([
+    { code: 'custom', path: ['dismissalDate'], message, input: dismissalDate }
+  ])
+}
+
+const assertTerminationOpen = async (
+  termination: HoursBankTermination
+): Promise<void> => {
+  const lastClosing = await hoursBankClosingRepository.findLast(
+    termination.companyId
+  )
+  if (isInClosedPeriod(termination.endDate, lastClosing)) {
+    throw new HoursBankTerminationClosedError(
+      `HoursBankTermination ${termination.id} ends in a closed period`
+    )
+  }
+}
+
+// Only calculates: `userModel.update` saves the termination with the dismissal in one transaction
+const prepareTermination = async (params: {
+  companyId: string
+  user: User
+  dismissalDate: string
+}): Promise<THoursBankTerminationSaveData> => {
+  await assertTerminationDate(params)
+  return await calculateTermination(params)
+}
+
+const findTermination = async ({
+  companyId,
+  userId
+}: THoursBankTerminationParams): Promise<{
+  user: User
+  termination: HoursBankTermination
+}> => {
+  const [user, termination] = await Promise.all([
+    userRepository.findUniqueById(userId),
+    hoursBankTerminationRepository.findUniqueByUserId(userId)
+  ])
+  if (termination && user?.companyId === companyId) return { user, termination }
+  throw new NotFoundError({
+    message: 'A rescisão do funcionário não foi encontrada.',
+    cause: `HoursBankTermination of user ${userId} not found in company ${companyId}`
+  })
+}
+
+const findOutdatedTerminations = async (
+  companyId: string
+): Promise<THoursBankTerminationStatus[]> => {
+  const lastClosing = await hoursBankClosingRepository.findLast(companyId)
+  const [users, terminations] = await Promise.all([
+    userRepository.findManyByCompanyId(companyId),
+    hoursBankTerminationRepository.findManyByCompanyId(companyId)
+  ])
+  const statuses = await findTerminationStatuses({
+    companyId,
+    users,
+    terminations,
+    lastClosing
+  })
+  return statuses.filter(({ outdated }) => outdated)
+}
+
+const recalculateTermination = async (
+  params: THoursBankTerminationParams
+): Promise<HoursBankTermination> => {
+  const { companyId, userId } = terminationSchema.parse(params)
+  const { user, termination } = await findTermination({ companyId, userId })
+  await assertTerminationOpen(termination)
+  return await hoursBankTerminationRepository.save(
+    await calculateTermination({
+      companyId,
+      user,
+      dismissalDate: termination.endDate
+    })
+  )
+}
+
+const keepTermination = async (
+  params: THoursBankTerminationParams
+): Promise<HoursBankTermination> => {
+  const { companyId, userId } = terminationSchema.parse(params)
+  const { user, termination } = await findTermination({ companyId, userId })
+  await assertTerminationOpen(termination)
+  const kept = await hoursBankTerminationRepository.updateKeptHash({
+    id: termination.id,
+    companyId,
+    keptHash: getTerminationHash(
+      await calculateTermination({
+        companyId,
+        user,
+        dismissalDate: termination.endDate
+      })
+    )
+  })
+  if (!kept) {
+    throw new NotFoundError({
+      message: 'A rescisão do funcionário não foi encontrada.',
+      cause: `HoursBankTermination ${termination.id} not found`
+    })
+  }
+  return kept
+}
+
 export const hoursBankModel = {
   generate,
   close,
@@ -409,5 +854,10 @@ export const hoursBankModel = {
   reopen,
   createAdjustment,
   updateAdjustment,
-  removeAdjustment
+  removeAdjustment,
+  prepareTermination,
+  assertTerminationOpen,
+  findOutdatedTerminations,
+  recalculateTermination,
+  keepTermination
 }
