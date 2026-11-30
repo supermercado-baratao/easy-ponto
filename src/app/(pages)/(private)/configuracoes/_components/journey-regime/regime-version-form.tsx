@@ -24,6 +24,7 @@ import {
   HOLIDAY_REST_MODES,
   HOLIDAY_TREATMENTS,
   MAX_BANK_DEADLINE_MONTHS,
+  MAX_NIGHT_PERCENTAGE,
   MAX_SUNDAY_REST_INTERVAL,
   MAX_WEEKLY_RESTS,
   MAX_WORKDAYS_IN_A_ROW,
@@ -135,6 +136,13 @@ export const RegimeVersionForm = ({
   )
   const [holidayRestMode, setHolidayRestMode] = useState(
     values.holidayRestMode ?? ''
+  )
+  const [nightWork, setNightWork] = useState(values.nightWork === 'true')
+  const [nightReducedHour, setNightReducedHour] = useState(
+    values.nightReducedHour === 'true'
+  )
+  const [nightExtension, setNightExtension] = useState(
+    values.nightExtension === 'true'
   )
   const [ratios, setRatios] = useState(() =>
     Object.fromEntries(
@@ -485,6 +493,95 @@ export const RegimeVersionForm = ({
           defaultValue={values.holidayLimit}
           error={state.errors?.holidayLimit}
         />
+        <div className="grid gap-3">
+          <input type="hidden" name="nightWork" value={String(nightWork)} />
+          <Label className="font-normal">
+            <Checkbox
+              checked={nightWork}
+              onCheckedChange={setNightWork}
+              aria-describedby={`${id}-night-work-description`}
+            />
+            Calcular o trabalho noturno
+          </Label>
+          <p
+            id={`${id}-night-work-description`}
+            className="-mt-1 text-sm text-muted-foreground"
+          >
+            O trabalho urbano das 22:00 às 05:00 tem a hora de 52min30s e um
+            adicional de pelo menos 20% (CLT, art. 73). O rural tem outros
+            horários, sem a hora reduzida (Lei 5.889/1973, art. 7º).
+          </p>
+        </div>
+        {nightWork && (
+          <FieldSet>
+            <FieldLegend variant="label">Trabalho noturno</FieldLegend>
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                id={`${id}-night-start`}
+                name="nightStart"
+                type="time"
+                label="Início"
+                defaultValue={values.nightStart}
+                error={state.errors?.nightStart}
+              />
+              <FormField
+                id={`${id}-night-end`}
+                name="nightEnd"
+                type="time"
+                label="Fim"
+                defaultValue={values.nightEnd}
+                error={state.errors?.nightEnd}
+              />
+            </div>
+            <FormField
+              id={`${id}-night-percentage`}
+              name="nightPercentage"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_NIGHT_PERCENTAGE}
+              label="Adicional (%)"
+              defaultValue={values.nightPercentage}
+              error={state.errors?.nightPercentage}
+            />
+            <input
+              type="hidden"
+              name="nightReducedHour"
+              value={String(nightReducedHour)}
+            />
+            <Label className="font-normal">
+              <Checkbox
+                checked={nightReducedHour}
+                onCheckedChange={setNightReducedHour}
+              />
+              Contar a hora noturna como 52min30s
+            </Label>
+            <div className="grid gap-3">
+              <input
+                type="hidden"
+                name="nightExtension"
+                value={String(nightExtension)}
+              />
+              <Label className="font-normal">
+                <Checkbox
+                  checked={nightExtension}
+                  onCheckedChange={setNightExtension}
+                  aria-describedby={`${id}-night-extension-description`}
+                />
+                Contar a prorrogação como noturna
+              </Label>
+              <p
+                id={`${id}-night-extension-description`}
+                className="-mt-1 text-sm text-muted-foreground"
+              >
+                As horas depois do fim, numa jornada que começou até o início do
+                período, também são noturnas (TST, Súmula 60, II). Na escala
+                compensada no mês (12x36), elas já estão na remuneração (CLT,
+                art. 59-A, parágrafo único).
+              </p>
+            </div>
+          </FieldSet>
+        )}
       </form>
       <SheetFooter className="flex-row justify-end">
         <SheetClose render={<Button variant="outline" />}>Cancelar</SheetClose>

@@ -13,7 +13,7 @@ import type { HoursBankAdjustment } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { THoursBankRow } from '@/models/hours-bank/types'
 import { BANK_TRANSITION_DATE } from '@/models/hours-bank/utils'
-import { getOvertimeMinutes, sumOvertime } from '@/models/journey/utils'
+import { getPercentageMinutes, sumOvertime } from '@/models/journey/utils'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 import { RowActionsMenu } from '../adjustment/row-actions-menu'
@@ -43,7 +43,7 @@ const getTotalColumns = (
     key: `overtime-${percentage}`,
     label: getOvertimeLabel(percentage, { plural: true }),
     getMinutes: (row: THoursBankRow) =>
-      getOvertimeMinutes(row.overtime, percentage)
+      getPercentageMinutes(row.overtime, percentage)
   })),
   ...(rows.some((row) => row.banked !== sumOvertime(row.overtime))
     ? [
@@ -79,6 +79,13 @@ const getTotalColumns = (
 const formatCount = (count: number): string =>
   count === 0 ? '' : String(count)
 
+const getNightPercentages = (rows: THoursBankRow[]): number[] =>
+  [
+    ...new Set(
+      rows.flatMap(({ night }) => night.map(({ percentage }) => percentage))
+    )
+  ].toSorted((a, b) => a - b)
+
 const getAfterBalanceColumns = (
   rows: THoursBankRow[],
   payablePercentages: number[]
@@ -96,7 +103,7 @@ const getAfterBalanceColumns = (
     key: `payable-${percentage}`,
     label: `A pagar: ${getOvertimeLabel(percentage).toLowerCase()}`,
     getMinutes: (row: THoursBankRow) =>
-      getOvertimeMinutes(row.payable, percentage)
+      getPercentageMinutes(row.payable, percentage)
   })),
   // CLT art. 71, § 4º: the break not granted is paid apart, with 50% more, outside the balance (#139)
   ...(rows.some(({ suppressedBreak }) => suppressedBreak !== 0)
@@ -108,6 +115,13 @@ const getAfterBalanceColumns = (
         }
       ]
     : []),
+  // CLT art. 73: the night premium is always paid, outside the balance (#140)
+  ...getNightPercentages(rows).map((percentage) => ({
+    key: `night-${percentage}`,
+    label: `Horas noturnas (${percentage}%)`,
+    getMinutes: (row: THoursBankRow) =>
+      getPercentageMinutes(row.night, percentage)
+  })),
   // The absences discounted from the salary are outside the balance, for the accountant (#136)
   ...(rows.some(({ salaryAbsenceDays }) => salaryAbsenceDays !== 0)
     ? [

@@ -131,6 +131,7 @@ describe('Hours Bank Model', () => {
       lostWeeklyRests: 0,
       holidayRest: 0,
       suppressedBreak: 15,
+      night: [],
       lateness: 30,
       compensation: 240,
       overtime: [{ percentage: 50, minutes: 60 }],
@@ -601,5 +602,77 @@ describe('Hours Bank Suppressed Break', () => {
     expect(findRow(closed.rows, employee.id)).toMatchObject({
       suppressedBreak: 30
     })
+  })
+})
+
+describe('Hours Bank Night Work', () => {
+  // Monday, November 2, 2026
+  const PERIOD = { initialDate: '2026-11-02', finalDate: '2026-11-02' }
+  let nightCompanyId: string
+  let employee: User
+
+  beforeAll(async () => {
+    nightCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(5, 6), nightCompanyId)
+    )
+    ;[employee] = await userModel.findManyByCompanyId(nightCompanyId)
+    await orchestrator.createOvertimeBands(nightCompanyId)
+    const nightShift = ['22:00', '06:00']
+    await orchestrator.assignShift({
+      companyId: nightCompanyId,
+      userId: employee.id,
+      startDate: '2026-01-05',
+      days: [nightShift, nightShift, nightShift, nightShift, nightShift, [], []]
+    })
+    const versions =
+      await journeyRegimeModel.findManyByCompanyId(nightCompanyId)
+    const oldest = versions.at(-1)!
+    await journeyRegimeModel.update({
+      id: oldest.id,
+      companyId: nightCompanyId,
+      startDate: oldest.startDate,
+      dailyLimit: '08:00',
+      weeklyLimit: '44:00',
+      weeklyLimitMode: 'week',
+      weeklyRests: '1',
+      weeklyRestMode: 'week',
+      sundayRestInterval: '3',
+      womenSundayRestInterval: '2',
+      overtimeDestination: 'bank',
+      bankDeadlineMode: 'none',
+      absenceTreatment: 'bank',
+      holidayTreatment: 'overtime',
+      nightWork: 'true',
+      nightStart: '22:00',
+      nightEnd: '05:00',
+      nightReducedHour: 'true',
+      nightPercentage: '20',
+      nightExtension: 'true'
+    })
+
+    companyId = nightCompanyId
+    await punch(employee.pis, '2026-11-02', '22:00')
+    await punch(employee.pis, '2026-11-03', '06:00')
+  })
+
+  test('Counts the night hours outside the balance and keeps them in the closing', async () => {
+    const expected = {
+      night: [{ percentage: 20, minutes: 549 }],
+      overtime: [],
+      balance: 0
+    }
+    const report = await hoursBankModel.generate({
+      companyId: nightCompanyId,
+      ...PERIOD
+    })
+    expect(findRow(report.rows, employee.id)).toMatchObject(expected)
+
+    await hoursBankModel.close({ companyId: nightCompanyId, ...PERIOD })
+    const closed = await hoursBankModel.generate({
+      companyId: nightCompanyId,
+      ...PERIOD
+    })
+    expect(findRow(closed.rows, employee.id)).toMatchObject(expected)
   })
 })

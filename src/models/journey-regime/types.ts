@@ -25,6 +25,12 @@ export type TJourneyRegimeCreateData = { companyId: string } & Record<
     holidayRestMode?: string
     holidayRestMinutes?: string
     holidayLimit?: string
+    nightWork?: string
+    nightStart?: string
+    nightEnd?: string
+    nightReducedHour?: string
+    nightPercentage?: string
+    nightExtension?: string
     policyPercentages?: string[]
     policyRatios?: string[]
     paidPercentages?: string[]

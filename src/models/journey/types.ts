@@ -10,7 +10,8 @@ import type {
   TAbsenceFallback,
   TAbsenceRegime,
   THolidayRegime,
-  THolidayTreatment
+  THolidayTreatment,
+  TNightRegime
 } from '@/models/journey-regime/utils'
 import type {
   TPunchRecordDay,
@@ -23,7 +24,9 @@ export type TJourneyPair = {
   exit: number | null
 }
 
-export type TOvertime = { percentage: number; minutes: number }[]
+export type TMinutesByPercentage = { percentage: number; minutes: number }[]
+
+export type TOvertime = TMinutesByPercentage
 
 // The limits of the CLT, checked both in the schedule and in the punches (#139)
 export type TLegalAlert =
@@ -85,6 +88,8 @@ export type TJourney = {
   alerts: TLegalAlert[]
   // CLT art. 71, § 4º: the break not granted is paid for the suppressed time only, with 50% more
   suppressedBreak: number
+  // The night hours by the premium of the regime in effect, counted with the reduced hour when the regime has it
+  night: TMinutesByPercentage
 }
 
 export type TJourneyTotals = Pick<
@@ -97,6 +102,7 @@ export type TJourneyTotals = Pick<
   | 'overtime'
   | 'holidayRest'
   | 'suppressedBreak'
+  | 'night'
 > & {
   salaryAbsence: number
   lostWeeklyRests: number
@@ -112,6 +118,7 @@ export type TJourneyDayInput = {
   rules: TJourneyCalculationRules
   absenceRegime: TAbsenceRegime | null
   holidayRegime: THolidayRegime | null
+  nightRegime: TNightRegime | null
   // The last exit of the day before, in minutes from its midnight, for the rest between journeys
   previousExit: number | null
   today: string
@@ -121,6 +128,7 @@ export type TJourneyDay = TPunchRecordDay & { journey: TJourney }
 
 export type TJourneyRegimeVersion = TAbsenceRegime &
   THolidayRegime &
+  TNightRegime &
   Pick<JourneyRegimeVersion, 'startDate'>
 
 export type TJourneyCalculateDaysParams = {

@@ -6,7 +6,7 @@ import type {
   HoursBankClosing,
   JourneyRegimeVersion
 } from '@/infra/database/types'
-import type { TOvertime } from '@/models/journey/types'
+import type { TMinutesByPercentage, TOvertime } from '@/models/journey/types'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 import {
@@ -53,6 +53,8 @@ export type THoursBankRow = TBankLedger & {
   holidayRest: number
   // CLT art. 71, § 4º: paid apart, with 50% more, so it stays outside the balance (#139)
   suppressedBreak: number
+  // CLT art. 73: the premium is always paid, so the night hours stay outside the balance (#140)
+  night: TMinutesByPercentage
   lateness: number
   compensation: number
   overtime: TOvertime

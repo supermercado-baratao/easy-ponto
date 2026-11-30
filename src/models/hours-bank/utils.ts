@@ -7,7 +7,7 @@ import type { TJourneyDay, TOvertime } from '@/models/journey/types'
 import {
   getLostRestWeeks,
   isSalaryAbsence,
-  mergeOvertime,
+  mergeByPercentage,
   UNBANDED_PERCENTAGE
 } from '@/models/journey/utils'
 import {
@@ -42,6 +42,7 @@ type TJourneyTotals = Pick<
   | 'lostWeeklyRests'
   | 'holidayRest'
   | 'suppressedBreak'
+  | 'night'
   | 'lateness'
   | 'compensation'
   | 'overtime'
@@ -56,6 +57,7 @@ export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
     lostWeeklyRests: getLostRestWeeks(days).length,
     holidayRest: 0,
     suppressedBreak: 0,
+    night: [],
     lateness: 0,
     compensation: 0,
     overtime: []
@@ -69,9 +71,10 @@ export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
     }
     totals.holidayRest += journey.holidayRest
     totals.suppressedBreak += journey.suppressedBreak
+    totals.night = mergeByPercentage(totals.night, journey.night)
     totals.lateness += journey.lateness
     totals.compensation += journey.compensation
-    totals.overtime = mergeOvertime(totals.overtime, journey.overtime)
+    totals.overtime = mergeByPercentage(totals.overtime, journey.overtime)
   }
   return totals
 }
@@ -127,9 +130,9 @@ const toEntries = (
   for (const { date, journey } of days) {
     const entry = getEntry(date)
     if (journey.holidayTreatment === 'pay') {
-      entry.paid = mergeOvertime(entry.paid, journey.overtime)
+      entry.paid = mergeByPercentage(entry.paid, journey.overtime)
     } else {
-      entry.overtime = mergeOvertime(entry.overtime, journey.overtime)
+      entry.overtime = mergeByPercentage(entry.overtime, journey.overtime)
     }
     entry.holidayRest += journey.holidayRest ?? 0
     const absence = isSalaryAbsence({
@@ -181,7 +184,7 @@ export const runBankLedger = ({
       const expiryDate = getBankExpiryDate(getRegime(lot.date), lot.date)
       if (expiryDate === null || expiryDate >= date) return true
       expired += lot.minutes
-      payable = mergeOvertime(payable, [
+      payable = mergeByPercentage(payable, [
         {
           percentage: lot.percentage,
           minutes: Math.round(lot.minutes / lot.ratio)
@@ -223,7 +226,7 @@ export const runBankLedger = ({
     adjustment
   } of toEntries(days, adjustments)) {
     expireBefore(date)
-    payable = mergeOvertime(payable, paid)
+    payable = mergeByPercentage(payable, paid)
     // An expired day off of a worked holiday is paid in double, like one never given
     if (holidayRest > 0) {
       credit({
@@ -236,7 +239,7 @@ export const runBankLedger = ({
     for (const { percentage, minutes } of overtime) {
       const { paid, ratio } = getOvertimePolicy(getRegime(date), percentage)
       if (paid) {
-        payable = mergeOvertime(payable, [{ percentage, minutes }])
+        payable = mergeByPercentage(payable, [{ percentage, minutes }])
         continue
       }
       const bankMinutes = Math.round(minutes * ratio)

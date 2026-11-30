@@ -39,7 +39,13 @@ describe('createSchema', () => {
       absenceFallback: null,
       holidayRestMode: null,
       holidayRestMinutes: null,
-      holidayLimit: null
+      holidayLimit: null,
+      nightWork: false,
+      nightStart: null,
+      nightEnd: null,
+      nightReducedHour: null,
+      nightPercentage: null,
+      nightExtension: null
     })
   })
 
@@ -205,5 +211,51 @@ describe('createSchema', () => {
         holidayRestMinutes: '07:20'
       })
     ).toMatchObject({ holidayRestMode: null, holidayRestMinutes: null })
+  })
+
+  const NIGHT_DATA = {
+    nightWork: 'true',
+    nightStart: '22:00',
+    nightEnd: '05:00',
+    nightReducedHour: 'true',
+    nightPercentage: '20',
+    nightExtension: 'false'
+  }
+
+  test('Converts the night period to minutes and keeps it only with the night work', () => {
+    expect(createSchema.parse({ ...DATA, ...NIGHT_DATA })).toMatchObject({
+      nightWork: true,
+      nightStart: 1320,
+      nightEnd: 300,
+      nightReducedHour: true,
+      nightPercentage: 20,
+      nightExtension: false
+    })
+    expect(
+      createSchema.parse({ ...DATA, ...NIGHT_DATA, nightWork: 'false' })
+    ).toMatchObject({
+      nightWork: false,
+      nightStart: null,
+      nightEnd: null,
+      nightReducedHour: null,
+      nightPercentage: null,
+      nightExtension: null
+    })
+  })
+
+  test.each([
+    [{ nightStart: '' }, ['nightStart']],
+    [{ nightEnd: '5:00' }, ['nightEnd']],
+    [{ nightEnd: '22:00' }, ['nightEnd']],
+    [{ nightPercentage: '0' }, ['nightPercentage']],
+    [{ nightPercentage: '20,5' }, ['nightPercentage']]
+  ])('Refuses the night work %o', (data, paths) => {
+    expect(getPaths({ ...NIGHT_DATA, ...data })).toEqual(paths)
+  })
+
+  test('Ignores the night fields without the night work', () => {
+    expect(
+      getPaths({ ...NIGHT_DATA, nightWork: 'false', nightStart: '' })
+    ).toBeUndefined()
   })
 })

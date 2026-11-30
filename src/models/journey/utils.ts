@@ -7,7 +7,9 @@ import {
   getAbsenceTreatment,
   getHolidayRestMinutes,
   getHolidayTreatment,
-  HOLIDAY_PAY_PERCENTAGE
+  getNightWork,
+  HOLIDAY_PAY_PERCENTAGE,
+  type TNightWork
 } from '@/models/journey-regime/utils'
 import type { TDayKind } from '@/models/journey-rules/utils'
 import { getMinutesFromDate } from '@/models/punch-record/utils'
@@ -24,6 +26,7 @@ import type {
   TJourneyTotals,
   TLegalAlert,
   TLegalAlertLimits,
+  TMinutesByPercentage,
   TOvertime,
   TScheduleAlert,
   TScheduleDaySummary
@@ -100,7 +103,7 @@ const isWithinTolerance = (
   )
 }
 
-export const mergeOvertime = (...overtimes: TOvertime[]): TOvertime => {
+export const mergeByPercentage = (...overtimes: TOvertime[]): TOvertime => {
   const minutesByPercentage = new Map<number, number>()
   for (const { percentage, minutes } of overtimes.flat()) {
     minutesByPercentage.set(
@@ -117,7 +120,7 @@ export const mergeOvertime = (...overtimes: TOvertime[]): TOvertime => {
 export const sumOvertime = (overtime: TOvertime): number =>
   overtime.reduce((total, { minutes }) => total + minutes, 0)
 
-export const getOvertimeMinutes = (
+export const getPercentageMinutes = (
   overtime: TOvertime,
   percentage: number
 ): number =>
@@ -146,7 +149,76 @@ export const splitOvertime = (
     if (minutes <= limit) break
     previousUpTo = limit
   }
-  return mergeOvertime(overtime)
+  return mergeByPercentage(overtime)
+}
+
+// CLT art. 73, § 1º: the night hour lasts 52 minutes and 30 seconds
+const REDUCED_NIGHT_HOUR = 52.5
+
+// A day's punches run from its midnight to past 1440, so they may meet the night period that began the evening
+// before, the day's and the next one
+const getNightWindows = ({
+  start,
+  end
+}: Pick<TNightWork, 'start' | 'end'>): TInterval[] => {
+  const length = (end - start + MINUTES_PER_DAY) % MINUTES_PER_DAY
+  return [-1, 0, 1].map((offset) => {
+    const windowStart = start + offset * MINUTES_PER_DAY
+    return { start: windowStart, end: windowStart + length }
+  })
+}
+
+const sumOverlap = (intervals: TInterval[], window: TInterval): number =>
+  intervals.reduce((total, interval) => total + getOverlap(interval, window), 0)
+
+// TST, Súmula 60, II: the hours after the night period of a journey that started by its start are also
+// night hours, except in the 12x36, whose pay already covers them (CLT art. 59-A, parágrafo único)
+export const getNightMinutes = ({
+  intervals,
+  nightWork,
+  monthlyCompensation
+}: {
+  intervals: TInterval[]
+  nightWork: TNightWork
+  monthlyCompensation: boolean
+}): number => {
+  const firstStart = intervals[0]?.start
+  const hasExtension =
+    nightWork.extension && !monthlyCompensation && firstStart !== undefined
+  let clockMinutes = 0
+  for (const window of getNightWindows(nightWork)) {
+    clockMinutes += sumOverlap(intervals, window)
+    if (hasExtension && firstStart <= window.start) {
+      clockMinutes += sumOverlap(intervals, {
+        start: window.end,
+        end: Infinity
+      })
+    }
+  }
+  return nightWork.reducedHour
+    ? Math.round((clockMinutes * 60) / REDUCED_NIGHT_HOUR)
+    : clockMinutes
+}
+
+const calculateNight = ({
+  pairs,
+  shiftDay,
+  nightRegime
+}: Pick<TJourneyDayInput, 'shiftDay' | 'nightRegime'> & {
+  pairs: TJourneyPair[]
+}): TMinutesByPercentage => {
+  const nightWork = getNightWork(nightRegime)
+  if (!nightWork) return []
+  return mergeByPercentage([
+    {
+      percentage: nightWork.percentage,
+      minutes: getNightMinutes({
+        intervals: getWorkedIntervals(pairs),
+        nightWork,
+        monthlyCompensation: shiftDay?.monthlyCompensation ?? false
+      })
+    }
+  ])
 }
 
 export const getOvertimePercentages = ({
@@ -176,6 +248,7 @@ const calculateJourney = ({
   rules,
   absenceRegime,
   holidayRegime,
+  nightRegime,
   today
 }: TJourneyDayInput): TJourney => {
   const pairs = buildPairs(punchRecords, date)
@@ -197,7 +270,8 @@ const calculateJourney = ({
     holidayTreatment: null,
     holidayRest: 0,
     alerts: [],
-    suppressedBreak: 0
+    suppressedBreak: 0,
+    night: calculateNight({ pairs, shiftDay, nightRegime })
   }
   if (date > today) return { ...journey, kind: 'future' }
   const getOvertime = (minutes: number, dayKind: TDayKind): TOvertime =>
@@ -224,7 +298,7 @@ const calculateJourney = ({
       ...holidayJourney,
       overtime:
         holidayTreatment === 'pay'
-          ? mergeOvertime([
+          ? mergeByPercentage([
               { percentage: HOLIDAY_PAY_PERCENTAGE, minutes: worked }
             ])
           : getOvertime(worked, 'holiday')
@@ -408,6 +482,7 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     overtime: [],
     holidayRest: 0,
     suppressedBreak: 0,
+    night: [],
     salaryAbsence: 0,
     lostWeeklyRests: getLostRestWeeks(days).length
   }
@@ -419,9 +494,10 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     if (isSalaryAbsence(journey)) totals.salaryAbsence += journey.absence
     totals.lateness += journey.lateness
     totals.compensation += journey.compensation
-    totals.overtime = mergeOvertime(totals.overtime, journey.overtime)
+    totals.overtime = mergeByPercentage(totals.overtime, journey.overtime)
     totals.holidayRest += journey.holidayRest
     totals.suppressedBreak += journey.suppressedBreak
+    totals.night = mergeByPercentage(totals.night, journey.night)
   }
   return totals
 }

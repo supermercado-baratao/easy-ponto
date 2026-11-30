@@ -34,6 +34,7 @@ const assignment = (
   cycleStartDay: 1,
   ...data,
   shiftPattern: {
+    monthlyCompensation: false,
     versions: [
       {
         id: 'version',
@@ -62,7 +63,8 @@ const day = (date: string, kind: TResolvedDay['kind']): TResolvedDay => ({
   kind,
   pairs: [],
   adjusted: false,
-  usualMinutes: 0
+  usualMinutes: 0,
+  monthlyCompensation: false
 })
 
 describe('isRestAbsence', () => {

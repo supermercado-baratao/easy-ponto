@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { TIME_PATTERN, timeToMinutes } from '@/infra/time'
 import { UNBANDED_PERCENTAGE } from '@/models/journey/utils'
 
 import {
@@ -11,6 +12,7 @@ import {
   HOLIDAY_TREATMENTS,
   MAX_BANK_DEADLINE_MONTHS,
   MAX_COMPENSATION_RATIO,
+  MAX_NIGHT_PERCENTAGE,
   MAX_SUNDAY_REST_INTERVAL,
   MAX_WEEKLY_RESTS,
   MIN_COMPENSATION_RATIO,
@@ -107,6 +109,19 @@ const toPolicies = ({
     ratio: parseRatio(policyRatios[index] ?? '') ?? MIN_COMPENSATION_RATIO
   }))
 
+const parseTime = (value: string | undefined): number | null =>
+  value && TIME_PATTERN.test(value) ? timeToMinutes(value) : null
+
+const parseNightPercentage = (value: string | undefined): number | null => {
+  const percentage = Number(value)
+  return value &&
+    Number.isSafeInteger(percentage) &&
+    percentage >= 1 &&
+    percentage <= MAX_NIGHT_PERCENTAGE
+    ? percentage
+    : null
+}
+
 const formatPercentage = (percentage: number): string =>
   percentage === UNBANDED_PERCENTAGE ? 'sem adicional' : `de ${percentage}%`
 
@@ -144,7 +159,13 @@ const dataSchema = z
     }),
     holidayRestMode: z.string().trim().optional(),
     holidayRestMinutes: optionalDurationSchema('08:00'),
-    holidayLimit: optionalDurationSchema('05:00')
+    holidayLimit: optionalDurationSchema('05:00'),
+    nightWork: z.stringbool().default(false),
+    nightStart: z.string().trim().optional(),
+    nightEnd: z.string().trim().optional(),
+    nightReducedHour: z.stringbool().default(false),
+    nightPercentage: z.string().trim().optional(),
+    nightExtension: z.stringbool().default(false)
   })
   .refine(
     ({ dailyLimit, weeklyLimit }) =>
@@ -199,6 +220,37 @@ const dataSchema = z
       })
     }
 
+    if (data.nightWork) {
+      const nightStart = parseTime(data.nightStart)
+      const nightEnd = parseTime(data.nightEnd)
+      for (const [path, time] of [
+        ['nightStart', nightStart],
+        ['nightEnd', nightEnd]
+      ] as const) {
+        if (time === null) {
+          context.addIssue({
+            code: 'custom',
+            path: [path],
+            message: 'Informe o horário'
+          })
+        }
+      }
+      if (nightStart !== null && nightStart === nightEnd) {
+        context.addIssue({
+          code: 'custom',
+          path: ['nightEnd'],
+          message: 'O fim deve ser diferente do início'
+        })
+      }
+      if (parseNightPercentage(data.nightPercentage) === null) {
+        context.addIssue({
+          code: 'custom',
+          path: ['nightPercentage'],
+          message: `Informe um percentual inteiro entre 1 e ${MAX_NIGHT_PERCENTAGE}`
+        })
+      }
+    }
+
     if (data.holidayTreatment !== 'rest') return
     if (HOLIDAY_REST_MODES.every((mode) => mode !== data.holidayRestMode)) {
       context.addIssue({
@@ -226,6 +278,11 @@ const dataSchema = z
       absenceFallback,
       holidayRestMode,
       holidayRestMinutes,
+      nightStart,
+      nightEnd,
+      nightReducedHour,
+      nightPercentage,
+      nightExtension,
       ...data
     }) => {
       const restMode =
@@ -248,7 +305,14 @@ const dataSchema = z
             ? (absenceFallback as (typeof ABSENCE_FALLBACKS)[number])
             : null,
         holidayRestMode: restMode,
-        holidayRestMinutes: restMode === 'fixed' ? holidayRestMinutes : null
+        holidayRestMinutes: restMode === 'fixed' ? holidayRestMinutes : null,
+        nightStart: data.nightWork ? parseTime(nightStart) : null,
+        nightEnd: data.nightWork ? parseTime(nightEnd) : null,
+        nightReducedHour: data.nightWork ? nightReducedHour : null,
+        nightPercentage: data.nightWork
+          ? parseNightPercentage(nightPercentage)
+          : null,
+        nightExtension: data.nightWork ? nightExtension : null
       }
     }
   )

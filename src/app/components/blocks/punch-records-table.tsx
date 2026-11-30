@@ -29,7 +29,7 @@ import type {
   TJourneyDay
 } from '@/models/journey/types'
 import {
-  getOvertimeMinutes,
+  getPercentageMinutes,
   isCalculated,
   isSalaryAbsence
 } from '@/models/journey/utils'
@@ -233,6 +233,13 @@ export const PunchRecordsTable = ({
     punchRecords.some((record) => isNextDay(record, date))
   )
   const hasOddPunchDays = days.some(({ journey }) => journey.hasOddPunches)
+  const nightPercentages = [
+    ...new Set(
+      days.flatMap(({ journey }) =>
+        journey.night.map(({ percentage }) => percentage)
+      )
+    )
+  ].toSorted((a, b) => a - b)
   const showAlerts =
     !!alertLimits && days.some(({ journey }) => journey.alerts.length > 0)
   const name = labelledBy
@@ -286,6 +293,11 @@ export const PunchRecordsTable = ({
           {overtimePercentages.map((percentage) => (
             <TableHead key={percentage}>
               {getOvertimeLabel(percentage)}
+            </TableHead>
+          ))}
+          {nightPercentages.map((percentage) => (
+            <TableHead key={`night-${percentage}`}>
+              {`Noturno (${percentage}%)`}
             </TableHead>
           ))}
           <TableHead>Justificativa</TableHead>
@@ -350,7 +362,17 @@ export const PunchRecordsTable = ({
               {overtimePercentages.map((percentage) => (
                 <TableCell key={percentage} className="font-mono tabular-nums">
                   {formatMinutes(
-                    getOvertimeMinutes(journey.overtime, percentage)
+                    getPercentageMinutes(journey.overtime, percentage)
+                  )}
+                </TableCell>
+              ))}
+              {nightPercentages.map((percentage) => (
+                <TableCell
+                  key={`night-${percentage}`}
+                  className="font-mono tabular-nums"
+                >
+                  {formatMinutes(
+                    getPercentageMinutes(journey.night, percentage)
                   )}
                 </TableCell>
               ))}

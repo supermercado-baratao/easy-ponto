@@ -87,6 +87,7 @@ const createAssignment = (
   endDate: null,
   cycleStartDay: 1,
   shiftPattern: {
+    monthlyCompensation: false,
     versions: [
       {
         id: 'version',
@@ -105,7 +106,7 @@ const createAssignment = (
         }))
       }
     ]
-  } satisfies Pick<TShiftAssignmentInput['shiftPattern'], 'versions'>
+  } satisfies TShiftAssignmentInput['shiftPattern']
 })
 
 const createRule = (rule: Partial<TRestRuleInput> = {}): TRestRuleInput => ({

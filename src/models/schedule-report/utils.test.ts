@@ -38,7 +38,8 @@ const createDays = ({
       kind: isOff ? 'off' : 'work',
       pairs: isOff ? [] : pairs,
       adjusted: adjusted.includes(date),
-      usualMinutes: 0
+      usualMinutes: 0,
+      monthlyCompensation: false
     }
   })
 
