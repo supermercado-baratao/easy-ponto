@@ -11,6 +11,7 @@ import type {
   TPendingItemType
 } from '@/models/pending-item/types'
 import { PUNCH_ALERT_DAYS } from '@/models/pending-item/utils'
+import { VACATION_DEADLINE_WARNING_DAYS } from '@/models/vacation-plan/utils'
 
 export const PENDING_ITEM_GROUPS: Record<
   TPendingItemType,
@@ -66,6 +67,10 @@ export const PENDING_ITEM_GROUPS: Record<
     title: 'Faltas que podem virar folga',
     description:
       'Faltas injustificadas deste mês que o regime de jornada deixa trocar por uma folga do mês ainda não concedida. Sem a troca, a falta segue o tratamento de quando não há folga a usar.'
+  },
+  'vacation-deadline': {
+    title: 'Férias a vencer',
+    description: `Funcionários cujo período concessivo termina em até ${VACATION_DEADLINE_WARNING_DAYS} dias sem todos os dias de férias planejados. As férias tiradas depois do prazo são pagas em dobro.`
   },
   'rest-restriction-break': {
     title: 'Restrições entre funcionários quebradas',
@@ -143,6 +148,12 @@ export const getPendingItemLabel = (
       return {
         title: item.user.name,
         description: `${dayjs(item.date).format('ddd, DD/MM')} · ${item.availableRests === 1 ? '1 folga a conceder' : `${item.availableRests} folgas a conceder`} no mês`
+      }
+    }
+    case 'vacation-deadline': {
+      return {
+        title: item.user.name,
+        description: `Prazo até ${dayjs(item.date).format('DD/MM/YYYY')} · ${item.remainingDays === 1 ? '1 dia de férias' : `${item.remainingDays} dias de férias`} sem planejar`
       }
     }
     case 'rest-restriction-break': {
@@ -224,6 +235,9 @@ export const getResolvePath = (item: TPendingItem): string => {
         inicio: month.startOf('month').format('YYYY-MM-DD'),
         fim: month.endOf('month').format('YYYY-MM-DD')
       }).toString()}`
+    }
+    case 'vacation-deadline': {
+      return `/ferias?${new URLSearchParams({ ano: item.date.slice(0, 4) }).toString()}`
     }
     case 'rest-restriction-break': {
       return `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.users[0].id }).toString()}`

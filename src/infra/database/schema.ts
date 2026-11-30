@@ -772,30 +772,54 @@ export const hoursBankAdjustments = pgTable(
   ]
 )
 
-export const vacationPlans = pgTable(
-  'vacation_plans',
+// The acquisition period (CLT art. 130) is saved with each vacation, since one taken after its deadline
+// (paid in double, art. 137) falls in the concession period of the next one (#141)
+export const vacationPeriods = pgTable(
+  'vacation_periods',
   {
     id: id(),
-    year: integer('year').notNull(),
-    month: integer('month').notNull(),
+    acquisitionStart: dateOnly('acquisition_start').notNull(),
+    startDate: dateOnly('start_date').notNull(),
+    endDate: dateOnly('end_date').notNull(),
     userId: text('user_id').notNull(),
     justificationId: text('justification_id'),
     ...timestamps()
   },
   (table) => [
-    unique('vacation_plans_user_id_year_key').on(table.userId, table.year),
-    unique('vacation_plans_justification_id_key').on(table.justificationId),
-    index('vacation_plans_user_id_idx_6c952402').on(table.userId),
+    unique('vacation_periods_justification_id_key').on(table.justificationId),
+    index('vacation_periods_user_id_idx').on(table.userId),
     foreignKey({
-      name: 'vacation_plans_user_id_fkey',
+      name: 'vacation_periods_user_id_fkey',
       columns: [table.userId],
       foreignColumns: [users.id]
     }).onDelete('cascade'),
     foreignKey({
-      name: 'vacation_plans_justification_id_fkey',
+      name: 'vacation_periods_justification_id_fkey',
       columns: [table.justificationId],
       foreignColumns: [justifications.id]
     }).onDelete('set null')
+  ]
+)
+
+// The abono pecuniário (CLT art. 143): the employee sells a third of the days of the acquisition period
+export const vacationSales = pgTable(
+  'vacation_sales',
+  {
+    id: id(),
+    acquisitionStart: dateOnly('acquisition_start').notNull(),
+    userId: text('user_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('vacation_sales_user_id_acquisition_start_key').on(
+      table.userId,
+      table.acquisitionStart
+    ),
+    foreignKey({
+      name: 'vacation_sales_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
   ]
 )
 

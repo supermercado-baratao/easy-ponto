@@ -61,8 +61,7 @@ export const RegisterForm = ({
         noValidate
         className="flex flex-col gap-4 overflow-y-auto px-4"
       >
-        <input type="hidden" name="userId" value={values.userId} />
-        <input type="hidden" name="year" value={values.year} />
+        <input type="hidden" name="id" value={values.id} />
         <Select
           id={`${id}-typeId`}
           name="typeId"
@@ -72,24 +71,6 @@ export const RegisterForm = ({
           defaultValue={values.typeId}
           error={state.errors?.typeId}
         />
-        <div className="grid grid-cols-2 gap-x-2">
-          <FormField
-            id={`${id}-startDate`}
-            name="startDate"
-            type="date"
-            label="Data inicial"
-            defaultValue={values.startDate}
-            error={state.errors?.startDate}
-          />
-          <FormField
-            id={`${id}-endDate`}
-            name="endDate"
-            type="date"
-            label="Data final"
-            defaultValue={values.endDate}
-            error={state.errors?.endDate}
-          />
-        </div>
         <FormField
           id={`${id}-note`}
           name="note"

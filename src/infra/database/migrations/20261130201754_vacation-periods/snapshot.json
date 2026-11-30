@@ -1,0 +1,507 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "9153c8f5-196f-4c28-acf8-cb8e5b48acb8",
+  "prevIds": [
+    "e28cb329-9bdb-4cbd-a409-06ad50ef4d3d"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "vacation_periods"
+      ],
+      "writes": [
+        "s|tbl|public.vacation_periods",
+        "n|tbl|public.vacation_periods",
+        "e|tbl|public.vacation_periods",
+        "n|rel|public.vacation_periods",
+        "n|type|public.vacation_periods",
+        "n|rel|public.vacation_periods_pkey",
+        "n|rel|public.vacation_periods_justification_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "vacation_sales"
+      ],
+      "writes": [
+        "s|tbl|public.vacation_sales",
+        "n|tbl|public.vacation_sales",
+        "e|tbl|public.vacation_sales",
+        "n|rel|public.vacation_sales",
+        "n|type|public.vacation_sales",
+        "n|rel|public.vacation_sales_pkey",
+        "n|rel|public.vacation_sales_user_id_acquisition_start_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "vacation_periods",
+        "vacation_periods_user_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.vacation_periods_user_id_idx",
+        "n|idx|public.vacation_periods_user_id_idx",
+        "e|idx|public.vacation_periods_user_id_idx",
+        "n|rel|public.vacation_periods_user_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.vacation_periods",
+        "n|sch|public",
+        "n|col|public.vacation_periods.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vacation_periods"
+      ],
+      "writes": [
+        "s|fk|public.vacation_periods.vacation_periods_user_id_fkey",
+        "n|fk|public.vacation_periods.vacation_periods_user_id_fkey",
+        "e|fk|public.vacation_periods.vacation_periods_user_id_fkey",
+        "n|con|public.vacation_periods.vacation_periods_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vacation_periods",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.vacation_periods.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vacation_periods"
+      ],
+      "writes": [
+        "s|fk|public.vacation_periods.vacation_periods_justification_id_fkey",
+        "n|fk|public.vacation_periods.vacation_periods_justification_id_fkey",
+        "e|fk|public.vacation_periods.vacation_periods_justification_id_fkey",
+        "n|con|public.vacation_periods.vacation_periods_justification_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vacation_periods",
+        "n|sch|public",
+        "n|tbl|public.justifications",
+        "n|sch|public",
+        "n|col|public.vacation_periods.justification_id",
+        "n|col|public.justifications.id",
+        "e|uniqueness|public.justifications.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vacation_sales"
+      ],
+      "writes": [
+        "s|fk|public.vacation_sales.vacation_sales_user_id_fkey",
+        "n|fk|public.vacation_sales.vacation_sales_user_id_fkey",
+        "e|fk|public.vacation_sales.vacation_sales_user_id_fkey",
+        "n|con|public.vacation_sales.vacation_sales_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vacation_sales",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.vacation_sales.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "vacation_periods",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "vacation_sales",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "acquisition_start",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "start_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "end_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "justification_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_sales",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_sales",
+        "name": "acquisition_start",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_sales",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_sales",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_sales",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "vacation_periods_user_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "vacation_periods_user_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "vacation_periods_justification_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "justification_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "justifications",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_sales",
+        "name": "vacation_sales_user_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "vacation_periods_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_sales",
+        "name": "vacation_sales_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "vacation_periods_justification_id_key",
+        "nameExplicit": true,
+        "columns": [
+          "justification_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_sales",
+        "name": "vacation_sales_user_id_acquisition_start_key",
+        "nameExplicit": true,
+        "columns": [
+          "user_id",
+          "acquisition_start"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

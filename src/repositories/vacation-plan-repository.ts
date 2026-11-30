@@ -1,61 +1,95 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 import { database } from '@/infra/database/client'
-import { vacationPlans } from '@/infra/database/schema'
+import { vacationPeriods, vacationSales } from '@/infra/database/schema'
 import type {
   TInputData,
-  TVacationPlanWithJustification,
-  VacationPlan
+  TVacationPeriodWithJustification,
+  VacationPeriod,
+  VacationSale
 } from '@/infra/database/types'
 
 export const vacationPlanRepository = {
-  findManyByYear: async ({
-    userIds,
-    year
-  }: {
+  findPeriodsByUserIds: async (
     userIds: string[]
-    year: number
-  }): Promise<TVacationPlanWithJustification[]> =>
-    await database.query.vacationPlans.findMany({
-      where: { userId: { in: userIds }, year },
-      with: { justification: { with: { type: true } } }
+  ): Promise<TVacationPeriodWithJustification[]> =>
+    await database.query.vacationPeriods.findMany({
+      where: { userId: { in: userIds } },
+      with: { justification: { with: { type: true } } },
+      orderBy: { startDate: 'asc' }
     }),
 
-  findUnique: async ({
-    userId,
-    year
+  findSalesByUserIds: async (userIds: string[]): Promise<VacationSale[]> =>
+    await database.query.vacationSales.findMany({
+      where: { userId: { in: userIds } }
+    }),
+
+  findUniquePeriod: async ({
+    id,
+    companyId
   }: {
-    userId: string
-    year: number
-  }): Promise<VacationPlan | null> =>
-    (await database.query.vacationPlans.findFirst({
-      where: { userId, year }
+    id: string
+    companyId: string
+  }): Promise<VacationPeriod | null> =>
+    (await database.query.vacationPeriods.findFirst({
+      where: { id, user: { companyId } }
     })) ?? null,
 
-  create: async (data: TInputData<VacationPlan>): Promise<VacationPlan> => {
-    const [plan] = await database.insert(vacationPlans).values(data).returning()
-    return plan
+  createPeriod: async (
+    data: TInputData<VacationPeriod>
+  ): Promise<VacationPeriod> => {
+    const [period] = await database
+      .insert(vacationPeriods)
+      .values(data)
+      .returning()
+    return period
   },
 
-  update: async ({
+  updatePeriod: async ({
     id,
     ...data
-  }: Partial<TInputData<VacationPlan>> & {
+  }: Partial<TInputData<VacationPeriod>> & {
     id: string
-  }): Promise<VacationPlan | null> => {
-    const [plan = null] = await database
-      .update(vacationPlans)
+  }): Promise<VacationPeriod | null> => {
+    const [period = null] = await database
+      .update(vacationPeriods)
       .set(data)
-      .where(eq(vacationPlans.id, id))
+      .where(eq(vacationPeriods.id, id))
       .returning()
-    return plan
+    return period
   },
 
-  remove: async (id: string): Promise<VacationPlan | null> => {
-    const [plan = null] = await database
-      .delete(vacationPlans)
-      .where(eq(vacationPlans.id, id))
+  removePeriod: async (id: string): Promise<VacationPeriod | null> => {
+    const [period = null] = await database
+      .delete(vacationPeriods)
+      .where(eq(vacationPeriods.id, id))
       .returning()
-    return plan
+    return period
+  },
+
+  setSale: async ({
+    userId,
+    acquisitionStart,
+    sold
+  }: {
+    userId: string
+    acquisitionStart: string
+    sold: boolean
+  }): Promise<void> => {
+    if (sold) {
+      await database
+        .insert(vacationSales)
+        .values({ userId, acquisitionStart })
+        .onConflictDoNothing()
+      return
+    }
+    await database
+      .delete(vacationSales)
+      .where(
+        and(
+          eq(vacationSales.userId, userId),
+          eq(vacationSales.acquisitionStart, acquisitionStart)
+        )
+      )
   }
 }

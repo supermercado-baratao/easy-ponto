@@ -1,34 +1,69 @@
 import { z } from 'zod'
 
 import type {
-  TVacationPlanWithJustification,
+  TVacationPeriodWithJustification,
   User
 } from '@/infra/database/types'
-import type { TJustificationCreateData } from '@/models/justification/types'
 
 import {
+  createSchema,
   findManyByYearSchema,
   registerJustificationSchema,
-  saveSchema
+  removeSchema,
+  setSaleSchema,
+  updateSchema
 } from './schema'
 
 export type TVacationPlanFindManyByYearParams = z.input<
   typeof findManyByYearSchema
 >
 
-export type TVacationPlanSaveData = z.input<typeof saveSchema>
+export type TVacationPeriodCreateData = z.input<typeof createSchema>
 
-export type TVacationPlanRegisterJustificationData = z.input<
+export type TVacationPeriodUpdateData = z.input<typeof updateSchema>
+
+export type TVacationPeriodRemoveParams = z.input<typeof removeSchema>
+
+export type TVacationSaleSetData = z.input<typeof setSaleSchema>
+
+export type TVacationRegisterJustificationData = z.input<
   typeof registerJustificationSchema
-> &
-  Pick<TJustificationCreateData, 'typeId' | 'startDate' | 'endDate' | 'note'>
+>
+
+export type TAcquisitionPeriod = {
+  start: string
+  end: string
+  concessionStart: string
+  concessionEnd: string
+}
+
+export type TVacationAcquisition = TAcquisitionPeriod & {
+  // The unjustified absences discounted from the salary (#136), counted until today
+  absences: number
+  entitledDays: number
+  sold: boolean
+  soldDays: number
+  // The days to take: the entitled ones without the sold third
+  vacationDays: number
+  plannedDays: number
+  remainingDays: number
+  vacations: TVacationPeriodWithJustification[]
+}
 
 export type TVacationPlanRow = {
   user: User
-  plan: TVacationPlanWithJustification | null
+  // Null while the employee has no admission date, which the periods count from
+  acquisitions: TVacationAcquisition[] | null
 }
 
-export type TVacationMonth = {
+export type TVacationMonth<TUser = User> = {
   month: number
-  users: User[]
+  users: TUser[]
+}
+
+export type TVacationDeadline = {
+  user: Pick<User, 'id' | 'name'>
+  acquisitionStart: string
+  concessionEnd: string
+  remainingDays: number
 }

@@ -2,28 +2,53 @@ import { z } from 'zod'
 
 import { yearSchema } from '@/models/holiday/schema'
 
-const MONTH_ERROR = { error: 'Selecione um mês válido' }
-
-const monthSchema = z.preprocess(
-  (month) => (month === '' || month === undefined ? null : month),
-  z.coerce
-    .number(MONTH_ERROR)
-    .int(MONTH_ERROR)
-    .min(1, MONTH_ERROR)
-    .max(12, MONTH_ERROR)
-    .nullable()
-)
+const DATE_ERROR = { error: 'Informe uma data válida' }
 
 export const findManyByYearSchema = z.object({
   companyId: z.uuidv4(),
   year: yearSchema
 })
 
-export const saveSchema = findManyByYearSchema.extend({
-  userId: z.uuidv4(),
-  month: monthSchema
+const datesSchema = z.object({
+  startDate: z.iso.date(DATE_ERROR),
+  endDate: z.iso.date(DATE_ERROR)
 })
 
-export const registerJustificationSchema = findManyByYearSchema.extend({
-  userId: z.uuidv4()
+const isEndAfterStart = ({
+  startDate,
+  endDate
+}: z.infer<typeof datesSchema>): boolean => endDate >= startDate
+
+const END_DATE_ERROR = {
+  path: ['endDate'],
+  message: 'A data final deve ser igual ou depois da inicial'
+}
+
+export const createSchema = datesSchema
+  .extend({
+    companyId: z.uuidv4(),
+    userId: z.uuidv4(),
+    acquisitionStart: z.iso.date()
+  })
+  .refine(isEndAfterStart, END_DATE_ERROR)
+
+export const updateSchema = datesSchema
+  .extend({ companyId: z.uuidv4(), id: z.uuidv4() })
+  .refine(isEndAfterStart, END_DATE_ERROR)
+
+export const removeSchema = z.object({
+  companyId: z.uuidv4(),
+  id: z.uuidv4()
+})
+
+export const setSaleSchema = z.object({
+  companyId: z.uuidv4(),
+  userId: z.uuidv4(),
+  acquisitionStart: z.iso.date(),
+  sold: z.stringbool().or(z.boolean())
+})
+
+export const registerJustificationSchema = removeSchema.extend({
+  typeId: z.uuidv4({ error: 'Selecione o tipo' }),
+  note: z.string().trim().default('')
 })

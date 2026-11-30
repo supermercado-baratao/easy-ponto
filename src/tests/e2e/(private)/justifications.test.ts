@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import type { User } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
 import { userModel } from '@/models/user/model'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
 import orchestrator from '@/tests/orchestrator'
@@ -187,50 +188,45 @@ test.describe('Justifications', () => {
   })
 
   test('Registers a planned vacation as a justification', async ({ page }) => {
-    await vacationPlanModel.save({
+    await userModel.updateMany([
+      { id: user.id, admissionDate: dayjs('2029-03-01').toDate() }
+    ])
+    await vacationPlanModel.create({
       companyId: user.companyId,
       userId: user.id,
-      year: 2030,
-      month: '7'
+      acquisitionStart: '2029-03-01',
+      startDate: '2030-07-08',
+      endDate: '2030-07-31'
     })
     await page.goto('/ferias?ano=2030')
     const row = page
       .getByRole('table', { name: 'Planejamento das férias de 2030' })
       .getByRole('row', { name: user.name })
+    const label = `de ${user.name} de 08/07/2030 a 31/07/2030`
 
     await row
-      .getByRole('button', { name: `Registrar as férias de ${user.name}` })
+      .getByRole('button', { name: `Registrar as férias ${label}` })
       .click()
     const sheet = page.getByRole('dialog', { name: 'Registrar férias' })
-    await expect(sheet.getByLabel('Data inicial')).toHaveValue('2030-07-01')
-    await expect(sheet.getByLabel('Data final')).toHaveValue('2030-07-31')
     await sheet.getByRole('combobox', { name: 'Tipo de justificativa' }).click()
     await page.getByRole('option', { name: 'Declaração de horas' }).click()
-    await sheet.getByLabel('Data inicial').fill('2030-07-08')
     await sheet.getByRole('button', { name: 'Registrar' }).click()
     await expect(sheet).toBeHidden()
-    await expect(row.getByRole('cell').nth(2)).toHaveText(
-      'Registradas (Declaração de horas): 08/07/2030 a 31/07/2030'
+    await expect(row.getByRole('cell').nth(5)).toHaveText(
+      '08/07/2030 a 31/07/2030 (24 dias)Registradas (Declaração de horas)'
     )
+    for (const name of [
+      `Registrar as férias ${label}`,
+      `Editar as férias ${label}`,
+      `Remover as férias ${label}`
+    ]) {
+      await expect(row.getByRole('button', { name })).toBeHidden()
+    }
     await expect(
-      row.getByRole('button', { name: `Registrar as férias de ${user.name}` })
-    ).toBeHidden()
-
-    await expect(
-      page.getByRole('button', { name: `Planejar as férias de ${user.name}` })
+      page.getByRole('button', {
+        name: `Planejar as férias de ${user.name} do período aquisitivo de 01/03/2029 a 28/02/2030`
+      })
     ).toBeFocused()
-
-    await page
-      .getByRole('button', { name: `Planejar as férias de ${user.name}` })
-      .click()
-    const planSheet = page.getByRole('dialog', { name: 'Planejar férias' })
-    await expect(planSheet).toContainText(
-      'Remova a justificativa nos registros de ponto para mudar o mês.'
-    )
-    await expect(
-      planSheet.getByRole('combobox', { name: 'Mês' })
-    ).toBeDisabled()
-    await planSheet.getByRole('button', { name: 'Cancelar' }).click()
 
     await page.goto(
       `/registros-de-ponto?${new URLSearchParams({ pis: user.pis, inicio: '2030-07-01', fim: '2030-07-31' })}`

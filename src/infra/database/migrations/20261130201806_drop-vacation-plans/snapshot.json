@@ -1,0 +1,87 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "bbe8b717-8ae4-4ebc-92d0-331c61a9a943",
+  "prevIds": [
+    "6ee67091-3ed6-40b7-81be-b83e3a11cd4d"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "vacation_plans"
+      ],
+      "writes": [
+        "s|tbl|public.vacation_plans",
+        "n|tbl|public.vacation_plans",
+        "e|tbl|public.vacation_plans",
+        "n|rel|public.vacation_plans",
+        "n|type|public.vacation_plans"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"vacation_plans\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vacation_plans\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vacation_plans\",\"year\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vacation_plans\",\"month\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vacation_plans\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vacation_plans\",\"justification_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vacation_plans\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"vacation_plans\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"vacation_plans_user_id_idx_6c952402\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"vacation_plans\",\"vacation_plans_user_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"vacation_plans\",\"vacation_plans_justification_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"vacation_plans\",\"vacation_plans_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"vacation_plans\",\"vacation_plans_user_id_year_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"vacation_plans\",\"vacation_plans_justification_id_key\"]"
+    }
+  ]
+}
