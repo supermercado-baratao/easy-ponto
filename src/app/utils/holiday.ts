@@ -1,0 +1,13 @@
+import type { THolidayRecurrence, THolidayScope } from '@/models/holiday/utils'
+
+export const SCOPE_LABELS: Record<THolidayScope, string> = {
+  national: 'Nacional',
+  state: 'Estadual',
+  municipal: 'Municipal'
+}
+
+export const RECURRENCE_LABELS: Record<THolidayRecurrence, string> = {
+  once: 'Só nesta data',
+  yearly: 'Todo ano no mesmo dia',
+  easter: 'Móvel (a partir da Páscoa)'
+}

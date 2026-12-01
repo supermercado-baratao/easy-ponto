@@ -2,7 +2,6 @@
 
 import { describe, expect, test } from 'vitest'
 
-import { InvalidExcelFileError } from '@/models/time-card-report/errors'
 import type { TReportJustification } from '@/models/time-card-report/types'
 import {
   createDayRow,
@@ -13,8 +12,7 @@ import {
   type TRow
 } from '@/tests/_utils/secullum-report'
 
-import { extractDataFromJson, parseXlsToJson } from './file'
-import { extractJustificationsFromJson } from './justification'
+import { extractReport, readRows } from './file'
 
 const wholeDay = (code: string): Record<string, string> => ({
   'Ent. 1': code,
@@ -28,19 +26,14 @@ const wholeDay = (code: string): Record<string, string> => ({
 const extract = async (
   employees: TEmployee[]
 ): Promise<TReportJustification[]> => {
-  const json = await parseXlsToJson(
-    createReportFile(createReportRows({ employees }))
-  )
-  return extractJustificationsFromJson(
-    json,
-    extractDataFromJson(json).schedules
-  )
+  const file = createReportFile(createReportRows({ employees }))
+  return extractReport(await readRows(file)).justifications
 }
 
 const extractDays = async (days: TRow[]): Promise<TReportJustification[]> =>
   await extract([createEmployee({ days })])
 
-describe('extractJustificationsFromJson', () => {
+describe('extractDayJustifications', () => {
   test('Creates a whole day justification when the code fills every pair of the schedule', async () => {
     const justifications = await extractDays([
       createDayRow('07/10/25 - ter', {
@@ -237,11 +230,5 @@ describe('extractJustificationsFromJson', () => {
     expect(justifications).toMatchObject([
       { code: 'INSS', startDate: '2025-10-12', endDate: '2025-10-12' }
     ])
-  })
-
-  test('Throws InvalidExcelFileError when the employee header is incomplete', () => {
-    expect(() =>
-      extractJustificationsFromJson([{ 'CARTÃO PONTO': 'Departamento' }], [])
-    ).toThrow(InvalidExcelFileError)
   })
 })

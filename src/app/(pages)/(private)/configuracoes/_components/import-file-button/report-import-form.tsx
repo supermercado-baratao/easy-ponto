@@ -13,18 +13,21 @@ import { Button } from '@/app/components/ui/shadcn/button'
 import { Input } from '@/app/components/ui/shadcn/input'
 import { showActionError } from '@/app/utils/action-error'
 import type { TActionError } from '@/entry/action'
-import type {
-  TCodeResolutions,
-  TUnresolvedImport
-} from '@/models/synchronization/types'
+import {
+  MOTIVE_RESOLUTIONS_FIELD,
+  RESOLUTIONS_FIELD
+} from '@/entry/import-resolutions'
+import type { TUnresolvedImport } from '@/models/synchronization/types'
 
+import {
+  ImportResolutionDialog,
+  type TImportResolutions
+} from './import-resolution-dialog'
 import { ReportFormatSelect } from './report-format-select'
-import { UnknownCodesDialog } from './unknown-codes-dialog'
 
 export type TReportImportState = TActionError & {
   success?: boolean
-  unknownCodes?: TUnresolvedImport['unknownCodes']
-  types?: TUnresolvedImport['types']
+  unresolved?: Omit<TUnresolvedImport, 'status'>
   errors?: Record<string, string>
 }
 
@@ -49,7 +52,7 @@ export const ReportImportForm = <TState extends TReportImportState>({
       const result = await action(previousState, formData)
       formReference.current?.reset()
       if (result.errors) return result
-      if (result.unknownCodes) {
+      if (result.unresolved) {
         setDialogKey((key) => key + 1)
         setIsDialogOpen(true)
         return result
@@ -71,12 +74,16 @@ export const ReportImportForm = <TState extends TReportImportState>({
     formAction(formData)
   }
 
-  const submitResolutions = (resolutions: TCodeResolutions): void => {
+  const submitResolutions = ({
+    resolutions,
+    motiveResolutions
+  }: TImportResolutions): void => {
     if (!fileReference.current || !formatReference.current) return
     const formData = new FormData()
     formData.set('file', fileReference.current)
     formData.set('format', formatReference.current)
-    formData.set('resolutions', JSON.stringify(resolutions))
+    formData.set(RESOLUTIONS_FIELD, JSON.stringify(resolutions))
+    formData.set(MOTIVE_RESOLUTIONS_FIELD, JSON.stringify(motiveResolutions))
     startTransition(() => formAction(formData))
   }
 
@@ -107,12 +114,11 @@ export const ReportImportForm = <TState extends TReportImportState>({
           onChange={() => formReference.current?.requestSubmit()}
         />
       </form>
-      {state.unknownCodes && (
-        <UnknownCodesDialog
+      {state.unresolved && (
+        <ImportResolutionDialog
           key={dialogKey}
           open={isDialogOpen}
-          codes={state.unknownCodes}
-          types={state.types ?? []}
+          unresolved={state.unresolved}
           errors={state.errors}
           pending={pending}
           onSubmit={submitResolutions}

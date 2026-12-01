@@ -1,8 +1,10 @@
 import type {
   Company,
   DeviceCredentials,
-  JustificationType
+  JustificationType,
+  PunchReason
 } from '@/infra/database/types'
+import type { TPunchTreatment } from '@/models/punch-reason/utils'
 import type { TTimeCardReportFormat } from '@/models/time-card-report/types'
 
 import type { TAfdQuery } from '../device/types'
@@ -42,18 +44,35 @@ export type TParsedAfdEmployeeRecord = {
 
 export type TCodeResolutions = Record<string, string>
 
+// The key groups the spellings of a motive, and the motive is the one shown
+export type TReportMotive = {
+  treatment: TPunchTreatment
+  key: string
+  motive: string
+}
+
+export type TMotiveResolutions = Partial<
+  Record<TPunchTreatment, Record<string, string>>
+>
+
 export type TFileSynchronizationParams = {
   file: File
   format: TTimeCardReportFormat
   company: Company
   credentials: DeviceCredentials | null
   resolutions?: TCodeResolutions
+  motiveResolutions?: TMotiveResolutions
 }
 
+// The import saves nothing until every code and motive has a saved type or reason and every holiday
+// of the report is registered
 export type TUnresolvedImport = {
   status: 'unresolved'
   unknownCodes: string[]
   types: Pick<JustificationType, 'id' | 'name'>[]
+  unknownMotives: TReportMotive[]
+  reasons: Pick<PunchReason, 'id' | 'name' | 'inclusion' | 'disregard'>[]
+  unknownHolidays: string[]
 }
 
 export type TFileImportResult =
@@ -62,4 +81,5 @@ export type TFileImportResult =
       status: 'imported'
       company: Company
       skippedJustifications: number
+      skippedDisregards: number
     }

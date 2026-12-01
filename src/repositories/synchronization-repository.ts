@@ -3,12 +3,14 @@ import { eq } from 'drizzle-orm'
 import { database } from '@/infra/database/client'
 import {
   companies,
-  justifications as justificationsTable
+  justifications as justificationsTable,
+  punchRecords as punchRecordsTable
 } from '@/infra/database/schema'
 import type {
   Company,
   Justification,
   JustificationCodeMapping,
+  PunchReasonMapping,
   PunchRecord,
   TInputData,
   User
@@ -16,6 +18,7 @@ import type {
 import { dayjs } from '@/infra/dayjs'
 
 import { justificationCodeMappingRepository } from './justification-code-mapping-repository'
+import { punchReasonMappingRepository } from './punch-reason-mapping-repository'
 import { punchRecordRepository } from './punch-record-repository'
 import { shiftAssignmentRepository } from './shift-assignment-repository'
 import {
@@ -31,6 +34,8 @@ type TFileImportData = {
     PunchRecord,
     'companyId' | 'pis' | 'datetime' | 'origin' | 'reason'
   >[]
+  punchRecordReasons: { id: string; reason: string }[]
+  disregardedPunchRecords: { id: string; reason: string }[]
   shiftPatterns: {
     key: string
     companyId: string
@@ -43,6 +48,7 @@ type TFileImportData = {
     cycleStartDay: number
   } & ({ shiftPatternId: string } | { shiftPatternKey: string }))[]
   codeMappings: TInputData<JustificationCodeMapping>[]
+  reasonMappings: TInputData<PunchReasonMapping>[]
   justifications: TInputData<Justification>[]
 }
 
@@ -51,9 +57,12 @@ export const synchronizationRepository = {
     company,
     users,
     punchRecords,
+    punchRecordReasons,
+    disregardedPunchRecords,
     shiftPatterns,
     shiftAssignments,
     codeMappings,
+    reasonMappings,
     justifications
   }: TFileImportData): Promise<Company | null> =>
     await database.transaction(async (tx) => {
@@ -67,6 +76,19 @@ export const synchronizationRepository = {
       if (users.length > 0) await userRepository.updateMany(users, tx)
       if (punchRecords.length > 0) {
         await punchRecordRepository.createMany(punchRecords, tx)
+      }
+      for (const { id, reason } of punchRecordReasons) {
+        await tx
+          .update(punchRecordsTable)
+          .set({ reason })
+          .where(eq(punchRecordsTable.id, id))
+      }
+      const disregardedAt = new Date()
+      for (const { id, reason } of disregardedPunchRecords) {
+        await tx
+          .update(punchRecordsTable)
+          .set({ disregardedAt, disregardReason: reason })
+          .where(eq(punchRecordsTable.id, id))
       }
       const shiftPatternIds = new Map<string, string>()
       for (const { key, ...shiftPattern } of shiftPatterns) {
@@ -102,6 +124,7 @@ export const synchronizationRepository = {
         )
       }
       await justificationCodeMappingRepository.saveMany(codeMappings, tx)
+      await punchReasonMappingRepository.saveMany(reasonMappings, tx)
       if (justifications.length > 0) {
         await tx.insert(justificationsTable).values(justifications)
       }

@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   Clock,
   Clock12,
+  ClockPlus,
   FileClock,
   FolderTree,
   HelpCircle,
@@ -139,6 +140,11 @@ export const navItems: TNavItem[] = [
             title: 'Tipos de Justificativa',
             path: '/tipos-de-justificativa',
             icon: ClipboardCheck
+          },
+          {
+            title: 'Motivos de Batida',
+            path: '/motivos-de-batida',
+            icon: ClockPlus
           }
         ]
       }

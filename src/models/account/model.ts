@@ -7,6 +7,7 @@ import { toSlug } from '@/models/company/utils'
 import { DEFAULT_JOURNEY_REGIME_VERSIONS } from '@/models/journey-regime/utils'
 import { DEFAULT_JOURNEY_RULES } from '@/models/journey-rules/utils'
 import { DEFAULT_JUSTIFICATION_TYPES } from '@/models/justification-type/utils'
+import { DEFAULT_PUNCH_REASONS } from '@/models/punch-reason/utils'
 import { accountRepository } from '@/repositories/account-repository'
 import { userRepository } from '@/repositories/user-repository'
 
@@ -49,6 +50,7 @@ const setup = async (
     company: {
       company: { name: companyName, slug: toSlug(companyName) },
       justificationTypes: DEFAULT_JUSTIFICATION_TYPES,
+      punchReasons: DEFAULT_PUNCH_REASONS,
       journeyRules: DEFAULT_JOURNEY_RULES,
       journeyRegimeVersions: [...DEFAULT_JOURNEY_REGIME_VERSIONS]
     },

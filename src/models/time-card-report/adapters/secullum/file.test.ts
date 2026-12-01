@@ -2,20 +2,20 @@
 
 import { describe, expect, test } from 'vitest'
 
-import { InvalidExcelFileError } from '@/models/time-card-report/errors'
 import {
+  InvalidExcelFileError,
+  ReportSchedulePairsError
+} from '@/models/time-card-report/errors'
+import type { TTimeCardReport } from '@/models/time-card-report/types'
+import {
+  createDayRow,
   createEmployee,
   createReportFile,
   createReportRows,
   type TRow
 } from '@/tests/_utils/secullum-report'
 
-import {
-  ddMMYYYYToDate,
-  extractDataFromJson,
-  extractPeriod,
-  parseXlsToJson
-} from './file'
+import { extractPeriod, extractReport, readRows, toPunchMinutes } from './file'
 
 const workDay = (weekday: string): Record<string, string> => ({
   [`${weekday}Entry1`]: '07:00',
@@ -26,48 +26,49 @@ const workDay = (weekday: string): Record<string, string> => ({
   [`${weekday}Exit3`]: ''
 })
 
-const extract = async (
-  rows: TRow[]
-): Promise<ReturnType<typeof extractDataFromJson>> =>
-  extractDataFromJson(await parseXlsToJson(createReportFile(rows)))
+const extract = async (rows: TRow[]): Promise<TTimeCardReport> =>
+  extractReport(await readRows(createReportFile(rows)))
 
-describe('ddMMYYYYToDate', () => {
-  test.each([
-    ['15/08/2025', '2025-08-15'],
-    ['15/01/2025', '2025-01-15'],
-    ['31/12/2025', '2025-12-31'],
-    ['31/03/2026', '2026-03-31'],
-    ['29/02/2024', '2024-02-29']
-  ])('converts %s keeping day, month and year', (date, expected) => {
-    expect(ddMMYYYYToDate(date).toISOString()).toBe(`${expected}T00:00:00.000Z`)
-  })
-})
-
-describe('parseXlsToJson', () => {
-  test('Reads the first sheet keyed by the first row', async () => {
-    const json = await parseXlsToJson(
-      createReportFile([['CARTÃO PONTO'], ['Empresa:', 'Supermercado Teste']])
+describe('readRows', () => {
+  test('Reads the first sheet as rows of trimmed cells', async () => {
+    const rows = await readRows(
+      createReportFile([['CARTÃO PONTO'], ['Empresa', ' Supermercado Teste ']])
     )
 
-    expect(json).toEqual([
-      { 'CARTÃO PONTO': 'Empresa:', __EMPTY: 'Supermercado Teste' }
+    expect(rows).toEqual([
+      ['CARTÃO PONTO', null],
+      ['Empresa', 'Supermercado Teste']
     ])
   })
 })
 
 describe('extractPeriod', () => {
   test('Extracts the period of the report', async () => {
-    const json = await parseXlsToJson(createReportFile(createReportRows()))
+    const rows = await readRows(createReportFile(createReportRows()))
 
-    expect(extractPeriod(json)).toEqual({
+    expect(extractPeriod(rows)).toEqual({
       startDate: '2025-10-01',
       endDate: '2025-10-31'
     })
   })
 })
 
-describe('extractDataFromJson', () => {
-  test('Extracts the company', async () => {
+describe('toPunchMinutes', () => {
+  test('Moves to the next day a time that lands closer to the previous one after midnight', () => {
+    expect(toPunchMinutes(['22:00', '23:30', '0:30', '5:00'])).toEqual([
+      1320, 1410, 1470, 1740
+    ])
+  })
+
+  test('Keeps on the day a time typed a little before the previous one', () => {
+    expect(toPunchMinutes(['11:03', '11:00*', '13:05', '16:38'])).toEqual([
+      663, 660, 785, 998
+    ])
+  })
+})
+
+describe('extractReport', () => {
+  test('Extracts the company by its labels', async () => {
     const { company } = await extract(createReportRows())
 
     expect(company).toEqual({
@@ -75,6 +76,15 @@ describe('extractDataFromJson', () => {
       cpfCnpj: '11222333000181',
       registration: '123456'
     })
+  })
+
+  test('Reads the labels printed with a colon', async () => {
+    const { company, users } = await extract(
+      createReportRows({ labelSuffix: ':' })
+    )
+
+    expect(company.registration).toBe('123456')
+    expect(users[0]).toMatchObject({ name: 'Maria Teste', payrollNumber: '7' })
   })
 
   test('Leaves the CNPJ empty when it is invalid', async () => {
@@ -85,7 +95,7 @@ describe('extractDataFromJson', () => {
     expect(company.cpfCnpj).toBe('')
   })
 
-  test('Extracts each user', async () => {
+  test('Extracts each user, leaving out the fields the report does not print', async () => {
     const { users } = await extract(
       createReportRows({
         employees: [
@@ -102,8 +112,7 @@ describe('extractDataFromJson', () => {
         admissionDate: new Date('2025-08-15T00:00:00.000Z'),
         payrollNumber: '7',
         cpf: '52998224725',
-        name: 'Maria Teste',
-        registration: '42'
+        name: 'Maria Teste'
       },
       expect.objectContaining({ name: 'João Teste', registration: '43' })
     ])
@@ -121,14 +130,15 @@ describe('extractDataFromJson', () => {
     expect(users[0]).toMatchObject({ cpf: null, admissionDate: null })
   })
 
-  test('Extracts the punch records of the user above them', async () => {
+  test('Extracts the punch records from the pair columns with the motive of the included ones', async () => {
     const { punchRecords } = await extract(
       createReportRows({
         employees: [
           createEmployee(),
           createEmployee({
             name: 'João Teste',
-            days: [['03/10/25 - sex', '08:00']]
+            days: [['03/10/25 - sex', '8:00']],
+            occurrences: []
           })
         ]
       })
@@ -138,47 +148,148 @@ describe('extractDataFromJson', () => {
       {
         userName: 'Maria Teste',
         datetime: new Date('2025-10-01T07:27:00.000Z'),
-        afdDatetime: new Date('2025-10-01T07:27:00.000Z')
+        afdDatetime: new Date('2025-10-01T07:27:00.000Z'),
+        reason: null
       },
       {
         userName: 'Maria Teste',
         datetime: new Date('2025-10-01T12:00:00.000Z'),
-        afdDatetime: new Date('2025-10-01T12:00:00.000Z')
+        afdDatetime: new Date('2025-10-01T12:00:00.000Z'),
+        reason: null
       },
       {
         userName: 'Maria Teste',
         datetime: new Date('2025-10-01T13:00:00.000Z'),
-        afdDatetime: null
+        afdDatetime: null,
+        reason: 'Esquecimento'
       },
       {
         userName: 'Maria Teste',
         datetime: new Date('2025-10-01T17:02:00.000Z'),
-        afdDatetime: new Date('2025-10-01T17:02:00.000Z')
+        afdDatetime: new Date('2025-10-01T17:02:00.000Z'),
+        reason: null
       },
       {
         userName: 'João Teste',
         datetime: new Date('2025-10-03T08:00:00.000Z'),
-        afdDatetime: new Date('2025-10-03T08:00:00.000Z')
+        afdDatetime: new Date('2025-10-03T08:00:00.000Z'),
+        reason: null
       }
     ])
   })
 
-  test('Ignores the rows that are not days of the week', async () => {
+  test('Ignores the times of the totals columns', async () => {
+    const days = [
+      createDayRow('01/10/25 - qua', {
+        'Ent. 1': '8:00',
+        Carga: '07:20',
+        'Ex60%': '10:00'
+      })
+    ]
+    const { punchRecords } = await extract(
+      createReportRows({
+        employees: [createEmployee({ days, occurrences: [] })]
+      })
+    )
+
+    expect(punchRecords.map(({ datetime }) => datetime)).toEqual([
+      new Date('2025-10-01T08:00:00.000Z')
+    ])
+  })
+
+  test('Reads the third pair after the totals columns and the punches after midnight', async () => {
+    const days = [
+      createDayRow('01/10/25 - qua', {
+        'Ent. 1': '18:00',
+        'Saí. 1': '20:00',
+        'Ent. 2': '20:30',
+        'Saí. 2': '23:00',
+        'Ent. 3': '23:30',
+        'Saí. 3': '2:00*'
+      })
+    ]
     const { punchRecords } = await extract(
       createReportRows({
         employees: [
           createEmployee({
-            days: [
-              ['Total', '08:00'],
-              ['01/10/25 - xyz', '08:00'],
-              ['01/10/25 - qua', '8:00', '08:0', 'Folga']
+            days,
+            occurrences: [['02/10/2025', '2:00', 'I', 'Bateu errado']]
+          })
+        ]
+      })
+    )
+
+    expect(punchRecords.at(-1)).toEqual({
+      userName: 'Maria Teste',
+      datetime: new Date('2025-10-02T02:00:00.000Z'),
+      afdDatetime: null,
+      reason: 'Bateu errado'
+    })
+  })
+
+  test('Reads the holiday rows and their punches', async () => {
+    const days = [
+      ['12/10/25 - feri', '8:00*', '12:00'],
+      createDayRow('15/11/25 - feri', {
+        'Ent. 1': 'Feriado',
+        'Saí. 1': 'Feriado'
+      }),
+      createDayRow('02/11/25 - dom', { 'Ent. 1': 'Feriado' })
+    ]
+    const { punchRecords, holidays } = await extract(
+      createReportRows({
+        employees: [
+          createEmployee({
+            days,
+            occurrences: [['12/10/2025', '8:00', 'I', 'Esquecimento']]
+          }),
+          createEmployee({
+            name: 'João Teste',
+            days: [['12/10/25 - feri', 'Feriado']],
+            occurrences: []
+          })
+        ]
+      })
+    )
+
+    expect(holidays).toEqual(['2025-10-12', '2025-11-02', '2025-11-15'])
+    expect(punchRecords).toMatchObject([
+      {
+        datetime: new Date('2025-10-12T08:00:00.000Z'),
+        afdDatetime: null,
+        reason: 'Esquecimento'
+      },
+      { datetime: new Date('2025-10-12T12:00:00.000Z'), reason: null }
+    ])
+  })
+
+  test('Extracts the disregarded punches, taking the date of the row above', async () => {
+    const { disregardedRecords } = await extract(
+      createReportRows({
+        employees: [
+          createEmployee({
+            occurrences: [
+              ['01/10/2025', '13:00', 'I', 'Esquecimento'],
+              [null, '12:01', 'D', 'Batida duplicada'],
+              ['03/10/2025', '7:30', 'D', null]
             ]
           })
         ]
       })
     )
 
-    expect(punchRecords).toEqual([])
+    expect(disregardedRecords).toEqual([
+      {
+        userName: 'Maria Teste',
+        datetime: new Date('2025-10-01T12:01:00.000Z'),
+        reason: 'Batida duplicada'
+      },
+      {
+        userName: 'Maria Teste',
+        datetime: new Date('2025-10-03T07:30:00.000Z'),
+        reason: null
+      }
+    ])
   })
 
   test('Extracts the schedule of each user from the start of the period', async () => {
@@ -239,6 +350,22 @@ describe('extractDataFromJson', () => {
     )
 
     expect(schedules).toEqual([])
+  })
+
+  test('Throws ReportSchedulePairsError when a day of the schedule has more than 3 pairs', async () => {
+    const rows = createReportRows().map((row) =>
+      row.includes('Sai3') ? [...row, 'Ent4', 'Sai4'] : row
+    )
+    const mondayRow = rows.findIndex((row) => row.includes('SEG'))
+    rows[mondayRow] = [...rows[mondayRow], null, null, '18:00', '19:00']
+
+    await expect(extract(rows)).rejects.toBeInstanceOf(ReportSchedulePairsError)
+  })
+
+  test('Throws InvalidExcelFileError when an employee has no name', async () => {
+    const rows = createReportRows().filter((row) => row[0] !== 'Nome')
+
+    await expect(extract(rows)).rejects.toBeInstanceOf(InvalidExcelFileError)
   })
 
   test('Throws InvalidExcelFileError when the file has another layout', async () => {

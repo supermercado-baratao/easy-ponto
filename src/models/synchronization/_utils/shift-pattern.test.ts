@@ -53,7 +53,7 @@ const importPatterns = (
   getShiftPatternsToImport({
     companyId: COMPANY_ID,
     reportSchedules,
-    users: USERS,
+    matches: new Map(USERS.map((user) => [user.name, user])),
     savedPatterns: saved.patterns ?? [],
     savedAssignments: saved.assignments ?? []
   })

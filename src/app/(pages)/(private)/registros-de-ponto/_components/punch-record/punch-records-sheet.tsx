@@ -1,6 +1,7 @@
 'use client'
 
 import { cn } from 'cn'
+import Link from 'next/link'
 import {
   type RefObject,
   useActionState,
@@ -12,7 +13,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
-import { FormField, FormTextarea } from '@/app/components/ui/custom/form'
+import { FormField, Select } from '@/app/components/ui/custom/form'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Badge } from '@/app/components/ui/shadcn/badge'
 import { Button } from '@/app/components/ui/shadcn/button'
@@ -31,10 +32,10 @@ import {
 import type { PunchRecord } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import {
-  isDisregarded,
-  isIncluded,
-  REASON_MAX_LENGTH
-} from '@/models/punch-record/utils'
+  isSameReasonName,
+  type TPunchTreatment
+} from '@/models/punch-reason/utils'
+import { isDisregarded, isIncluded } from '@/models/punch-record/utils'
 
 import {
   disregardPunchRecord,
@@ -44,6 +45,7 @@ import {
 } from './actions'
 import type {
   TDisregardFormState,
+  TPunchReasonOption,
   TPunchRecordActionState,
   TPunchRecordFormState,
   TPunchRecordFormValues
@@ -55,13 +57,51 @@ const focusInvalidField = (form: HTMLFormElement | null): void => {
   form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
 }
 
+const toReasonOptions = (
+  reasons: TPunchReasonOption[],
+  treatment: TPunchTreatment
+): { value: string; label: string }[] =>
+  reasons
+    .filter((reason) => reason[treatment])
+    .map(({ id, name }) => ({ value: id, label: name }))
+
+// The punch keeps the reason's text, so a punch treated before the list had it shows its own
+const findReasonId = (
+  reasons: TPunchReasonOption[],
+  treatment: TPunchTreatment,
+  text: string | null
+): string =>
+  reasons.find(
+    (reason) =>
+      reason[treatment] && text !== null && isSameReasonName(reason.name, text)
+  )?.id ?? ''
+
+const NoReasons = ({ treatment }: { treatment: TPunchTreatment }) => (
+  <p className="text-sm text-muted-foreground">
+    {treatment === 'inclusion'
+      ? 'Nenhum motivo para incluir batidas. Cadastre os motivos em '
+      : 'Nenhum motivo para desconsiderar batidas. Cadastre os motivos em '}
+    <Link
+      href="/motivos-de-batida"
+      className="text-foreground underline underline-offset-4"
+    >
+      Motivos de Batida
+    </Link>
+    .
+  </p>
+)
+
 const PunchRecordForm = ({
   userId,
+  reasons,
+  currentReason,
   defaultValues,
   onSaved,
   onCancel
 }: {
   userId: string
+  reasons: TPunchReasonOption[]
+  currentReason: string | null
   defaultValues: TPunchRecordFormValues
   onSaved: () => void
   onCancel?: () => void
@@ -75,6 +115,7 @@ const PunchRecordForm = ({
   const id = useId()
   const formReference = useRef<HTMLFormElement>(null)
   const title = values.id ? 'Editar batida incluída' : 'Incluir batida'
+  const reasonOptions = toReasonOptions(reasons, 'inclusion')
 
   useEffect(() => {
     if (pending) return
@@ -123,22 +164,36 @@ const PunchRecordForm = ({
           error={state.errors?.time}
         />
       </div>
-      <FormTextarea
-        id={`${id}-reason`}
-        name="reason"
-        label="Motivo"
-        placeholder="Por que a batida foi incluída"
-        maxLength={REASON_MAX_LENGTH}
-        defaultValue={values.reason}
-        error={state.errors?.reason}
-      />
+      {reasonOptions.length > 0 ? (
+        <Select
+          id={`${id}-reason`}
+          name="reasonId"
+          label="Motivo"
+          placeholder="Selecione o motivo"
+          options={reasonOptions}
+          defaultValue={values.reasonId}
+          description={
+            currentReason && !values.reasonId
+              ? `Motivo atual: ${currentReason}`
+              : undefined
+          }
+          error={state.errors?.reasonId}
+        />
+      ) : (
+        <NoReasons treatment="inclusion" />
+      )}
       <div className="flex justify-end gap-2">
         {onCancel && (
           <Button type="button" variant="outline" onClick={onCancel}>
             Cancelar
           </Button>
         )}
-        <Button type="submit" disabled={pending} focusableWhenDisabled>
+        <Button
+          type="submit"
+          // Without a reason the action can only refuse, and the error has no field to show on
+          disabled={pending || reasonOptions.length === 0}
+          focusableWhenDisabled={pending}
+        >
           {pending ? <Loader mode="inline" label="Salvar" /> : 'Salvar'}
         </Button>
       </div>
@@ -148,10 +203,12 @@ const PunchRecordForm = ({
 
 const DisregardForm = ({
   record,
+  reasons,
   onCancel,
   onDone
 }: {
   record: PunchRecord
+  reasons: TPunchReasonOption[]
   onCancel: () => void
   onDone: () => void
 }) => {
@@ -162,6 +219,13 @@ const DisregardForm = ({
   )
   const id = useId()
   const formReference = useRef<HTMLFormElement>(null)
+  const reasonOptions = toReasonOptions(reasons, 'disregard')
+  const label = `Motivo para desconsiderar a batida das ${getPunchRecordTime(record)}`
+
+  // The step replaces the button that opened it, so its first control takes the focus
+  useEffect(() => {
+    formReference.current?.querySelector<HTMLElement>('button, a')?.focus()
+  }, [])
 
   useEffect(() => {
     if (pending) return
@@ -185,15 +249,19 @@ const DisregardForm = ({
       className="flex flex-col gap-3"
     >
       <input type="hidden" name="id" value={record.id} />
-      <FormTextarea
-        id={`${id}-reason`}
-        name="reason"
-        label={`Motivo para desconsiderar a batida das ${getPunchRecordTime(record)}`}
-        maxLength={REASON_MAX_LENGTH}
-        defaultValue={state.values?.reason}
-        error={state.errors?.reason}
-        autoFocus
-      />
+      {reasonOptions.length > 0 ? (
+        <Select
+          id={`${id}-reason`}
+          name="reasonId"
+          label={label}
+          placeholder="Selecione o motivo"
+          options={reasonOptions}
+          defaultValue={state.values?.reasonId}
+          error={state.errors?.reasonId}
+        />
+      ) : (
+        <NoReasons treatment="disregard" />
+      )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           Cancelar
@@ -202,8 +270,8 @@ const DisregardForm = ({
           type="submit"
           variant="destructive"
           size="sm"
-          disabled={pending}
-          focusableWhenDisabled
+          disabled={pending || reasonOptions.length === 0}
+          focusableWhenDisabled={pending}
         >
           {pending ? (
             <Loader mode="inline" label="Desconsiderar" />
@@ -290,11 +358,13 @@ const useStepFocus = (
 const PunchRecordItem = ({
   record,
   date,
+  reasons,
   onEdit,
   onDone
 }: {
   record: PunchRecord
   date: string
+  reasons: TPunchReasonOption[]
   onEdit: (record: PunchRecord) => void
   // The item changes or leaves after an action, so the focus goes back to the list
   onDone: () => void
@@ -402,19 +472,26 @@ const PunchRecordItem = ({
       {disregarding && (
         <DisregardForm
           record={record}
+          reasons={reasons}
           onCancel={() => setDisregarding(false)}
-          onDone={onDone}
+          onDone={() => {
+            setDisregarding(false)
+            onDone()
+          }}
         />
       )}
     </li>
   )
 }
 
-const toFormValues = (record: PunchRecord): TPunchRecordFormValues => ({
+const toFormValues = (
+  record: PunchRecord,
+  reasons: TPunchReasonOption[]
+): TPunchRecordFormValues => ({
   id: record.id,
   date: dayjs(record.datetime).format(DATE_FORMAT),
   time: getPunchRecordTime(record),
-  reason: record.reason ?? ''
+  reasonId: findReasonId(reasons, 'inclusion', record.reason)
 })
 
 export const PunchRecordsSheet = ({
@@ -424,6 +501,7 @@ export const PunchRecordsSheet = ({
   userName,
   date,
   records,
+  reasons,
   finalFocus
 }: {
   open: boolean
@@ -432,6 +510,7 @@ export const PunchRecordsSheet = ({
   userName: string
   date: string
   records: PunchRecord[]
+  reasons: TPunchReasonOption[]
   finalFocus: () => HTMLElement | null
 }) => {
   const [editing, setEditing] = useState<PunchRecord | null>(null)
@@ -477,6 +556,7 @@ export const PunchRecordsSheet = ({
                   key={record.id}
                   record={record}
                   date={date}
+                  reasons={reasons}
                   onEdit={(record) => {
                     setEditing(record)
                     setFormKey((key) => key + 1)
@@ -493,8 +573,12 @@ export const PunchRecordsSheet = ({
           <PunchRecordForm
             key={formKey}
             userId={userId}
+            reasons={reasons}
+            currentReason={editing?.reason ?? null}
             defaultValues={
-              editing ? toFormValues(editing) : { date, time: '', reason: '' }
+              editing
+                ? toFormValues(editing, reasons)
+                : { date, time: '', reasonId: '' }
             }
             onSaved={handleSaved}
             onCancel={editing ? handleSaved : undefined}

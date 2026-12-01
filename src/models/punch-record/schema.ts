@@ -27,7 +27,7 @@ export const createNonExistentInAfdSchema = z.object({
 
 // A punch outside the AFD was included by the company, so it keeps the reason
 export const createIncludedSchema = createNonExistentInAfdSchema.extend({
-  reason: z.string().trim().min(1).nullish()
+  reason: z.string().trim().min(1).max(REASON_MAX_LENGTH).nullish()
 })
 
 export const createManyIncludedSchema = z.array(createIncludedSchema).nonempty()
@@ -66,14 +66,7 @@ export const findManyByDayParamsSchema = z.object({
   finalDate: dateSchema
 })
 
-const reasonSchema = z
-  .string({ error: 'Informe o motivo' })
-  .trim()
-  .min(1, 'Informe o motivo')
-  .max(
-    REASON_MAX_LENGTH,
-    `O motivo deve ter até ${REASON_MAX_LENGTH} caracteres`
-  )
+const reasonIdSchema = z.uuidv4({ error: 'Selecione o motivo' })
 
 const timeOfDaySchema = z
   .string({ error: 'Informe o horário' })
@@ -84,7 +77,7 @@ export const includeSchema = z.object({
   userId: z.uuidv4(),
   date: z.iso.date({ error: 'Informe uma data válida' }),
   time: timeOfDaySchema,
-  reason: reasonSchema
+  reasonId: reasonIdSchema
 })
 
 export const updateIncludedSchema = includeSchema
@@ -96,7 +89,7 @@ export const updateIncludedSchema = includeSchema
 export const disregardSchema = z.object({
   id: z.uuidv4(),
   companyId: z.uuidv4(),
-  reason: reasonSchema
+  reasonId: reasonIdSchema
 })
 
 export const recordReferenceSchema = z.object({

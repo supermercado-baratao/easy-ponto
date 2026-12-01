@@ -51,7 +51,7 @@ export const startsBeforeYear = (
   holiday.recurrence !== 'once' &&
   (holiday.firstYear ?? -Infinity) < year
 
-const findHolidayOnDate = <T extends THolidayRule>(
+export const findHolidayOnDate = <T extends THolidayRule>(
   date: string,
   holidays: T[]
 ): T | undefined =>

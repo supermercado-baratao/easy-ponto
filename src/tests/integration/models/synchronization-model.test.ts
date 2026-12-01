@@ -24,13 +24,18 @@ import { companyModel } from '@/models/company/model'
 import type { TDeviceUser } from '@/models/device/types'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { holidayModel } from '@/models/holiday/model'
 import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
+import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { synchronizationModel } from '@/models/synchronization/model'
-import type { TCodeResolutions } from '@/models/synchronization/types'
+import type {
+  TCodeResolutions,
+  TMotiveResolutions
+} from '@/models/synchronization/types'
 import { userModel } from '@/models/user/model'
 import { getPlaceholderName } from '@/models/user/utils'
 import { deviceUsers } from '@/tests/_mocks/device-users'
@@ -135,7 +140,8 @@ const importFile = (
 const importFileWithResolutions = (
   file: File,
   { credentials, company }: Awaited<ReturnType<typeof populate>>,
-  resolutions?: TCodeResolutions
+  resolutions?: TCodeResolutions,
+  motiveResolutions?: TMotiveResolutions
 ) => {
   mockDeviceAdapter({ loadUsers: async () => [deviceUser] })
   return synchronizationModel.importFile({
@@ -143,7 +149,8 @@ const importFileWithResolutions = (
     format: 'secullum',
     company,
     credentials,
-    resolutions
+    resolutions,
+    motiveResolutions
   })
 }
 
@@ -214,6 +221,19 @@ const createScheduleFile = (mondayEntry: string): File =>
         createEmployee({
           name: deviceUser.name,
           schedule: [['SEG', mondayEntry, '12:00']]
+        })
+      ]
+    })
+  )
+
+const createHolidayFile = (): File =>
+  createReportFile(
+    createReportRows({
+      employees: [
+        createEmployee({
+          name: deviceUser.name,
+          days: [['12/10/25 - feri', '8:00*', '12:00']],
+          occurrences: [['12/10/2025', '8:00', 'I', 'Esquecimento']]
         })
       ]
     })
@@ -499,11 +519,16 @@ describe('Synchronization Model', () => {
   })
 
   describe('importFile', () => {
-    test('Saves the punches added by hand in the report as included, with the reason', async () => {
+    test('Saves the punches added by hand in the report as included, with the reason named like the motive', async () => {
       const data = await populate()
       const file = createReportFile(
         createReportRows({
-          employees: [createEmployee({ name: deviceUser.name })]
+          employees: [
+            createEmployee({
+              name: deviceUser.name,
+              occurrences: [['01/10/2025', '13:00', 'I', 'ESQUECIMENTO']]
+            })
+          ]
         })
       )
 
@@ -522,9 +547,41 @@ describe('Synchronization Model', () => {
         {
           datetime: '2025-10-01T13:00:00.000Z',
           origin: 'included',
-          reason: 'Importada do relatório do Secullum'
+          reason: 'Esquecimento'
         }
       ])
+    })
+
+    test('Matches the employee by the CPF and keeps the fields the report does not fill', async () => {
+      const data = await populate()
+      mockDeviceAdapter({
+        loadUsers: async () => [{ ...deviceUser, cpf: '52998224725' }]
+      })
+      await synchronizationModel.synchronizeUsers({
+        companyId: data.company.id,
+        credentials: data.credentials
+      })
+      mockDeviceAdapter({
+        loadUsers: async () => [{ ...deviceUser, cpf: '52998224725' }]
+      })
+
+      const rows = createReportRows({
+        employees: [createEmployee({ name: 'Maria do relatório' })]
+      })
+      await synchronizationModel.importFile({
+        file: createReportFile(rows),
+        format: 'secullum',
+        company: data.company,
+        credentials: data.credentials
+      })
+
+      const [user] = await userModel.findManyByCompanyId(data.company.id)
+      expect(user).toMatchObject({
+        name: deviceUser.name,
+        registration: deviceUser.registration,
+        position: 'Caixa',
+        payrollNumber: '7'
+      })
     })
 
     test('Links the users found by name to the schedule of the report', async () => {
@@ -644,6 +701,162 @@ describe('Synchronization Model', () => {
         })
       ).toMatchObject([
         { shiftPatternId: shiftPatterns[1].id, startDate: '2025-10-01' }
+      ])
+    })
+  })
+
+  describe('importFile with the treated punches', () => {
+    test('Returns the unknown motives and saves the choice for the next imports', async () => {
+      const data = await populate()
+      const file = createReportFile(
+        createReportRows({
+          employees: [
+            createEmployee({
+              name: deviceUser.name,
+              occurrences: [['01/10/2025', '13:00', 'I', 'Bateu errado']]
+            })
+          ]
+        })
+      )
+
+      const result = await importFileWithResolutions(file, data)
+
+      expect(result).toMatchObject({
+        status: 'unresolved',
+        unknownCodes: [],
+        unknownMotives: [
+          {
+            treatment: 'inclusion',
+            key: 'bateu errado',
+            motive: 'Bateu errado'
+          }
+        ],
+        unknownHolidays: []
+      })
+      expect(
+        await punchRecordModel.findMany({ companyId: data.company.id })
+      ).toEqual([])
+
+      const reasons = await punchReasonModel.findManyByCompanyId(
+        data.company.id
+      )
+      const corrected = reasons.find(
+        ({ name }) => name === 'Horário corrigido'
+      )!
+      await importFileWithResolutions(file, data, undefined, {
+        inclusion: { 'bateu errado': corrected.id }
+      })
+      const [record] = await punchRecordModel.findMany({
+        companyId: data.company.id
+      })
+      expect(record.reason).toBe('Horário corrigido')
+      await punchRecordModel.delete(record.id)
+
+      expect(await importFileWithResolutions(file, data)).toMatchObject({
+        status: 'imported'
+      })
+    })
+
+    test('Gives the reason of the report to the punches an earlier import saved with the generic text', async () => {
+      const data = await populate()
+      const [user] = await synchronize([deviceUser], data)
+      await punchRecordModel.createNonExistentInAfd({
+        companyId: data.company.id,
+        pis: user.pis,
+        datetime: new Date('2025-10-01T13:00:00.000Z'),
+        reason: 'Importada do relatório do Secullum'
+      })
+
+      const rows = createReportRows({
+        employees: [createEmployee({ name: deviceUser.name })]
+      })
+      await importFile(createReportFile(rows), data)
+
+      const records = await punchRecordModel.findMany({
+        companyId: data.company.id
+      })
+      expect(records.map(({ reason }) => reason)).toEqual(['Esquecimento'])
+    })
+
+    test('Disregards the device punches the report disregarded and counts the ones not found', async () => {
+      const data = await populate()
+      await synchronizeAfd(createPunchLine(7, deviceUser.pis), data)
+      const file = createReportFile(
+        createReportRows({
+          employees: [
+            createEmployee({
+              name: deviceUser.name,
+              occurrences: [
+                ['01/10/2025', '13:00', 'I', 'Esquecimento'],
+                [null, '7:27', 'D', 'Batida duplicada'],
+                ['02/10/2025', '8:00', 'D', 'Batida duplicada']
+              ]
+            })
+          ]
+        })
+      )
+
+      const result = await importFile(file, data)
+
+      expect(result).toMatchObject({ status: 'imported', skippedDisregards: 1 })
+      const records = await punchRecordModel.findMany({
+        companyId: data.company.id
+      })
+      expect(
+        records.map(({ datetime, origin, disregardReason }) => ({
+          datetime: datetime.toISOString(),
+          origin,
+          disregardReason
+        }))
+      ).toEqual([
+        {
+          datetime: '2025-10-01T07:27:00.000Z',
+          origin: 'device',
+          disregardReason: 'Batida duplicada'
+        },
+        {
+          datetime: '2025-10-01T13:00:00.000Z',
+          origin: 'included',
+          disregardReason: null
+        }
+      ])
+    })
+  })
+
+  describe('importFile with holidays', () => {
+    test('Asks to register the holidays of the report that are not saved', async () => {
+      const data = await populate()
+
+      const result = await importFile(createHolidayFile(), data)
+
+      expect(result).toMatchObject({
+        status: 'unresolved',
+        unknownHolidays: ['2025-10-12']
+      })
+      expect(
+        await punchRecordModel.findMany({ companyId: data.company.id })
+      ).toEqual([])
+    })
+
+    test('Imports the punches of the holiday once it is registered, as an optional one too', async () => {
+      const data = await populate()
+      await holidayModel.create({
+        companyId: data.company.id,
+        date: '2025-10-12',
+        name: 'Nossa Senhora Aparecida',
+        scope: 'national',
+        recurrence: 'yearly',
+        optional: 'true'
+      })
+
+      const result = await importFile(createHolidayFile(), data)
+
+      expect(result).toMatchObject({ status: 'imported' })
+      const records = await punchRecordModel.findMany({
+        companyId: data.company.id
+      })
+      expect(records.map(({ datetime }) => datetime.toISOString())).toEqual([
+        '2025-10-12T08:00:00.000Z'
       ])
     })
   })

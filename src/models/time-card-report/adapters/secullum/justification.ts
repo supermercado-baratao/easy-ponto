@@ -1,40 +1,28 @@
 import { TIME_PAIRS, WEEKDAYS } from '@/constants/time'
 import { dayjs } from '@/infra/dayjs'
-import { InvalidExcelFileError } from '@/models/time-card-report/errors'
 import type {
   TReportJustification,
   TReportSchedule
 } from '@/models/time-card-report/types'
 import { getWeekdayTimeFieldName } from '@/models/time-card-report/utils'
 
-// `Feriado` is a holiday of the calendar, which Easy Ponto already derives from the holidays, and
-// `Falta` an unjustified absence. The match is case-sensitive: `FOLGA`, in uppercase, is a code
-// of the store, not the weekly rest
+// `Feriado` marks a holiday, which the import asks to register, and `Falta` an
+// unjustified absence. The match is case-sensitive: `FOLGA`, in uppercase, is a code a company may
+// create, not the weekly rest
 const IGNORED_CODES = new Set(['Feriado', 'Falta'])
 
 // The weekly rest is already in the schedule, but Secullum also writes it on a day the imported
-// schedule marks as work (a rotation of the 5x2 or the store closed), where skipping it would make
-// the day an absence
+// schedule marks as work (a rotation or a day the company closed), where skipping it would make the
+// day an absence
 const REST_CODE = 'Folga'
-
-const DAY_ROW_PATTERN = /^(\d{2})\/(\d{2})\/(\d{2}) - \S+$/
-
-const PAIR_COLUMNS = [
-  { entry: 'Ent. 1', exit: 'Saí. 1' },
-  { entry: 'Ent. 2', exit: 'Saí. 2' },
-  { entry: 'Ent. 3', exit: 'Saí. 3' }
-] as const
 
 const CODE_PATTERN = /^\p{L}/u
 
-type TDayJustification = Omit<TReportJustification, 'endDate'>
+export type TDayJustification = Omit<TReportJustification, 'endDate'>
+
+export type TPairCells = { entry: string | null; exit: string | null }
 
 type TScheduledPair = { startTime: string; endTime: string } | null
-
-const mapColumns = (header: Record<string, unknown>): Map<string, string> =>
-  new Map(
-    Object.entries(header).map(([key, label]) => [String(label).trim(), key])
-  )
 
 const toCode = (value: unknown): string | null => {
   const code = typeof value === 'string' ? value.trim() : ''
@@ -42,7 +30,7 @@ const toCode = (value: unknown): string | null => {
 }
 
 const getScheduledPairs = (
-  schedule: TReportSchedule | undefined,
+  schedule: TReportSchedule | null,
   date: string
 ): TScheduledPair[] => {
   const weekday = dayjs(date).day()
@@ -56,24 +44,20 @@ const getScheduledPairs = (
 
 // Secullum writes a justification code in the cells of the pairs it covers, so the day's
 // schedule tells a whole day from a shift (#62)
-const extractDayJustifications = ({
+export const extractDayJustifications = ({
   userName,
   date,
-  row,
-  columns,
+  cells,
   schedule
 }: {
   userName: string
   date: string
-  row: Record<string, unknown>
-  columns: Map<string, string>
-  schedule: TReportSchedule | undefined
+  cells: TPairCells[]
+  schedule: TReportSchedule | null
 }): TDayJustification[] => {
   const pairsByCode = new Map<string, number[]>()
-  for (const [index, pair] of PAIR_COLUMNS.entries()) {
-    const code =
-      toCode(row[columns.get(pair.entry) ?? '']) ??
-      toCode(row[columns.get(pair.exit) ?? ''])
+  for (const [index, pair] of cells.entries()) {
+    const code = toCode(pair.entry) ?? toCode(pair.exit)
     if (code) pairsByCode.set(code, [...(pairsByCode.get(code) ?? []), index])
   }
 
@@ -111,7 +95,7 @@ const extractDayJustifications = ({
 const isWholeDay = ({ startTime }: TDayJustification): boolean =>
   startTime === ''
 
-const mergeConsecutiveDays = (
+export const mergeConsecutiveDays = (
   justifications: TDayJustification[]
 ): TReportJustification[] => {
   const merged: TReportJustification[] = []
@@ -134,42 +118,4 @@ const mergeConsecutiveDays = (
     merged.push({ ...justification, endDate: justification.startDate })
   }
   return merged
-}
-
-export const extractJustificationsFromJson = (
-  json: any[],
-  schedules: TReportSchedule[]
-): TReportJustification[] => {
-  try {
-    const justifications: TDayJustification[] = []
-    let employeeName: string | undefined
-    let columns = new Map<string, string>()
-
-    for (const [index, row] of json.entries()) {
-      if (row['CARTÃO PONTO'] === 'Departamento') {
-        employeeName = json[index - 4]['__EMPTY']
-        columns = mapColumns(json[index + 1])
-        continue
-      }
-      const [, day, month, year] =
-        DAY_ROW_PATTERN.exec(String(row['CARTÃO PONTO'])) ?? []
-      if (!employeeName || !day) continue
-
-      justifications.push(
-        ...extractDayJustifications({
-          userName: employeeName,
-          date: `${Number(year) + 2000}-${month}-${day}`,
-          row,
-          columns,
-          schedule: schedules.find(
-            (schedule) => schedule.userName === employeeName
-          )
-        })
-      )
-    }
-
-    return mergeConsecutiveDays(justifications)
-  } catch (error) {
-    throw new InvalidExcelFileError(error as Error)
-  }
 }
