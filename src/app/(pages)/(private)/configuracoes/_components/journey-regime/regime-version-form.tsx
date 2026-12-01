@@ -20,7 +20,9 @@ import { getOvertimeLabel } from '@/app/utils/overtime'
 import {
   ABSENCE_FALLBACKS,
   ABSENCE_TREATMENTS,
+  BANK_BASES,
   BANK_DEADLINE_MODES,
+  getBankDeadlineModes,
   HOLIDAY_REST_MODES,
   HOLIDAY_TREATMENTS,
   MAX_BANK_DEADLINE_MONTHS,
@@ -29,7 +31,9 @@ import {
   MAX_WEEKLY_RESTS,
   MAX_WORKDAYS_IN_A_ROW,
   OVERTIME_DESTINATIONS,
+  type TBankBasis,
   TERMINATION_NEGATIVE_BALANCES,
+  usesHoursBank,
   WEEKLY_LIMIT_MODES,
   WEEKLY_REST_MODES
 } from '@/models/journey-regime/utils'
@@ -39,6 +43,7 @@ import type { TRegimeVersionFormState, TRegimeVersionFormValues } from './types'
 import {
   ABSENCE_FALLBACK_LABELS,
   ABSENCE_TREATMENT_LABELS,
+  BANK_BASIS_LABELS,
   BANK_DEADLINE_MODE_LABELS,
   HOLIDAY_REST_MODE_LABELS,
   HOLIDAY_TREATMENT_LABELS,
@@ -65,10 +70,18 @@ const OVERTIME_DESTINATION_OPTIONS = OVERTIME_DESTINATIONS.map(
   })
 )
 
+const BANK_BASIS_OPTIONS = BANK_BASES.map((basis) => ({
+  value: basis,
+  label: BANK_BASIS_LABELS[basis]
+}))
+
 const BANK_DEADLINE_MODE_OPTIONS = BANK_DEADLINE_MODES.map((mode) => ({
   value: mode,
   label: BANK_DEADLINE_MODE_LABELS[mode]
 }))
+
+const parseBankBasis = (value: string | undefined): TBankBasis | undefined =>
+  BANK_BASES.find((basis) => basis === value)
 
 const ABSENCE_TREATMENT_OPTIONS = ABSENCE_TREATMENTS.map((treatment) => ({
   value: treatment,
@@ -134,11 +147,15 @@ export const RegimeVersionForm = ({
   const [paidPercentages, setPaidPercentages] = useState(
     values.paidPercentages ?? []
   )
+  const [bankBasis, setBankBasis] = useState(parseBankBasis(values.bankBasis))
   const [deadlineMode, setDeadlineMode] = useState(
-    values.bankDeadlineMode ?? 'none'
+    values.bankDeadlineMode ?? ''
   )
   const [absenceTreatment, setAbsenceTreatment] = useState(
     values.absenceTreatment ?? 'bank'
+  )
+  const [absenceFallback, setAbsenceFallback] = useState(
+    values.absenceFallback ?? ''
   )
   const [holidayTreatment, setHolidayTreatment] = useState(
     values.holidayTreatment ?? 'overtime'
@@ -153,6 +170,14 @@ export const RegimeVersionForm = ({
   const [nightExtension, setNightExtension] = useState(
     values.nightExtension === 'true'
   )
+  const hasBank = usesHoursBank({
+    overtimeDestination: destination,
+    absenceTreatment,
+    absenceFallback,
+    holidayTreatment
+  })
+  const deadlineModes = bankBasis ? getBankDeadlineModes(bankBasis) : []
+  const maxMonths = bankBasis ? MAX_BANK_DEADLINE_MONTHS[bankBasis] : 0
   const [ratios, setRatios] = useState(() =>
     Object.fromEntries(
       percentages.map((percentage) => {
@@ -405,32 +430,6 @@ export const RegimeVersionForm = ({
           </FieldSet>
         )}
         <Select
-          id={`${id}-bank-deadline-mode`}
-          name="bankDeadlineMode"
-          label="Prazo do banco de horas"
-          placeholder="Selecione o prazo"
-          options={BANK_DEADLINE_MODE_OPTIONS}
-          defaultValue={values.bankDeadlineMode ?? 'none'}
-          onValueChange={(value) => {
-            if (value) setDeadlineMode(value)
-          }}
-          description="Até 1 ano por convenção ou acordo coletivo, 6 meses por acordo individual escrito ou o mesmo mês (CLT, art. 59). A hora que vence sem compensar é paga pelo seu adicional."
-          error={state.errors?.bankDeadlineMode}
-        />
-        {deadlineMode === 'months' && (
-          <FormField
-            id={`${id}-bank-deadline-months`}
-            name="bankDeadlineMonths"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={MAX_BANK_DEADLINE_MONTHS}
-            label="Meses"
-            defaultValue={values.bankDeadlineMonths}
-            error={state.errors?.bankDeadlineMonths}
-          />
-        )}
-        <Select
           id={`${id}-absence-treatment`}
           name="absenceTreatment"
           label="Falta injustificada"
@@ -451,6 +450,9 @@ export const RegimeVersionForm = ({
             placeholder="Selecione o tratamento"
             options={ABSENCE_FALLBACK_OPTIONS}
             defaultValue={values.absenceFallback || undefined}
+            onValueChange={(value) => {
+              if (value) setAbsenceFallback(value)
+            }}
             description="Vale também para a falta em que ninguém usou a folga."
             error={state.errors?.absenceFallback}
           />
@@ -502,6 +504,51 @@ export const RegimeVersionForm = ({
           defaultValue={values.holidayLimit}
           error={state.errors?.holidayLimit}
         />
+        {/* Hidden instead of unmounted, so the choice survives switching the bank off and on: the
+            schema ignores it while the version doesn't use the bank */}
+        <div hidden={!hasBank} className="contents">
+          <Select
+            id={`${id}-bank-basis`}
+            name="bankBasis"
+            label="Base do banco de horas"
+            placeholder="Selecione a base"
+            options={BANK_BASIS_OPTIONS}
+            defaultValue={values.bankBasis || undefined}
+            onValueChange={(value) => {
+              setBankBasis(parseBankBasis(value ?? undefined))
+            }}
+            description="O banco de horas só existe com um destes acordos, e cada um limita o prazo da compensação. A hora que vence sem compensar é paga pelo seu adicional. Confirme o acordo com a contabilidade."
+            error={state.errors?.bankBasis}
+          />
+        </div>
+        <div hidden={!hasBank || deadlineModes.length < 2} className="contents">
+          <Select
+            id={`${id}-bank-deadline-mode`}
+            name="bankDeadlineMode"
+            label="Prazo do banco de horas"
+            placeholder="Selecione o prazo"
+            options={BANK_DEADLINE_MODE_OPTIONS}
+            defaultValue={values.bankDeadlineMode || undefined}
+            onValueChange={(value) => {
+              if (value) setDeadlineMode(value)
+            }}
+            error={state.errors?.bankDeadlineMode}
+          />
+        </div>
+        {hasBank && bankBasis && maxMonths > 0 && deadlineMode === 'months' && (
+          <FormField
+            id={`${id}-bank-deadline-months`}
+            name="bankDeadlineMonths"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={maxMonths}
+            label="Meses"
+            description={`No máximo ${maxMonths}.`}
+            defaultValue={values.bankDeadlineMonths}
+            error={state.errors?.bankDeadlineMonths}
+          />
+        )}
         <Select
           id={`${id}-termination-negative-balance`}
           name="terminationNegativeBalance"

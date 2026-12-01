@@ -13,7 +13,9 @@ const DATA = {
   sundayRestInterval: '3',
   womenSundayRestInterval: '2',
   overtimeDestination: 'bank',
-  bankDeadlineMode: 'none',
+  bankBasis: 'collective',
+  bankDeadlineMode: 'months',
+  bankDeadlineMonths: '12',
   absenceTreatment: 'bank',
   holidayTreatment: 'overtime',
   terminationNegativeBalance: 'waive'
@@ -36,7 +38,7 @@ describe('createSchema', () => {
       sundayRestInterval: 3,
       womenSundayRestInterval: 2,
       overtimePolicies: [],
-      bankDeadlineMonths: null,
+      bankDeadlineMonths: 12,
       absenceFallback: null,
       holidayRestMode: null,
       holidayRestMinutes: null,
@@ -132,7 +134,8 @@ describe('createSchema', () => {
     ['sundayRestInterval', '1.5'],
     ['womenSundayRestInterval', ''],
     ['overtimeDestination', 'none'],
-    ['bankDeadlineMode', 'year'],
+    ['bankBasis', 'tacit'],
+    ['bankDeadlineMode', 'none'],
     ['absenceTreatment', 'justify'],
     ['holidayTreatment', 'double'],
     ['terminationNegativeBalance', 'keep'],
@@ -148,14 +151,98 @@ describe('createSchema', () => {
     ])
   })
 
-  test.each(['', '0', '13', '1.5'])(
-    'Refuses %j months of deadline',
-    (bankDeadlineMonths) => {
+  test.each([
+    ['collective', ''],
+    ['collective', '0'],
+    ['collective', '13'],
+    ['collective', '1.5'],
+    ['written-individual', '7']
+  ])(
+    'Refuses a deadline of %j months under the %s basis',
+    (bankBasis, bankDeadlineMonths) => {
       expect(
-        getPaths({ bankDeadlineMode: 'months', bankDeadlineMonths })
+        getPaths({ bankBasis, bankDeadlineMode: 'months', bankDeadlineMonths })
       ).toEqual(['bankDeadlineMonths'])
     }
   )
+
+  test.each([
+    ['collective', '12'],
+    ['written-individual', '6']
+  ])(
+    'Accepts the longest deadline of the %s basis',
+    (bankBasis, bankDeadlineMonths) => {
+      expect(
+        getPaths({ bankBasis, bankDeadlineMode: 'months', bankDeadlineMonths })
+      ).toBeUndefined()
+    }
+  )
+
+  test('Accepts the same month under any basis', () => {
+    for (const bankBasis of ['collective', 'written-individual']) {
+      expect(
+        createSchema.parse({
+          ...DATA,
+          bankBasis,
+          bankDeadlineMode: 'same-month'
+        })
+      ).toMatchObject({
+        bankDeadlineMode: 'same-month',
+        bankDeadlineMonths: null
+      })
+    }
+  })
+
+  test('Compensates in the same month under the same month basis', () => {
+    expect(
+      createSchema.parse({ ...DATA, bankBasis: 'same-month' })
+    ).toMatchObject({
+      bankBasis: 'same-month',
+      bankDeadlineMode: 'same-month',
+      bankDeadlineMonths: null
+    })
+  })
+
+  test('Requires the basis and the deadline while the version uses the bank', () => {
+    expect(getPaths({ bankBasis: '' })).toEqual(['bankBasis'])
+    expect(getPaths({ bankDeadlineMode: '' })).toEqual(['bankDeadlineMode'])
+  })
+
+  test.each<Record<string, string>>([
+    { absenceTreatment: 'bank', holidayTreatment: 'overtime' },
+    {
+      absenceTreatment: 'rest',
+      absenceFallback: 'bank',
+      holidayTreatment: 'overtime'
+    },
+    {
+      absenceTreatment: 'salary',
+      holidayTreatment: 'rest',
+      holidayRestMode: 'schedule'
+    }
+  ])(
+    'Requires the basis when the overtime is paid but %j uses the bank',
+    (data) => {
+      expect(
+        getPaths({ ...data, overtimeDestination: 'pay', bankBasis: '' })
+      ).toEqual(['bankBasis'])
+    }
+  )
+
+  test('Keeps neither the basis nor the deadline when nothing goes to the bank', () => {
+    expect(
+      createSchema.parse({
+        ...DATA,
+        overtimeDestination: 'pay',
+        absenceTreatment: 'salary',
+        holidayTreatment: 'pay'
+      })
+    ).toMatchObject({
+      bankBasis: null,
+      bankDeadlineMode: null,
+      bankDeadlineMonths: null
+    })
+  })
 
   test('Requires the fallback of the rest treatment and keeps it only there', () => {
     expect(getPaths({ absenceTreatment: 'rest' })).toEqual(['absenceFallback'])

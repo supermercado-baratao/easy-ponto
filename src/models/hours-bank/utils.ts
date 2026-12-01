@@ -84,7 +84,7 @@ export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
 const DEFAULT_BANK_REGIME: Omit<TBankRegime, 'startDate'> = {
   overtimeDestination: 'bank',
   overtimePolicies: [],
-  bankDeadlineMode: 'none',
+  bankDeadlineMode: null,
   bankDeadlineMonths: null
 }
 

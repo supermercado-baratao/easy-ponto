@@ -126,7 +126,9 @@ export const journeyRegimeVersions = pgTable(
       .$type<{ percentage: number; paid: boolean; ratio: number }[]>()
       .notNull()
       .default([]),
-    bankDeadlineMode: text('bank_deadline_mode').notNull().default('none'),
+    // Only a version that uses the hours bank has its legal basis and deadline, so the others keep them null
+    bankBasis: text('bank_basis'),
+    bankDeadlineMode: text('bank_deadline_mode'),
     bankDeadlineMonths: integer('bank_deadline_months'),
     absenceTreatment: text('absence_treatment').notNull().default('bank'),
     // Only the `rest` treatment can fail (no day off left in the month), so the others keep it null

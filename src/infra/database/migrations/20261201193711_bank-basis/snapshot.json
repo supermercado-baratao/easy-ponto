@@ -1,0 +1,74 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ce5b244f-ea3a-4af4-8727-e2c5348d1192",
+  "prevIds": [
+    "fc5288f0-9d87-4f79-bce4-886965524d4e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "bank_basis"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.bank_basis",
+        "n|col|public.journey_regime_versions.bank_basis",
+        "e|col|public.journey_regime_versions.bank_basis"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "bank_deadline_mode"
+      ],
+      "writes": [
+        "s|colprop|public.journey_regime_versions.bank_deadline_mode.notNull",
+        "s|colprop|public.journey_regime_versions.bank_deadline_mode.default"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public",
+        "n|col|public.journey_regime_versions.bank_deadline_mode"
+      ],
+      "sqlHash": "cb96b260d8e70a2a"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "bank_basis",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"journey_regime_versions\",\"bank_deadline_mode\"]",
+      "set": {
+        "notNull": false,
+        "default": null
+      }
+    }
+  ]
+}

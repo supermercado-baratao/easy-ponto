@@ -81,8 +81,8 @@ const REGIME: TBankRegime = {
   startDate: '2026-01-01',
   overtimeDestination: 'bank',
   overtimePolicies: [],
-  bankDeadlineMode: 'none',
-  bankDeadlineMonths: null
+  bankDeadlineMode: 'months',
+  bankDeadlineMonths: 12
 }
 
 const bankDay = (
@@ -346,6 +346,23 @@ describe('runBankLedger', () => {
     })
 
     expect(result).toMatchObject({ expired: 0, balance: 60 })
+  })
+
+  test('Pays the hours not compensated in the 12 months of a collective agreement', () => {
+    const result = ledger({
+      finalDate: '2027-11-09',
+      days: [
+        bankDay('2026-11-10', { overtime: [{ percentage: 50, minutes: 60 }] }),
+        bankDay('2026-11-11', { overtime: [{ percentage: 50, minutes: 30 }] })
+      ]
+    })
+
+    expect(result).toMatchObject({
+      expired: 60,
+      payable: [{ percentage: 50, minutes: 60 }],
+      lots: [{ date: '2026-11-11', percentage: 50, ratio: 1, minutes: 30 }],
+      balance: 30
+    })
   })
 
   test('Takes the deadline of the regime in effect on the day the hours were made', () => {

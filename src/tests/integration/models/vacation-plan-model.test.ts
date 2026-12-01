@@ -67,7 +67,9 @@ const sendAbsencesToSalary = async (): Promise<void> => {
       sundayRestInterval: String(version.sundayRestInterval),
       womenSundayRestInterval: String(version.womenSundayRestInterval),
       overtimeDestination: version.overtimeDestination,
-      bankDeadlineMode: version.bankDeadlineMode,
+      bankBasis: version.bankBasis ?? undefined,
+      bankDeadlineMode: version.bankDeadlineMode ?? undefined,
+      bankDeadlineMonths: version.bankDeadlineMonths?.toString(),
       absenceTreatment: 'salary',
       holidayTreatment: version.holidayTreatment,
       terminationNegativeBalance: version.terminationNegativeBalance
