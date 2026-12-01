@@ -32,13 +32,31 @@ export const OVERTIME_DESTINATIONS = ['bank', 'pay', 'mixed'] as const
 
 export type TOvertimeDestination = (typeof OVERTIME_DESTINATIONS)[number]
 
-// CLT, art. 59: up to 1 year by a collective agreement (§ 2º), 6 months by a written individual one
-// (§ 5º) or the same month (§ 6º)
-export const BANK_DEADLINE_MODES = ['none', 'same-month', 'months'] as const
+// CLT, art. 59 only allows the hours bank on one of these agreements: collective, compensated in up to
+// 1 year (§ 2º), written individual, in up to 6 months (§ 5º), or individual, tacit or written, in the
+// same month (§ 6º). Easy Ponto doesn't check the agreement itself: the accountant confirms it exists
+export const BANK_BASES = [
+  'collective',
+  'written-individual',
+  'same-month'
+] as const
+
+export type TBankBasis = (typeof BANK_BASES)[number]
+
+export const BANK_DEADLINE_MODES = ['same-month', 'months'] as const
 
 export type TBankDeadlineMode = (typeof BANK_DEADLINE_MODES)[number]
 
-export const MAX_BANK_DEADLINE_MONTHS = 12
+export const MAX_BANK_DEADLINE_MONTHS: Record<TBankBasis, number> = {
+  collective: 12,
+  'written-individual': 6,
+  'same-month': 0
+}
+
+export const getBankDeadlineModes = (
+  basis: TBankBasis
+): readonly TBankDeadlineMode[] =>
+  MAX_BANK_DEADLINE_MONTHS[basis] > 0 ? BANK_DEADLINE_MODES : ['same-month']
 
 // `rest` turns the absence into a day off of the month not yet given, which only some collective
 // agreements allow (#136), so it needs a fallback for a month without one left
@@ -103,7 +121,8 @@ export type TJourneyRegimeVersionData = Omit<
   weeklyLimitMode: TWeeklyLimitMode
   weeklyRestMode: TWeeklyRestMode
   overtimeDestination: TOvertimeDestination
-  bankDeadlineMode: TBankDeadlineMode
+  bankBasis: TBankBasis | null
+  bankDeadlineMode: TBankDeadlineMode | null
   absenceTreatment: TAbsenceTreatment
   absenceFallback: TAbsenceFallback | null
   holidayTreatment: THolidayTreatment
@@ -121,8 +140,9 @@ const LEGAL_VERSION = {
   womenSundayRestInterval: 2,
   overtimeDestination: 'bank',
   overtimePolicies: [] as TOvertimePolicy[],
-  bankDeadlineMode: 'none',
-  bankDeadlineMonths: null,
+  bankBasis: 'collective',
+  bankDeadlineMode: 'months',
+  bankDeadlineMonths: 12,
   absenceTreatment: 'bank',
   absenceFallback: null,
   holidayTreatment: 'overtime',
@@ -211,6 +231,24 @@ export const getBankExpiryDate = (
   }
   return null
 }
+
+// An absence sent to the bank and the day off of a worked holiday also go into the hours bank, so a
+// version that pays every overtime may still have one
+export type THoursBankUse = Pick<
+  JourneyRegimeVersion,
+  'overtimeDestination' | 'absenceTreatment' | 'holidayTreatment'
+> & { absenceFallback?: string | null }
+
+export const usesHoursBank = ({
+  overtimeDestination,
+  absenceTreatment,
+  absenceFallback,
+  holidayTreatment
+}: THoursBankUse): boolean =>
+  overtimeDestination !== 'pay' ||
+  absenceTreatment === 'bank' ||
+  (absenceTreatment === 'rest' && absenceFallback === 'bank') ||
+  holidayTreatment === 'rest'
 
 export type TAbsenceRegime = Pick<
   JourneyRegimeVersion,

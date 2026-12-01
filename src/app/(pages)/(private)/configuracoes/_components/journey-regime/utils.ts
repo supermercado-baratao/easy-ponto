@@ -10,6 +10,7 @@ import {
   getOvertimePolicy,
   type TAbsenceFallback,
   type TAbsenceTreatment,
+  type TBankBasis,
   type TBankDeadlineMode,
   type THolidayRestMode,
   type THolidayTreatment,
@@ -46,8 +47,21 @@ export const OVERTIME_DESTINATION_LABELS: Record<TOvertimeDestination, string> =
     mixed: 'Pagamento dos adicionais escolhidos, o resto no banco'
   }
 
+export const BANK_BASIS_LABELS: Record<TBankBasis, string> = {
+  collective: 'Acordo ou convenção coletiva, até 1 ano (CLT, art. 59, § 2º)',
+  'written-individual':
+    'Acordo individual escrito, até 6 meses (CLT, art. 59, § 5º)',
+  'same-month':
+    'Acordo individual, tácito ou escrito, no mesmo mês (CLT, art. 59, § 6º)'
+}
+
+const BANK_BASIS_SHORT_LABELS: Record<TBankBasis, string> = {
+  collective: 'Acordo coletivo',
+  'written-individual': 'Acordo individual escrito',
+  'same-month': 'Acordo individual'
+}
+
 export const BANK_DEADLINE_MODE_LABELS: Record<TBankDeadlineMode, string> = {
-  none: 'Sem prazo',
   'same-month': 'O mesmo mês',
   months: 'Um número de meses'
 }
@@ -211,18 +225,28 @@ export const formatOvertimeDestination = (
   return [destination, ...ratios].join(' · ')
 }
 
-export const formatBankDeadline = ({
+const formatDeadline = ({
   bankDeadlineMode,
   bankDeadlineMonths
-}: Pick<
-  JourneyRegimeVersion,
-  'bankDeadlineMode' | 'bankDeadlineMonths'
->): string => {
-  if (bankDeadlineMode === 'same-month') return 'O mesmo mês'
+}: Pick<JourneyRegimeVersion, 'bankDeadlineMode' | 'bankDeadlineMonths'>):
+  string | null => {
+  if (bankDeadlineMode === 'same-month') return 'o mesmo mês'
   if (bankDeadlineMode === 'months' && bankDeadlineMonths) {
     return bankDeadlineMonths === 1 ? '1 mês' : `${bankDeadlineMonths} meses`
   }
-  return 'Sem prazo'
+  return null
+}
+
+export const formatHoursBank = (
+  version: Pick<
+    JourneyRegimeVersion,
+    'bankBasis' | 'bankDeadlineMode' | 'bankDeadlineMonths'
+  >
+): string => {
+  const basis = BANK_BASIS_SHORT_LABELS[version.bankBasis as TBankBasis]
+  if (!basis) return 'Sem banco'
+  const deadline = formatDeadline(version)
+  return deadline ? `${basis} · ${deadline}` : basis
 }
 
 export const formatStartDate = ({
@@ -261,7 +285,8 @@ export const toFormValues = (
   paidPercentages: version.overtimePolicies
     .filter(({ paid }) => paid)
     .map(({ percentage }) => String(percentage)),
-  bankDeadlineMode: version.bankDeadlineMode,
+  bankBasis: version.bankBasis ?? '',
+  bankDeadlineMode: version.bankDeadlineMode ?? '',
   bankDeadlineMonths: version.bankDeadlineMonths
     ? String(version.bankDeadlineMonths)
     : '',

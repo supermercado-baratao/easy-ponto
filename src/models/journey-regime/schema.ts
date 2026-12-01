@@ -6,7 +6,8 @@ import { UNBANDED_PERCENTAGE } from '@/models/journey/utils'
 import {
   ABSENCE_FALLBACKS,
   ABSENCE_TREATMENTS,
-  BANK_DEADLINE_MODES,
+  BANK_BASES,
+  getBankDeadlineModes,
   getOvertimePolicy,
   HOLIDAY_REST_MODES,
   HOLIDAY_TREATMENTS,
@@ -17,8 +18,12 @@ import {
   MAX_WEEKLY_RESTS,
   MIN_COMPENSATION_RATIO,
   OVERTIME_DESTINATIONS,
+  type TBankBasis,
+  type TBankDeadlineMode,
   TERMINATION_NEGATIVE_BALANCES,
+  type THoursBankUse,
   type TOvertimePolicy,
+  usesHoursBank,
   WEEKLY_LIMIT_MODES,
   WEEKLY_REST_MODES
 } from './utils'
@@ -123,6 +128,67 @@ const parseNightPercentage = (value: string | undefined): number | null => {
     : null
 }
 
+const BANK_BASIS_ARTICLES: Record<TBankBasis, string> = {
+  collective: 'no acordo ou convenção coletiva (CLT, art. 59, § 2º)',
+  'written-individual': 'no acordo individual escrito (CLT, art. 59, § 5º)',
+  'same-month': 'na compensação no mesmo mês (CLT, art. 59, § 6º)'
+}
+
+const parseBankBasis = (value: string | undefined): TBankBasis | null =>
+  BANK_BASES.find((basis) => basis === value) ?? null
+
+const parseBankDeadlineMode = (
+  basis: TBankBasis,
+  value: string | undefined
+): TBankDeadlineMode | null => {
+  const modes = getBankDeadlineModes(basis)
+  // The same month basis has a single deadline, which the form doesn't ask for
+  return modes.length === 1
+    ? modes[0]
+    : (modes.find((mode) => mode === value) ?? null)
+}
+
+const parseBankDeadlineMonths = (
+  basis: TBankBasis,
+  value: string | undefined
+): number | null => {
+  const months = Number(value)
+  return value &&
+    Number.isSafeInteger(months) &&
+    months >= 1 &&
+    months <= MAX_BANK_DEADLINE_MONTHS[basis]
+    ? months
+    : null
+}
+
+const toBankDeadline = (
+  version: THoursBankUse,
+  {
+    bankBasis,
+    bankDeadlineMode,
+    bankDeadlineMonths
+  }: {
+    bankBasis: string | undefined
+    bankDeadlineMode: string | undefined
+    bankDeadlineMonths: string | undefined
+  }
+): {
+  bankBasis: TBankBasis | null
+  bankDeadlineMode: TBankDeadlineMode | null
+  bankDeadlineMonths: number | null
+} => {
+  const basis = usesHoursBank(version) ? parseBankBasis(bankBasis) : null
+  const mode = basis && parseBankDeadlineMode(basis, bankDeadlineMode)
+  return {
+    bankBasis: basis,
+    bankDeadlineMode: mode,
+    bankDeadlineMonths:
+      basis && mode === 'months'
+        ? parseBankDeadlineMonths(basis, bankDeadlineMonths)
+        : null
+  }
+}
+
 const formatPercentage = (percentage: number): string =>
   percentage === UNBANDED_PERCENTAGE ? 'sem adicional' : `de ${percentage}%`
 
@@ -147,9 +213,8 @@ const dataSchema = z
     policyPercentages: z.array(z.coerce.number().int().min(0)).default([]),
     policyRatios: z.array(z.string().trim()).default([]),
     paidPercentages: z.array(z.coerce.number().int().min(0)).default([]),
-    bankDeadlineMode: z.enum(BANK_DEADLINE_MODES, {
-      error: 'Selecione o prazo do banco de horas'
-    }),
+    bankBasis: z.string().trim().optional(),
+    bankDeadlineMode: z.string().trim().optional(),
     bankDeadlineMonths: z.string().trim().optional(),
     absenceTreatment: z.enum(ABSENCE_TREATMENTS, {
       error: 'Selecione o tratamento da falta injustificada'
@@ -197,20 +262,30 @@ const dataSchema = z
       })
     }
 
-    const months = Number(data.bankDeadlineMonths)
-    if (
-      data.bankDeadlineMode === 'months' &&
-      !(
-        Number.isSafeInteger(months) &&
-        months >= 1 &&
-        months <= MAX_BANK_DEADLINE_MONTHS
-      )
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['bankDeadlineMonths'],
-        message: `Informe um número inteiro de meses entre 1 e ${MAX_BANK_DEADLINE_MONTHS}`
-      })
+    if (usesHoursBank(data)) {
+      const basis = parseBankBasis(data.bankBasis)
+      if (basis === null) {
+        context.addIssue({
+          code: 'custom',
+          path: ['bankBasis'],
+          message: 'Selecione a base do banco de horas'
+        })
+      } else if (parseBankDeadlineMode(basis, data.bankDeadlineMode) === null) {
+        context.addIssue({
+          code: 'custom',
+          path: ['bankDeadlineMode'],
+          message: 'Selecione o prazo do banco de horas'
+        })
+      } else if (
+        parseBankDeadlineMode(basis, data.bankDeadlineMode) === 'months' &&
+        parseBankDeadlineMonths(basis, data.bankDeadlineMonths) === null
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['bankDeadlineMonths'],
+          message: `Informe um número inteiro de meses entre 1 e ${MAX_BANK_DEADLINE_MONTHS[basis]} ${BANK_BASIS_ARTICLES[basis]}`
+        })
+      }
     }
 
     if (
@@ -278,6 +353,8 @@ const dataSchema = z
       policyPercentages,
       policyRatios,
       paidPercentages,
+      bankBasis,
+      bankDeadlineMode,
       bankDeadlineMonths,
       absenceFallback,
       holidayRestMode,
@@ -300,10 +377,14 @@ const dataSchema = z
           policyRatios,
           paidPercentages
         }),
-        bankDeadlineMonths:
-          data.bankDeadlineMode === 'months'
-            ? Number(bankDeadlineMonths)
-            : null,
+        ...toBankDeadline(
+          { ...data, absenceFallback },
+          {
+            bankBasis,
+            bankDeadlineMode,
+            bankDeadlineMonths
+          }
+        ),
         absenceFallback:
           data.absenceTreatment === 'rest'
             ? (absenceFallback as (typeof ABSENCE_FALLBACKS)[number])

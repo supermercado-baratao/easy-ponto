@@ -33,7 +33,9 @@ const VERSION_DATA = {
   sundayRestInterval: '3',
   womenSundayRestInterval: '2',
   overtimeDestination: 'bank',
-  bankDeadlineMode: 'none',
+  bankBasis: 'collective',
+  bankDeadlineMode: 'months',
+  bankDeadlineMonths: '12',
   absenceTreatment: 'bank',
   holidayTreatment: 'overtime',
   terminationNegativeBalance: 'waive'
@@ -119,6 +121,7 @@ describe('Journey Regime Model', () => {
       policyPercentages: ['50', '100'],
       policyRatios: ['1,5', '1'],
       paidPercentages: ['100'],
+      bankBasis: 'written-individual',
       bankDeadlineMode: 'months',
       bankDeadlineMonths: '6',
       absenceTreatment: 'rest',
@@ -147,6 +150,7 @@ describe('Journey Regime Model', () => {
         { percentage: 50, paid: false, ratio: 1.5 },
         { percentage: 100, paid: true, ratio: 1 }
       ],
+      bankBasis: 'written-individual',
       bankDeadlineMode: 'months',
       bankDeadlineMonths: 6,
       absenceTreatment: 'rest',

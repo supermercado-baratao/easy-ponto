@@ -85,10 +85,10 @@ describe('getAbsenceTreatment', () => {
 })
 
 describe('getBankExpiryDate', () => {
-  test('Has no expiry when the bank has no deadline', () => {
+  test('Has no expiry when the version has no bank', () => {
     expect(
       getBankExpiryDate(
-        { bankDeadlineMode: 'none', bankDeadlineMonths: null },
+        { bankDeadlineMode: null, bankDeadlineMonths: null },
         '2026-11-10'
       )
     ).toBeNull()

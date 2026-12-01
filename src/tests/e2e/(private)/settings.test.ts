@@ -111,7 +111,7 @@ test.describe('Settings', () => {
     ).toHaveValue('100')
   })
 
-  test('Saves the rest mode, the overtime destination and the bank deadline of a regime version, keeping them after a validation error', async ({
+  test('Saves the rest mode, the overtime destination and the bank basis and deadline of a regime version, keeping them after a validation error', async ({
     page
   }) => {
     await page.goto('/configuracoes')
@@ -134,6 +134,14 @@ test.describe('Settings', () => {
     await sheet.getByRole('checkbox', { name: 'Pagar a extra 100%' }).check()
     await sheet.getByRole('textbox', { name: 'Extra 50%' }).fill('0,5')
     await sheet
+      .getByRole('combobox', { name: 'Base do banco de horas' })
+      .click()
+    await page
+      .getByRole('option', {
+        name: 'Acordo individual escrito, até 6 meses (CLT, art. 59, § 5º)'
+      })
+      .click()
+    await sheet
       .getByRole('combobox', { name: 'Prazo do banco de horas' })
       .click()
     await page.getByRole('option', { name: 'Um número de meses' }).click()
@@ -152,6 +160,9 @@ test.describe('Settings', () => {
       sheet.getByRole('checkbox', { name: 'Pagar a extra 100%' })
     ).toBeChecked()
     await expect(sheet.getByLabel('Meses')).toHaveValue('6')
+    await expect(
+      sheet.getByRole('combobox', { name: 'Base do banco de horas' })
+    ).toHaveText(/Acordo individual escrito/)
 
     await sheet.getByRole('textbox', { name: 'Extra 50%' }).fill('1,5')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
@@ -161,7 +172,7 @@ test.describe('Settings', () => {
     await expect(row).toContainText(
       'Paga 100%, o resto no banco · 50% vale 1,5'
     )
-    await expect(row).toContainText('6 meses')
+    await expect(row).toContainText('Acordo individual escrito · 6 meses')
     await expect(row).toContainText('por semana, na média do mês')
 
     await row

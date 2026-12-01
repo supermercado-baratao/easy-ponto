@@ -12,7 +12,6 @@ type TJourneyRegimeFormField =
   | 'sundayRestInterval'
   | 'womenSundayRestInterval'
   | 'overtimeDestination'
-  | 'bankDeadlineMode'
   | 'absenceTreatment'
   | 'holidayTreatment'
   | 'terminationNegativeBalance'
@@ -21,6 +20,8 @@ export type TJourneyRegimeCreateData = { companyId: string } & Record<
   TJourneyRegimeFormField,
   string
 > & {
+    bankBasis?: string
+    bankDeadlineMode?: string
     bankDeadlineMonths?: string
     absenceFallback?: string
     holidayRestMode?: string
