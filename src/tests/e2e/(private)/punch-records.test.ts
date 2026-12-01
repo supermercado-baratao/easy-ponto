@@ -218,7 +218,7 @@ test.describe('Punch Records Page', () => {
       '',
       '08:00',
       '',
-      '08:00',
+      '08:00No salário',
       '',
       '',
       '',

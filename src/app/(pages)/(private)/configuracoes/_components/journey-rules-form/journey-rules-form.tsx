@@ -1,16 +1,27 @@
 'use client'
 
-import { useActionState, useEffect, useRef } from 'react'
+import { TriangleAlert } from 'lucide-react'
+import { useActionState, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormCard, FormField } from '@/app/components/ui/custom/form'
 import { Loader } from '@/app/components/ui/custom/loader'
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle
+} from '@/app/components/ui/shadcn/alert'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { CardContent, CardFooter } from '@/app/components/ui/shadcn/card'
 import { showActionError } from '@/app/utils/action-error'
 import type { JourneyRules } from '@/infra/database/types'
 import { minutesToTime } from '@/infra/time'
-import { MAX_TOLERANCE, MIN_BREAK_LIMIT } from '@/models/journey-rules/utils'
+import {
+  LEGAL_DAILY_TOLERANCE,
+  LEGAL_PUNCH_TOLERANCE,
+  MAX_TOLERANCE,
+  MIN_BREAK_LIMIT
+} from '@/models/journey-rules/utils'
 
 import { save } from './actions'
 import type { TJourneyRulesFormState, TJourneyRulesFormValues } from './types'
@@ -26,6 +37,19 @@ const toFormValues = (rules: JourneyRules): TJourneyRulesFormValues => ({
   maxDailyOvertime: minutesToTime(rules.maxDailyOvertime)
 })
 
+const isAbove = (value: string | undefined, limit: number): boolean =>
+  !!value?.trim() && Number(value) > limit
+
+const ToleranceWarning = () => (
+  <Alert role={undefined}>
+    <TriangleAlert aria-hidden="true" />
+    <AlertTitle>A tolerância passa do limite da CLT</AlertTitle>
+    <AlertDescription>
+      {`A CLT não conta como atraso nem como hora extra até ${LEGAL_PUNCH_TOLERANCE} minutos por batida e ${LEGAL_DAILY_TOLERANCE} por dia (art. 58, § 1º). Uma tolerância maior só vale se estiver na convenção ou no acordo coletivo da empresa, e a Justiça do Trabalho ainda diverge sobre ela.`}
+    </AlertDescription>
+  </Alert>
+)
+
 export const JourneyRulesForm = ({
   journeyRules
 }: {
@@ -35,6 +59,13 @@ export const JourneyRulesForm = ({
   const [state, formAction, pending] = useActionState(save, initialState)
   const formReference = useRef<HTMLFormElement>(null)
   const values = state.values ?? toFormValues(journeyRules)
+  const [tolerances, setTolerances] = useState({
+    punchTolerance: values.punchTolerance,
+    dailyTolerance: values.dailyTolerance
+  })
+  const showsToleranceWarning =
+    isAbove(tolerances.punchTolerance, LEGAL_PUNCH_TOLERANCE) ||
+    isAbove(tolerances.dailyTolerance, LEGAL_DAILY_TOLERANCE)
 
   useEffect(() => {
     if (pending) return
@@ -79,6 +110,12 @@ export const JourneyRulesForm = ({
             description="A diferença em cada batida que não conta como atraso nem como hora extra."
             defaultValue={values.punchTolerance}
             error={state.errors?.punchTolerance}
+            onChange={(event) =>
+              setTolerances((current) => ({
+                ...current,
+                punchTolerance: event.target.value
+              }))
+            }
           />
           <FormField
             name="dailyTolerance"
@@ -90,7 +127,17 @@ export const JourneyRulesForm = ({
             description="A soma das diferenças do dia que não conta como atraso nem como hora extra."
             defaultValue={values.dailyTolerance}
             error={state.errors?.dailyTolerance}
+            onChange={(event) =>
+              setTolerances((current) => ({
+                ...current,
+                dailyTolerance: event.target.value
+              }))
+            }
           />
+          {/* Always rendered, so screen readers announce the warning that appears while typing */}
+          <div role="status" className="empty:hidden sm:col-span-2">
+            {showsToleranceWarning && <ToleranceWarning />}
+          </div>
           <FormField
             name="maxLunch"
             type="time"

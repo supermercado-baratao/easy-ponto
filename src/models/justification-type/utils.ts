@@ -10,7 +10,7 @@ export const EFFECT_LABELS: Record<TJustificationEffect, string> = {
 export const getEffectLabel = (effect: string): string =>
   EFFECT_LABELS[effect as TJustificationEffect] ?? effect
 
-// A product organization, not a legal one: the CLT review (#65) may change it
+// A product organization, not a legal one, which each company edits to fit its practice
 export const DEFAULT_JUSTIFICATION_TYPES: {
   name: string
   description: string

@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'vitest'
 
 import { journeyRulesSchema, overtimeBandsSchema } from './schema'
-import { MAX_OVERTIME_PERCENTAGE, MAX_TOLERANCE } from './utils'
+import {
+  MAX_OVERTIME_PERCENTAGE,
+  MAX_TOLERANCE,
+  MIN_OVERTIME_PERCENTAGE
+} from './utils'
 
 const COMPANY_ID = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
 
@@ -130,7 +134,10 @@ describe('overtimeBandsSchema', () => {
 
   test.each([
     ['', 'Informe o adicional'],
-    ['0', 'Informe um adicional maior que zero'],
+    [
+      String(MIN_OVERTIME_PERCENTAGE - 1),
+      `Informe pelo menos ${MIN_OVERTIME_PERCENTAGE}%, o mínimo da Constituição`
+    ],
     [
       String(MAX_OVERTIME_PERCENTAGE + 1),
       `Informe no máximo ${MAX_OVERTIME_PERCENTAGE}%`
@@ -139,6 +146,15 @@ describe('overtimeBandsSchema', () => {
     expect(
       getIssues(parseBands({ 'workday-1-percentage': percentage }))
     ).toEqual([{ path: 'workday-1-percentage', message }])
+  })
+
+  test('Accepts the minimum percentage of the Constitution', () => {
+    expect(
+      parseBands({
+        'workday-1-percentage': String(MIN_OVERTIME_PERCENTAGE),
+        'holiday-1-percentage': String(MIN_OVERTIME_PERCENTAGE)
+      }).success
+    ).toBe(true)
   })
 
   test('Requires the limit of every band but the last', () => {

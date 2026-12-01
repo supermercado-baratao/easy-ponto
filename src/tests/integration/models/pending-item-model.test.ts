@@ -110,7 +110,7 @@ describe('pendingItemModel', () => {
       expect.objectContaining({ type: 'weekly-rest', kind: 'week', rests: 0 })
     )
     expect(items).toContainEqual(
-      expect.objectContaining({ type: 'sunday-rest', intervalWeeks: 3 })
+      expect.objectContaining({ type: 'sunday-rest', intervalWeeks: 4 })
     )
 
     await userModel.update({
