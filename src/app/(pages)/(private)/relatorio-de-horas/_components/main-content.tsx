@@ -10,6 +10,7 @@ import { AdjustmentProvider } from './adjustment/adjustment-provider'
 import { ClosingSection } from './closing/closing-section'
 import { HoursReportTable } from './hours-report-table/hours-report-table'
 import { PeriodFilter } from './period-filter/period-filter'
+import { OutdatedTerminations } from './termination/outdated-terminations'
 import { formatPeriod, getHoursReportHref } from './utils'
 
 const ORDER_LINKS = [
@@ -48,6 +49,9 @@ export const MainContent = ({
     <_MainContent className="flex flex-col gap-6">
       <PeriodFilter period={report.period} order={report.order} />
       <ClosingSection report={report} canEdit={canEdit} />
+      {report.closing === null && (
+        <OutdatedTerminations rows={report.rows} canEdit={canEdit} />
+      )}
       {report.rows.length > 0 ? (
         <section aria-label={`Saldos de ${formatPeriod(report.period)}`}>
           <nav

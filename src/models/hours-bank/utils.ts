@@ -15,7 +15,8 @@ import {
   getOvertimePolicy,
   HOLIDAY_PAY_PERCENTAGE,
   MIN_COMPENSATION_RATIO,
-  selectRegimeVersionInEffect
+  selectRegimeVersionInEffect,
+  type TTerminationNegativeBalance
 } from '@/models/journey-regime/utils'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
@@ -24,7 +25,8 @@ import type {
   TBankLot,
   TBankRegime,
   THoursBankOrder,
-  THoursBankRow
+  THoursBankRow,
+  TTerminationSettlement
 } from './types'
 
 export const HOURS_BANK_ORDERS = ['balance', 'name'] as const
@@ -258,6 +260,33 @@ export const runBankLedger = ({
 
   return { banked, expired, payable, lots, balance: sumLots(lots) + debt }
 }
+
+// CLT art. 59, § 3º: the hours not compensated are paid at the termination, at the amount before the
+// ratio, like the expired ones. The negative balance follows the regime, since the law says nothing of it
+export const settleTermination = ({
+  ledger,
+  negativeBalanceTreatment
+}: {
+  ledger: Pick<TBankLedger, 'payable' | 'lots' | 'balance'>
+  negativeBalanceTreatment: TTerminationNegativeBalance
+}): TTerminationSettlement => ({
+  payable: mergeByPercentage(
+    ledger.payable,
+    ledger.lots.map(({ percentage, ratio, minutes }) => ({
+      percentage,
+      minutes: Math.round(minutes / ratio)
+    }))
+  ),
+  finalBalance: ledger.balance,
+  discount:
+    negativeBalanceTreatment === 'discount' && ledger.balance < 0
+      ? -ledger.balance
+      : 0,
+  negativeBalanceTreatment:
+    ledger.balance < 0 ? negativeBalanceTreatment : null,
+  lots: [],
+  balance: 0
+})
 
 export const getBalanceBeforeTransition = (lots: TBankLot[]): number =>
   sumLots(lots.filter(({ date }) => date < BANK_TRANSITION_DATE))

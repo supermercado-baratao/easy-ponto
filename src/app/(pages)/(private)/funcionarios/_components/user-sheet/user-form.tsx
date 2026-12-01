@@ -48,6 +48,13 @@ export const UserForm = ({
   const formId = `${id}-form`
   const formReference = useRef<HTMLFormElement>(null)
   const [position, setPosition] = useState(values.position ?? '')
+  const [status, setStatus] = useState(values.status)
+  // The status Select remounts with the values the action returns, so the date field follows it
+  const [returnedStatus, setReturnedStatus] = useState(values.status)
+  if (values.status !== returnedStatus) {
+    setReturnedStatus(values.status)
+    setStatus(values.status)
+  }
   // The payroll position already stands for its function, with the checkbox below it
   const payrollFunction = findPayrollFunction(jobFunctions, position)
   const otherFunctions = jobFunctions.filter(
@@ -90,8 +97,22 @@ export const UserForm = ({
           placeholder="Selecione a situação"
           options={STATUS_OPTIONS}
           defaultValue={values.status}
+          onValueChange={(value) => {
+            if (value) setStatus(value)
+          }}
           error={state.errors?.status}
         />
+        {status === 'dismissed' && (
+          <FormField
+            id={`${id}-dismissal-date`}
+            name="dismissalDate"
+            type="date"
+            label="Data do desligamento"
+            description="O saldo do banco de horas é fechado nessa data: o positivo é pago como hora extra e o negativo segue o regime de jornada."
+            defaultValue={values.dismissalDate}
+            error={state.errors?.dismissalDate}
+          />
+        )}
         <Select
           id={`${id}-sex`}
           name="sex"

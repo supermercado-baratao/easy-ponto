@@ -7,6 +7,7 @@ import {
   findCloseIssue,
   getBalanceBeforeTransition,
   runBankLedger,
+  settleTermination,
   sortRows,
   sumJourneys
 } from './utils'
@@ -376,6 +377,58 @@ describe('getBalanceBeforeTransition', () => {
       ])
     ).toBe(60)
   })
+})
+
+describe('settleTermination', () => {
+  test('Pays each lot at its percentage, at the amount before the ratio, and zeroes the balance', () => {
+    expect(
+      settleTermination({
+        ledger: {
+          payable: [{ percentage: 100, minutes: 30 }],
+          lots: [
+            { date: '2026-10-01', percentage: 60, ratio: 1, minutes: 120 },
+            { date: '2026-10-05', percentage: 50, ratio: 1.5, minutes: 180 },
+            { date: '2026-10-06', percentage: 100, ratio: 1, minutes: 60 }
+          ],
+          balance: 360
+        },
+        negativeBalanceTreatment: 'discount'
+      })
+    ).toEqual({
+      payable: [
+        { percentage: 50, minutes: 120 },
+        { percentage: 60, minutes: 120 },
+        { percentage: 100, minutes: 90 }
+      ],
+      finalBalance: 360,
+      discount: 0,
+      negativeBalanceTreatment: null,
+      lots: [],
+      balance: 0
+    })
+  })
+
+  test.each([
+    ['discount', 240],
+    ['waive', 0]
+  ] as const)(
+    'Applies the %s treatment to a negative balance',
+    (negativeBalanceTreatment, discount) => {
+      expect(
+        settleTermination({
+          ledger: { payable: [], lots: [], balance: -240 },
+          negativeBalanceTreatment
+        })
+      ).toEqual({
+        payable: [],
+        finalBalance: -240,
+        discount,
+        negativeBalanceTreatment,
+        lots: [],
+        balance: 0
+      })
+    }
+  )
 })
 
 describe('sortRows', () => {

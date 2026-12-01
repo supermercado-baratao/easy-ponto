@@ -13,6 +13,10 @@ import type {
   UserJobFunction
 } from '@/infra/database/types'
 
+import {
+  hoursBankTerminationRepository,
+  type THoursBankTerminationSaveData
+} from './hours-bank-termination-repository'
 import { jobFunctionRepository } from './job-function-repository'
 import { userGroupRepository } from './user-group-repository'
 
@@ -46,6 +50,7 @@ export const userRepository = {
     companyId,
     groupIds,
     jobFunctions,
+    termination,
     ...data
   }: Pick<
     User,
@@ -58,9 +63,12 @@ export const userRepository = {
     | 'department'
     | 'payrollNumber'
     | 'admissionDate'
+    | 'dismissalDate'
   > & {
     groupIds: string[]
     jobFunctions: Pick<UserJobFunction, 'jobFunctionId' | 'active'>[]
+    // `null` removes the saved termination and `undefined` leaves it as it is
+    termination?: THoursBankTerminationSaveData | null
   }): Promise<User | null> =>
     await database.transaction(async (tx) => {
       const [user = null] = await tx
@@ -74,6 +82,11 @@ export const userRepository = {
         { userId: id, links: jobFunctions },
         tx
       )
+      if (termination === null) {
+        await hoursBankTerminationRepository.removeByUserId(id, tx)
+      } else if (termination) {
+        await hoursBankTerminationRepository.save(termination, tx)
+      }
       return user
     }),
 

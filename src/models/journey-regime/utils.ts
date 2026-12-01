@@ -62,6 +62,13 @@ export const HOLIDAY_REST_MODES = ['schedule', 'fixed'] as const
 
 export type THolidayRestMode = (typeof HOLIDAY_REST_MODES)[number]
 
+// CLT art. 59, § 3º pays the positive balance at the termination, but the law says nothing of the
+// negative one: discounting it depends on the agreement, so the regime picks it (#142)
+export const TERMINATION_NEGATIVE_BALANCES = ['waive', 'discount'] as const
+
+export type TTerminationNegativeBalance =
+  (typeof TERMINATION_NEGATIVE_BALANCES)[number]
+
 // Lei 605/1949, art. 9º: the worked holiday without a day off is paid in double
 export const HOLIDAY_PAY_PERCENTAGE = 100
 
@@ -101,6 +108,7 @@ export type TJourneyRegimeVersionData = Omit<
   absenceFallback: TAbsenceFallback | null
   holidayTreatment: THolidayTreatment
   holidayRestMode: THolidayRestMode | null
+  terminationNegativeBalance: TTerminationNegativeBalance
 }
 
 const LEGAL_VERSION = {
@@ -121,6 +129,7 @@ const LEGAL_VERSION = {
   holidayRestMode: null,
   holidayRestMinutes: null,
   holidayLimit: null,
+  terminationNegativeBalance: 'waive',
   nightWork: false,
   nightStart: null,
   nightEnd: null,

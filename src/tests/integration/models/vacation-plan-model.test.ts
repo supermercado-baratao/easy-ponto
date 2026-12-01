@@ -43,7 +43,13 @@ const setUser = async (
   status: 'registered' | 'dismissed',
   admissionDate: string
 ): Promise<void> => {
-  await userModel.update({ id: user.id, companyId, status, admissionDate })
+  await userModel.update({
+    id: user.id,
+    companyId,
+    status,
+    admissionDate,
+    dismissalDate: status === 'dismissed' ? '2026-11-02' : ''
+  })
 }
 
 const sendAbsencesToSalary = async (): Promise<void> => {
@@ -63,7 +69,8 @@ const sendAbsencesToSalary = async (): Promise<void> => {
       overtimeDestination: version.overtimeDestination,
       bankDeadlineMode: version.bankDeadlineMode,
       absenceTreatment: 'salary',
-      holidayTreatment: version.holidayTreatment
+      holidayTreatment: version.holidayTreatment,
+      terminationNegativeBalance: version.terminationNegativeBalance
     })
   }
 }

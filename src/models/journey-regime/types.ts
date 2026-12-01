@@ -15,6 +15,7 @@ type TJourneyRegimeFormField =
   | 'bankDeadlineMode'
   | 'absenceTreatment'
   | 'holidayTreatment'
+  | 'terminationNegativeBalance'
 
 export type TJourneyRegimeCreateData = { companyId: string } & Record<
   TJourneyRegimeFormField,

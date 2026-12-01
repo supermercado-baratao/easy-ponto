@@ -41,7 +41,8 @@ beforeAll(async () => {
   await userModel.update({
     id: dismissedUserId,
     companyId,
-    status: 'dismissed'
+    status: 'dismissed',
+    dismissalDate: '2026-01-15'
   })
   await orchestrator.assignShift({
     companyId,

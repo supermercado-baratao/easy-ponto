@@ -36,6 +36,12 @@ export const updateSchema = z
       .union([z.iso.date({ error: 'Informe uma data válida' }), z.literal('')])
       .optional()
       .transform((value) => (value ? dayjs(value).toDate() : null)),
+    dismissalDate: z
+      .union([z.iso.date({ error: 'Informe uma data válida' }), z.literal('')])
+      .optional()
+      .transform((value) =>
+        value === '' || value === undefined ? null : value
+      ),
     groupIds: idsSchema,
     jobFunctionIds: idsSchema,
     activeJobFunctionIds: idsSchema

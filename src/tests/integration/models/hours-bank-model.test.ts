@@ -141,7 +141,8 @@ describe('Hours Bank Model', () => {
       payable: [],
       lots: [],
       balance: -390,
-      balanceBeforeTransition: 0
+      balanceBeforeTransition: 0,
+      termination: null
     })
     expect(findRow(report.rows, unscheduled.id)).toMatchObject({ balance: 0 })
     expect(report.adjustments.map(({ id }) => id)).toEqual([adjustmentId])
@@ -397,7 +398,8 @@ describe('Hours Bank Overtime Destination', () => {
       paidPercentages: ['100'],
       bankDeadlineMode: 'same-month',
       absenceTreatment: 'bank',
-      holidayTreatment: 'overtime'
+      holidayTreatment: 'overtime',
+      terminationNegativeBalance: 'waive'
     })
     await hoursBankModel.createInitialBalance({
       companyId: destinationCompanyId,
@@ -523,7 +525,8 @@ describe('Hours Bank Worked Holiday', () => {
       bankDeadlineMode: 'none',
       absenceTreatment: 'bank',
       holidayTreatment: 'rest',
-      holidayRestMode: 'schedule'
+      holidayRestMode: 'schedule',
+      terminationNegativeBalance: 'waive'
     })
 
     companyId = holidayCompanyId
@@ -643,6 +646,7 @@ describe('Hours Bank Night Work', () => {
       bankDeadlineMode: 'none',
       absenceTreatment: 'bank',
       holidayTreatment: 'overtime',
+      terminationNegativeBalance: 'waive',
       nightWork: 'true',
       nightStart: '22:00',
       nightEnd: '05:00',
@@ -674,5 +678,238 @@ describe('Hours Bank Night Work', () => {
       ...PERIOD
     })
     expect(findRow(closed.rows, employee.id)).toMatchObject(expected)
+  })
+})
+
+describe('Hours Bank Termination', () => {
+  const OCTOBER = { initialDate: '2026-10-01', finalDate: '2026-10-31' }
+  const DISMISSAL_DATE = '2026-10-06'
+  let terminationCompanyId: string
+  let positive: User
+  let negative: User
+  let reverted: User
+
+  const setNegativeBalance = async (
+    terminationNegativeBalance: 'waive' | 'discount'
+  ): Promise<void> => {
+    const versions =
+      await journeyRegimeModel.findManyByCompanyId(terminationCompanyId)
+    const oldest = versions.at(-1)!
+    await journeyRegimeModel.update({
+      id: oldest.id,
+      companyId: terminationCompanyId,
+      startDate: oldest.startDate,
+      dailyLimit: '08:00',
+      weeklyLimit: '44:00',
+      weeklyLimitMode: 'week',
+      weeklyRests: '1',
+      weeklyRestMode: 'week',
+      sundayRestInterval: '3',
+      womenSundayRestInterval: '2',
+      overtimeDestination: 'bank',
+      policyPercentages: ['50'],
+      policyRatios: ['1,5'],
+      bankDeadlineMode: 'none',
+      absenceTreatment: 'bank',
+      holidayTreatment: 'overtime',
+      terminationNegativeBalance
+    })
+  }
+
+  const dismiss = async (user: User, dismissalDate?: string) =>
+    await userModel.update({
+      id: user.id,
+      companyId: terminationCompanyId,
+      status: 'dismissed',
+      dismissalDate
+    })
+
+  const generateOctober = async () =>
+    await hoursBankModel.generate({
+      companyId: terminationCompanyId,
+      ...OCTOBER
+    })
+
+  const findOctoberRow = async (userId: string) => {
+    const { rows } = await generateOctober()
+    return findRow(rows, userId)
+  }
+
+  beforeAll(async () => {
+    terminationCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(5, 8), terminationCompanyId)
+    )
+    ;[positive, negative, reverted] =
+      await userModel.findManyByCompanyId(terminationCompanyId)
+    await orchestrator.createOvertimeBands(terminationCompanyId)
+    for (const user of [positive, negative, reverted]) {
+      await orchestrator.assignShift({
+        companyId: terminationCompanyId,
+        userId: user.id,
+        startDate: '2026-01-05',
+        days: [['07:00', '11:00'], [], [], [], [], [], []]
+      })
+    }
+    await setNegativeBalance('waive')
+    await hoursBankModel.createInitialBalance({
+      companyId: terminationCompanyId,
+      startDate: '2026-09-01',
+      endDate: '2026-09-30',
+      balances: [positive, negative, reverted].map(({ id }) => ({
+        userId: id,
+        absence: 0,
+        compensation: 0,
+        overtime: id === positive.id ? [{ percentage: 60, minutes: 120 }] : [],
+        adjustment: 0
+      }))
+    })
+
+    companyId = terminationCompanyId
+    await punch(positive.pis, '2026-10-05', '07:00', '13:00')
+    await punch(reverted.pis, '2026-10-05', '07:00', '11:00')
+  })
+
+  test('Requires a dismissal date after the last closing and until today', async () => {
+    for (const dismissalDate of [undefined, '2099-01-01', '2026-09-30']) {
+      await expect(dismiss(negative, dismissalDate)).rejects.toMatchObject({
+        name: z.ZodError.name,
+        issues: [expect.objectContaining({ path: ['dismissalDate'] })]
+      })
+    }
+  })
+
+  test('Pays the positive balance by percentage on the dismissal date and ends the bank there', async () => {
+    const user = await dismiss(positive, DISMISSAL_DATE)
+    expect(user).toMatchObject({
+      status: 'dismissed',
+      dismissalDate: DISMISSAL_DATE
+    })
+
+    const report = await generateOctober()
+    expect(findRow(report.rows, positive.id)).toMatchObject({
+      previousBalance: 120,
+      overtime: [{ percentage: 50, minutes: 120 }],
+      banked: 180,
+      payable: [
+        { percentage: 50, minutes: 120 },
+        { percentage: 60, minutes: 120 }
+      ],
+      lots: [],
+      balance: 0,
+      termination: {
+        date: DISMISSAL_DATE,
+        finalBalance: 300,
+        discount: 0,
+        negativeBalanceTreatment: null,
+        outdated: false
+      }
+    })
+    expect(report.payablePercentages).toEqual([50, 60])
+  })
+
+  test('Removes the termination when the employee is no longer dismissed', async () => {
+    await dismiss(reverted, DISMISSAL_DATE)
+    expect(await findOctoberRow(reverted.id)).toMatchObject({
+      termination: { date: DISMISSAL_DATE }
+    })
+
+    const user = await userModel.update({
+      id: reverted.id,
+      companyId: terminationCompanyId,
+      status: 'registered',
+      dismissalDate: DISMISSAL_DATE
+    })
+
+    expect(user.dismissalDate).toBeNull()
+    expect(await findOctoberRow(reverted.id)).toMatchObject({
+      termination: null
+    })
+  })
+
+  test('Zeroes or discounts the negative balance by the regime, and warns when the saved one is outdated', async () => {
+    await dismiss(negative, DISMISSAL_DATE)
+    expect(await findOctoberRow(negative.id)).toMatchObject({
+      absence: 240,
+      balance: 0,
+      termination: {
+        finalBalance: -240,
+        discount: 0,
+        negativeBalanceTreatment: 'waive',
+        outdated: false
+      }
+    })
+
+    await setNegativeBalance('discount')
+    const outdated = await generateOctober()
+    expect(findRow(outdated.rows, negative.id)?.termination?.outdated).toBe(
+      true
+    )
+    expect(findRow(outdated.rows, positive.id)?.termination?.outdated).toBe(
+      false
+    )
+    expect(outdated.closeIssue).toContain(negative.name)
+    expect(
+      await hoursBankModel.findOutdatedTerminations(terminationCompanyId)
+    ).toMatchObject([{ user: { id: negative.id } }])
+    await expect(
+      hoursBankModel.close({ companyId: terminationCompanyId, ...OCTOBER })
+    ).rejects.toMatchObject({ name: 'HoursBankTerminationOutdatedError' })
+
+    await hoursBankModel.keepTermination({
+      companyId: terminationCompanyId,
+      userId: negative.id
+    })
+    expect(await findOctoberRow(negative.id)).toMatchObject({
+      termination: { discount: 0, outdated: false }
+    })
+
+    await hoursBankModel.recalculateTermination({
+      companyId: terminationCompanyId,
+      userId: negative.id
+    })
+    expect(await findOctoberRow(negative.id)).toMatchObject({
+      termination: {
+        date: DISMISSAL_DATE,
+        finalBalance: -240,
+        discount: 240,
+        negativeBalanceTreatment: 'discount',
+        outdated: false
+      }
+    })
+  })
+
+  test('Keeps the termination in the closing and leaves the employee out of the next periods', async () => {
+    await hoursBankModel.close({ companyId: terminationCompanyId, ...OCTOBER })
+
+    const closed = await generateOctober()
+    expect(findRow(closed.rows, positive.id)).toMatchObject({
+      payable: [
+        { percentage: 50, minutes: 120 },
+        { percentage: 60, minutes: 120 }
+      ],
+      balance: 0,
+      termination: { date: DISMISSAL_DATE, finalBalance: 300 }
+    })
+    const next = await hoursBankModel.generate({
+      companyId: terminationCompanyId,
+      initialDate: '2026-11-01',
+      finalDate: '2026-11-07'
+    })
+    expect(next.rows.map(({ userId }) => userId)).toEqual([reverted.id])
+
+    await expect(
+      userModel.update({
+        id: positive.id,
+        companyId: terminationCompanyId,
+        status: 'registered'
+      })
+    ).rejects.toMatchObject({ name: 'HoursBankTerminationClosedError' })
+    await expect(
+      hoursBankModel.recalculateTermination({
+        companyId: terminationCompanyId,
+        userId: positive.id
+      })
+    ).rejects.toMatchObject({ name: 'HoursBankTerminationClosedError' })
   })
 })

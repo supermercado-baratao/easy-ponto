@@ -51,7 +51,8 @@ beforeAll(async () => {
   await userModel.update({
     id: users[1].id,
     companyId,
-    status: 'dismissed'
+    status: 'dismissed',
+    dismissalDate: '2026-11-02'
   })
   await restRuleModel.create({
     companyId,

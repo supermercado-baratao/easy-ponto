@@ -9,6 +9,8 @@ export type HoursBankAdjustment =
   typeof schema.hoursBankAdjustments.$inferSelect
 export type HoursBankBalance = typeof schema.hoursBankBalances.$inferSelect
 export type HoursBankClosing = typeof schema.hoursBankClosings.$inferSelect
+export type HoursBankTermination =
+  typeof schema.hoursBankTerminations.$inferSelect
 export type JobFunction = typeof schema.jobFunctions.$inferSelect
 export type JourneyRegimeVersion =
   typeof schema.journeyRegimeVersions.$inferSelect
@@ -54,9 +56,9 @@ export type TInputData<T> = T extends readonly (infer U)[]
 // don't need to send them
 export type TUserInputData = Omit<
   TInputData<User>,
-  'payrollPositionActive' | 'sex'
+  'payrollPositionActive' | 'sex' | 'dismissalDate'
 > &
-  Partial<Pick<User, 'payrollPositionActive' | 'sex'>>
+  Partial<Pick<User, 'payrollPositionActive' | 'sex' | 'dismissalDate'>>
 
 export type TCompanyWithDeviceCredentials = Company & {
   deviceCredentials: DeviceCredentials | null

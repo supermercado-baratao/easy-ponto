@@ -60,6 +60,11 @@ export const closeSchema = periodSchema.refine(
   }
 )
 
+export const terminationSchema = z.object({
+  companyId: z.uuidv4(),
+  userId: z.uuidv4()
+})
+
 export const reopenSchema = z.object({
   id: z.uuidv4(),
   companyId: z.uuidv4()

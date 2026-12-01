@@ -17,6 +17,7 @@ import {
   MAX_WEEKLY_RESTS,
   MIN_COMPENSATION_RATIO,
   OVERTIME_DESTINATIONS,
+  TERMINATION_NEGATIVE_BALANCES,
   type TOvertimePolicy,
   WEEKLY_LIMIT_MODES,
   WEEKLY_REST_MODES
@@ -160,6 +161,9 @@ const dataSchema = z
     holidayRestMode: z.string().trim().optional(),
     holidayRestMinutes: optionalDurationSchema('08:00'),
     holidayLimit: optionalDurationSchema('05:00'),
+    terminationNegativeBalance: z.enum(TERMINATION_NEGATIVE_BALANCES, {
+      error: 'Selecione o tratamento do saldo negativo na rescisão'
+    }),
     nightWork: z.stringbool().default(false),
     nightStart: z.string().trim().optional(),
     nightEnd: z.string().trim().optional(),

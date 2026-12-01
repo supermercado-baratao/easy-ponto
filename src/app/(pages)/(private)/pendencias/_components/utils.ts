@@ -72,6 +72,11 @@ export const PENDING_ITEM_GROUPS: Record<
     title: 'Férias a vencer',
     description: `Funcionários cujo período concessivo termina em até ${VACATION_DEADLINE_WARNING_DAYS} dias sem todos os dias de férias planejados. As férias tiradas depois do prazo são pagas em dobro.`
   },
+  'outdated-termination': {
+    title: 'Rescisões desatualizadas',
+    description:
+      'Saldos do banco de horas fechados no desligamento que mudaram com uma alteração nos dados, como as batidas, as justificativas, os ajustes ou o regime de jornada. No relatório de horas, recalcule ou mantenha o saldo salvo.'
+  },
   'rest-restriction-break': {
     title: 'Restrições entre funcionários quebradas',
     description:
@@ -156,6 +161,12 @@ export const getPendingItemLabel = (
         description: `Prazo até ${dayjs(item.date).format('DD/MM/YYYY')} · ${item.remainingDays === 1 ? '1 dia de férias' : `${item.remainingDays} dias de férias`} sem planejar`
       }
     }
+    case 'outdated-termination': {
+      return {
+        title: item.user.name,
+        description: `Desligamento em ${dayjs(item.date).format('DD/MM/YYYY')}`
+      }
+    }
     case 'rest-restriction-break': {
       return {
         title: getRestRestrictionLabel(item.restriction),
@@ -238,6 +249,12 @@ export const getResolvePath = (item: TPendingItem): string => {
     }
     case 'vacation-deadline': {
       return `/ferias?${new URLSearchParams({ ano: item.date.slice(0, 4) }).toString()}`
+    }
+    case 'outdated-termination': {
+      return `/relatorio-de-horas?${new URLSearchParams({
+        inicio: item.startDate,
+        fim: dayjs(item.date).endOf('month').format('YYYY-MM-DD')
+      }).toString()}`
     }
     case 'rest-restriction-break': {
       return `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.users[0].id }).toString()}`

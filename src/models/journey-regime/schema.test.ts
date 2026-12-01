@@ -15,7 +15,8 @@ const DATA = {
   overtimeDestination: 'bank',
   bankDeadlineMode: 'none',
   absenceTreatment: 'bank',
-  holidayTreatment: 'overtime'
+  holidayTreatment: 'overtime',
+  terminationNegativeBalance: 'waive'
 }
 
 const getPaths = (
@@ -134,6 +135,7 @@ describe('createSchema', () => {
     ['bankDeadlineMode', 'year'],
     ['absenceTreatment', 'justify'],
     ['holidayTreatment', 'double'],
+    ['terminationNegativeBalance', 'keep'],
     ['holidayLimit', '25:00'],
     ['holidayLimit', '5']
   ])('Refuses %s %j', (field, value) => {

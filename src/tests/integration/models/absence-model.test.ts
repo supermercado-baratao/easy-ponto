@@ -45,6 +45,7 @@ const setAbsenceTreatment = async (
     bankDeadlineMode: oldest.bankDeadlineMode,
     absenceTreatment,
     holidayTreatment: oldest.holidayTreatment,
+    terminationNegativeBalance: oldest.terminationNegativeBalance,
     absenceFallback
   })
 }
