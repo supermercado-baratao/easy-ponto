@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest'
 
-import { mapControlIdCompany, mapControlIdUser } from './mappers'
+import {
+  mapControlIdCompany,
+  mapControlIdSerialNumber,
+  mapControlIdUser
+} from './mappers'
 import type { TControlIdCompany, TControlIdUser } from './types'
 
 const company: TControlIdCompany = {
@@ -65,5 +69,18 @@ describe('mapControlIdUser', () => {
 
   test('Leaves the CPF empty when the device has none', () => {
     expect(mapControlIdUser({ ...user, cpf: undefined }).cpf).toBeNull()
+  })
+})
+
+describe('mapControlIdSerialNumber', () => {
+  test('Pads the serial number to the 17 digits of the AEJ', () => {
+    expect(
+      mapControlIdSerialNumber({
+        mac: '00:00:00:00:00:00',
+        nSerie: '123456789',
+        versionFW: 1,
+        versionMRP: 1
+      })
+    ).toBe('00000000123456789')
   })
 })

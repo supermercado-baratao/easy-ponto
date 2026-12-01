@@ -101,6 +101,21 @@ test.describe('Employee area', () => {
     ).toBeVisible()
   })
 
+  test('Downloads the time sheet of the month', async ({ page }) => {
+    await signIn(page)
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Baixar espelho do mês' }).click()
+    const download = await downloadPromise
+
+    const month = dayjs(firstDay)
+    expect(download.suggestedFilename()).toMatch(
+      new RegExp(
+        String.raw`^espelho-de-ponto_.+_${month.format('YYYY-MM-DD')}_${month.endOf('month').format('YYYY-MM-DD')}\.pdf$`
+      )
+    )
+  })
+
   test('Navigates to the previous month', async ({ page }) => {
     await signIn(page)
     await page.getByRole('link', { name: 'Mês anterior' }).click()

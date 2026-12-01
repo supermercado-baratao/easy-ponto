@@ -1,0 +1,267 @@
+import { beforeAll, describe, expect, test } from 'vitest'
+import { ZodError } from 'zod'
+
+import type { User } from '@/infra/database/types'
+import { companyModel } from '@/models/company/model'
+import { hoursBankModel } from '@/models/hours-bank/model'
+import { journeyModel } from '@/models/journey/model'
+import {
+  PunchRecordClosedError,
+  PunchRecordIncludedError,
+  PunchRecordMinuteTakenError,
+  PunchRecordNotIncludedError
+} from '@/models/punch-record/errors'
+import { punchRecordModel } from '@/models/punch-record/model'
+import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
+import { userModel } from '@/models/user/model'
+import { deviceUsers } from '@/tests/_mocks/device-users'
+import orchestrator from '@/tests/orchestrator'
+
+let companyId: string
+let otherCompanyId: string
+let user: User
+
+const devicePunch = async (datetime: string, nsr: number) => {
+  await punchRecordModel.createManyExistentsInAfd([
+    {
+      companyId,
+      pis: user.pis,
+      datetime: new Date(datetime),
+      afdDatetime: new Date(datetime),
+      nsr,
+      registrationType: '3',
+      hexadecimalCheckDigit: 'abcd'
+    }
+  ])
+  const records = await punchRecordModel.findMany({ companyId })
+  return records.find(({ nsr: savedNsr }) => savedNsr === nsr)!
+}
+
+const findDay = async (date: string) => {
+  const { days } = await journeyModel.findUserDays({
+    companyId,
+    user,
+    initialDate: date,
+    finalDate: date
+  })
+  return days[0]
+}
+
+const toTimes = (records: { datetime: Date }[]): string[] =>
+  records.map(({ datetime }) => datetime.toISOString().slice(11, 16))
+
+beforeAll(async () => {
+  await orchestrator.waitForAllServices()
+  await orchestrator.clearDatabase()
+  ;[{ id: companyId }, { id: otherCompanyId }] = await Promise.all([
+    companyModel.create(orchestrator.createCompanyData()),
+    companyModel.create(orchestrator.createCompanyData())
+  ])
+  await userModel.createMany(
+    mapDeviceUserToUser(deviceUsers.slice(0, 1), companyId)
+  )
+  ;[user] = await userModel.findManyByCompanyId(companyId)
+  await orchestrator.assignShift({
+    companyId,
+    userId: user.id,
+    startDate: '2026-10-01',
+    days: [['08:00', '17:00']]
+  })
+})
+
+describe('Punch record treatment', () => {
+  describe('include', () => {
+    test('Saves the punch as included, with the reason, and counts it in the journey', async () => {
+      await devicePunch('2026-11-02T08:00:00Z', 1)
+
+      const record = await punchRecordModel.include({
+        companyId,
+        userId: user.id,
+        date: '2026-11-02',
+        time: '17:00',
+        reason: 'Esqueceu de bater a saída'
+      })
+
+      expect(record).toMatchObject({
+        origin: 'included',
+        reason: 'Esqueceu de bater a saída',
+        nsr: null
+      })
+      const day = await findDay('2026-11-02')
+      expect(toTimes(day.punchRecords)).toEqual(['08:00', '17:00'])
+      expect(day.journey.worked).toBe(540)
+    })
+
+    test('Refuses a minute that already has a punch of the employee', async () => {
+      await expect(
+        punchRecordModel.include({
+          companyId,
+          userId: user.id,
+          date: '2026-11-02',
+          time: '08:00',
+          reason: 'Duplicada'
+        })
+      ).rejects.toThrow(ZodError)
+    })
+
+    test('Refuses an employee of another company', async () => {
+      await expect(
+        punchRecordModel.include({
+          companyId: otherCompanyId,
+          userId: user.id,
+          date: '2026-11-02',
+          time: '09:00',
+          reason: 'Outra empresa'
+        })
+      ).rejects.toThrow('O funcionário não foi encontrado.')
+    })
+  })
+
+  describe('updateIncluded and removeIncluded', () => {
+    test('Changes and removes only an included punch', async () => {
+      const device = await devicePunch('2026-11-03T08:00:00Z', 2)
+      const included = await punchRecordModel.include({
+        companyId,
+        userId: user.id,
+        date: '2026-11-03',
+        time: '12:00',
+        reason: 'Esqueceu'
+      })
+
+      const updated = await punchRecordModel.updateIncluded({
+        id: included.id,
+        companyId,
+        date: '2026-11-03',
+        time: '12:30',
+        reason: 'Saiu para o almoço às 12:30'
+      })
+      expect(updated).toMatchObject({ reason: 'Saiu para o almoço às 12:30' })
+      expect(toTimes([updated])).toEqual(['12:30'])
+
+      await expect(
+        punchRecordModel.updateIncluded({
+          id: device.id,
+          companyId,
+          date: '2026-11-03',
+          time: '08:10',
+          reason: 'Mudar a batida do relógio'
+        })
+      ).rejects.toThrow(PunchRecordNotIncludedError)
+      await expect(
+        punchRecordModel.removeIncluded({ id: device.id, companyId })
+      ).rejects.toThrow(PunchRecordNotIncludedError)
+
+      await punchRecordModel.removeIncluded({ id: included.id, companyId })
+      const day = await findDay('2026-11-03')
+      expect(toTimes(day.punchRecords)).toEqual(['08:00'])
+    })
+  })
+
+  describe('disregard and restore', () => {
+    test('Leaves a disregarded punch out of the journey, but keeps it with the reason', async () => {
+      await devicePunch('2026-11-04T08:00:00Z', 3)
+      const duplicated = await devicePunch('2026-11-04T08:01:00Z', 4)
+      await devicePunch('2026-11-04T17:00:00Z', 5)
+
+      await punchRecordModel.disregard({
+        id: duplicated.id,
+        companyId,
+        reason: 'Batida duplicada'
+      })
+
+      const day = await findDay('2026-11-04')
+      expect(toTimes(day.punchRecords)).toEqual(['08:00', '17:00'])
+      expect(day.disregardedRecords).toMatchObject([
+        { id: duplicated.id, disregardReason: 'Batida duplicada' }
+      ])
+      expect(day.journey).toMatchObject({ hasOddPunches: false, worked: 540 })
+
+      await punchRecordModel.restore({ id: duplicated.id, companyId })
+      const restored = await findDay('2026-11-04')
+      expect(toTimes(restored.punchRecords)).toEqual([
+        '08:00',
+        '08:01',
+        '17:00'
+      ])
+      expect(restored.disregardedRecords).toEqual([])
+    })
+
+    test('Lets an included punch take the minute of a disregarded one, which then stays disregarded', async () => {
+      const wrong = await devicePunch('2026-11-05T08:00:00Z', 6)
+      await punchRecordModel.disregard({
+        id: wrong.id,
+        companyId,
+        reason: 'Batida de outra pessoa'
+      })
+      await punchRecordModel.include({
+        companyId,
+        userId: user.id,
+        date: '2026-11-05',
+        time: '08:00',
+        reason: 'Batida correta'
+      })
+
+      await expect(
+        punchRecordModel.restore({ id: wrong.id, companyId })
+      ).rejects.toThrow(PunchRecordMinuteTakenError)
+    })
+
+    test('Refuses to disregard an included punch, which is edited or removed instead', async () => {
+      const included = await punchRecordModel.include({
+        companyId,
+        userId: user.id,
+        date: '2026-11-06',
+        time: '08:00',
+        reason: 'Esqueceu'
+      })
+
+      await expect(
+        punchRecordModel.disregard({
+          id: included.id,
+          companyId,
+          reason: 'Não precisa'
+        })
+      ).rejects.toThrow(PunchRecordIncludedError)
+    })
+
+    test('Refuses a punch of another company', async () => {
+      const record = await devicePunch('2026-11-07T08:00:00Z', 7)
+
+      await expect(
+        punchRecordModel.disregard({
+          id: record.id,
+          companyId: otherCompanyId,
+          reason: 'Outra empresa'
+        })
+      ).rejects.toThrow('A batida não foi encontrada.')
+    })
+  })
+
+  describe('a closed period', () => {
+    test('Refuses to treat the punches of a closed period of the hours bank', async () => {
+      const record = await devicePunch('2026-10-15T08:00:00Z', 8)
+      await hoursBankModel.close({
+        companyId,
+        initialDate: '2026-10-01',
+        finalDate: '2026-10-31'
+      })
+
+      await expect(
+        punchRecordModel.disregard({
+          id: record.id,
+          companyId,
+          reason: 'Duplicada'
+        })
+      ).rejects.toThrow(PunchRecordClosedError)
+      await expect(
+        punchRecordModel.include({
+          companyId,
+          userId: user.id,
+          date: '2026-10-15',
+          time: '17:00',
+          reason: 'Esqueceu'
+        })
+      ).rejects.toThrow(PunchRecordClosedError)
+    })
+  })
+})

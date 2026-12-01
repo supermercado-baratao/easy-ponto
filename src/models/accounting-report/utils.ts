@@ -1,0 +1,55 @@
+import type { User } from '@/infra/database/types'
+import type { THoursBankRow } from '@/models/hours-bank/types'
+import type { TMinutesByPercentage } from '@/models/journey/types'
+import { mergeByPercentage } from '@/models/journey/utils'
+
+import type { TAccountingRow, TAccountingValues } from './types'
+
+export const toAccountingRow = (
+  row: THoursBankRow,
+  user: Pick<User, 'cpf' | 'payrollNumber'> | undefined
+): TAccountingRow => ({
+  userId: row.userId,
+  name: row.name,
+  cpf: user?.cpf ?? null,
+  payrollNumber: user?.payrollNumber ?? null,
+  payable: row.payable,
+  salaryAbsence: row.salaryAbsence,
+  salaryAbsenceDays: row.salaryAbsenceDays,
+  lostWeeklyRests: row.lostWeeklyRests,
+  night: row.night,
+  suppressedBreak: row.suppressedBreak,
+  terminationDiscount: row.termination?.discount ?? 0,
+  dismissalDate: row.termination?.date ?? null
+})
+
+export const sumAccountingRows = (
+  rows: TAccountingValues[]
+): TAccountingValues => ({
+  payable: mergeByPercentage(...rows.map(({ payable }) => payable)),
+  salaryAbsence: rows.reduce((total, row) => total + row.salaryAbsence, 0),
+  salaryAbsenceDays: rows.reduce(
+    (total, row) => total + row.salaryAbsenceDays,
+    0
+  ),
+  lostWeeklyRests: rows.reduce((total, row) => total + row.lostWeeklyRests, 0),
+  night: mergeByPercentage(...rows.map(({ night }) => night)),
+  suppressedBreak: rows.reduce((total, row) => total + row.suppressedBreak, 0),
+  terminationDiscount: rows.reduce(
+    (total, row) => total + row.terminationDiscount,
+    0
+  )
+})
+
+export const getPercentagesWithMinutes = (
+  values: TMinutesByPercentage[]
+): number[] =>
+  [
+    ...new Set(
+      values.flatMap((items) =>
+        items
+          .filter(({ minutes }) => minutes > 0)
+          .map(({ percentage }) => percentage)
+      )
+    )
+  ].toSorted((a, b) => a - b)

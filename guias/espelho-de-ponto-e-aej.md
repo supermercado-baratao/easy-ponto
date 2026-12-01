@@ -1,0 +1,41 @@
+# Espelho de Ponto e AEJ
+
+A Portaria 671/2021 pede dois documentos do programa que trata o ponto:
+
+- **Espelho de Ponto:** o relatório de cada funcionário, com as batidas do relógio e as tratadas (incluídas e desconsideradas), separadas e com o motivo. O funcionário precisa ter acesso a ele pelo menos uma vez por mês (art. 84).
+- **Arquivo Eletrônico de Jornada (AEJ):** o arquivo da empresa no leiaute do Anexo VI, assinado com um certificado digital (arts. 83 e 86).
+
+O auditor fiscal pode pedir os dois, com um prazo de pelo menos 2 dias (art. 85).
+
+## Tratando as batidas
+
+Uma batida esquecida ou errada é tratada em **Registros de Ponto**, no menu do dia (os três pontinhos), em **Tratar batidas**:
+
+- **Incluir batida:** informe a data, o horário e o motivo (por exemplo, "Esqueceu de bater a saída").
+- **Desconsiderar:** uma batida do relógio que não deve contar (duplicada ou de outra pessoa) é desconsiderada, com o motivo. Ela sai da jornada, mas continua no espelho e no AEJ, e pode ser restaurada.
+- Uma batida incluída pode ser editada ou removida. Uma batida do relógio nunca é alterada nem removida.
+
+As batidas de um período fechado no Relatório de Horas não podem ser tratadas: reabra o período antes.
+
+## Baixando o Espelho de Ponto
+
+Em **Espelho de Ponto**, escolha o período e o funcionário (ou todos) e clique em **Baixar espelho**. O PDF traz cada funcionário numa página, com espaço para as assinaturas.
+
+O funcionário baixa o espelho do mês na página dele, em **Baixar espelho do mês**.
+
+## Gerando o AEJ
+
+O AEJ precisa de três coisas:
+
+1. **O certificado digital A1 da empresa** (e-CPF ou e-CNPJ da ICP-Brasil, arquivo `.pfx` ou `.p12`). Em **Configurações**, no cartão **Certificado Digital**, escolha o arquivo, informe a senha e o e-mail do responsável pelo programa e clique em **Salvar**. O cartão mostra o titular e a validade. Quando o certificado for renovado, envie o novo do mesmo jeito.
+2. **O CPF de cada funcionário do período**, cadastrado em **Funcionários**.
+3. **O número de fabricação do relógio**, lido em cada sincronização dos **Registros de Ponto**. **Configurações** mostra o número lido no cartão do relógio.
+
+Depois, em **Espelho de Ponto**, escolha o período e clique em **Baixar AEJ**. O arquivo `.zip` traz o AEJ (`.txt`) e a assinatura digital dele (`.p7s`). Entregue os dois juntos e sem alterar nada: qualquer mudança no `.txt` invalida a assinatura.
+
+> [!WARNING]
+> O certificado digital assina documentos em nome da empresa. Envie o arquivo só pelo Easy Ponto, nunca por e-mail ou mensagem, e troque a senha se ela vazar.
+
+## Relatório da Contabilidade
+
+Em **Relatório da Contabilidade**, escolha o período (o mesmo do Relatório de Horas) para ver, por funcionário, as horas extras a pagar por adicional, as faltas descontadas, os descansos semanais perdidos, as horas noturnas, o intervalo suprimido e o desconto da rescisão. Clique em **Baixar planilha** para enviar o relatório à contabilidade em `.xlsx`, ou em **Imprimir**. Enquanto o período não for fechado no Relatório de Horas, os valores podem mudar.

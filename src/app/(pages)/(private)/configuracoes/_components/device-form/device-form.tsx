@@ -96,6 +96,13 @@ export const DeviceForm = ({
             }
             error={state.errors?.password}
           />
+          {deviceCredentials && (
+            <p className="text-sm text-muted-foreground">
+              {deviceCredentials.serialNumber
+                ? `Número de fabricação: ${deviceCredentials.serialNumber}`
+                : 'O número de fabricação é lido na próxima sincronização dos registros de ponto.'}
+            </p>
+          )}
         </form>
       </CardContent>
       <CardFooter>

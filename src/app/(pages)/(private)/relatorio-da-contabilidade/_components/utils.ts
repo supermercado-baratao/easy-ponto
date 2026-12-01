@@ -1,0 +1,100 @@
+import { getOvertimeLabel } from '@/app/utils/overtime'
+import { dayjs } from '@/infra/dayjs'
+import { minutesToTime } from '@/infra/time'
+import type {
+  TAccountingReport,
+  TAccountingValues
+} from '@/models/accounting-report/types'
+import { getPercentageMinutes } from '@/models/journey/utils'
+
+type TColumn = {
+  key: string
+  label: string
+  getValue: (values: TAccountingValues) => string
+}
+
+const formatMinutes = (minutes: number): string =>
+  minutes === 0 ? '' : minutesToTime(minutes)
+
+const formatCount = (count: number): string =>
+  count === 0 ? '' : String(count)
+
+export const getValueColumns = ({
+  payablePercentages,
+  nightPercentages
+}: Pick<
+  TAccountingReport,
+  'payablePercentages' | 'nightPercentages'
+>): TColumn[] => [
+  ...payablePercentages.map((percentage) => ({
+    key: `payable-${percentage}`,
+    label: `${getOvertimeLabel(percentage, { plural: true })} a pagar`,
+    getValue: ({ payable }: TAccountingValues) =>
+      formatMinutes(getPercentageMinutes(payable, percentage))
+  })),
+  {
+    key: 'salary-absence',
+    label: 'Faltas descontadas',
+    getValue: ({ salaryAbsence }) => formatMinutes(salaryAbsence)
+  },
+  {
+    key: 'salary-absence-days',
+    label: 'Dias de falta',
+    getValue: ({ salaryAbsenceDays }) => formatCount(salaryAbsenceDays)
+  },
+  {
+    key: 'lost-weekly-rests',
+    label: 'DSR perdidos',
+    getValue: ({ lostWeeklyRests }) => formatCount(lostWeeklyRests)
+  },
+  ...nightPercentages.map((percentage) => ({
+    key: `night-${percentage}`,
+    label: `Noturno (${percentage}%)`,
+    getValue: ({ night }: TAccountingValues) =>
+      formatMinutes(getPercentageMinutes(night, percentage))
+  })),
+  {
+    key: 'suppressed-break',
+    label: 'Intervalo suprimido',
+    getValue: ({ suppressedBreak }) => formatMinutes(suppressedBreak)
+  },
+  {
+    key: 'termination-discount',
+    label: 'Desconto na rescisão',
+    getValue: ({ terminationDiscount }) => formatMinutes(terminationDiscount)
+  }
+]
+
+export const formatPeriod = ({
+  initialDate,
+  finalDate
+}: TAccountingReport['period']): string =>
+  `${dayjs(initialDate).format('DD/MM/YYYY')} a ${dayjs(finalDate).format('DD/MM/YYYY')}`
+
+// The spreadsheet repeats the table, with the employee's documents the payroll matches by
+export const toSpreadsheetRows = (report: TAccountingReport): string[][] => {
+  const columns = getValueColumns(report)
+  return [
+    [
+      'Funcionário',
+      'CPF',
+      'Matrícula',
+      'Rescisão',
+      ...columns.map(({ label }) => label)
+    ],
+    ...report.rows.map((row) => [
+      row.name,
+      row.cpf ?? '',
+      row.payrollNumber ?? '',
+      row.dismissalDate ? dayjs(row.dismissalDate).format('DD/MM/YYYY') : '',
+      ...columns.map(({ getValue }) => getValue(row))
+    ]),
+    [
+      'Total',
+      '',
+      '',
+      '',
+      ...columns.map(({ getValue }) => getValue(report.totals))
+    ]
+  ]
+}

@@ -31,6 +31,7 @@ export type RestRule = typeof schema.restRules.$inferSelect
 export type RestRuleConstraint = typeof schema.restRuleConstraints.$inferSelect
 export type RestRuleShiftPattern =
   typeof schema.restRuleShiftPatterns.$inferSelect
+export type SigningCertificate = typeof schema.signingCertificates.$inferSelect
 export type ShiftPattern = typeof schema.shiftPatterns.$inferSelect
 export type ShiftPatternVersion =
   typeof schema.shiftPatternVersions.$inferSelect

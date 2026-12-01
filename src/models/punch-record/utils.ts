@@ -9,6 +9,18 @@ import type { TPunchRecordDay, TPunchRecordPeriod } from './types'
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
+export const PUNCH_RECORD_ORIGINS = ['device', 'included'] as const
+
+// Anexo VI of Portaria 671: the reason of an included or disregarded punch has up to 150 characters
+export const REASON_MAX_LENGTH = 150
+
+export const isDisregarded = ({
+  disregardedAt
+}: Pick<PunchRecord, 'disregardedAt'>): boolean => disregardedAt !== null
+
+export const isIncluded = ({ origin }: Pick<PunchRecord, 'origin'>): boolean =>
+  origin === 'included'
+
 const isDate = (value: string | null | undefined): value is string =>
   !!value &&
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -83,11 +95,18 @@ export const groupByDay = (
   { initialDate, finalDate }: TPunchRecordPeriod,
   { shiftDays = [], maxContinuousWork = 0 }: TGroupByDayOptions = {}
 ): TPunchRecordDay[] => {
+  const sortedRecords = punchRecords.toSorted(
+    (first, second) => first.datetime.getTime() - second.datetime.getTime()
+  )
+  const getDate = (record: PunchRecord): string =>
+    dayjs(record.datetime).format(DATE_FORMAT)
   const recordsByDay = Map.groupBy(
-    punchRecords.toSorted(
-      (first, second) => first.datetime.getTime() - second.datetime.getTime()
-    ),
-    (record) => dayjs(record.datetime).format(DATE_FORMAT)
+    sortedRecords.filter((record) => !isDisregarded(record)),
+    getDate
+  )
+  const disregardedByDay = Map.groupBy(
+    sortedRecords.filter((record) => isDisregarded(record)),
+    getDate
   )
   const shiftDaysByDate = new Map(shiftDays.map((day) => [day.date, day]))
 
@@ -113,7 +132,11 @@ export const groupByDay = (
     )
     recordsByDay.set(nextDate, nextDayRecords.slice(movedRecords.length))
     if (date >= initialDate) {
-      days.push({ date, punchRecords: [...dayRecords, ...movedRecords] })
+      days.push({
+        date,
+        punchRecords: [...dayRecords, ...movedRecords],
+        disregardedRecords: disregardedByDay.get(date) ?? []
+      })
     }
     day = day.add(1, 'day')
   }

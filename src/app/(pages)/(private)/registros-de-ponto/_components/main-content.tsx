@@ -63,11 +63,16 @@ export const MainContent = ({
               alertLimits={alertLimits ?? undefined}
               renderActions={
                 canEdit
-                  ? (date, dayJustifications, journey) => (
+                  ? (
+                      { date, journey, punchRecords, disregardedRecords },
+                      dayJustifications
+                    ) => (
                       <DayActionsMenu
                         userId={user.id}
+                        userName={user.name}
                         date={date}
                         justifications={dayJustifications}
+                        punchRecords={[...punchRecords, ...disregardedRecords]}
                         restBalance={getRestBalanceOfDay(
                           restBalances,
                           date,

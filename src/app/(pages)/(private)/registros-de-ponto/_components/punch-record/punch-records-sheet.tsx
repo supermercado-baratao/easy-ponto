@@ -1,0 +1,506 @@
+'use client'
+
+import { cn } from 'cn'
+import {
+  type RefObject,
+  useActionState,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState
+} from 'react'
+import { toast } from 'sonner'
+
+import { FormField, FormTextarea } from '@/app/components/ui/custom/form'
+import { Loader } from '@/app/components/ui/custom/loader'
+import { Badge } from '@/app/components/ui/shadcn/badge'
+import { Button } from '@/app/components/ui/shadcn/button'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle
+} from '@/app/components/ui/shadcn/sheet'
+import { showActionError } from '@/app/utils/action-error'
+import {
+  getPunchRecordOriginLabel,
+  getPunchRecordTime
+} from '@/app/utils/punch-record'
+import type { PunchRecord } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
+import {
+  isDisregarded,
+  isIncluded,
+  REASON_MAX_LENGTH
+} from '@/models/punch-record/utils'
+
+import {
+  disregardPunchRecord,
+  removePunchRecord,
+  restorePunchRecord,
+  savePunchRecord
+} from './actions'
+import type {
+  TDisregardFormState,
+  TPunchRecordActionState,
+  TPunchRecordFormState,
+  TPunchRecordFormValues
+} from './types'
+
+const DATE_FORMAT = 'YYYY-MM-DD'
+
+const focusInvalidField = (form: HTMLFormElement | null): void => {
+  form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+}
+
+const PunchRecordForm = ({
+  userId,
+  defaultValues,
+  onSaved,
+  onCancel
+}: {
+  userId: string
+  defaultValues: TPunchRecordFormValues
+  onSaved: () => void
+  onCancel?: () => void
+}) => {
+  const initialState: TPunchRecordFormState = {}
+  const [state, formAction, pending] = useActionState(
+    savePunchRecord,
+    initialState
+  )
+  const values = state.values ?? defaultValues
+  const id = useId()
+  const formReference = useRef<HTMLFormElement>(null)
+  const title = values.id ? 'Editar batida incluída' : 'Incluir batida'
+
+  useEffect(() => {
+    if (pending) return
+    if (state.success) {
+      toast.success('Batida salva com sucesso!')
+      onSaved()
+      return
+    }
+    if (state.errors) {
+      focusInvalidField(formReference.current)
+      return
+    }
+    showActionError(state)
+  }, [pending, state, onSaved])
+
+  return (
+    <form
+      ref={formReference}
+      action={formAction}
+      noValidate
+      aria-labelledby={`${id}-title`}
+      className="flex flex-col gap-4 rounded-md border p-4"
+    >
+      <h3 id={`${id}-title`} className="font-medium">
+        {title}
+      </h3>
+      <input type="hidden" name="userId" value={userId} />
+      {values.id && <input type="hidden" name="id" value={values.id} />}
+      <div className="grid grid-cols-2 gap-x-2">
+        <FormField
+          id={`${id}-date`}
+          name="date"
+          type="date"
+          label="Data"
+          defaultValue={values.date}
+          error={state.errors?.date}
+          // Editing loads the punch into this form, so the focus follows it there
+          autoFocus={!!defaultValues.id}
+        />
+        <FormField
+          id={`${id}-time`}
+          name="time"
+          type="time"
+          label="Horário"
+          defaultValue={values.time}
+          error={state.errors?.time}
+        />
+      </div>
+      <FormTextarea
+        id={`${id}-reason`}
+        name="reason"
+        label="Motivo"
+        placeholder="Por que a batida foi incluída"
+        maxLength={REASON_MAX_LENGTH}
+        defaultValue={values.reason}
+        error={state.errors?.reason}
+      />
+      <div className="flex justify-end gap-2">
+        {onCancel && (
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancelar
+          </Button>
+        )}
+        <Button type="submit" disabled={pending} focusableWhenDisabled>
+          {pending ? <Loader mode="inline" label="Salvar" /> : 'Salvar'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+const DisregardForm = ({
+  record,
+  onCancel,
+  onDone
+}: {
+  record: PunchRecord
+  onCancel: () => void
+  onDone: () => void
+}) => {
+  const initialState: TDisregardFormState = {}
+  const [state, formAction, pending] = useActionState(
+    disregardPunchRecord,
+    initialState
+  )
+  const id = useId()
+  const formReference = useRef<HTMLFormElement>(null)
+
+  useEffect(() => {
+    if (pending) return
+    if (state.success) {
+      toast.success('Batida desconsiderada!')
+      onDone()
+      return
+    }
+    if (state.errors) {
+      focusInvalidField(formReference.current)
+      return
+    }
+    showActionError(state)
+  }, [pending, state, onDone])
+
+  return (
+    <form
+      ref={formReference}
+      action={formAction}
+      noValidate
+      className="flex flex-col gap-3"
+    >
+      <input type="hidden" name="id" value={record.id} />
+      <FormTextarea
+        id={`${id}-reason`}
+        name="reason"
+        label={`Motivo para desconsiderar a batida das ${getPunchRecordTime(record)}`}
+        maxLength={REASON_MAX_LENGTH}
+        defaultValue={state.values?.reason}
+        error={state.errors?.reason}
+        autoFocus
+      />
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+          Cancelar
+        </Button>
+        <Button
+          type="submit"
+          variant="destructive"
+          size="sm"
+          disabled={pending}
+          focusableWhenDisabled
+        >
+          {pending ? (
+            <Loader mode="inline" label="Desconsiderar" />
+          ) : (
+            'Desconsiderar'
+          )}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+const RecordActionButton = ({
+  record,
+  action,
+  label,
+  accessibleName,
+  successMessage,
+  onDone,
+  variant = 'outline'
+}: {
+  onDone: () => void
+  record: PunchRecord
+  action: (
+    state: TPunchRecordActionState,
+    formData: FormData
+  ) => Promise<TPunchRecordActionState>
+  label: string
+  accessibleName: string
+  successMessage: string
+  variant?: 'outline' | 'destructive'
+}) => {
+  const initialState: TPunchRecordActionState = {}
+  const [, formAction, pending] = useActionState(
+    async (
+      previousState: TPunchRecordActionState,
+      formData: FormData
+    ): Promise<TPunchRecordActionState> => {
+      const result = await action(previousState, formData)
+      if (result.success) {
+        toast.success(successMessage)
+        onDone()
+      } else {
+        showActionError(result)
+      }
+      return result
+    },
+    initialState
+  )
+
+  return (
+    <form action={formAction}>
+      <input type="hidden" name="id" value={record.id} />
+      <Button
+        type="submit"
+        variant={variant}
+        size="sm"
+        disabled={pending}
+        focusableWhenDisabled
+        aria-label={accessibleName}
+      >
+        {pending ? <Loader mode="inline" label={label} /> : label}
+      </Button>
+    </form>
+  )
+}
+
+// The buttons of a step replace each other, so the focus moves to the one that takes the place of the clicked one
+const useStepFocus = (
+  step: boolean,
+  outOfStep: RefObject<HTMLButtonElement | null>,
+  inStep?: RefObject<HTMLButtonElement | null>
+): void => {
+  const changed = useRef(false)
+  useEffect(() => {
+    if (!changed.current) {
+      changed.current = true
+      return
+    }
+    ;(step ? inStep : outOfStep)?.current?.focus()
+  }, [step, inStep, outOfStep])
+}
+
+const PunchRecordItem = ({
+  record,
+  date,
+  onEdit,
+  onDone
+}: {
+  record: PunchRecord
+  date: string
+  onEdit: (record: PunchRecord) => void
+  // The item changes or leaves after an action, so the focus goes back to the list
+  onDone: () => void
+}) => {
+  const [disregarding, setDisregarding] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const disregardReference = useRef<HTMLButtonElement>(null)
+  const removeReference = useRef<HTMLButtonElement>(null)
+  const cancelRemovalReference = useRef<HTMLButtonElement>(null)
+  useStepFocus(removing, removeReference, cancelRemovalReference)
+  // The reason field of the step takes the focus on its own
+  useStepFocus(disregarding, disregardReference)
+  const disregarded = isDisregarded(record)
+  const included = isIncluded(record)
+  const punchDate = dayjs(record.datetime).format(DATE_FORMAT)
+  const reason = disregarded ? record.disregardReason : record.reason
+
+  return (
+    <li className="flex flex-col gap-3 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                'font-mono tabular-nums',
+                disregarded && 'text-muted-foreground line-through'
+              )}
+            >
+              {getPunchRecordTime(record)}
+              {punchDate !== date &&
+                ` (${dayjs(record.datetime).format('DD/MM')})`}
+            </span>
+            <Badge variant={disregarded ? 'destructive' : 'secondary'}>
+              {getPunchRecordOriginLabel(record)}
+            </Badge>
+          </div>
+          {reason && <p className="text-sm text-muted-foreground">{reason}</p>}
+        </div>
+        <div className="flex gap-2">
+          {disregarded && (
+            <RecordActionButton
+              record={record}
+              action={restorePunchRecord}
+              label="Restaurar"
+              accessibleName={`Restaurar a batida das ${getPunchRecordTime(record)}`}
+              successMessage="Batida restaurada!"
+              onDone={onDone}
+            />
+          )}
+          {!disregarded && !included && !disregarding && (
+            <Button
+              ref={disregardReference}
+              variant="outline"
+              size="sm"
+              aria-label={`Desconsiderar a batida das ${getPunchRecordTime(record)}`}
+              onClick={() => setDisregarding(true)}
+            >
+              Desconsiderar
+            </Button>
+          )}
+          {included && !removing && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={`Editar a batida das ${getPunchRecordTime(record)}`}
+                onClick={() => onEdit(record)}
+              >
+                Editar
+              </Button>
+              <Button
+                ref={removeReference}
+                variant="outline"
+                size="sm"
+                aria-label={`Remover a batida das ${getPunchRecordTime(record)}`}
+                onClick={() => setRemoving(true)}
+              >
+                Remover
+              </Button>
+            </>
+          )}
+          {included && removing && (
+            <>
+              <Button
+                ref={cancelRemovalReference}
+                variant="outline"
+                size="sm"
+                onClick={() => setRemoving(false)}
+              >
+                Cancelar
+              </Button>
+              <RecordActionButton
+                record={record}
+                action={removePunchRecord}
+                label="Confirmar remoção"
+                accessibleName={`Confirmar remoção da batida das ${getPunchRecordTime(record)}`}
+                successMessage="Batida removida!"
+                variant="destructive"
+                onDone={onDone}
+              />
+            </>
+          )}
+        </div>
+      </div>
+      {disregarding && (
+        <DisregardForm
+          record={record}
+          onCancel={() => setDisregarding(false)}
+          onDone={onDone}
+        />
+      )}
+    </li>
+  )
+}
+
+const toFormValues = (record: PunchRecord): TPunchRecordFormValues => ({
+  id: record.id,
+  date: dayjs(record.datetime).format(DATE_FORMAT),
+  time: getPunchRecordTime(record),
+  reason: record.reason ?? ''
+})
+
+export const PunchRecordsSheet = ({
+  open,
+  onOpenChange,
+  userId,
+  userName,
+  date,
+  records,
+  finalFocus
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  userId: string
+  userName: string
+  date: string
+  records: PunchRecord[]
+  finalFocus: () => HTMLElement | null
+}) => {
+  const [editing, setEditing] = useState<PunchRecord | null>(null)
+  const [formKey, setFormKey] = useState(0)
+  const listTitleId = useId()
+  const listTitleReference = useRef<HTMLHeadingElement>(null)
+  const focusList = useCallback(
+    (): void => listTitleReference.current?.focus(),
+    []
+  )
+  const sortedRecords = records.toSorted(
+    (a, b) => a.datetime.getTime() - b.datetime.getTime()
+  )
+  const handleSaved = useCallback((): void => {
+    setEditing(null)
+    setFormKey((key) => key + 1)
+    focusList()
+  }, [focusList])
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        className="data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+        finalFocus={finalFocus}
+      >
+        <SheetHeader>
+          <SheetTitle>{`Batidas de ${dayjs(date).format('DD/MM/YYYY')}`}</SheetTitle>
+          <SheetDescription>{userName}</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-4">
+          <h3
+            ref={listTitleReference}
+            id={listTitleId}
+            tabIndex={-1}
+            className="font-medium outline-none"
+          >
+            Batidas do dia
+          </h3>
+          {sortedRecords.length > 0 ? (
+            <ul aria-labelledby={listTitleId} className="divide-y">
+              {sortedRecords.map((record) => (
+                <PunchRecordItem
+                  key={record.id}
+                  record={record}
+                  date={date}
+                  onEdit={(record) => {
+                    setEditing(record)
+                    setFormKey((key) => key + 1)
+                  }}
+                  onDone={focusList}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Nenhuma batida nesse dia.
+            </p>
+          )}
+          <PunchRecordForm
+            key={formKey}
+            userId={userId}
+            defaultValues={
+              editing ? toFormValues(editing) : { date, time: '', reason: '' }
+            }
+            onSaved={handleSaved}
+            onCancel={editing ? handleSaved : undefined}
+          />
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}

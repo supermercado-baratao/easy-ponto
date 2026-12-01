@@ -137,6 +137,10 @@ describe('Synchronization Model', () => {
       nsr: expect.any(Number),
       registrationType: expect.any(String),
       hexadecimalCheckDigit: expect.any(String),
+      origin: 'device',
+      reason: null,
+      disregardedAt: null,
+      disregardReason: null,
       createdAt: expect.any(Date),
       updatedAt: expect.any(Date)
     }

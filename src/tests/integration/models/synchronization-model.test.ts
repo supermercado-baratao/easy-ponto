@@ -48,6 +48,8 @@ import orchestrator from '@/tests/orchestrator'
 
 const [deviceUser] = deviceUsers
 
+const SERIAL_NUMBER = '00000000000000042'
+
 const findAccount = async (
   authUserId: string
 ): Promise<{
@@ -109,7 +111,8 @@ const synchronizeAfd = (
 ) => {
   mockDeviceAdapter({
     loadUsers: async () => [deviceUser],
-    loadAfd: async () => afd
+    loadAfd: async () => afd,
+    loadSerialNumber: async () => SERIAL_NUMBER
   })
   return synchronizationModel.synchronizeAfd({
     companyId: company.id,
@@ -492,6 +495,15 @@ describe('Synchronization Model', () => {
       ).toEqual([2, 3, 4, 5])
     })
 
+    test('Saves the serial number of the device, which the AEJ names', async () => {
+      const data = await populate()
+
+      await synchronizeAfd(afd, data)
+
+      const company = await companyModel.findUniqueById(data.company.id)
+      expect(company.deviceCredentials?.serialNumber).toBe(SERIAL_NUMBER)
+    })
+
     test('Keeps the former users as they are when synchronizing again', async () => {
       const data = await populate()
       await synchronizeAfd(afd, data)
@@ -510,6 +522,34 @@ describe('Synchronization Model', () => {
   })
 
   describe('importFile', () => {
+    test('Saves the punches added by hand in the report as included, with the reason', async () => {
+      const data = await populate()
+      const file = createReportFile(
+        createReportRows({
+          employees: [createEmployee({ name: deviceUser.name })]
+        })
+      )
+
+      await importFile(file, data)
+
+      const records = await punchRecordModel.findMany({
+        companyId: data.company.id
+      })
+      expect(
+        records.map(({ datetime, origin, reason }) => ({
+          datetime: datetime.toISOString(),
+          origin,
+          reason
+        }))
+      ).toEqual([
+        {
+          datetime: '2025-10-01T13:00:00.000Z',
+          origin: 'included',
+          reason: 'Importada do relatório do Secullum'
+        }
+      ])
+    })
+
     test('Links the users found by name to the schedule of the report', async () => {
       const data = await populate()
       const file = createReportFile(

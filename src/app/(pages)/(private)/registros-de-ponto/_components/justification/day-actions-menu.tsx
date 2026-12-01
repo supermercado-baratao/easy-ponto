@@ -17,23 +17,32 @@ import {
   getJustificationLabel,
   getJustificationShortLabel
 } from '@/app/utils/justification'
-import type { TJustificationWithType } from '@/infra/database/types'
+import type {
+  PunchRecord,
+  TJustificationWithType
+} from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { TRestBalance } from '@/models/absence/utils'
 
 import { AbsenceRestDialog } from '../absence-rest/absence-rest-dialog'
+import { PunchRecordsSheet } from '../punch-record/punch-records-sheet'
 import { useJustificationActions } from './justification-provider'
 import { getDayActionsId } from './utils'
 
 export const DayActionsMenu = ({
   userId,
+  userName,
   date,
   justifications,
+  punchRecords,
   restBalance
 }: {
   userId: string
+  userName: string
   date: string
   justifications: TJustificationWithType[]
+  // The day's punches with the disregarded ones, which the editor may restore
+  punchRecords: PunchRecord[]
   // Only an absence a day off may replace, in a month with one still to come, gets the balance, so the menu
   // offers the swap only then
   restBalance: TRestBalance | null
@@ -44,6 +53,7 @@ export const DayActionsMenu = ({
   // dialog keeps the one it opened with to show the result and return the focus
   const [openedBalance, setOpenedBalance] = useState<TRestBalance | null>(null)
   const [openCount, setOpenCount] = useState(0)
+  const [punchesOpen, setPunchesOpen] = useState(false)
   const triggerId = getDayActionsId(date)
 
   return (
@@ -62,6 +72,9 @@ export const DayActionsMenu = ({
           <Ellipsis aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
+          <DropdownMenuItem onClick={() => setPunchesOpen(true)}>
+            Tratar batidas
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => openForm({ date })}>
             Justificar
           </DropdownMenuItem>
@@ -102,6 +115,15 @@ export const DayActionsMenu = ({
           })}
         </DropdownMenuContent>
       </DropdownMenu>
+      <PunchRecordsSheet
+        open={punchesOpen}
+        onOpenChange={setPunchesOpen}
+        userId={userId}
+        userName={userName}
+        date={date}
+        records={punchRecords}
+        finalFocus={() => document.querySelector(`#${triggerId}`)}
+      />
       {openedBalance && (
         <AbsenceRestDialog
           key={openCount}

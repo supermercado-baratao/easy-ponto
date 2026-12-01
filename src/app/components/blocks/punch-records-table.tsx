@@ -17,6 +17,7 @@ import {
   getJustificationShortLabel
 } from '@/app/utils/justification'
 import { getOvertimeLabel } from '@/app/utils/overtime'
+import { getPunchRecordTime } from '@/app/utils/punch-record'
 import type {
   PunchRecord,
   TJustificationWithType
@@ -34,6 +35,7 @@ import {
   isSalaryAbsence
 } from '@/models/journey/utils'
 import { coversDate } from '@/models/justification/utils'
+import { isIncluded } from '@/models/punch-record/utils'
 
 // Four punches (two entries and two exits) are the usual day, so the columns never shrink below it
 const MIN_PUNCH_COLUMNS = 4
@@ -64,15 +66,45 @@ const PunchRecordCell = ({
           <span className="sr-only"> (dia seguinte)</span>
         </>
       )}
-      {record.nsr === null && (
+      {isIncluded(record) && (
         <>
-          <span aria-hidden="true">*</span>
-          <span className="sr-only"> (inserida manualmente)</span>
+          <span aria-hidden="true" title={record.reason ?? undefined}>
+            *
+          </span>
+          <span className="sr-only">
+            {record.reason ? ` (incluída: ${record.reason})` : ' (incluída)'}
+          </span>
         </>
       )}
     </TableCell>
   )
 }
+
+// Portaria 671, art. 84, V: the disregarded punches stay on the record, apart from the journey
+const DisregardedCell = ({ records }: { records: PunchRecord[] }) => (
+  <TableCell>
+    {records.length > 0 && (
+      <ul className="flex flex-col gap-0.5">
+        {records.map((record) => (
+          <li key={record.id} className="font-mono tabular-nums">
+            <s
+              aria-hidden="true"
+              title={record.disregardReason ?? undefined}
+              className="text-muted-foreground"
+            >
+              {getPunchRecordTime(record)}
+            </s>
+            <span className="sr-only">
+              {record.disregardReason
+                ? `${getPunchRecordTime(record)} (desconsiderada: ${record.disregardReason})`
+                : `${getPunchRecordTime(record)} (desconsiderada)`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    )}
+  </TableCell>
+)
 
 const BALANCE_COLUMNS = [
   { key: 'absence', label: 'Falta' },
@@ -217,9 +249,8 @@ export const PunchRecordsTable = ({
   alertLimits?: TAlertLimits
   labelledBy?: string
   renderActions?: (
-    date: string,
-    justifications: TJustificationWithType[],
-    journey: TJourney
+    day: TJourneyDay,
+    justifications: TJustificationWithType[]
   ) => ReactNode
 }) => {
   const columns = Math.max(
@@ -227,7 +258,10 @@ export const PunchRecordsTable = ({
     ...days.map(({ punchRecords }) => punchRecords.length)
   )
   const hasManualRecords = days.some(({ punchRecords }) =>
-    punchRecords.some(({ nsr }) => nsr === null)
+    punchRecords.some((record) => isIncluded(record))
+  )
+  const hasDisregardedRecords = days.some(
+    ({ disregardedRecords }) => disregardedRecords.length > 0
   )
   const hasNextDayRecords = days.some(({ date, punchRecords }) =>
     punchRecords.some((record) => isNextDay(record, date))
@@ -260,7 +294,7 @@ export const PunchRecordsTable = ({
       {(hasManualRecords || hasNextDayRecords || hasOddPunchDays) && (
         <TableCaption className="text-left">
           <ul className="flex flex-col gap-1">
-            {hasManualRecords && <li>* Batida inserida manualmente</li>}
+            {hasManualRecords && <li>* Batida incluída manualmente</li>}
             {hasNextDayRecords && (
               <li>
                 <sup>+1</sup> Batida do dia seguinte
@@ -285,6 +319,7 @@ export const PunchRecordsTable = ({
           {Array.from({ length: columns }, (_, index) => (
             <TableHead key={index}>{`Batida ${index + 1}`}</TableHead>
           ))}
+          {hasDisregardedRecords && <TableHead>Desconsideradas</TableHead>}
           <TableHead>Esperado</TableHead>
           <TableHead>Trabalhado</TableHead>
           {BALANCE_COLUMNS.map(({ key, label }) => (
@@ -310,8 +345,9 @@ export const PunchRecordsTable = ({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {days.map(({ date, punchRecords, journey }) => {
-          const day = dayjs(date)
+        {days.map((day) => {
+          const { date, punchRecords, disregardedRecords, journey } = day
+          const dayDate = dayjs(date)
           const dayJustifications = justifications.filter((justification) =>
             coversDate(justification, date)
           )
@@ -323,10 +359,10 @@ export const PunchRecordsTable = ({
                   STICKY_COLUMN_CLASS_NAME
                 )}
               >
-                {day.format('DD/MM/YYYY')}
+                {dayDate.format('DD/MM/YYYY')}
               </TableCell>
               <TableCell>
-                <span className="capitalize">{day.format('ddd')}</span>
+                <span className="capitalize">{dayDate.format('ddd')}</span>
                 {journey.optionalHolidayName && (
                   <>
                     <span
@@ -347,6 +383,9 @@ export const PunchRecordsTable = ({
                   date={date}
                 />
               ))}
+              {hasDisregardedRecords && (
+                <DisregardedCell records={disregardedRecords} />
+              )}
               <ExpectedCell journey={journey} />
               <WorkedCell journey={journey} />
               {BALANCE_COLUMNS.map(({ key }) => (
@@ -383,7 +422,7 @@ export const PunchRecordsTable = ({
               {renderActions && (
                 <TableCell>
                   <div className="flex justify-end">
-                    {renderActions(date, dayJustifications, journey)}
+                    {renderActions(day, dayJustifications)}
                   </div>
                 </TableCell>
               )}

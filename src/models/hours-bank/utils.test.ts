@@ -6,6 +6,7 @@ import type { TBankRegime, THoursBankRow } from './types'
 import {
   findCloseIssue,
   getBalanceBeforeTransition,
+  getBankMovements,
   runBankLedger,
   settleTermination,
   sortRows,
@@ -492,5 +493,44 @@ describe('findCloseIssue', () => {
         today
       })
     ).toBe('O período só pode ser fechado até hoje.')
+  })
+})
+
+describe('getBankMovements', () => {
+  test('Credits the banked hours at the ratio and debits the deducted ones, by day', () => {
+    expect(
+      getBankMovements({
+        days: [
+          bankDay('2026-11-02', {
+            overtime: [
+              { percentage: 50, minutes: 60 },
+              { percentage: 100, minutes: 30 }
+            ]
+          }),
+          bankDay('2026-11-03', { lateness: 15, compensation: 60 }),
+          bankDay('2026-11-04', { absence: 480, absenceTreatment: 'salary' }),
+          bankDay('2026-11-05', { absence: 440, absenceTreatment: 'bank' }),
+          bankDay('2026-11-06', {}),
+          bankDay('2026-11-15', { holidayTreatment: 'rest', holidayRest: 480 })
+        ],
+        adjustments: [{ date: '2026-11-06', minutes: -30 }],
+        regimeVersions: [
+          {
+            ...REGIME,
+            overtimeDestination: 'mixed',
+            overtimePolicies: [
+              { percentage: 50, paid: false, ratio: 1.5 },
+              { percentage: 100, paid: true, ratio: 1 }
+            ]
+          }
+        ]
+      })
+    ).toEqual([
+      { date: '2026-11-02', credit: 90, debit: 0 },
+      { date: '2026-11-03', credit: 0, debit: 75 },
+      { date: '2026-11-05', credit: 0, debit: 440 },
+      { date: '2026-11-06', credit: 0, debit: 30 },
+      { date: '2026-11-15', credit: 480, debit: 0 }
+    ])
   })
 })
