@@ -4,6 +4,7 @@ import {
   eq,
   gte,
   inArray,
+  isNull,
   lte,
   max,
   min,
@@ -99,7 +100,12 @@ export const punchRecordRepository = {
     await database
       .select({ pis: punchRecords.pis, datetime: max(punchRecords.datetime) })
       .from(punchRecords)
-      .where(eq(punchRecords.companyId, companyId))
+      .where(
+        and(
+          eq(punchRecords.companyId, companyId),
+          isNull(punchRecords.disregardedAt)
+        )
+      )
       .groupBy(punchRecords.pis),
 
   findFirstDatetime: async ({
@@ -113,9 +119,61 @@ export const punchRecordRepository = {
       .select({ datetime: min(punchRecords.datetime) })
       .from(punchRecords)
       .where(
-        and(eq(punchRecords.companyId, companyId), eq(punchRecords.pis, pis))
+        and(
+          eq(punchRecords.companyId, companyId),
+          eq(punchRecords.pis, pis),
+          isNull(punchRecords.disregardedAt)
+        )
       )
     return row?.datetime ?? null
+  },
+
+  findUnique: async ({
+    id,
+    companyId
+  }: {
+    id: string
+    companyId: string
+  }): Promise<PunchRecord | null> =>
+    (await database.query.punchRecords.findFirst({
+      where: { id, companyId }
+    })) ?? null,
+
+  // A disregarded punch no longer counts, so another one may take its minute
+  findActiveAt: async ({
+    companyId,
+    pis,
+    datetime
+  }: Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'>): Promise<
+    PunchRecord[]
+  > =>
+    await database
+      .select()
+      .from(punchRecords)
+      .where(
+        and(
+          eq(punchRecords.companyId, companyId),
+          eq(punchRecords.pis, pis),
+          eq(punchRecords.datetime, datetime),
+          isNull(punchRecords.disregardedAt)
+        )
+      ),
+
+  updateTreatment: async (
+    id: string,
+    data: Partial<
+      Pick<
+        PunchRecord,
+        'datetime' | 'reason' | 'disregardedAt' | 'disregardReason'
+      >
+    >
+  ): Promise<PunchRecord | null> => {
+    const [record = null] = await database
+      .update(punchRecords)
+      .set(data)
+      .where(eq(punchRecords.id, id))
+      .returning()
+    return record
   },
 
   findMany: async ({

@@ -12,7 +12,7 @@ export const deviceCredentialsRepository = {
   }: {
     id?: string
     companyId: string
-    data: TInputData<DeviceCredentials>
+    data: Omit<TInputData<DeviceCredentials>, 'serialNumber'>
   }): Promise<DeviceCredentials> =>
     await database.transaction(async (tx) => {
       const [updated] = id
@@ -34,5 +34,15 @@ export const deviceCredentialsRepository = {
       if (!company) throw new Error(`Company ${companyId} not found`)
 
       return credentials
-    })
+    }),
+
+  updateSerialNumber: async ({
+    id,
+    serialNumber
+  }: Pick<DeviceCredentials, 'id' | 'serialNumber'>): Promise<void> => {
+    await database
+      .update(devicesCredentials)
+      .set({ serialNumber })
+      .where(eq(devicesCredentials.id, id))
+  }
 }

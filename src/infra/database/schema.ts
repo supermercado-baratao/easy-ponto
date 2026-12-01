@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import {
   boolean,
+  bytea,
   check,
   date,
   foreignKey,
@@ -41,6 +42,9 @@ export const devicesCredentials = pgTable('devices_credentials', {
   ip: text('ip').notNull(),
   login: text('login').notNull(),
   password: text('password').notNull(),
+  // The manufacturing number of the REP, read from the device on each synchronization, which the AEJ
+  // names (Portaria 671, Anexo VI, record 02)
+  serialNumber: text('serial_number'),
   ...timestamps()
 })
 
@@ -398,6 +402,12 @@ export const punchRecords = pgTable(
     nsr: integer('nsr'),
     registrationType: text('registration_type'),
     hexadecimalCheckDigit: text('hexadecimal_check_digit'),
+    // The Espelho de Ponto and the AEJ keep the punches of the device apart from the ones the company
+    // included or disregarded, each with its reason (Portaria 671, art. 84, V, and Anexo VI) (#143)
+    origin: text('origin').notNull().default('device'),
+    reason: text('reason'),
+    disregardedAt: datetime('disregarded_at'),
+    disregardReason: text('disregard_reason'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -1173,6 +1183,32 @@ export const restRestrictionUsers = pgTable(
       name: 'rest_restriction_users_user_id_fkey',
       columns: [table.userId],
       foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
+// The ICP-Brasil certificate that signs the AEJ (Portaria 671, arts. 86 and 88), one per company
+export const signingCertificates = pgTable(
+  'signing_certificates',
+  {
+    id: id(),
+    pfx: bytea('pfx').notNull(),
+    password: text('password').notNull(),
+    holderName: text('holder_name').notNull(),
+    holderDocument: text('holder_document').notNull(),
+    validFrom: datetime('valid_from').notNull(),
+    validUntil: datetime('valid_until').notNull(),
+    // The AEJ names the developer's email, which the certificate doesn't hold (Anexo VI, record 08)
+    email: text('email').notNull(),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('signing_certificates_company_id_key').on(table.companyId),
+    foreignKey({
+      name: 'signing_certificates_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
     }).onDelete('cascade')
   ]
 )

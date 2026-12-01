@@ -4,7 +4,12 @@ import { Printer } from 'lucide-react'
 
 import { Button } from '@/app/components/ui/shadcn/button'
 
-export const PrintButton = () => (
+// In a page header, a phone has no room for the label next to the title
+export const PrintButton = ({
+  iconOnlyOnPhones = false
+}: {
+  iconOnlyOnPhones?: boolean
+}) => (
   <Button
     type="button"
     variant="outline"
@@ -13,6 +18,8 @@ export const PrintButton = () => (
     onClick={() => print()}
   >
     <Printer aria-hidden="true" />
-    Imprimir
+    <span className={iconOnlyOnPhones ? 'max-sm:sr-only' : undefined}>
+      Imprimir
+    </span>
   </Button>
 )

@@ -3,6 +3,9 @@ import { z } from 'zod'
 
 import { PIS_LENGTH } from '@/constants/length'
 import { dayjs } from '@/infra/dayjs'
+import { TIME_PATTERN } from '@/infra/time'
+
+import { REASON_MAX_LENGTH } from './utils'
 
 const isValidDate = (date: string): boolean => dayjs(date).isValid()
 
@@ -22,9 +25,12 @@ export const createNonExistentInAfdSchema = z.object({
   datetime: z.coerce.date()
 })
 
-export const createManyNonExistentsInAfdSchema = z
-  .array(createNonExistentInAfdSchema)
-  .nonempty()
+// A punch outside the AFD was included by the company, so it keeps the reason
+export const createIncludedSchema = createNonExistentInAfdSchema.extend({
+  reason: z.string().trim().min(1).nullish()
+})
+
+export const createManyIncludedSchema = z.array(createIncludedSchema).nonempty()
 
 const afdFieldsSchema = z.object({
   afdDatetime: z.coerce.date(),
@@ -58,4 +64,42 @@ export const findManyByDayParamsSchema = z.object({
   pis: pisSchema,
   initialDate: dateSchema,
   finalDate: dateSchema
+})
+
+const reasonSchema = z
+  .string({ error: 'Informe o motivo' })
+  .trim()
+  .min(1, 'Informe o motivo')
+  .max(
+    REASON_MAX_LENGTH,
+    `O motivo deve ter até ${REASON_MAX_LENGTH} caracteres`
+  )
+
+const timeOfDaySchema = z
+  .string({ error: 'Informe o horário' })
+  .regex(TIME_PATTERN, 'Informe o horário no formato hh:mm')
+
+export const includeSchema = z.object({
+  companyId: z.uuidv4(),
+  userId: z.uuidv4(),
+  date: z.iso.date({ error: 'Informe uma data válida' }),
+  time: timeOfDaySchema,
+  reason: reasonSchema
+})
+
+export const updateIncludedSchema = includeSchema
+  .omit({ userId: true })
+  .extend({
+    id: z.uuidv4()
+  })
+
+export const disregardSchema = z.object({
+  id: z.uuidv4(),
+  companyId: z.uuidv4(),
+  reason: reasonSchema
+})
+
+export const recordReferenceSchema = z.object({
+  id: z.uuidv4(),
+  companyId: z.uuidv4()
 })

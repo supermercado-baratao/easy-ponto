@@ -14,8 +14,17 @@ import {
 
 const now = dayjs('2026-03-15T10:00:00Z')
 
-const createRecord = (datetime: string, nsr: number | null = 1): PunchRecord =>
-  ({ pis: '012345678901', datetime: new Date(datetime), nsr }) as PunchRecord
+const createRecord = (
+  datetime: string,
+  nsr: number | null = 1,
+  disregardedAt: Date | null = null
+): PunchRecord =>
+  ({
+    pis: '012345678901',
+    datetime: new Date(datetime),
+    nsr,
+    disregardedAt
+  }) as PunchRecord
 
 const workday = (date: string, ...times: string[]): TResolvedDay => ({
   date,
@@ -92,10 +101,32 @@ describe('groupByDay', () => {
     })
 
     expect(days).toEqual([
-      { date: '2026-03-01', punchRecords: [] },
-      { date: '2026-03-02', punchRecords: [early, late] },
-      { date: '2026-03-03', punchRecords: [nextDay] }
+      { date: '2026-03-01', punchRecords: [], disregardedRecords: [] },
+      {
+        date: '2026-03-02',
+        punchRecords: [early, late],
+        disregardedRecords: []
+      },
+      { date: '2026-03-03', punchRecords: [nextDay], disregardedRecords: [] }
     ])
+  })
+
+  test('Keeps the disregarded records apart, on the date they were punched', () => {
+    const entry = createRecord('2026-03-02T08:00:00Z')
+    const disregarded = createRecord(
+      '2026-03-02T08:05:00Z',
+      2,
+      new Date('2026-03-05T10:00:00Z')
+    )
+    const exit = createRecord('2026-03-02T17:00:00Z')
+
+    const [day] = groupByDay([exit, disregarded, entry], {
+      initialDate: '2026-03-02',
+      finalDate: '2026-03-02'
+    })
+
+    expect(day.punchRecords).toEqual([entry, exit])
+    expect(day.disregardedRecords).toEqual([disregarded])
   })
 
   test('Includes every date across the end of the month', () => {

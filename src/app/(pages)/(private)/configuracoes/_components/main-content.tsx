@@ -18,6 +18,7 @@ import {
   getMissingSetupSteps,
   isCompanyConfigured
 } from '@/models/company/utils'
+import type { TSigningCertificateSummary } from '@/models/signing-certificate/types'
 
 import { CompanyForm } from './company-form/form'
 import { DeviceForm } from './device-form/device-form'
@@ -25,18 +26,21 @@ import { ImportFileButton } from './import-file-button/import-file-button'
 import { JourneyRegimeCard } from './journey-regime/journey-regime-card'
 import { JourneyRulesForm } from './journey-rules-form/journey-rules-form'
 import { OvertimeBandsForm } from './overtime-bands-form/overtime-bands-form'
+import { SigningCertificateForm } from './signing-certificate-form/signing-certificate-form'
 
 export const MainContent = ({
   company: { deviceCredentials, ...company },
   journeyRules,
   overtimeBands,
   regimeVersions,
+  certificate,
   today
 }: {
   company: TCompanyWithDeviceCredentials
   journeyRules: JourneyRules
   overtimeBands: OvertimeBand[]
   regimeVersions: JourneyRegimeVersion[]
+  certificate: TSigningCertificateSummary | null
   today: string
 }) => (
   <>
@@ -64,11 +68,13 @@ export const MainContent = ({
             model: deviceCredentials.model,
             ip: deviceCredentials.ip,
             login: deviceCredentials.login,
+            serialNumber: deviceCredentials.serialNumber,
             updatedAt: deviceCredentials.updatedAt
           }
         }
       />
       <CompanyForm company={company} hasDevice={!!deviceCredentials} />
+      <SigningCertificateForm certificate={certificate} />
       <JourneyRulesForm journeyRules={journeyRules} />
       <OvertimeBandsForm overtimeBands={overtimeBands} />
       <JourneyRegimeCard

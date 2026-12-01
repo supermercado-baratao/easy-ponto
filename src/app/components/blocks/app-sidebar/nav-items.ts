@@ -1,5 +1,6 @@
 import {
   BriefcaseBusiness,
+  Calculator,
   Calendar,
   CalendarDays,
   CalendarSync,
@@ -10,6 +11,7 @@ import {
   ClipboardCheck,
   Clock,
   Clock12,
+  FileClock,
   FolderTree,
   HelpCircle,
   Hourglass,
@@ -59,9 +61,19 @@ export const navItems: TNavItem[] = [
             icon: Clock
           },
           {
+            title: 'Espelho de Ponto',
+            path: '/espelho-de-ponto',
+            icon: FileClock
+          },
+          {
             title: 'Relatório de Horas',
             path: '/relatorio-de-horas',
             icon: ChartColumn
+          },
+          {
+            title: 'Relatório da Contabilidade',
+            path: '/relatorio-da-contabilidade',
+            icon: Calculator
           },
           {
             title: 'Relatório da Escala',

@@ -11,5 +11,5 @@ export type TDeviceFormState = Omit<
 
 export type TDeviceFormValues = Pick<
   DeviceCredentials,
-  'model' | 'ip' | 'login' | 'updatedAt'
+  'model' | 'ip' | 'login' | 'serialNumber' | 'updatedAt'
 >

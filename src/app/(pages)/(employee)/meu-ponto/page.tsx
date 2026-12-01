@@ -7,6 +7,7 @@ import { buttonVariants } from '@/app/components/ui/shadcn/button'
 import { CHANGE_PASSWORD_PATH, EMPLOYEE_HOME_PATH } from '@/entry/session'
 
 import { MonthTotals } from './_components/month-totals'
+import { TimeSheetButton } from './_components/time-sheet-button/time-sheet-button'
 import { getEmployeeHomePageData } from './data'
 
 const EmployeeHome = async ({ searchParams }: PageProps<'/meu-ponto'>) => {
@@ -35,7 +36,10 @@ const EmployeeHome = async ({ searchParams }: PageProps<'/meu-ponto'>) => {
       </div>
       {journey ? (
         <>
-          <MonthNavigation month={month} path={EMPLOYEE_HOME_PATH} />
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <MonthNavigation month={month} path={EMPLOYEE_HOME_PATH} />
+            <TimeSheetButton month={month} />
+          </div>
           <MonthTotals
             totals={journey.totals}
             overtimePercentages={journey.overtimePercentages}

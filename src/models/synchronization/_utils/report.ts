@@ -4,8 +4,14 @@ import type { TPunchRecordCreateNonExistentInAfdData } from '@/models/punch-reco
 import type {
   TReportBalance,
   TReportPunchRecord,
-  TReportUser
+  TReportUser,
+  TTimeCardReportFormat
 } from '@/models/time-card-report/types'
+import { TIME_CARD_REPORT_FORMAT_LABELS } from '@/models/time-card-report/utils'
+
+// The punches added by hand in the source system are the company's treatment, so they keep its reason
+export const getImportedPunchReason = (format: TTimeCardReportFormat): string =>
+  `Importada do relatório do ${TIME_CARD_REPORT_FORMAT_LABELS[format]}`
 
 export const getUsersToUpdate = (
   savedUsers: User[],

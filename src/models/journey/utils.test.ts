@@ -773,6 +773,7 @@ describe('calculateDay with the limits of the CLT', () => {
 const journeyDay = (input: Partial<TJourneyDayInput>): TJourneyDay => ({
   date: input.date ?? MONDAY,
   punchRecords: input.punchRecords ?? [],
+  disregardedRecords: [],
   journey: calculate(input)
 })
 

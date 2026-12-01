@@ -8,6 +8,7 @@ import orchestrator from '@/tests/orchestrator'
 
 const PERIOD = { initialDate: '2025-10-01', finalDate: '2025-10-31' }
 const MANUAL_PUNCH_DATETIME = '2025-10-15T23:00:00.000Z'
+const MANUAL_PUNCH_REASON = 'Esqueceu de bater o ponto'
 // Before the mocked AFD, so the employee has only the punches created here
 const JOURNEY_PERIOD = { initialDate: '2024-01-07', finalDate: '2024-01-09' }
 const JOURNEY_PUNCH_TIMES = ['07:00', '11:00', '13:00', '17:30']
@@ -34,12 +35,14 @@ test.beforeAll(async () => {
     {
       companyId,
       pis: users[0].pis,
-      datetime: new Date(MANUAL_PUNCH_DATETIME)
+      datetime: new Date(MANUAL_PUNCH_DATETIME),
+      reason: MANUAL_PUNCH_REASON
     },
     ...JOURNEY_PUNCH_TIMES.map((time) => ({
       companyId,
       pis: users[5].pis,
-      datetime: new Date(`2024-01-08T${time}:00.000Z`)
+      datetime: new Date(`2024-01-08T${time}:00.000Z`),
+      reason: MANUAL_PUNCH_REASON
     }))
   ])
   await orchestrator.assignShift({
@@ -151,10 +154,12 @@ test.describe('Punch Records Page', () => {
     await page.goto(getHref(users[0].pis))
 
     const table = page.getByRole('table', { name: 'Registros de ponto' })
-    await expect(table.getByText('* Batida inserida manualmente')).toBeVisible()
+    await expect(table.getByText('* Batida incluída manualmente')).toBeVisible()
     const row = table.getByRole('row').filter({ hasText: '15/10/2025' })
     await expect(
-      row.getByRole('cell', { name: '23:00 (inserida manualmente)' })
+      row.getByRole('cell', {
+        name: `23:00 (incluída: ${MANUAL_PUNCH_REASON})`
+      })
     ).toBeVisible()
 
     await page.goto(getHref(users[1].pis))
@@ -162,7 +167,7 @@ test.describe('Punch Records Page', () => {
     await expect(
       page.getByRole('table', { name: 'Registros de ponto' })
     ).toBeVisible()
-    await expect(page.getByText('* Batida inserida manualmente')).toHaveCount(0)
+    await expect(page.getByText('* Batida incluída manualmente')).toHaveCount(0)
   })
 
   test('Shows the journey of each day', async ({ page }) => {
@@ -191,7 +196,9 @@ test.describe('Punch Records Page', () => {
     await expect(rows.nth(1).getByRole('cell')).toHaveText([
       '08/01/2024',
       'seg',
-      ...JOURNEY_PUNCH_TIMES.map((time) => `${time}* (inserida manualmente)`),
+      ...JOURNEY_PUNCH_TIMES.map(
+        (time) => `${time}* (incluída: ${MANUAL_PUNCH_REASON})`
+      ),
       '08:00',
       '08:30',
       '',

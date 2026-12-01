@@ -88,7 +88,7 @@ const DEFAULT_BANK_REGIME: Omit<TBankRegime, 'startDate'> = {
   bankDeadlineMonths: null
 }
 
-type TBankDay = {
+export type TBankDay = {
   date: string
   journey: Pick<
     TJourneyDay['journey'],
@@ -152,6 +152,32 @@ const toEntries = (
     .toArray()
     .toSorted((a, b) => a.date.localeCompare(b.date))
 }
+
+export type TBankMovement = { date: string; credit: number; debit: number }
+
+// The AEJ lists the movements of each day in the bank (Portaria 671, Anexo VI, record 07), with the
+// hours banked at the ratio of the regime, as the ledger credits them (#143)
+export const getBankMovements = ({
+  days,
+  adjustments,
+  regimeVersions
+}: {
+  days: TBankDay[]
+  adjustments: Pick<HoursBankAdjustment, 'date' | 'minutes'>[]
+  regimeVersions: TBankRegime[]
+}): TBankMovement[] =>
+  toEntries(days, adjustments)
+    .map(({ date, overtime, holidayRest, debit, adjustment }) => {
+      const regime =
+        selectRegimeVersionInEffect(regimeVersions, date) ?? DEFAULT_BANK_REGIME
+      let credit = holidayRest + Math.max(adjustment, 0)
+      for (const { percentage, minutes } of overtime) {
+        const { paid, ratio } = getOvertimePolicy(regime, percentage)
+        if (!paid) credit += Math.round(minutes * ratio)
+      }
+      return { date, credit, debit: debit + Math.max(-adjustment, 0) }
+    })
+    .filter(({ credit, debit }) => credit > 0 || debit > 0)
 
 const sumLots = (lots: TBankLot[]): number =>
   lots.reduce((total, { minutes }) => total + minutes, 0)

@@ -28,6 +28,8 @@ import { mockDeviceAdapter } from '@/tests/_utils/device-adapter'
 import orchestrator from '@/tests/orchestrator'
 
 // A little over a year for 60 employees, with 4 punches a day from Monday to Saturday
+const SERIAL_NUMBER = '00000000000000042'
+
 const YEAR_OF_RECORDS = 80_000
 const EMPLOYEES = deviceUsers.slice(0, 37)
 
@@ -58,7 +60,8 @@ const synchronize = (
 ) => {
   mockDeviceAdapter({
     loadUsers: async () => users,
-    loadAfd: async () => afd
+    loadAfd: async () => afd,
+    loadSerialNumber: async () => SERIAL_NUMBER
   })
   return synchronizationModel.synchronizeAfd({
     ...data,

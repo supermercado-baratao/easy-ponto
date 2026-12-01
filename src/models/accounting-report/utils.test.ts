@@ -1,0 +1,101 @@
+import { describe, expect, test } from 'vitest'
+
+import type { THoursBankRow } from '@/models/hours-bank/types'
+
+import type { TAccountingValues } from './types'
+import {
+  getPercentagesWithMinutes,
+  sumAccountingRows,
+  toAccountingRow
+} from './utils'
+
+const values = (input: Partial<TAccountingValues>): TAccountingValues => ({
+  payable: [],
+  salaryAbsence: 0,
+  salaryAbsenceDays: 0,
+  lostWeeklyRests: 0,
+  night: [],
+  suppressedBreak: 0,
+  terminationDiscount: 0,
+  ...input
+})
+
+describe('sumAccountingRows', () => {
+  test('Sums each value of the employees, the hours by percentage', () => {
+    expect(
+      sumAccountingRows([
+        values({
+          payable: [{ percentage: 50, minutes: 60 }],
+          salaryAbsence: 440,
+          salaryAbsenceDays: 1,
+          lostWeeklyRests: 1,
+          night: [{ percentage: 20, minutes: 30 }]
+        }),
+        values({
+          payable: [
+            { percentage: 50, minutes: 30 },
+            { percentage: 100, minutes: 120 }
+          ],
+          suppressedBreak: 15,
+          terminationDiscount: 90
+        })
+      ])
+    ).toEqual({
+      payable: [
+        { percentage: 50, minutes: 90 },
+        { percentage: 100, minutes: 120 }
+      ],
+      salaryAbsence: 440,
+      salaryAbsenceDays: 1,
+      lostWeeklyRests: 1,
+      night: [{ percentage: 20, minutes: 30 }],
+      suppressedBreak: 15,
+      terminationDiscount: 90
+    })
+  })
+})
+
+describe('toAccountingRow', () => {
+  test('Takes the discount and the date of the termination', () => {
+    const row = {
+      userId: 'user',
+      name: 'Maria Teste',
+      payable: [],
+      salaryAbsence: 0,
+      salaryAbsenceDays: 0,
+      lostWeeklyRests: 0,
+      night: [],
+      suppressedBreak: 0,
+      termination: {
+        date: '2026-11-20',
+        discount: 120,
+        finalBalance: -120,
+        negativeBalanceTreatment: 'discount',
+        outdated: false
+      }
+    } as unknown as THoursBankRow
+
+    expect(
+      toAccountingRow(row, { cpf: '52998224725', payrollNumber: '7' })
+    ).toMatchObject({
+      cpf: '52998224725',
+      payrollNumber: '7',
+      terminationDiscount: 120,
+      dismissalDate: '2026-11-20'
+    })
+  })
+})
+
+describe('getPercentagesWithMinutes', () => {
+  test('Lists the percentages with minutes, in order', () => {
+    expect(
+      getPercentagesWithMinutes([
+        [{ percentage: 100, minutes: 10 }],
+        [
+          { percentage: 50, minutes: 5 },
+          { percentage: 75, minutes: 0 }
+        ]
+      ])
+    ).toEqual([50, 100])
+  })
+})

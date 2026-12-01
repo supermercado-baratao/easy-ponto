@@ -27,6 +27,7 @@ import type {
   TDeviceCompany,
   TDeviceUser
 } from '@/models/device/types'
+import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { hoursBankModel } from '@/models/hours-bank/model'
 import { createSchema as justificationCreateSchema } from '@/models/justification/schema'
 import { findOverlappingJustification } from '@/models/justification/utils'
@@ -48,6 +49,7 @@ import {
   parseAfdEmployeeRecords
 } from './_utils/afd'
 import {
+  getImportedPunchReason,
   getInitialBalancesToSave,
   getPunchRecordsToCreate,
   getUsersToUpdate
@@ -168,10 +170,18 @@ const synchronizeAfd = async ({
 }: TAfdSynchronizationParams): Promise<void> => {
   // One adapter for both calls, so they share a single session on the device
   const device = deviceModel.connect(credentials)
-  const [users, afd] = await Promise.all([
+  const [users, afd, serialNumber] = await Promise.all([
     saveDeviceUsers(device, companyId),
-    device.loadAfd(params)
+    device.loadAfd(params),
+    device.loadSerialNumber()
   ])
+  // The AEJ names the REP that recorded the punches, so the number follows the device the company uses
+  if (credentials && credentials.serialNumber !== serialNumber) {
+    await deviceCredentialsModel.saveSerialNumber({
+      id: credentials.id,
+      serialNumber
+    })
+  }
   const parsedAfd = parseAfd(afd)
   const formerUsers = getFormerUsersToCreate({
     records: parsedAfd,
@@ -348,6 +358,9 @@ const importFile = async ({
     }
   }
 
+  const newPunchRecords = await punchRecordModel.findNewNonExistentInAfd(
+    getPunchRecordsToCreate(report.punchRecords, users)
+  )
   const updatedCompany = await synchronizationRepository.importFile({
     company:
       company.registration === report.company.registration
@@ -359,9 +372,11 @@ const importFile = async ({
             })
           ),
     users: getUsersToUpdate(users, report.users),
-    punchRecords: await punchRecordModel.findNewNonExistentInAfd(
-      getPunchRecordsToCreate(report.punchRecords, users)
-    ),
+    punchRecords: newPunchRecords.map((record) => ({
+      ...record,
+      origin: 'included',
+      reason: getImportedPunchReason(format)
+    })),
     shiftPatterns: shiftPatterns.map((shiftPattern) => ({
       ...shiftPattern,
       companyId: company.id

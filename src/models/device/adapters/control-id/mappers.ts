@@ -1,8 +1,17 @@
-import { CNPJ_LENGTH, CPF_LENGTH, PIS_LENGTH } from '@/constants/length'
+import {
+  CNPJ_LENGTH,
+  CPF_LENGTH,
+  PIS_LENGTH,
+  REP_SERIAL_NUMBER_LENGTH
+} from '@/constants/length'
 import { normalizeLeftZeros } from '@/infra/normalize'
 import type { TDeviceCompany, TDeviceUser } from '@/models/device/types'
 
-import type { TControlIdCompany, TControlIdUser } from './types'
+import type {
+  TControlIdAboutRep,
+  TControlIdCompany,
+  TControlIdUser
+} from './types'
 
 // The device returns the documents as numbers, which drop the leading zeros
 export const mapControlIdCompany = (
@@ -30,3 +39,8 @@ export const mapControlIdUser = (user: TControlIdUser): TDeviceUser => ({
   password: user.password,
   templatesCount: user.templates_count
 })
+
+export const mapControlIdSerialNumber = ({
+  nSerie
+}: TControlIdAboutRep): string =>
+  normalizeLeftZeros(nSerie, REP_SERIAL_NUMBER_LENGTH)
