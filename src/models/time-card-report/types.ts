@@ -1,5 +1,4 @@
 import type { Company, PunchRecord, User } from '@/infra/database/types'
-import type { THoursBankInitialBalanceItem } from '@/models/hours-bank/types'
 
 import type { TIME_CARD_REPORT_FORMATS, TWeekdayTimeFieldName } from './utils'
 
@@ -44,16 +43,6 @@ export type TReportJustification = {
   endTime: string
 }
 
-// The minutes of each justification code, by the source system's rules: the code's type decides
-// whether they are deducted from the hours bank
-export type TReportBalance = Omit<
-  THoursBankInitialBalanceItem,
-  'userId' | 'compensation'
-> & {
-  userName: string
-  justificationMinutes: Record<string, number>
-}
-
 // The employees are identified by name because a report has no PIS, the key of the device users
 export type TTimeCardReport = {
   period: TReportPeriod
@@ -62,7 +51,6 @@ export type TTimeCardReport = {
   punchRecords: TReportPunchRecord[]
   schedules: TReportSchedule[]
   justifications: TReportJustification[]
-  balances: TReportBalance[]
 }
 
 export type TTimeCardReportAdapter = {

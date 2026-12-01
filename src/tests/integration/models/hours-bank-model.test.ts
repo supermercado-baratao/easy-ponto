@@ -5,20 +5,25 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { z } from 'zod'
 
 import type { User } from '@/infra/database/types'
+import { wallClockNow } from '@/infra/dayjs'
 import { companyModel } from '@/models/company/model'
 import { holidayModel } from '@/models/holiday/model'
 import {
   HoursBankAdjustmentClosedError,
   HoursBankCloseError,
-  HoursBankReopenError
+  HoursBankReopenError,
+  HoursBankStartError
 } from '@/models/hours-bank/errors'
 import { hoursBankModel } from '@/models/hours-bank/model'
+import { runBankLedger } from '@/models/hours-bank/utils'
+import type { TOvertime } from '@/models/journey/types'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
+import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import orchestrator from '@/tests/orchestrator'
 
@@ -33,6 +38,48 @@ let otherUser: User
 let adjustmentId: string
 let firstClosingId: string
 let secondClosingId: string
+
+// A closing of September whose overtime was banked 1 by 1, so the next period starts with its lots
+const createSeptemberClosing = async (
+  companyId: string,
+  balances: { userId: string; overtime: TOvertime }[]
+): Promise<void> => {
+  const date = '2026-09-30'
+  await hoursBankClosingRepository.create({
+    companyId,
+    startDate: '2026-09-01',
+    endDate: date,
+    initial: false,
+    balances: balances.map(({ userId, overtime }) => ({
+      userId,
+      previousBalance: 0,
+      absence: 0,
+      salaryAbsence: 0,
+      salaryAbsenceDays: 0,
+      lostWeeklyRests: 0,
+      holidayRest: 0,
+      suppressedBreak: 0,
+      night: [],
+      lateness: 0,
+      compensation: 0,
+      overtime,
+      adjustment: 0,
+      ...runBankLedger({
+        previousBalance: 0,
+        previousLots: [],
+        days: [
+          {
+            date,
+            journey: { lateness: 0, absence: 0, compensation: 0, overtime }
+          }
+        ],
+        adjustments: [],
+        regimeVersions: [],
+        finalDate: date
+      })
+    }))
+  })
+}
 
 const createCompany = async (): Promise<string> => {
   const { id } = await companyModel.create({
@@ -401,20 +448,9 @@ describe('Hours Bank Overtime Destination', () => {
       holidayTreatment: 'overtime',
       terminationNegativeBalance: 'waive'
     })
-    await hoursBankModel.createInitialBalance({
-      companyId: destinationCompanyId,
-      startDate: '2026-09-01',
-      endDate: '2026-09-30',
-      balances: [
-        {
-          userId: employee.id,
-          absence: 0,
-          compensation: 0,
-          overtime: [{ percentage: 60, minutes: 120 }],
-          adjustment: 0
-        }
-      ]
-    })
+    await createSeptemberClosing(destinationCompanyId, [
+      { userId: employee.id, overtime: [{ percentage: 60, minutes: 120 }] }
+    ])
 
     companyId = destinationCompanyId
     await punch(employee.pis, '2026-10-05', '07:00', '14:00')
@@ -752,18 +788,13 @@ describe('Hours Bank Termination', () => {
       })
     }
     await setNegativeBalance('waive')
-    await hoursBankModel.createInitialBalance({
-      companyId: terminationCompanyId,
-      startDate: '2026-09-01',
-      endDate: '2026-09-30',
-      balances: [positive, negative, reverted].map(({ id }) => ({
+    await createSeptemberClosing(
+      terminationCompanyId,
+      [positive, negative, reverted].map(({ id }) => ({
         userId: id,
-        absence: 0,
-        compensation: 0,
-        overtime: id === positive.id ? [{ percentage: 60, minutes: 120 }] : [],
-        adjustment: 0
+        overtime: id === positive.id ? [{ percentage: 60, minutes: 120 }] : []
       }))
-    })
+    )
 
     companyId = terminationCompanyId
     await punch(positive.pis, '2026-10-05', '07:00', '13:00')
@@ -911,5 +942,92 @@ describe('Hours Bank Termination', () => {
         userId: positive.id
       })
     ).rejects.toMatchObject({ name: 'HoursBankTerminationClosedError' })
+  })
+})
+
+describe('Hours Bank Start', () => {
+  let startCompanyId: string
+  let employee: User
+
+  beforeAll(async () => {
+    startCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(8, 9), startCompanyId)
+    )
+    ;[employee] = await userModel.findManyByCompanyId(startCompanyId)
+    await orchestrator.createOvertimeBands(startCompanyId)
+    await orchestrator.assignShift({
+      companyId: startCompanyId,
+      userId: employee.id,
+      startDate: '2026-01-05',
+      days: [['07:00', '11:00'], [], [], [], [], [], []]
+    })
+    companyId = startCompanyId
+    await punch(employee.pis, '2026-10-05', '07:00', '13:00')
+    await punch(employee.pis, '2026-10-12', '07:00', '12:00')
+  })
+
+  test('Starts the bank from zero on the date, leaving the days before it out', async () => {
+    const closing = await hoursBankModel.start({
+      companyId: startCompanyId,
+      date: '2026-10-12'
+    })
+    expect(closing).toMatchObject({
+      startDate: '2026-10-11',
+      endDate: '2026-10-11',
+      initial: true
+    })
+
+    const report = await hoursBankModel.generate({
+      companyId: startCompanyId,
+      finalDate: '2026-10-18'
+    })
+    expect(report.period.initialDate).toBe('2026-10-12')
+    expect(findRow(report.rows, employee.id)).toMatchObject({
+      previousBalance: 0,
+      overtime: [{ percentage: 50, minutes: 60 }],
+      balance: 60
+    })
+    await expect(
+      hoursBankModel.createAdjustment({
+        companyId: startCompanyId,
+        userId: employee.id,
+        date: '2026-10-05',
+        minutes: '01:00',
+        reason: 'Antes do início do banco'
+      })
+    ).rejects.toMatchObject({
+      name: z.ZodError.name,
+      issues: [expect.objectContaining({ path: ['date'] })]
+    })
+  })
+
+  test('Refuses another start until the first one is discarded', async () => {
+    await expect(
+      hoursBankModel.start({ companyId: startCompanyId, date: '2026-10-19' })
+    ).rejects.toBeInstanceOf(HoursBankStartError)
+
+    const { lastClosing } = await hoursBankModel.generate({
+      companyId: startCompanyId
+    })
+    await hoursBankModel.reopen({
+      id: lastClosing!.id,
+      companyId: startCompanyId
+    })
+    const report = await hoursBankModel.generate({
+      companyId: startCompanyId,
+      initialDate: '2026-10-05',
+      finalDate: '2026-10-18'
+    })
+    expect(findRow(report.rows, employee.id)?.balance).toBe(180)
+  })
+
+  test('Opens the first period on the start date when the bank starts after today', async () => {
+    const date = wallClockNow().add(10, 'day').format('YYYY-MM-DD')
+    await hoursBankModel.start({ companyId: startCompanyId, date })
+
+    const report = await hoursBankModel.generate({ companyId: startCompanyId })
+
+    expect(report.period).toEqual({ initialDate: date, finalDate: date })
   })
 })

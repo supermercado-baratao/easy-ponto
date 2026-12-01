@@ -1,8 +1,6 @@
 import type { User } from '@/infra/database/types'
-import type { THoursBankInitialBalanceItem } from '@/models/hours-bank/types'
 import type { TPunchRecordCreateNonExistentInAfdData } from '@/models/punch-record/types'
 import type {
-  TReportBalance,
   TReportPunchRecord,
   TReportUser,
   TTimeCardReportFormat
@@ -54,42 +52,4 @@ export const getPunchRecordsToCreate = (
   }
 
   return punchRecordsToCreate
-}
-
-const sumDeductedMinutes = (
-  justificationMinutes: Record<string, number>,
-  deductedCodes: Set<string>
-): number => {
-  let total = 0
-  for (const [code, minutes] of Object.entries(justificationMinutes)) {
-    if (deductedCodes.has(code)) total += minutes
-  }
-  return total
-}
-
-export const getInitialBalancesToSave = (
-  reportBalances: TReportBalance[],
-  users: User[],
-  deductedCodes: Set<string>
-): {
-  balances: THoursBankInitialBalanceItem[]
-  unmatchedNames: string[]
-} => {
-  const balances: THoursBankInitialBalanceItem[] = []
-  const unmatchedNames: string[] = []
-
-  for (const { userName, justificationMinutes, ...totals } of reportBalances) {
-    const user = users.find(({ name }) => name === userName)
-    if (!user) {
-      unmatchedNames.push(userName)
-      continue
-    }
-    balances.push({
-      userId: user.id,
-      ...totals,
-      compensation: sumDeductedMinutes(justificationMinutes, deductedCodes)
-    })
-  }
-
-  return { balances, unmatchedNames }
 }

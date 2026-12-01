@@ -24,8 +24,6 @@ import { companyModel } from '@/models/company/model'
 import type { TDeviceUser } from '@/models/device/types'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
-import { HoursBankInitialBalanceError } from '@/models/hours-bank/errors'
-import { hoursBankModel } from '@/models/hours-bank/model'
 import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchRecordModel } from '@/models/punch-record/model'
@@ -183,13 +181,6 @@ const REST_DAY = {
   'Saí. 2': 'Folga'
 }
 
-const WHOLE_DAY_FOLGA = {
-  'Ent. 1': 'FOLGA',
-  'Saí. 1': 'FOLGA',
-  'Ent. 2': 'FOLGA',
-  'Saí. 2': 'FOLGA'
-}
-
 const UNMATCHED_DAYS = [createDayRow('06/10/25 - seg', { 'Ent. 1': 'OUTRO' })]
 
 const createJustificationsFile = (): File =>
@@ -224,20 +215,6 @@ const createScheduleFile = (mondayEntry: string): File =>
           name: deviceUser.name,
           schedule: [['SEG', mondayEntry, '12:00']]
         })
-      ]
-    })
-  )
-
-const createBalanceFile = (): File =>
-  createReportFile(
-    createReportRows({
-      employees: [
-        createEmployee({
-          name: deviceUser.name,
-          totals: { Faltas: '1:00', 'Ex60%': '5:30', Ajuste: '0:30' },
-          days: []
-        }),
-        createEmployee({ name: 'Former Employee', days: [] })
       ]
     })
   )
@@ -900,135 +877,6 @@ describe('Synchronization Model', () => {
           })
         ]
       })
-    })
-  })
-
-  describe('importInitialBalance', () => {
-    test('Saves the balances as the closing of the report period', async () => {
-      const data = await populate()
-      await synchronize([deviceUser], data)
-
-      const result = await synchronizationModel.importInitialBalance({
-        file: createBalanceFile(),
-        format: 'secullum',
-        companyId: data.company.id
-      })
-
-      expect(result).toMatchObject({
-        status: 'imported',
-        unmatchedNames: ['Former Employee'],
-        closing: {
-          startDate: '2025-10-01',
-          endDate: '2025-10-31',
-          initial: true
-        }
-      })
-      const report = await hoursBankModel.generate({
-        companyId: data.company.id,
-        initialDate: '2025-10-01',
-        finalDate: '2025-10-31'
-      })
-      expect(report.rows).toEqual([
-        expect.objectContaining({
-          name: deviceUser.name,
-          previousBalance: 0,
-          absence: 60,
-          overtime: [{ percentage: 60, minutes: 330 }],
-          adjustment: 30,
-          balance: 300
-        })
-      ])
-    })
-
-    test('Deducts the days of the codes whose type deducts from the hours bank', async () => {
-      const data = await populate()
-      await synchronize([deviceUser], data)
-      const types = await justificationTypeModel.findManyByCompanyId(
-        data.company.id
-      )
-      const compensation = types.find(({ name }) => name === 'Compensação')!
-      const medicalCertificate = types.find(
-        ({ name }) => name === 'Atestado médico'
-      )!
-      const file = createDaysFile([
-        createDayRow('06/10/25 - seg', WHOLE_DAY_FOLGA),
-        createDayRow('07/10/25 - ter', {
-          'Ent. 1': '7:00',
-          'Saí. 1': '11:00',
-          'Ent. 2': 'FOLGA',
-          'Saí. 2': 'FOLGA'
-        }),
-        createDayRow('08/10/25 - qua', {
-          'Ent. 1': 'ATESTADO',
-          'Saí. 1': 'ATESTADO',
-          'Ent. 2': 'ATESTADO',
-          'Saí. 2': 'ATESTADO'
-        })
-      ])
-      const params = {
-        file,
-        format: 'secullum' as const,
-        companyId: data.company.id
-      }
-
-      const unresolved = await synchronizationModel.importInitialBalance(params)
-      const imported = await synchronizationModel.importInitialBalance({
-        ...params,
-        resolutions: {
-          FOLGA: compensation.id,
-          ATESTADO: medicalCertificate.id
-        }
-      })
-
-      expect(unresolved).toMatchObject({
-        status: 'unresolved',
-        unknownCodes: ['FOLGA', 'ATESTADO']
-      })
-      expect(imported).toMatchObject({ status: 'imported' })
-      const report = await hoursBankModel.generate({
-        companyId: data.company.id,
-        initialDate: '2025-10-01',
-        finalDate: '2025-10-31'
-      })
-      expect(report.rows).toEqual([
-        expect.objectContaining({ compensation: 640, balance: -640 })
-      ])
-    })
-
-    test('Makes the imported balance the previous balance of the next period', async () => {
-      const data = await populate()
-      await synchronize([deviceUser], data)
-      await synchronizationModel.importInitialBalance({
-        file: createBalanceFile(),
-        format: 'secullum',
-        companyId: data.company.id
-      })
-
-      const report = await hoursBankModel.generate({
-        companyId: data.company.id,
-        finalDate: '2025-11-05'
-      })
-
-      expect(report.period.initialDate).toBe('2025-11-01')
-      expect(report.rows[0].previousBalance).toBe(300)
-    })
-
-    test('Refuses the import when the company already has a closing', async () => {
-      const data = await populate()
-      await synchronize([deviceUser], data)
-      await hoursBankModel.close({
-        companyId: data.company.id,
-        initialDate: '2025-11-01',
-        finalDate: '2025-11-05'
-      })
-
-      await expect(
-        synchronizationModel.importInitialBalance({
-          file: createBalanceFile(),
-          format: 'secullum',
-          companyId: data.company.id
-        })
-      ).rejects.toBeInstanceOf(HoursBankInitialBalanceError)
     })
   })
 })

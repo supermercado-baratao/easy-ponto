@@ -8,8 +8,6 @@ import {
   useState
 } from 'react'
 
-import { ReportFormatSelect } from '@/app/components/blocks/report-format-select'
-import { UnknownCodesDialog } from '@/app/components/blocks/unknown-codes-dialog'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Input } from '@/app/components/ui/shadcn/input'
@@ -19,6 +17,9 @@ import type {
   TCodeResolutions,
   TUnresolvedImport
 } from '@/models/synchronization/types'
+
+import { ReportFormatSelect } from './report-format-select'
+import { UnknownCodesDialog } from './unknown-codes-dialog'
 
 export type TReportImportState = TActionError & {
   success?: boolean

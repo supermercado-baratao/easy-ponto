@@ -62,7 +62,7 @@ const features: TFeature[] = [
   {
     title: 'Migração do Secullum',
     description:
-      'Importa o relatório Cartão Ponto com os horários, as justificativas e o saldo inicial do banco de horas.',
+      'Importa o relatório Cartão Ponto com os horários, as batidas incluídas à mão e as justificativas.',
     icon: FileSpreadsheet
   }
 ]

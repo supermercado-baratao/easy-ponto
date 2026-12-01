@@ -21,6 +21,9 @@ export const formatSignedMinutes = (minutes: number): string =>
 export const formatDate = (date: string): string =>
   dayjs(date).format('DD/MM/YYYY')
 
+export const formatBankStart = (endDate: string): string =>
+  formatDate(dayjs(endDate).add(1, 'day').format('YYYY-MM-DD'))
+
 export const formatPeriod = ({
   initialDate,
   finalDate

@@ -28,7 +28,6 @@ import type {
   TDeviceUser
 } from '@/models/device/types'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
-import { hoursBankModel } from '@/models/hours-bank/model'
 import { createSchema as justificationCreateSchema } from '@/models/justification/schema'
 import { findOverlappingJustification } from '@/models/justification/utils'
 import { justificationTypeModel } from '@/models/justification-type/model'
@@ -50,7 +49,6 @@ import {
 } from './_utils/afd'
 import {
   getImportedPunchReason,
-  getInitialBalancesToSave,
   getPunchRecordsToCreate,
   getUsersToUpdate
 } from './_utils/report'
@@ -62,8 +60,6 @@ import {
   TCompanySynchronizationParams,
   TFileImportResult,
   TFileSynchronizationParams,
-  TInitialBalanceImportParams,
-  TInitialBalanceImportResult,
   TUnresolvedImport,
   TUserSynchronizationParams
 } from './types'
@@ -197,7 +193,7 @@ const synchronizeAfd = async ({
 }
 
 type TResolvedCodes = {
-  typesByCode: Map<string, Pick<JustificationType, 'id' | 'effect'>>
+  typesByCode: Map<string, Pick<JustificationType, 'id'>>
   codeMappings: TInputData<JustificationCodeMapping>[]
 }
 
@@ -395,60 +391,10 @@ const importFile = async ({
   }
 }
 
-const importInitialBalance = async ({
-  file,
-  format,
-  companyId,
-  resolutions
-}: TInitialBalanceImportParams): Promise<TInitialBalanceImportResult> => {
-  const { resolutions: validResolutions } = importFileSchema.parse({
-    resolutions
-  })
-  const [report, users] = await Promise.all([
-    timeCardReportModel.read(format, file),
-    userModel.findManyByCompanyId(companyId)
-  ])
-  const reportBalances = report.balances.filter(({ userName }) =>
-    users.some((user) => user.name === userName)
-  )
-  const resolved = await resolveCodes({
-    codes: [
-      ...new Set(
-        reportBalances.flatMap(({ justificationMinutes }) =>
-          Object.keys(justificationMinutes)
-        )
-      )
-    ],
-    format,
-    companyId,
-    resolutions: validResolutions
-  })
-  if ('status' in resolved) return resolved
-
-  const deductedCodes = new Set(
-    [...resolved.typesByCode]
-      .filter(([, type]) => type.effect === 'deduct')
-      .map(([code]) => code)
-  )
-  const { balances, unmatchedNames } = getInitialBalancesToSave(
-    report.balances,
-    users,
-    deductedCodes
-  )
-  await justificationCodeMappingRepository.saveMany(resolved.codeMappings)
-  const closing = await hoursBankModel.createInitialBalance({
-    companyId,
-    ...report.period,
-    balances
-  })
-  return { status: 'imported', closing, unmatchedNames }
-}
-
 export const synchronizationModel = {
   loadCompanyChanges,
   synchronizeCompany,
   synchronizeUsers,
   synchronizeAfd,
-  importFile,
-  importInitialBalance
+  importFile
 }

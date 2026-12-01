@@ -6,11 +6,7 @@ import type {
   TReportUser
 } from '@/models/time-card-report/types'
 
-import {
-  getInitialBalancesToSave,
-  getPunchRecordsToCreate,
-  getUsersToUpdate
-} from './report'
+import { getPunchRecordsToCreate, getUsersToUpdate } from './report'
 
 describe('getUsersToUpdate', () => {
   test('Merges the report data into the saved users with the same name', () => {
@@ -48,49 +44,5 @@ describe('getPunchRecordsToCreate', () => {
     expect(getPunchRecordsToCreate(punchRecords, users)).toEqual([
       { pis: '000000000001', datetime }
     ])
-  })
-})
-
-describe('getInitialBalancesToSave', () => {
-  const totals = {
-    absence: 60,
-    overtime: [{ percentage: 60, minutes: 30 }],
-    adjustment: 0
-  }
-
-  test('Matches the balances to the users by name and lists the unmatched names', () => {
-    const users = [{ id: 'user-1', name: 'Maria Teste' }] as User[]
-
-    const result = getInitialBalancesToSave(
-      [
-        { userName: 'Maria Teste', ...totals, justificationMinutes: {} },
-        { userName: 'Former Employee', ...totals, justificationMinutes: {} }
-      ],
-      users,
-      new Set()
-    )
-
-    expect(result).toEqual({
-      balances: [{ userId: 'user-1', ...totals, compensation: 0 }],
-      unmatchedNames: ['Former Employee']
-    })
-  })
-
-  test('Deducts only the minutes of the codes whose type deducts from the hours bank', () => {
-    const users = [{ id: 'user-1', name: 'Maria Teste' }] as User[]
-
-    const { balances } = getInitialBalancesToSave(
-      [
-        {
-          userName: 'Maria Teste',
-          ...totals,
-          justificationMinutes: { FOLGA: 640, COMP: 200, ATESTADO: 440 }
-        }
-      ],
-      users,
-      new Set(['FOLGA', 'COMP'])
-    )
-
-    expect(balances[0].compensation).toBe(840)
   })
 })

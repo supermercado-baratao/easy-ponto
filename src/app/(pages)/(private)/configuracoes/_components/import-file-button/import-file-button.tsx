@@ -3,9 +3,8 @@
 import { UploadIcon } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { ReportImportForm } from '@/app/components/blocks/report-import-form'
-
 import { importFile } from './actions'
+import { ReportImportForm } from './report-import-form'
 
 const describeSkipped = (count: number): string | undefined => {
   if (count === 0) return

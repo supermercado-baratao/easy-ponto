@@ -1,12 +1,8 @@
 import { expect, test } from '@playwright/test'
 
 import type { User } from '@/infra/database/types'
+import { wallClockNow } from '@/infra/dayjs'
 import { userModel } from '@/models/user/model'
-import {
-  createEmployee,
-  createReportFile,
-  createReportRows
-} from '@/tests/_utils/secullum-report'
 import orchestrator from '@/tests/orchestrator'
 
 // After the last mocked punch (2026-03-25): with hundreds of punches in the period, `next dev` takes
@@ -76,54 +72,38 @@ test.describe('Hours report', () => {
     ).toBeVisible()
   })
 
-  test('Imports the initial balance and discards it', async ({ page }) => {
-    const file = createReportFile(
-      createReportRows({
-        period: '01/04/2026 até 05/04/2026',
-        employees: [
-          createEmployee({
-            name: user.name,
-            totals: { Faltas: '1:00', 'Ex60%': '5:30', Ajuste: '0:30' },
-            days: []
-          })
-        ]
-      })
-    )
+  test('Starts the bank on a date and discards the start', async ({ page }) => {
+    // Today, so the first period after the start has no mocked punches to calculate
+    const today = wallClockNow()
     await page.goto(`/relatorio-de-horas?${new URLSearchParams(PERIOD)}`)
 
-    const fileChooserPromise = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Importar saldo inicial' }).click()
-    const fileChooser = await fileChooserPromise
-    await fileChooser.setFiles({
-      name: file.name,
-      mimeType:
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      buffer: Buffer.from(await file.arrayBuffer())
+    await page.getByRole('button', { name: 'Iniciar o banco de horas' }).click()
+    const dialog = page.getByRole('dialog', {
+      name: 'Iniciar o banco de horas'
     })
+    await dialog
+      .getByLabel('Início do banco de horas')
+      .fill(today.format('YYYY-MM-DD'))
+    await dialog.getByRole('button', { name: 'Iniciar' }).click()
+    await expect(dialog).toBeHidden()
     await expect(
       page.getByText(
-        'Saldo inicial até 05/04/2026, importado do relatório do Secullum.'
+        `Banco de horas iniciado em ${today.format('DD/MM/YYYY')}.`
       )
     ).toBeVisible()
-    const row = page
-      .getByRole('table', { name: 'Relatório de horas' })
-      .getByRole('row')
-      .filter({ hasText: user.name })
-    // The 60% of the report adds a column to the 50% and 100% of the company
-    await expect(row.getByRole('cell').nth(BALANCE_COLUMN + 1)).toHaveText(
-      '05:00'
-    )
+    await expect(
+      page.getByRole('button', { name: 'Iniciar o banco de horas' })
+    ).toBeHidden()
 
-    await page.getByRole('button', { name: 'Descartar saldo inicial' }).click()
+    await page.getByRole('button', { name: 'Descartar o início' }).click()
     await page
-      .getByRole('alertdialog', { name: 'Descartar saldo inicial?' })
+      .getByRole('alertdialog', {
+        name: 'Descartar o início do banco de horas?'
+      })
       .getByRole('button', { name: 'Descartar' })
       .click()
     await expect(
-      page.getByRole('button', { name: 'Fechar período' })
-    ).toBeVisible()
-    await expect(
-      page.getByRole('button', { name: 'Importar saldo inicial' })
+      page.getByRole('button', { name: 'Iniciar o banco de horas' })
     ).toBeVisible()
   })
 })
