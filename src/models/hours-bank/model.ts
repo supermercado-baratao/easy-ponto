@@ -35,8 +35,8 @@ import { userRepository } from '@/repositories/user-repository'
 import {
   HoursBankAdjustmentClosedError,
   HoursBankCloseError,
-  HoursBankInitialBalanceError,
   HoursBankReopenError,
+  HoursBankStartError,
   HoursBankTerminationClosedError,
   HoursBankTerminationOutdatedError
 } from './errors'
@@ -44,9 +44,9 @@ import {
   closeSchema,
   createAdjustmentSchema,
   generateSchema,
-  initialBalanceSchema,
   removeAdjustmentSchema,
   reopenSchema,
+  startSchema,
   terminationSchema,
   updateAdjustmentSchema
 } from './schema'
@@ -56,11 +56,11 @@ import type {
   THoursBankAdjustmentUpdateData,
   THoursBankCloseParams,
   THoursBankGenerateParams,
-  THoursBankInitialBalanceData,
   THoursBankReopenParams,
   THoursBankReport,
   THoursBankRow,
   THoursBankRowTermination,
+  THoursBankStartParams,
   THoursBankTerminationParams,
   THoursBankTerminationStatus
 } from './types'
@@ -461,10 +461,15 @@ const generate = async (
 ): Promise<THoursBankReport> => {
   const { companyId, order, ...dates } = generateSchema.parse(params)
   const lastClosing = await hoursBankClosingRepository.findLast(companyId)
+  const initialDate =
+    dates.initialDate ?? getNextStartDate(lastClosing) ?? undefined
+  // The bank may start after today (on the start of a new schedule), and its first period must not
+  // reach back into the days before it
   const period = resolvePeriod({
-    initialDate:
-      dates.initialDate ?? getNextStartDate(lastClosing) ?? undefined,
-    finalDate: dates.finalDate
+    initialDate,
+    finalDate:
+      dates.finalDate ??
+      (initialDate && initialDate > today() ? initialDate : undefined)
   })
   const users = await userRepository.findManyByCompanyId(companyId)
   const adjustments = await hoursBankAdjustmentRepository.findManyInPeriod({
@@ -570,42 +575,22 @@ const close = async (
   })
 }
 
-const createInitialBalance = async (
-  data: THoursBankInitialBalanceData
+// The bank starts from zero on the date, so a closing without balances ends the day before it, and
+// the next period, the closed dates and the termination start follow it like any other closing (#144)
+const start = async (
+  params: THoursBankStartParams
 ): Promise<HoursBankClosing> => {
-  const { companyId, startDate, endDate, balances } =
-    initialBalanceSchema.parse(data)
+  const { companyId, date } = startSchema.parse(params)
   const lastClosing = await hoursBankClosingRepository.findLast(companyId)
-  if (lastClosing) throw new HoursBankInitialBalanceError()
+  if (lastClosing) throw new HoursBankStartError()
 
+  const endDate = dayjs(date).subtract(1, 'day').format(DATE_FORMAT)
   return await hoursBankClosingRepository.create({
     companyId,
-    startDate,
+    startDate: endDate,
     endDate,
     initial: true,
-    // The totals of the source system are its bank, so every overtime hour goes to the bank 1 by 1 and
-    // the deadline counts from the last day of the report
-    balances: balances.map(({ userId, adjustment, ...totals }) => ({
-      userId,
-      previousBalance: 0,
-      salaryAbsence: 0,
-      salaryAbsenceDays: 0,
-      lostWeeklyRests: 0,
-      holidayRest: 0,
-      suppressedBreak: 0,
-      night: [],
-      lateness: 0,
-      adjustment,
-      ...totals,
-      ...runBankLedger({
-        previousBalance: 0,
-        previousLots: [],
-        days: [{ date: endDate, journey: { lateness: 0, ...totals } }],
-        adjustments: [{ date: endDate, minutes: adjustment }],
-        regimeVersions: [],
-        finalDate: endDate
-      })
-    }))
+    balances: []
   })
 }
 
@@ -850,7 +835,7 @@ const keepTermination = async (
 export const hoursBankModel = {
   generate,
   close,
-  createInitialBalance,
+  start,
   reopen,
   createAdjustment,
   updateAdjustment,

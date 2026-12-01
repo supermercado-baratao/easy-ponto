@@ -15,11 +15,11 @@ const IGNORED_CODES = new Set(['Feriado', 'Falta'])
 // The weekly rest is already in the schedule, but Secullum also writes it on a day the imported
 // schedule marks as work (a rotation of the 5x2 or the store closed), where skipping it would make
 // the day an absence
-export const REST_CODE = 'Folga'
+const REST_CODE = 'Folga'
 
 const DAY_ROW_PATTERN = /^(\d{2})\/(\d{2})\/(\d{2}) - \S+$/
 
-export const PAIR_COLUMNS = [
+const PAIR_COLUMNS = [
   { entry: 'Ent. 1', exit: 'Saí. 1' },
   { entry: 'Ent. 2', exit: 'Saí. 2' },
   { entry: 'Ent. 3', exit: 'Saí. 3' }
@@ -36,7 +36,7 @@ const mapColumns = (header: Record<string, unknown>): Map<string, string> =>
     Object.entries(header).map(([key, label]) => [String(label).trim(), key])
   )
 
-export const toCode = (value: unknown): string | null => {
+const toCode = (value: unknown): string | null => {
   const code = typeof value === 'string' ? value.trim() : ''
   return CODE_PATTERN.test(code) && !IGNORED_CODES.has(code) ? code : null
 }

@@ -1,7 +1,6 @@
 import type { TTimeCardReportAdapter } from '@/models/time-card-report/types'
 
 import { extractDataFromJson, extractPeriod, parseXlsToJson } from './file'
-import { extractHoursBankFromJson } from './hours-bank'
 import { extractJustificationsFromJson } from './justification'
 
 export const secullumAdapter: TTimeCardReportAdapter = {
@@ -15,8 +14,7 @@ export const secullumAdapter: TTimeCardReportAdapter = {
       users,
       punchRecords,
       schedules,
-      justifications: extractJustificationsFromJson(json, schedules),
-      balances: extractHoursBankFromJson(json)
+      justifications: extractJustificationsFromJson(json, schedules)
     }
   }
 }

@@ -1,7 +1,6 @@
 import type {
   Company,
   DeviceCredentials,
-  HoursBankClosing,
   JustificationType
 } from '@/infra/database/types'
 import type { TTimeCardReportFormat } from '@/models/time-card-report/types'
@@ -63,19 +62,4 @@ export type TFileImportResult =
       status: 'imported'
       company: Company
       skippedJustifications: number
-    }
-
-export type TInitialBalanceImportParams = {
-  file: File
-  format: TTimeCardReportFormat
-  companyId: string
-  resolutions?: TCodeResolutions
-}
-
-export type TInitialBalanceImportResult =
-  | TUnresolvedImport
-  | {
-      status: 'imported'
-      closing: HoursBankClosing
-      unmatchedNames: string[]
     }

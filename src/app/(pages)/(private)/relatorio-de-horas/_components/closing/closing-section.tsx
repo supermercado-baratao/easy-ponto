@@ -19,8 +19,8 @@ import { Button } from '@/app/components/ui/shadcn/button'
 import { showActionError } from '@/app/utils/action-error'
 import type { THoursBankReport } from '@/models/hours-bank/types'
 
-import { ImportInitialBalanceButton } from '../initial-balance/import-initial-balance-button'
-import { formatDate, formatPeriod, getHoursReportHref } from '../utils'
+import { StartBankDialog } from '../start-bank/start-bank-dialog'
+import { formatBankStart, formatPeriod, getHoursReportHref } from '../utils'
 import { closePeriod, reopenPeriod } from './actions'
 import type { TClosingState } from './types'
 
@@ -106,6 +106,18 @@ const ClosingDialog = ({
   )
 }
 
+const DiscardStartDialog = ({ closingId }: { closingId: string }) => (
+  <ClosingDialog
+    trigger="Descartar o início"
+    title="Descartar o início do banco de horas?"
+    description="Os dias antes do início voltam a contar no banco de horas, e ele poderá ser iniciado em outra data."
+    confirmLabel="Descartar"
+    successMessage="Início do banco de horas descartado com sucesso!"
+    fields={{ id: closingId }}
+    action={reopenPeriod}
+  />
+)
+
 export const ClosingSection = ({
   report,
   canEdit
@@ -128,21 +140,13 @@ export const ClosingSection = ({
       >
         <p className="text-sm text-muted-foreground">
           {closing.initial
-            ? `Saldo inicial até ${formatDate(closing.endDate)}, importado do relatório do Secullum.`
+            ? `Banco de horas iniciado em ${formatBankStart(closing.endDate)}, com o saldo de todos os funcionários zerado.`
             : 'Período fechado. Os valores abaixo são os salvos no fechamento.'}
         </p>
         {canEdit &&
           closing.id === lastClosing?.id &&
           (closing.initial ? (
-            <ClosingDialog
-              trigger="Descartar saldo inicial"
-              title="Descartar saldo inicial?"
-              description="Os saldos importados do Secullum serão descartados e o saldo inicial poderá ser importado de novo."
-              confirmLabel="Descartar"
-              successMessage="Saldo inicial descartado com sucesso!"
-              fields={{ id: closing.id }}
-              action={reopenPeriod}
-            />
+            <DiscardStartDialog closingId={closing.id} />
           ) : (
             <ClosingDialog
               trigger="Reabrir período"
@@ -181,13 +185,18 @@ export const ClosingSection = ({
           describedBy={closeIssue ? issueId : undefined}
         />
       )}
-      {canEdit && !lastClosing && <ImportInitialBalanceButton order={order} />}
+      {canEdit && !lastClosing && (
+        <StartBankDialog defaultDate={period.initialDate} order={order} />
+      )}
+      {canEdit && lastClosing?.initial && (
+        <DiscardStartDialog closingId={lastClosing.id} />
+      )}
       <div className="flex flex-col gap-1 text-sm text-muted-foreground">
         {canEdit && closeIssue && <p id={issueId}>{closeIssue}</p>}
         {lastClosing && (
           <p>
             {lastClosing.initial
-              ? `Saldo inicial importado até ${formatDate(lastClosing.endDate)}.`
+              ? `Banco de horas iniciado em ${formatBankStart(lastClosing.endDate)}.`
               : `Último período fechado: ${formatPeriod({ initialDate: lastClosing.startDate, finalDate: lastClosing.endDate })}.`}
           </p>
         )}

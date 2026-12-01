@@ -87,14 +87,17 @@ export const MainContent = ({
           </AdjustmentProvider>
         </section>
       ) : (
-        <EmptyState
-          title="Nenhum funcionário encontrado"
-          description={
-            canEdit
-              ? 'Cadastre ou importe funcionários do dispositivo para começar'
-              : undefined
-          }
-        />
+        // The start of the bank is a closing without balances, not a company without employees
+        !report.closing?.initial && (
+          <EmptyState
+            title="Nenhum funcionário encontrado"
+            description={
+              canEdit
+                ? 'Cadastre ou importe funcionários do dispositivo para começar'
+                : undefined
+            }
+          />
+        )
       )}
     </_MainContent>
   </>

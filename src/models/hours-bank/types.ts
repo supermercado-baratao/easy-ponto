@@ -16,9 +16,9 @@ import {
   closeSchema,
   createAdjustmentSchema,
   generateSchema,
-  initialBalanceSchema,
   removeAdjustmentSchema,
   reopenSchema,
+  startSchema,
   terminationSchema,
   updateAdjustmentSchema
 } from './schema'
@@ -123,7 +123,4 @@ export type THoursBankAdjustmentRemoveParams = z.infer<
   typeof removeAdjustmentSchema
 >
 
-export type THoursBankInitialBalanceData = z.input<typeof initialBalanceSchema>
-
-export type THoursBankInitialBalanceItem =
-  THoursBankInitialBalanceData['balances'][number]
+export type THoursBankStartParams = z.input<typeof startSchema>

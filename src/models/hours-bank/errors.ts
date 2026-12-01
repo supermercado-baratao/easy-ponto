@@ -52,14 +52,14 @@ export class HoursBankTerminationOutdatedError extends ValidationError {
   }
 }
 
-export class HoursBankInitialBalanceError extends ValidationError {
+export class HoursBankStartError extends ValidationError {
   constructor() {
     super({
       message:
-        'O saldo inicial só pode ser importado antes do primeiro fechamento.',
+        'O banco de horas só pode ser iniciado antes do primeiro fechamento.',
       action:
-        'Reabra os períodos fechados para importar o saldo inicial de novo.'
+        'Reabra os períodos fechados para iniciar o banco de horas em outra data.'
     })
-    this.name = 'HoursBankInitialBalanceError'
+    this.name = 'HoursBankStartError'
   }
 }
