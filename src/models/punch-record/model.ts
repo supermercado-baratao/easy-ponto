@@ -4,7 +4,13 @@ import type { PunchRecord, User } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
 import { isInClosedPeriod } from '@/models/hours-bank/utils'
+import { PunchReasonNotFoundError } from '@/models/punch-reason/errors'
+import {
+  allowsTreatment,
+  type TPunchTreatment
+} from '@/models/punch-reason/utils'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
+import { punchReasonRepository } from '@/repositories/punch-reason-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { userRepository } from '@/repositories/user-repository'
 
@@ -92,6 +98,18 @@ const findNewNonExistentInAfd = async (
     return true
   })
 }
+
+const findManyByPisList = async ({
+  companyId,
+  pisList
+}: {
+  companyId: string
+  pisList: string[]
+}): Promise<PunchRecord[]> =>
+  await punchRecordRepository.findManyByPisList({
+    companyIds: [companyId],
+    pisList
+  })
 
 const createManyNonExistentInAfd = async (
   data: TPunchRecordCreateIncludedData[]
@@ -232,9 +250,36 @@ const assertFreeMinute = async (
   ])
 }
 
+// The punch keeps the reason's text, since the AEJ records the reason given when the punch was treated
+const findReasonText = async ({
+  id,
+  companyId,
+  treatment
+}: {
+  id: string
+  companyId: string
+  treatment: TPunchTreatment
+}): Promise<string> => {
+  const reason = await punchReasonRepository.findUnique({ id, companyId })
+  if (!reason) {
+    throw new PunchReasonNotFoundError(
+      `PunchReason ${id} not found in company ${companyId}`
+    )
+  }
+  if (!allowsTreatment(reason, treatment)) {
+    throw new Error(`PunchReason ${id} doesn't allow ${treatment}`)
+  }
+  return reason.name
+}
+
 const include = async (data: TPunchRecordIncludeData): Promise<PunchRecord> => {
-  const { companyId, userId, date, time, reason } = includeSchema.parse(data)
+  const { companyId, userId, date, time, reasonId } = includeSchema.parse(data)
   const user = await findUserInCompany(userId, companyId)
+  const reason = await findReasonText({
+    id: reasonId,
+    companyId,
+    treatment: 'inclusion'
+  })
   const record = { companyId, pis: user.pis, datetime: toDatetime(date, time) }
   await assertOpenPeriod(companyId, record.datetime)
   await assertFreeMinute(record)
@@ -248,7 +293,8 @@ const include = async (data: TPunchRecordIncludeData): Promise<PunchRecord> => {
 const updateIncluded = async (
   data: TPunchRecordUpdateIncludedData
 ): Promise<PunchRecord> => {
-  const { id, companyId, date, time, reason } = updateIncludedSchema.parse(data)
+  const { id, companyId, date, time, reasonId } =
+    updateIncludedSchema.parse(data)
   const saved = await findOwned({ id, companyId })
   if (!isIncluded(saved)) {
     throw new PunchRecordNotIncludedError(`PunchRecord ${id} is not included`)
@@ -256,6 +302,11 @@ const updateIncluded = async (
   const datetime = toDatetime(date, time)
   await assertOpenPeriod(companyId, saved.datetime, datetime)
   await assertFreeMinute({ ...saved, datetime }, id)
+  const reason = await findReasonText({
+    id: reasonId,
+    companyId,
+    treatment: 'inclusion'
+  })
   const record = await punchRecordRepository.updateTreatment(id, {
     datetime,
     reason
@@ -285,12 +336,17 @@ const removeIncluded = async (
 const disregard = async (
   data: TPunchRecordDisregardData
 ): Promise<PunchRecord> => {
-  const { id, companyId, reason } = disregardSchema.parse(data)
+  const { id, companyId, reasonId } = disregardSchema.parse(data)
   const saved = await findOwned({ id, companyId })
   if (isIncluded(saved)) {
     throw new PunchRecordIncludedError(`PunchRecord ${id} is included`)
   }
   await assertOpenPeriod(companyId, saved.datetime)
+  const reason = await findReasonText({
+    id: reasonId,
+    companyId,
+    treatment: 'disregard'
+  })
   const record = await punchRecordRepository.updateTreatment(id, {
     disregardedAt: new Date(),
     disregardReason: reason
@@ -327,6 +383,7 @@ export const punchRecordModel = {
   createManyExistentsInAfd,
   findMany,
   findManyByDay,
+  findManyByPisList,
   getMonthPeriod,
   resolvePeriod,
   update,

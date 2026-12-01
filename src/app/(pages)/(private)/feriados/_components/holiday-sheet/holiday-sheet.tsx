@@ -3,11 +3,15 @@
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 
+import { HolidayForm } from '@/app/components/blocks/holiday-form/holiday-form'
+import type { THolidayFormValues } from '@/app/components/blocks/holiday-form/types'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger
@@ -16,8 +20,6 @@ import type { THolidayInYear } from '@/models/holiday/types'
 import { startsBeforeYear } from '@/models/holiday/utils'
 
 import { getHolidayLabel } from '../utils'
-import { HolidayForm } from './holiday-form'
-import type { THolidayFormValues } from './types'
 
 export const HolidaySheet = ({
   year,
@@ -64,6 +66,15 @@ export const HolidaySheet = ({
           splitsFromYear={holiday ? startsBeforeYear(holiday, year) : false}
           defaultValues={defaultValues}
           onSaved={() => setOpen(false)}
+          className="px-4"
+          renderFooter={(submitButton) => (
+            <SheetFooter className="flex-row justify-end">
+              <SheetClose render={<Button variant="outline" />}>
+                Cancelar
+              </SheetClose>
+              {submitButton}
+            </SheetFooter>
+          )}
         />
       </SheetContent>
     </Sheet>

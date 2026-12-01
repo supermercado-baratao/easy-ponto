@@ -14,6 +14,7 @@ import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { DayActionsMenu } from './justification/day-actions-menu'
 import { JustificationProvider } from './justification/justification-provider'
 import { PeriodFilter } from './period-filter/period-filter'
+import type { TPunchReasonOption } from './punch-record/types'
 import { SynchronizationButton } from './synchronization-button/synchronization-button'
 import { UserHeader } from './user-header/user-header'
 import { getRestBalanceOfDay } from './utils'
@@ -26,6 +27,7 @@ export const MainContent = ({
   days,
   justifications,
   justificationTypes,
+  punchReasons,
   overtimePercentages,
   alertLimits,
   restBalances,
@@ -38,6 +40,7 @@ export const MainContent = ({
   days: TJourneyDay[]
   justifications: TJustificationWithType[]
   justificationTypes: JustificationType[]
+  punchReasons: TPunchReasonOption[]
   overtimePercentages: number[]
   alertLimits: TAlertLimits | null
   restBalances: TRestBalance[]
@@ -73,6 +76,7 @@ export const MainContent = ({
                         date={date}
                         justifications={dayJustifications}
                         punchRecords={[...punchRecords, ...disregardedRecords]}
+                        punchReasons={punchReasons}
                         restBalance={getRestBalanceOfDay(
                           restBalances,
                           date,

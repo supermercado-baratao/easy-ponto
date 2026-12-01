@@ -1,6 +1,14 @@
 'use client'
 
-import { useActionState, useEffect, useId, useRef, useState } from 'react'
+import { cn } from 'cn'
+import {
+  type ReactNode,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState
+} from 'react'
 import { toast } from 'sonner'
 
 import { FormField, Select } from '@/app/components/ui/custom/form'
@@ -8,8 +16,8 @@ import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import { Label } from '@/app/components/ui/shadcn/label'
-import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import { RECURRENCE_LABELS, SCOPE_LABELS } from '@/app/utils/holiday'
 import { MAX_YEAR, MIN_YEAR } from '@/constants/year'
 import { dayjs } from '@/infra/dayjs'
 import {
@@ -20,7 +28,6 @@ import {
   MIN_EASTER_OFFSET
 } from '@/models/holiday/utils'
 
-import { RECURRENCE_LABELS, SCOPE_LABELS } from '../utils'
 import { save } from './actions'
 import type { THolidayFormState, THolidayFormValues } from './types'
 
@@ -69,12 +76,16 @@ export const HolidayForm = ({
   year,
   splitsFromYear,
   defaultValues,
-  onSaved
+  onSaved,
+  renderFooter,
+  className
 }: {
   year: number
   splitsFromYear: boolean
   defaultValues: THolidayFormValues
   onSaved: () => void
+  renderFooter: (submitButton: ReactNode) => ReactNode
+  className?: string
 }) => {
   const initialState: THolidayFormState = {}
   const [state, formAction, pending] = useActionState(save, initialState)
@@ -116,7 +127,7 @@ export const HolidayForm = ({
         id={formId}
         action={formAction}
         noValidate
-        className="flex flex-col gap-4 overflow-y-auto px-4"
+        className={cn('flex flex-col gap-4 overflow-y-auto', className)}
       >
         {values.id && <input type="hidden" name="id" value={values.id} />}
         {splitsFromYear && (
@@ -270,8 +281,7 @@ export const HolidayForm = ({
           </div>
         )}
       </form>
-      <SheetFooter className="flex-row justify-end">
-        <SheetClose render={<Button variant="outline" />}>Cancelar</SheetClose>
+      {renderFooter(
         <Button
           type="submit"
           form={formId}
@@ -280,7 +290,7 @@ export const HolidayForm = ({
         >
           {pending ? <Loader mode="inline" label="Salvar" /> : 'Salvar'}
         </Button>
-      </SheetFooter>
+      )}
     </>
   )
 }

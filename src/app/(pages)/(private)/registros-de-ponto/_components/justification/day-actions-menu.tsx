@@ -26,6 +26,7 @@ import type { TRestBalance } from '@/models/absence/utils'
 
 import { AbsenceRestDialog } from '../absence-rest/absence-rest-dialog'
 import { PunchRecordsSheet } from '../punch-record/punch-records-sheet'
+import type { TPunchReasonOption } from '../punch-record/types'
 import { useJustificationActions } from './justification-provider'
 import { getDayActionsId } from './utils'
 
@@ -35,6 +36,7 @@ export const DayActionsMenu = ({
   date,
   justifications,
   punchRecords,
+  punchReasons,
   restBalance
 }: {
   userId: string
@@ -43,6 +45,7 @@ export const DayActionsMenu = ({
   justifications: TJustificationWithType[]
   // The day's punches with the disregarded ones, which the editor may restore
   punchRecords: PunchRecord[]
+  punchReasons: TPunchReasonOption[]
   // Only an absence a day off may replace, in a month with one still to come, gets the balance, so the menu
   // offers the swap only then
   restBalance: TRestBalance | null
@@ -122,6 +125,7 @@ export const DayActionsMenu = ({
         userName={userName}
         date={date}
         records={punchRecords}
+        reasons={punchReasons}
         finalFocus={() => document.querySelector(`#${triggerId}`)}
       />
       {openedBalance && (

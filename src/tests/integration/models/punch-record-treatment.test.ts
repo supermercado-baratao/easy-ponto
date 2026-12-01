@@ -5,6 +5,8 @@ import type { User } from '@/infra/database/types'
 import { companyModel } from '@/models/company/model'
 import { hoursBankModel } from '@/models/hours-bank/model'
 import { journeyModel } from '@/models/journey/model'
+import { PunchReasonNotFoundError } from '@/models/punch-reason/errors'
+import { punchReasonModel } from '@/models/punch-reason/model'
 import {
   PunchRecordClosedError,
   PunchRecordIncludedError,
@@ -20,6 +22,7 @@ import orchestrator from '@/tests/orchestrator'
 let companyId: string
 let otherCompanyId: string
 let user: User
+let reasonIds: Record<string, string>
 
 const devicePunch = async (datetime: string, nsr: number) => {
   await punchRecordModel.createManyExistentsInAfd([
@@ -61,6 +64,8 @@ beforeAll(async () => {
     mapDeviceUserToUser(deviceUsers.slice(0, 1), companyId)
   )
   ;[user] = await userModel.findManyByCompanyId(companyId)
+  const reasons = await punchReasonModel.findManyByCompanyId(companyId)
+  reasonIds = Object.fromEntries(reasons.map(({ name, id }) => [name, id]))
   await orchestrator.assignShift({
     companyId,
     userId: user.id,
@@ -79,12 +84,12 @@ describe('Punch record treatment', () => {
         userId: user.id,
         date: '2026-11-02',
         time: '17:00',
-        reason: 'Esqueceu de bater a saída'
+        reasonId: reasonIds['Esquecimento']
       })
 
       expect(record).toMatchObject({
         origin: 'included',
-        reason: 'Esqueceu de bater a saída',
+        reason: 'Esquecimento',
         nsr: null
       })
       const day = await findDay('2026-11-02')
@@ -99,9 +104,30 @@ describe('Punch record treatment', () => {
           userId: user.id,
           date: '2026-11-02',
           time: '08:00',
-          reason: 'Duplicada'
+          reasonId: reasonIds['Esquecimento']
         })
       ).rejects.toThrow(ZodError)
+    })
+
+    test('Refuses a reason of another company or one that does not allow the inclusion', async () => {
+      const [otherReason] =
+        await punchReasonModel.findManyByCompanyId(otherCompanyId)
+      const data = {
+        companyId,
+        userId: user.id,
+        date: '2026-11-02',
+        time: '10:00'
+      }
+
+      await expect(
+        punchRecordModel.include({ ...data, reasonId: otherReason.id })
+      ).rejects.toThrow(PunchReasonNotFoundError)
+      await expect(
+        punchRecordModel.include({
+          ...data,
+          reasonId: reasonIds['Batida duplicada']
+        })
+      ).rejects.toThrow("doesn't allow inclusion")
     })
 
     test('Refuses an employee of another company', async () => {
@@ -111,7 +137,7 @@ describe('Punch record treatment', () => {
           userId: user.id,
           date: '2026-11-02',
           time: '09:00',
-          reason: 'Outra empresa'
+          reasonId: reasonIds['Batida duplicada']
         })
       ).rejects.toThrow('O funcionário não foi encontrado.')
     })
@@ -125,7 +151,7 @@ describe('Punch record treatment', () => {
         userId: user.id,
         date: '2026-11-03',
         time: '12:00',
-        reason: 'Esqueceu'
+        reasonId: reasonIds['Esquecimento']
       })
 
       const updated = await punchRecordModel.updateIncluded({
@@ -133,9 +159,9 @@ describe('Punch record treatment', () => {
         companyId,
         date: '2026-11-03',
         time: '12:30',
-        reason: 'Saiu para o almoço às 12:30'
+        reasonId: reasonIds['Horário corrigido']
       })
-      expect(updated).toMatchObject({ reason: 'Saiu para o almoço às 12:30' })
+      expect(updated).toMatchObject({ reason: 'Horário corrigido' })
       expect(toTimes([updated])).toEqual(['12:30'])
 
       await expect(
@@ -144,7 +170,7 @@ describe('Punch record treatment', () => {
           companyId,
           date: '2026-11-03',
           time: '08:10',
-          reason: 'Mudar a batida do relógio'
+          reasonId: reasonIds['Horário corrigido']
         })
       ).rejects.toThrow(PunchRecordNotIncludedError)
       await expect(
@@ -166,7 +192,7 @@ describe('Punch record treatment', () => {
       await punchRecordModel.disregard({
         id: duplicated.id,
         companyId,
-        reason: 'Batida duplicada'
+        reasonId: reasonIds['Batida duplicada']
       })
 
       const day = await findDay('2026-11-04')
@@ -191,14 +217,14 @@ describe('Punch record treatment', () => {
       await punchRecordModel.disregard({
         id: wrong.id,
         companyId,
-        reason: 'Batida de outra pessoa'
+        reasonId: reasonIds['Batida por engano']
       })
       await punchRecordModel.include({
         companyId,
         userId: user.id,
         date: '2026-11-05',
         time: '08:00',
-        reason: 'Batida correta'
+        reasonId: reasonIds['Horário corrigido']
       })
 
       await expect(
@@ -212,14 +238,14 @@ describe('Punch record treatment', () => {
         userId: user.id,
         date: '2026-11-06',
         time: '08:00',
-        reason: 'Esqueceu'
+        reasonId: reasonIds['Esquecimento']
       })
 
       await expect(
         punchRecordModel.disregard({
           id: included.id,
           companyId,
-          reason: 'Não precisa'
+          reasonId: reasonIds['Batida duplicada']
         })
       ).rejects.toThrow(PunchRecordIncludedError)
     })
@@ -231,7 +257,7 @@ describe('Punch record treatment', () => {
         punchRecordModel.disregard({
           id: record.id,
           companyId: otherCompanyId,
-          reason: 'Outra empresa'
+          reasonId: reasonIds['Batida duplicada']
         })
       ).rejects.toThrow('A batida não foi encontrada.')
     })
@@ -250,7 +276,7 @@ describe('Punch record treatment', () => {
         punchRecordModel.disregard({
           id: record.id,
           companyId,
-          reason: 'Duplicada'
+          reasonId: reasonIds['Batida duplicada']
         })
       ).rejects.toThrow(PunchRecordClosedError)
       await expect(
@@ -259,7 +285,7 @@ describe('Punch record treatment', () => {
           userId: user.id,
           date: '2026-10-15',
           time: '17:00',
-          reason: 'Esqueceu'
+          reasonId: reasonIds['Esquecimento']
         })
       ).rejects.toThrow(PunchRecordClosedError)
     })

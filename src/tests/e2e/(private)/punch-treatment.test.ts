@@ -50,38 +50,54 @@ test.describe('Punch treatment', () => {
     await expect(sheet.getByLabel('Horário')).toBeFocused()
 
     await sheet.getByLabel('Horário').fill('08:00')
-    await sheet.getByLabel('Motivo').fill('Esqueceu de bater a entrada')
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    const reason = sheet.getByRole('combobox', { name: 'Motivo' })
+    await expect(reason).toHaveAttribute('aria-invalid', 'true')
+    await expect(reason).toBeFocused()
+    await reason.click()
+    await expect(
+      page.getByRole('option', { name: 'Batida duplicada' })
+    ).toHaveCount(0)
+    await page.getByRole('option', { name: 'Esquecimento' }).click()
     await sheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(page.getByText('Batida salva com sucesso!')).toBeVisible()
     const punches = sheet.getByRole('list', { name: 'Batidas do dia' })
     await expect(punches.getByRole('listitem')).toHaveCount(2)
-    await expect(punches.getByText('Esqueceu de bater a entrada')).toBeVisible()
+    await expect(punches.getByText('Esquecimento')).toBeVisible()
 
     await sheet
       .getByRole('button', { name: 'Desconsiderar a batida das 12:00' })
       .click()
+    await expect(
+      sheet.getByRole('combobox', {
+        name: 'Motivo para desconsiderar a batida das 12:00'
+      })
+    ).toBeFocused()
     await sheet
-      .getByLabel('Motivo para desconsiderar a batida das 12:00')
-      .fill('Batida de teste do relógio')
+      .getByRole('combobox', {
+        name: 'Motivo para desconsiderar a batida das 12:00'
+      })
+      .click()
+    await page.getByRole('option', { name: 'Batida por engano' }).click()
     await sheet
       .getByRole('button', { name: 'Desconsiderar', exact: true })
       .click()
     await expect(page.getByText('Batida desconsiderada!')).toBeVisible()
-    await expect(punches.getByText('Batida de teste do relógio')).toBeVisible()
+    await expect(punches.getByText('Batida por engano')).toBeVisible()
 
     // The open sheet makes the rest of the page inert
     await page.keyboard.press('Escape')
     await expect(sheet).toBeHidden()
     await expect(
       table.getByRole('cell', {
-        name: '08:00 (incluída: Esqueceu de bater a entrada)'
+        name: '08:00 (incluída: Esquecimento)'
       })
     ).toBeVisible()
     await expect(
       table.getByRole('columnheader', { name: 'Desconsideradas' })
     ).toBeVisible()
     await expect(
-      table.getByText('12:00 (desconsiderada: Batida de teste do relógio)')
+      table.getByText('12:00 (desconsiderada: Batida por engano)')
     ).toBeAttached()
 
     sheet = await openSheet()

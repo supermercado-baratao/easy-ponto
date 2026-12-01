@@ -5,6 +5,8 @@ import type {
   Justification,
   JustificationCodeMapping,
   JustificationType,
+  PunchReason,
+  PunchReasonMapping,
   TCompanyWithDeviceCredentials,
   TInputData,
   User
@@ -28,10 +30,16 @@ import type {
   TDeviceUser
 } from '@/models/device/types'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { holidayModel } from '@/models/holiday/model'
+import { findHolidayOnDate } from '@/models/holiday/utils'
 import { createSchema as justificationCreateSchema } from '@/models/justification/schema'
 import { findOverlappingJustification } from '@/models/justification/utils'
 import { justificationTypeModel } from '@/models/justification-type/model'
+import { PunchReasonNotFoundError } from '@/models/punch-reason/errors'
+import { punchReasonModel } from '@/models/punch-reason/model'
+import type { TPunchTreatment } from '@/models/punch-reason/utils'
 import { punchRecordModel } from '@/models/punch-record/model'
+import { createIncludedSchema } from '@/models/punch-record/schema'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { timeCardReportModel } from '@/models/time-card-report/model'
@@ -39,6 +47,7 @@ import type { TTimeCardReportFormat } from '@/models/time-card-report/types'
 import { userModel } from '@/models/user/model'
 import { justificationCodeMappingRepository } from '@/repositories/justification-code-mapping-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
+import { punchReasonMappingRepository } from '@/repositories/punch-reason-mapping-repository'
 import { synchronizationRepository } from '@/repositories/synchronization-repository'
 
 import {
@@ -48,9 +57,15 @@ import {
   parseAfdEmployeeRecords
 } from './_utils/afd'
 import {
+  collectMotives,
+  getDisregardedMotive,
   getImportedPunchReason,
-  getPunchRecordsToCreate,
-  getUsersToUpdate
+  getIncludedMotive,
+  getMotiveKey,
+  getUsersToUpdate,
+  matchUsers,
+  planPunchRecords,
+  resolveMotives
 } from './_utils/report'
 import { getShiftPatternsToImport } from './_utils/shift-pattern'
 import { mapDeviceUserToUser, mapDeviceUserToUserFields } from './_utils/user'
@@ -60,7 +75,8 @@ import {
   TCompanySynchronizationParams,
   TFileImportResult,
   TFileSynchronizationParams,
-  TUnresolvedImport,
+  TMotiveResolutions,
+  TReportMotive,
   TUserSynchronizationParams
 } from './types'
 
@@ -195,6 +211,8 @@ const synchronizeAfd = async ({
 type TResolvedCodes = {
   typesByCode: Map<string, Pick<JustificationType, 'id'>>
   codeMappings: TInputData<JustificationCodeMapping>[]
+  unknownCodes: string[]
+  types: Pick<JustificationType, 'id' | 'name'>[]
 }
 
 // A code is resolved by the user's choice in this import, then by the choice of an earlier one,
@@ -209,7 +227,7 @@ const resolveCodes = async ({
   format: TTimeCardReportFormat
   companyId: string
   resolutions: z.infer<typeof importFileSchema>['resolutions']
-}): Promise<TResolvedCodes | TUnresolvedImport> => {
+}): Promise<TResolvedCodes> => {
   const [savedTypes, mappings] = await Promise.all([
     justificationTypeModel.findManyByCompanyId(companyId),
     justificationCodeMappingRepository.findManyByFormat({ companyId, format })
@@ -225,23 +243,15 @@ const resolveCodes = async ({
     return typeId ? savedTypesById.get(typeId) : savedTypesByName.get(code)
   }
 
-  const unknownCodes = codes.filter(
-    (code) => !Object.hasOwn(resolutions, code) && !findSavedType(code)
-  )
-  if (unknownCodes.length > 0) {
-    return {
-      status: 'unresolved',
-      unknownCodes,
-      types: savedTypes.map(({ id, name }) => ({ id, name }))
-    }
-  }
-
   const typesByCode: TResolvedCodes['typesByCode'] = new Map()
   const codeMappings: TResolvedCodes['codeMappings'] = []
+  const unknownCodes: string[] = []
   for (const code of codes) {
     const typeId = resolutions[code]
     if (!typeId) {
-      typesByCode.set(code, findSavedType(code)!)
+      const type = findSavedType(code)
+      if (type) typesByCode.set(code, type)
+      else unknownCodes.push(code)
       continue
     }
     const type = savedTypesById.get(typeId)
@@ -254,7 +264,68 @@ const resolveCodes = async ({
     typesByCode.set(code, type)
     codeMappings.push({ companyId, format, code, typeId })
   }
-  return { typesByCode, codeMappings }
+  return {
+    typesByCode,
+    codeMappings,
+    unknownCodes,
+    types: savedTypes.map(({ id, name }) => ({ id, name }))
+  }
+}
+
+// The report's motives become the company's reasons the same way the codes become types, so each
+// motive is asked only once (#67)
+const resolvePunchReasons = async ({
+  motives,
+  format,
+  companyId,
+  resolutions
+}: {
+  motives: TReportMotive[]
+  format: TTimeCardReportFormat
+  companyId: string
+  resolutions: TMotiveResolutions
+}): Promise<
+  ReturnType<typeof resolveMotives> & {
+    reasons: PunchReason[]
+    reasonMappings: TInputData<PunchReasonMapping>[]
+  }
+> => {
+  const [reasons, mappings] = await Promise.all([
+    punchReasonModel.findManyByCompanyId(companyId),
+    punchReasonMappingRepository.findManyByFormat({ companyId, format })
+  ])
+  const chosenIds = Object.values(resolutions).flatMap((ids) =>
+    Object.values(ids ?? {})
+  )
+  const missingId = chosenIds.find((id) =>
+    reasons.every((reason) => reason.id !== id)
+  )
+  if (missingId) {
+    throw new PunchReasonNotFoundError(
+      `PunchReason ${missingId} not found in company ${companyId}`
+    )
+  }
+  const resolved = resolveMotives({ motives, reasons, mappings, resolutions })
+  return {
+    ...resolved,
+    reasons,
+    reasonMappings: resolved.chosen.map(({ treatment, motive, reasonId }) => ({
+      companyId,
+      format,
+      treatment,
+      motive,
+      reasonId
+    }))
+  }
+}
+
+const findUnknownHolidays = async (
+  companyId: string,
+  dates: string[]
+): Promise<string[]> => {
+  if (dates.length === 0) return []
+  const holidays = await holidayModel.findManyByCompanyId(companyId)
+  return dates.filter((date) => !findHolidayOnDate(date, holidays))
 }
 
 const toCompanyUpdate = ({
@@ -280,43 +351,82 @@ const importFile = async ({
   format,
   company,
   credentials,
-  resolutions
+  resolutions,
+  motiveResolutions
 }: TFileSynchronizationParams): Promise<TFileImportResult> => {
-  const { resolutions: validResolutions } = importFileSchema.parse({
-    resolutions
+  const validInput = importFileSchema.parse({
+    resolutions,
+    motiveResolutions
   })
   const [report, users] = await Promise.all([
     timeCardReportModel.read(format, file),
     synchronizeUsers({ companyId: company.id, credentials })
   ])
+  const matches = matchUsers(users, report.users)
   const reportJustifications = report.justifications.filter(({ userName }) =>
-    users.some((user) => user.name === userName)
+    matches.has(userName)
   )
 
-  const resolved = await resolveCodes({
-    codes: [...new Set(reportJustifications.map(({ code }) => code))],
-    format,
-    companyId: company.id,
-    resolutions: validResolutions
-  })
-  if ('status' in resolved) return resolved
-  const { typesByCode, codeMappings } = resolved
+  const reportCodes = new Set(reportJustifications.map(({ code }) => code))
+  const [codes, punchReasons, unknownHolidays] = await Promise.all([
+    resolveCodes({
+      codes: reportCodes.values().toArray(),
+      format,
+      companyId: company.id,
+      resolutions: validInput.resolutions
+    }),
+    resolvePunchReasons({
+      motives: collectMotives({
+        punchRecords: report.punchRecords,
+        disregardedRecords: report.disregardedRecords,
+        matches,
+        format
+      }),
+      format,
+      companyId: company.id,
+      resolutions: validInput.motiveResolutions
+    }),
+    findUnknownHolidays(company.id, report.holidays)
+  ])
+  if (
+    codes.unknownCodes.length > 0 ||
+    punchReasons.unknownMotives.length > 0 ||
+    unknownHolidays.length > 0
+  ) {
+    return {
+      status: 'unresolved',
+      unknownCodes: codes.unknownCodes,
+      types: codes.types,
+      unknownMotives: punchReasons.unknownMotives,
+      reasons: punchReasons.reasons.map(
+        ({ id, name, inclusion, disregard }) => ({
+          id,
+          name,
+          inclusion,
+          disregard
+        })
+      ),
+      unknownHolidays
+    }
+  }
+
   const { startDate, endDate } = report.period
+  const matchedUsers = matches.values().toArray()
   const savedJustifications =
     await justificationRepository.findManyInPeriodByUserIds({
-      userIds: users.map(({ id }) => id),
+      userIds: matchedUsers.map(({ id }) => id),
       initialDate: startDate,
       finalDate: endDate
     })
 
   const [savedPatterns, savedAssignments] = await Promise.all([
     shiftPatternModel.findManyByCompanyId(company.id),
-    shiftAssignmentModel.findManyByUserIds(users.map(({ id }) => id))
+    shiftAssignmentModel.findManyByUserIds(matchedUsers.map(({ id }) => id))
   ])
   const { shiftPatterns, shiftAssignments } = getShiftPatternsToImport({
     companyId: company.id,
     reportSchedules: report.schedules,
-    users,
+    matches,
     savedPatterns,
     savedAssignments
   })
@@ -324,13 +434,13 @@ const importFile = async ({
   let skippedJustifications = 0
   const justificationsToCreate: TInputData<Justification>[] = []
   for (const { userName, code, ...period } of reportJustifications) {
-    const user = users.find(({ name }) => name === userName)!
+    const user = matches.get(userName)!
     const { userId, typeId, startDate, endDate, startTime, endTime, note } =
       justificationCreateSchema.parse({
         ...period,
         companyId: company.id,
         userId: user.id,
-        typeId: typesByCode.get(code)?.id
+        typeId: codes.typesByCode.get(code)?.id
       })
     const justification = {
       userId,
@@ -354,9 +464,53 @@ const importFile = async ({
     }
   }
 
-  const newPunchRecords = await punchRecordModel.findNewNonExistentInAfd(
-    getPunchRecordsToCreate(report.punchRecords, users)
-  )
+  const findReasonText = (treatment: TPunchTreatment, motive: string): string =>
+    punchReasons.reasonsByMotive.get(`${treatment}|${getMotiveKey(motive)}`)!
+      .name
+  const toTreatedPunch = (
+    employeeName: string,
+    datetime: Date,
+    treatment: TPunchTreatment,
+    motive: string
+  ): { companyId: string; pis: string; datetime: Date; reason: string } => ({
+    companyId: company.id,
+    pis: matches.get(employeeName)!.pis,
+    datetime,
+    reason: findReasonText(treatment, motive)
+  })
+  const punchRecordPlan = planPunchRecords({
+    included: report.punchRecords
+      .filter(
+        ({ afdDatetime, userName }) => !afdDatetime && matches.has(userName)
+      )
+      .map((record) =>
+        toTreatedPunch(
+          record.userName,
+          record.datetime,
+          'inclusion',
+          getIncludedMotive(record, format)
+        )
+      ),
+    disregarded: report.disregardedRecords
+      .filter(({ userName }) => matches.has(userName))
+      .map((record) =>
+        toTreatedPunch(
+          record.userName,
+          record.datetime,
+          'disregard',
+          getDisregardedMotive(record, format)
+        )
+      ),
+    savedRecords:
+      matchedUsers.length > 0
+        ? await punchRecordModel.findManyByPisList({
+            companyId: company.id,
+            pisList: matchedUsers.map(({ pis }) => pis)
+          })
+        : [],
+    legacyReason: getImportedPunchReason(format)
+  })
+
   const updatedCompany = await synchronizationRepository.importFile({
     company:
       company.registration === report.company.registration
@@ -367,18 +521,25 @@ const importFile = async ({
               registration: report.company.registration
             })
           ),
-    users: getUsersToUpdate(users, report.users),
-    punchRecords: newPunchRecords.map((record) => ({
-      ...record,
-      origin: 'included',
-      reason: getImportedPunchReason(format)
-    })),
+    users: getUsersToUpdate(matches, report.users),
+    punchRecords: punchRecordPlan.create.map((record) => {
+      const {
+        companyId,
+        pis,
+        datetime,
+        reason = null
+      } = createIncludedSchema.parse(record)
+      return { companyId, pis, datetime, reason, origin: 'included' }
+    }),
+    punchRecordReasons: punchRecordPlan.updateReasons,
+    disregardedPunchRecords: punchRecordPlan.disregard,
     shiftPatterns: shiftPatterns.map((shiftPattern) => ({
       ...shiftPattern,
       companyId: company.id
     })),
     shiftAssignments,
-    codeMappings,
+    codeMappings: codes.codeMappings,
+    reasonMappings: punchReasons.reasonMappings,
     justifications: justificationsToCreate
   })
   // The report may fill the CPF of an employee the device saved without one
@@ -387,7 +548,8 @@ const importFile = async ({
   return {
     status: 'imported',
     company: updatedCompany ?? company,
-    skippedJustifications
+    skippedJustifications,
+    skippedDisregards: punchRecordPlan.skippedDisregards
   }
 }
 

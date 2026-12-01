@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { requireCompany } from '@/entry/session'
 import type {
   JustificationType,
+  PunchReason,
   TJustificationWithType,
   User
 } from '@/infra/database/types'
@@ -17,6 +18,7 @@ import { journeyModel } from '@/models/journey/model'
 import type { TAlertLimits, TJourneyDay } from '@/models/journey/types'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
+import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { userModel } from '@/models/user/model'
@@ -30,6 +32,7 @@ type TPunchRecordsPageData = {
   days: TJourneyDay[]
   justifications: TJustificationWithType[]
   justificationTypes: JustificationType[]
+  punchReasons: PunchReason[]
   overtimePercentages: number[]
   alertLimits: TAlertLimits | null
   restBalances: TRestBalance[]
@@ -76,9 +79,11 @@ export const getPunchRecordsPageData = async ({
         overtimePercentages: [],
         alertLimits: null
       }
-  const justificationTypes = await justificationTypeModel.findManyByCompanyId(
-    company.id
-  )
+  const [justificationTypes, punchReasons] = await Promise.all([
+    justificationTypeModel.findManyByCompanyId(company.id),
+    // Only an editor treats punches
+    canEdit ? punchReasonModel.findManyByCompanyId(company.id) : []
+  ])
   // Only an editor can use a day off, so the viewer's page doesn't read the months
   const restBalances =
     canEdit && user
@@ -98,6 +103,7 @@ export const getPunchRecordsPageData = async ({
     days,
     justifications,
     justificationTypes,
+    punchReasons,
     overtimePercentages,
     alertLimits,
     restBalances,

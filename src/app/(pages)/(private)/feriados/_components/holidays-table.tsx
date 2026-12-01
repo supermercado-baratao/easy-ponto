@@ -1,3 +1,4 @@
+import type { THolidayFormValues } from '@/app/components/blocks/holiday-form/types'
 import { Badge } from '@/app/components/ui/shadcn/badge'
 import {
   Table,
@@ -11,7 +12,6 @@ import { dayjs } from '@/infra/dayjs'
 import type { THolidayInYear } from '@/models/holiday/types'
 
 import { HolidaySheet } from './holiday-sheet/holiday-sheet'
-import type { THolidayFormValues } from './holiday-sheet/types'
 import { RemoveHolidayButton } from './remove-holiday-button/remove-holiday-button'
 import { getRecurrenceLabel, getScopeLabel } from './utils'
 

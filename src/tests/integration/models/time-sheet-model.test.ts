@@ -8,6 +8,7 @@ import { accountingReportModel } from '@/models/accounting-report/model'
 import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { SigningCertificateNotFoundError } from '@/models/signing-certificate/errors'
 import { signingCertificateModel } from '@/models/signing-certificate/model'
@@ -57,6 +58,14 @@ const createCompany = async (): Promise<string> => {
   return company.id
 }
 
+const findReasonId = async (
+  reasonCompanyId: string,
+  name: string
+): Promise<string> => {
+  const reasons = await punchReasonModel.findManyByCompanyId(reasonCompanyId)
+  return reasons.find((reason) => reason.name === name)!.id
+}
+
 beforeAll(async () => {
   await orchestrator.waitForAllServices()
   await orchestrator.clearDatabase()
@@ -89,14 +98,19 @@ beforeAll(async () => {
   await punchRecordModel.disregard({
     id: records.find(({ nsr }) => nsr === 3)!.id,
     companyId,
-    reason: 'Batida duplicada'
+    reasonId: await findReasonId(companyId, 'Batida duplicada')
+  })
+  const forgotExit = await punchReasonModel.create({
+    companyId,
+    name: 'Esqueceu de bater a saída',
+    inclusion: 'true'
   })
   await punchRecordModel.include({
     companyId,
     userId: employee.id,
     date: '2026-11-02',
     time: '17:00',
-    reason: 'Esqueceu de bater a saída'
+    reasonId: forgotExit.id
   })
 })
 
@@ -232,7 +246,7 @@ describe('Time sheet model', () => {
         userId: user.id,
         date: '2026-11-03',
         time: '08:00',
-        reason: 'Esqueceu'
+        reasonId: await findReasonId(otherCompanyId, 'Esquecimento')
       })
 
       await expect(

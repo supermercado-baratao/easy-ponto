@@ -1,0 +1,593 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "26d3f87c-530d-4913-9d40-cf4970c431f5",
+  "prevIds": [
+    "1b26b234-fdbc-486a-8a2f-11998665360e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "punch_reason_mappings"
+      ],
+      "writes": [
+        "s|tbl|public.punch_reason_mappings",
+        "n|tbl|public.punch_reason_mappings",
+        "e|tbl|public.punch_reason_mappings",
+        "n|rel|public.punch_reason_mappings",
+        "n|type|public.punch_reason_mappings",
+        "n|rel|public.punch_reason_mappings_pkey",
+        "n|rel|public.punch_reason_mappings_company_id_format_treatment_motive_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "punch_reasons"
+      ],
+      "writes": [
+        "s|tbl|public.punch_reasons",
+        "n|tbl|public.punch_reasons",
+        "e|tbl|public.punch_reasons",
+        "n|rel|public.punch_reasons",
+        "n|type|public.punch_reasons",
+        "n|rel|public.punch_reasons_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "punch_reason_mappings",
+        "punch_reason_mappings_reason_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.punch_reason_mappings_reason_id_idx",
+        "n|idx|public.punch_reason_mappings_reason_id_idx",
+        "e|idx|public.punch_reason_mappings_reason_id_idx",
+        "n|rel|public.punch_reason_mappings_reason_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.punch_reason_mappings",
+        "n|sch|public",
+        "n|col|public.punch_reason_mappings.reason_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "punch_reasons",
+        "punch_reasons_company_id_name_key"
+      ],
+      "writes": [
+        "s|idx|public.punch_reasons_company_id_name_key",
+        "n|idx|public.punch_reasons_company_id_name_key",
+        "e|idx|public.punch_reasons_company_id_name_key",
+        "n|rel|public.punch_reasons_company_id_name_key"
+      ],
+      "reads": [
+        "n|tbl|public.punch_reasons",
+        "n|sch|public",
+        "n|col|public.punch_reasons.company_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "punch_reason_mappings"
+      ],
+      "writes": [
+        "s|fk|public.punch_reason_mappings.punch_reason_mappings_company_id_fkey",
+        "n|fk|public.punch_reason_mappings.punch_reason_mappings_company_id_fkey",
+        "e|fk|public.punch_reason_mappings.punch_reason_mappings_company_id_fkey",
+        "n|con|public.punch_reason_mappings.punch_reason_mappings_company_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.punch_reason_mappings",
+        "n|sch|public",
+        "n|tbl|public.companies",
+        "n|sch|public",
+        "n|col|public.punch_reason_mappings.company_id",
+        "n|col|public.companies.id",
+        "e|uniqueness|public.companies.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "punch_reason_mappings"
+      ],
+      "writes": [
+        "s|fk|public.punch_reason_mappings.punch_reason_mappings_reason_id_fkey",
+        "n|fk|public.punch_reason_mappings.punch_reason_mappings_reason_id_fkey",
+        "e|fk|public.punch_reason_mappings.punch_reason_mappings_reason_id_fkey",
+        "n|con|public.punch_reason_mappings.punch_reason_mappings_reason_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.punch_reason_mappings",
+        "n|sch|public",
+        "n|tbl|public.punch_reasons",
+        "n|sch|public",
+        "n|col|public.punch_reason_mappings.reason_id",
+        "n|col|public.punch_reasons.id",
+        "e|uniqueness|public.punch_reasons.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "punch_reasons"
+      ],
+      "writes": [
+        "s|fk|public.punch_reasons.punch_reasons_company_id_fkey",
+        "n|fk|public.punch_reasons.punch_reasons_company_id_fkey",
+        "e|fk|public.punch_reasons.punch_reasons_company_id_fkey",
+        "n|con|public.punch_reasons.punch_reasons_company_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.punch_reasons",
+        "n|sch|public",
+        "n|tbl|public.companies",
+        "n|sch|public",
+        "n|col|public.punch_reasons.company_id",
+        "n|col|public.companies.id",
+        "e|uniqueness|public.companies.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "punch_reason_mappings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "punch_reasons",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "format",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "treatment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "motive",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "company_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "reason_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reasons",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reasons",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reasons",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reasons",
+        "name": "inclusion",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reasons",
+        "name": "disregard",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reasons",
+        "name": "company_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reasons",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reasons",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "punch_reason_mappings_reason_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "reason_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reasons",
+        "name": "punch_reasons_company_id_name_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "company_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "lower(\"name\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "punch_reason_mappings_company_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "company_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "companies",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "punch_reason_mappings_reason_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "reason_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "punch_reasons",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reasons",
+        "name": "punch_reasons_company_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "company_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "companies",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "punch_reason_mappings_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reasons",
+        "name": "punch_reasons_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_reason_mappings",
+        "name": "punch_reason_mappings_company_id_format_treatment_motive_key",
+        "nameExplicit": true,
+        "columns": [
+          "company_id",
+          "format",
+          "treatment",
+          "motive"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

@@ -655,6 +655,65 @@ export const justificationCodeMappings = pgTable(
   ]
 )
 
+// The company's reasons to include or disregard a punch. A punch keeps the text of the reason, since the AEJ
+// records the reason given when it was treated, whatever the list holds later (#67)
+export const punchReasons = pgTable(
+  'punch_reasons',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    description: text('description'),
+    inclusion: boolean('inclusion').notNull(),
+    disregard: boolean('disregard').notNull(),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    uniqueIndex('punch_reasons_company_id_name_key').on(
+      table.companyId,
+      sql`lower(${table.name})`
+    ),
+    foreignKey({
+      name: 'punch_reasons_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade')
+  ]
+)
+
+// The reason each motive of an imported report stands for, so an import asks only once per motive (#67)
+export const punchReasonMappings = pgTable(
+  'punch_reason_mappings',
+  {
+    id: id(),
+    format: text('format').notNull(),
+    treatment: text('treatment').notNull(),
+    motive: text('motive').notNull(),
+    companyId: text('company_id').notNull(),
+    reasonId: text('reason_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('punch_reason_mappings_company_id_format_treatment_motive_key').on(
+      table.companyId,
+      table.format,
+      table.treatment,
+      table.motive
+    ),
+    index('punch_reason_mappings_reason_id_idx').on(table.reasonId),
+    foreignKey({
+      name: 'punch_reason_mappings_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'punch_reason_mappings_reason_id_fkey',
+      columns: [table.reasonId],
+      foreignColumns: [punchReasons.id]
+    }).onDelete('cascade')
+  ]
+)
+
 export const justifications = pgTable(
   'justifications',
   {

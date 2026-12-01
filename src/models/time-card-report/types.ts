@@ -11,22 +11,33 @@ export type TReportPeriod = {
 
 export type TReportCompany = Pick<Company, 'name' | 'cpfCnpj' | 'registration'>
 
-export type TReportUser = Pick<
-  User,
-  | 'department'
-  | 'position'
-  | 'admissionDate'
-  | 'payrollNumber'
-  | 'cpf'
-  | 'name'
-  | 'registration'
->
+// A field the report doesn't print is undefined, so the import keeps the saved value
+export type TReportUser = Pick<User, 'name'> &
+  Partial<
+    Pick<
+      User,
+      | 'department'
+      | 'position'
+      | 'admissionDate'
+      | 'payrollNumber'
+      | 'cpf'
+      | 'registration'
+    >
+  >
 
+// The reason is the source system's motive for a punch it included, null for a punch of the device
 export type TReportPunchRecord = Pick<
   PunchRecord,
   'afdDatetime' | 'datetime'
 > & {
   userName: string
+  reason: string | null
+}
+
+export type TReportDisregardedRecord = {
+  userName: string
+  datetime: Date
+  reason: string | null
 }
 
 export type TReportSchedule = Partial<Record<TWeekdayTimeFieldName, string>> & {
@@ -43,14 +54,16 @@ export type TReportJustification = {
   endTime: string
 }
 
-// The employees are identified by name because a report has no PIS, the key of the device users
+// The report has no PIS, the key of the device users, so its employees are named in it and the import matches them by CPF, or by name without one
 export type TTimeCardReport = {
   period: TReportPeriod
   company: TReportCompany
   users: TReportUser[]
   punchRecords: TReportPunchRecord[]
+  disregardedRecords: TReportDisregardedRecord[]
   schedules: TReportSchedule[]
   justifications: TReportJustification[]
+  holidays: string[]
 }
 
 export type TTimeCardReportAdapter = {

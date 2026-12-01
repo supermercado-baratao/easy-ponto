@@ -41,7 +41,7 @@ export const disregardPunchRecord = async (
   formData: FormData
 ): Promise<TDisregardFormState> => {
   const { company } = await requireEditor()
-  const reason = formData.get('reason')?.toString()
+  const reasonId = formData.get('reasonId')?.toString()
   formData.set('companyId', company.id)
   const { success, errors, fatalError, message, action } =
     await handleFormAction(punchRecordModel.disregard, state, formData)
@@ -52,7 +52,7 @@ export const disregardPunchRecord = async (
     fatalError,
     message,
     action,
-    values: success ? undefined : { reason }
+    values: success ? undefined : { reasonId }
   }
 }
 

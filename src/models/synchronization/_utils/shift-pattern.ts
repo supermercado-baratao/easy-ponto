@@ -1,8 +1,7 @@
 import { TIME_FIELDS, WEEKDAYS } from '@/constants/time'
 import type {
   TShiftAssignmentWithPattern,
-  TShiftPatternWithVersions,
-  User
+  TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import {
@@ -23,6 +22,8 @@ import {
 import type { TReportSchedule } from '@/models/time-card-report/types'
 import { getWeekdayTimeFieldName } from '@/models/time-card-report/utils'
 import type { TShiftPatternVersionData } from '@/repositories/shift-pattern-repository'
+
+import type { TUserMatches } from './report'
 
 const WEEKDAY_LABELS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 
@@ -142,13 +143,13 @@ const isAlreadyAssigned = (
 export const getShiftPatternsToImport = ({
   companyId,
   reportSchedules,
-  users,
+  matches,
   savedPatterns,
   savedAssignments
 }: {
   companyId: string
   reportSchedules: TReportSchedule[]
-  users: User[]
+  matches: TUserMatches
   savedPatterns: TShiftPatternWithVersions[]
   savedAssignments: TShiftAssignmentWithPattern[]
 }): {
@@ -160,7 +161,7 @@ export const getShiftPatternsToImport = ({
   const takenNames = savedPatterns.map(({ name }) => name)
 
   for (const schedule of reportSchedules) {
-    const user = users.find(({ name }) => name === schedule.userName)
+    const user = matches.get(schedule.userName)
     if (!user) continue
     const version = toVersion(companyId, schedule)
     if (!version) continue

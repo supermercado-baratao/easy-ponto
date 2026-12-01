@@ -5,6 +5,7 @@ import type {
 import { DEFAULT_JOURNEY_REGIME_VERSIONS } from '@/models/journey-regime/utils'
 import { DEFAULT_JOURNEY_RULES } from '@/models/journey-rules/utils'
 import { DEFAULT_JUSTIFICATION_TYPES } from '@/models/justification-type/utils'
+import { DEFAULT_PUNCH_REASONS } from '@/models/punch-reason/utils'
 import { companyRepository } from '@/repositories/company-repository'
 
 import { createSchema, saveSchema, updateSchema } from './schema'
@@ -20,6 +21,7 @@ const create = async (data: TCompanyCreateData): Promise<Company> => {
   return await companyRepository.create({
     company: { ...company, slug: toSlug(company.name) },
     justificationTypes: DEFAULT_JUSTIFICATION_TYPES,
+    punchReasons: DEFAULT_PUNCH_REASONS,
     journeyRules: DEFAULT_JOURNEY_RULES,
     journeyRegimeVersions: [...DEFAULT_JOURNEY_REGIME_VERSIONS]
   })

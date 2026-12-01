@@ -1,22 +1,7 @@
+import { RECURRENCE_LABELS, SCOPE_LABELS } from '@/app/utils/holiday'
 import { dayjs } from '@/infra/dayjs'
 import type { THolidayInYear } from '@/models/holiday/types'
-import type {
-  THolidayRecurrence,
-  THolidayRule,
-  THolidayScope
-} from '@/models/holiday/utils'
-
-export const SCOPE_LABELS: Record<THolidayScope, string> = {
-  national: 'Nacional',
-  state: 'Estadual',
-  municipal: 'Municipal'
-}
-
-export const RECURRENCE_LABELS: Record<THolidayRecurrence, string> = {
-  once: 'Só nesta data',
-  yearly: 'Todo ano no mesmo dia',
-  easter: 'Móvel (a partir da Páscoa)'
-}
+import type { THolidayRule, THolidayScope } from '@/models/holiday/utils'
 
 export const getHolidayLabel = ({
   name,

@@ -9,13 +9,15 @@ import {
   companies,
   journeyRegimeVersions,
   journeyRules,
-  justificationTypes
+  justificationTypes,
+  punchReasons
 } from '@/infra/database/schema'
 import type {
   Company,
   JourneyRegimeVersion,
   JourneyRules,
   JustificationType,
+  PunchReason,
   TCompanyWithDeviceCredentials,
   TInputData
 } from '@/infra/database/types'
@@ -26,6 +28,7 @@ type TCompanyInsert = Pick<Company, 'name' | 'slug'> &
 export type TCompanyCreateData = {
   company: TCompanyInsert
   justificationTypes: Omit<TInputData<JustificationType>, 'companyId'>[]
+  punchReasons: Omit<TInputData<PunchReason>, 'companyId'>[]
   journeyRules: Omit<TInputData<JourneyRules>, 'companyId'>
   journeyRegimeVersions: Omit<TInputData<JourneyRegimeVersion>, 'companyId'>[]
 }
@@ -35,6 +38,7 @@ export const companyRepository = {
     {
       company,
       justificationTypes: types,
+      punchReasons: reasons,
       journeyRules: rules,
       journeyRegimeVersions: regimeVersions
     }: TCompanyCreateData,
@@ -46,6 +50,13 @@ export const companyRepository = {
         await tx
           .insert(justificationTypes)
           .values(types.map((type) => ({ ...type, companyId: created.id })))
+      }
+      if (reasons.length > 0) {
+        await tx
+          .insert(punchReasons)
+          .values(
+            reasons.map((reason) => ({ ...reason, companyId: created.id }))
+          )
       }
       await tx.insert(journeyRules).values({ ...rules, companyId: created.id })
       await tx.insert(journeyRegimeVersions).values(
