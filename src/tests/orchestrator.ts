@@ -167,18 +167,23 @@ const assignShift = async ({
   companyId,
   userId,
   startDate,
-  days
+  endDate = '',
+  days,
+  preAssignedBreak = false
 }: {
   companyId: string
   userId: string
   startDate: string
+  endDate?: string
   days: string[][]
+  preAssignedBreak?: boolean
 }): Promise<void> => {
   const { id: shiftPatternId } = await shiftPatternModel.create({
     companyId,
     name: faker.string.alphanumeric(12),
     startDate,
     cycleLength: String(days.length),
+    ...(preAssignedBreak && { preAssignedBreak: 'true' }),
     ...Object.fromEntries(
       days.flatMap((times, index) =>
         times.map((time, timeIndex) => [
@@ -193,7 +198,7 @@ const assignShift = async ({
     userId,
     shiftPatternId,
     startDate,
-    endDate: '',
+    endDate,
     cycleStartDay: '1'
   })
 }

@@ -80,6 +80,7 @@ const getDayNotes = ({ journey, justifications }: TTimeSheetDay): string =>
     sumOvertime(journey.overtime) > 0
       ? `Extra ${minutesToTime(sumOvertime(journey.overtime))}`
       : null,
+    journey.ungrantedBreaks.length > 0 ? 'Intervalo não concedido' : null,
     ...justifications.map((justification) =>
       getJustificationShortLabel(justification)
     )

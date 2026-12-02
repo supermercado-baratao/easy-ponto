@@ -1,7 +1,7 @@
 'use client'
 
 import { Ellipsis } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useState, useTransition } from 'react'
 
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
@@ -27,6 +27,8 @@ import type { TRestBalance } from '@/models/absence/utils'
 import { AbsenceRestDialog } from '../absence-rest/absence-rest-dialog'
 import { PunchRecordsSheet } from '../punch-record/punch-records-sheet'
 import type { TPunchReasonOption } from '../punch-record/types'
+import { UngrantedBreakMenuItem } from '../ungranted-break/ungranted-break-menu-item'
+import type { TBreakAction } from '../utils'
 import { useJustificationActions } from './justification-provider'
 import { getDayActionsId } from './utils'
 
@@ -37,6 +39,7 @@ export const DayActionsMenu = ({
   justifications,
   punchRecords,
   punchReasons,
+  breakAction,
   restBalance
 }: {
   userId: string
@@ -46,6 +49,8 @@ export const DayActionsMenu = ({
   // The day's punches with the disregarded ones, which the editor may restore
   punchRecords: PunchRecord[]
   punchReasons: TPunchReasonOption[]
+  // Only a day with a pre-assigned break gets an action
+  breakAction: TBreakAction | null
   // Only an absence a day off may replace, in a month with one still to come, gets the balance, so the menu
   // offers the swap only then
   restBalance: TRestBalance | null
@@ -57,6 +62,8 @@ export const DayActionsMenu = ({
   const [openedBalance, setOpenedBalance] = useState<TRestBalance | null>(null)
   const [openCount, setOpenCount] = useState(0)
   const [punchesOpen, setPunchesOpen] = useState(false)
+  // The menu unmounts its items when it closes, so the pending state stays here (#180)
+  const [pending, startTransition] = useTransition()
   const triggerId = getDayActionsId(date)
 
   return (
@@ -68,6 +75,8 @@ export const DayActionsMenu = ({
             <Button
               variant="ghost"
               size="icon"
+              disabled={pending}
+              focusableWhenDisabled
               aria-label={`Ações de ${dayjs(date).format('DD/MM/YYYY')}`}
             />
           }
@@ -81,6 +90,14 @@ export const DayActionsMenu = ({
           <DropdownMenuItem onClick={() => openForm({ date })}>
             Justificar
           </DropdownMenuItem>
+          {breakAction && (
+            <UngrantedBreakMenuItem
+              userId={userId}
+              date={date}
+              action={breakAction}
+              startTransition={startTransition}
+            />
+          )}
           {restBalance && (
             <DropdownMenuItem
               onClick={() => {

@@ -20,6 +20,7 @@ import { isUntracked } from '@/models/user/utils'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
+import { ungrantedBreakRepository } from '@/repositories/ungranted-break-repository'
 
 import type {
   TJourneyCalculateDaysParams,
@@ -60,6 +61,7 @@ const calculateDays = ({
   justifications,
   rules,
   regimeVersions,
+  ungrantedBreakDates = [],
   user,
   today = wallClockNow().format(DATE_FORMAT)
 }: TJourneyCalculateDaysParams): TJourneyDay[] => {
@@ -85,6 +87,7 @@ const calculateDays = ({
         nightRegime: regime,
         ...getPreviousRest(calculated, day.date),
         untracked: !!user && isUntracked(user),
+        breakUngranted: ungrantedBreakDates.includes(day.date),
         overContract: overContract.get(day.date),
         // CLT art. 58-A, § 3º: the part-time overtime is paid with at least 50% more
         unbandedPercentage:
@@ -116,21 +119,31 @@ const findUserDays = async ({
   finalDate
 }: TJourneyFindUserDaysParams): Promise<TJourneyUserDays> => {
   const calculatedPeriod = withDaysBefore({ initialDate, finalDate })
-  const [shiftDays, justifications, holidays, rules, regimeVersions] =
-    await Promise.all([
-      shiftAssignmentModel.findUserDays({
-        companyId,
-        userId: user.id,
-        ...getSurroundingPeriod(calculatedPeriod)
-      }),
-      justificationModel.findManyInPeriod({
-        userId: user.id,
-        ...calculatedPeriod
-      }),
-      holidayModel.findManyByCompanyId(companyId),
-      journeyRulesModel.findByCompanyId(companyId),
-      journeyRegimeModel.findManyByCompanyId(companyId)
-    ])
+  const [
+    shiftDays,
+    justifications,
+    holidays,
+    rules,
+    regimeVersions,
+    ungrantedBreaks
+  ] = await Promise.all([
+    shiftAssignmentModel.findUserDays({
+      companyId,
+      userId: user.id,
+      ...getSurroundingPeriod(calculatedPeriod)
+    }),
+    justificationModel.findManyInPeriod({
+      userId: user.id,
+      ...calculatedPeriod
+    }),
+    holidayModel.findManyByCompanyId(companyId),
+    journeyRulesModel.findByCompanyId(companyId),
+    journeyRegimeModel.findManyByCompanyId(companyId),
+    ungrantedBreakRepository.findManyInPeriodByUserIds({
+      userIds: [user.id],
+      ...calculatedPeriod
+    })
+  ])
   const days = calculateDays({
     days: await punchRecordModel.findManyByDay(
       { companyId, pis: user.pis, ...calculatedPeriod },
@@ -141,6 +154,7 @@ const findUserDays = async ({
     justifications,
     rules,
     regimeVersions,
+    ungrantedBreakDates: ungrantedBreaks.map(({ date }) => date),
     user
   }).filter(({ date }) => date >= initialDate)
   return {
@@ -173,8 +187,8 @@ const findCompanyDays = async ({
   if (users.length === 0) return []
 
   const surroundingPeriod = getSurroundingPeriod(withDaysBefore(period))
-  const [punchRecords, shiftDays, justifications, holidays] = await Promise.all(
-    [
+  const [punchRecords, shiftDays, justifications, holidays, ungrantedBreaks] =
+    await Promise.all([
       punchRecordRepository.findMany({
         companyId,
         initialDate: dayjs(surroundingPeriod.initialDate)
@@ -191,9 +205,12 @@ const findCompanyDays = async ({
         userIds: users.map(({ id }) => id),
         ...withDaysBefore(period)
       }),
-      holidayRepository.findManyByCompanyId(companyId)
-    ]
-  )
+      holidayRepository.findManyByCompanyId(companyId),
+      ungrantedBreakRepository.findManyInPeriodByUserIds({
+        userIds: users.map(({ id }) => id),
+        ...withDaysBefore(period)
+      })
+    ])
 
   return users.map((user) => {
     const userShiftDays =
@@ -216,6 +233,9 @@ const findCompanyDays = async ({
         ),
         rules,
         regimeVersions,
+        ungrantedBreakDates: ungrantedBreaks
+          .filter(({ userId }) => userId === user.id)
+          .map(({ date }) => date),
         user
       }).filter(({ date }) => date >= period.initialDate)
     }

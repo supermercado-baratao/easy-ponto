@@ -590,6 +590,25 @@ export const shiftAdjustments = pgTable(
   ]
 )
 
+// The days whose pre-assigned break wasn't granted, so it isn't taken from the journey (#180)
+export const ungrantedBreaks = pgTable(
+  'ungranted_breaks',
+  {
+    id: id(),
+    date: dateOnly('date').notNull(),
+    userId: text('user_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('ungranted_breaks_user_id_date_key').on(table.userId, table.date),
+    foreignKey({
+      name: 'ungranted_breaks_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
 export const holidays = pgTable(
   'holidays',
   {

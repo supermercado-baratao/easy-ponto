@@ -295,14 +295,16 @@ const calculateJourney = ({
   holidayRegime,
   nightRegime,
   untracked,
+  breakUngranted = false,
   overContract = 0,
   unbandedPercentage,
   today
 }: TJourneyDayInput): TJourney => {
   const punchedPairs = buildPairs(punchRecords, date)
-  const preAssignedBreaks = untracked
+  const scheduledBreaks = untracked
     ? []
     : findPreAssignedBreaks(punchedPairs, shiftDay?.preAssignedBreaks ?? [])
+  const preAssignedBreaks = breakUngranted ? [] : scheduledBreaks
   const pairs = splitByBreaks(punchedPairs, preAssignedBreaks)
   const worked = sumIntervals(getWorkedIntervals(pairs))
   const journey: TJourney = {
@@ -312,6 +314,7 @@ const calculateJourney = ({
     optionalHolidayName: holiday ? null : (optionalHoliday?.name ?? null),
     pairs,
     preAssignedBreaks,
+    ungrantedBreaks: breakUngranted ? scheduledBreaks : [],
     hasOddPunches: punchRecords.length % 2 !== 0,
     expected: 0,
     worked,

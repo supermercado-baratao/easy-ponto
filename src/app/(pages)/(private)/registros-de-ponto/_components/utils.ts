@@ -13,6 +13,16 @@ export const getPunchRecordsHref = ({
 }: TPunchRecordPeriod & { pis: string }): string =>
   `/registros-de-ponto?${new URLSearchParams({ pis, inicio: initialDate, fim: finalDate })}`
 
+export type TBreakAction = 'mark' | 'unmark'
+
+export const getBreakAction = ({
+  preAssignedBreaks,
+  ungrantedBreaks
+}: TJourney): TBreakAction | null => {
+  if (ungrantedBreaks.length > 0) return 'unmark'
+  return preAssignedBreaks.length > 0 ? 'mark' : null
+}
+
 export const getRestBalanceOfDay = (
   balances: TRestBalance[],
   date: string,
