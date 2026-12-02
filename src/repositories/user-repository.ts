@@ -64,6 +64,7 @@ export const userRepository = {
     | 'payrollNumber'
     | 'admissionDate'
     | 'dismissalDate'
+    | 'dismissalReason'
   > & {
     groupIds: string[]
     jobFunctions: Pick<UserJobFunction, 'jobFunctionId' | 'active'>[]

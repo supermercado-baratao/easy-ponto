@@ -59,7 +59,7 @@ describe('sumAccountingRows', () => {
 })
 
 describe('toAccountingRow', () => {
-  test('Takes the discount and the date of the termination', () => {
+  test('Takes the discount, the date and the reason of the termination', () => {
     const row = {
       userId: 'user',
       name: 'Maria Teste',
@@ -75,6 +75,7 @@ describe('toAccountingRow', () => {
         discount: 120,
         finalBalance: -120,
         negativeBalanceTreatment: 'discount',
+        dismissalReason: 'resignation',
         outdated: false
       }
     } as unknown as THoursBankRow
@@ -85,7 +86,8 @@ describe('toAccountingRow', () => {
       cpf: '52998224725',
       payrollNumber: '7',
       terminationDiscount: 120,
-      dismissalDate: '2026-11-20'
+      dismissalDate: '2026-11-20',
+      dismissalReason: 'resignation'
     })
   })
 })

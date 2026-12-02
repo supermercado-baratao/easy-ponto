@@ -5,7 +5,7 @@ import { deviceUsers } from '@/tests/_mocks/device-users'
 const { name } = deviceUsers.at(-1)!
 
 test.describe('Users', () => {
-  test('Edits the status, the dismissal date and the sex of a user and filters the list by the status', async ({
+  test('Edits the status, the dismissal date, the dismissal reason and the sex of a user and filters the list by the status', async ({
     page
   }) => {
     await page.goto('/funcionarios')
@@ -21,6 +21,10 @@ test.describe('Users', () => {
     await page.getByRole('option', { name: 'Feminino' }).click()
     await sheet.getByLabel('Admissão').fill('2025-02-03')
     await sheet.getByLabel('Data do desligamento').fill('2026-08-31')
+    await sheet
+      .getByRole('combobox', { name: 'Motivo do desligamento' })
+      .click()
+    await page.getByRole('option', { name: 'Pedido de demissão' }).click()
     await sheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(sheet).toBeHidden()
 
@@ -43,7 +47,7 @@ test.describe('Users', () => {
       '—',
       '03/02/2025',
       '—',
-      'DesligadoEm 31/08/2026',
+      'DesligadoEm 31/08/2026 · Pedido de demissão',
       ''
     ])
     await table.getByRole('button', { name: `Editar ${name}` }).click()

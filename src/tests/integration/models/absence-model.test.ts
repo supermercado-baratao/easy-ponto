@@ -12,6 +12,7 @@ import { companyModel } from '@/models/company/model'
 import { hoursBankModel } from '@/models/hours-bank/model'
 import { journeyModel } from '@/models/journey/model'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
+import { getDiscountedReasons } from '@/models/journey-regime/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
@@ -47,7 +48,7 @@ const setAbsenceTreatment = async (
     bankDeadlineMonths: oldest.bankDeadlineMonths?.toString() ?? '12',
     absenceTreatment,
     holidayTreatment: oldest.holidayTreatment,
-    terminationNegativeBalance: oldest.terminationNegativeBalance,
+    discountedReasons: getDiscountedReasons(oldest),
     absenceFallback
   })
 }

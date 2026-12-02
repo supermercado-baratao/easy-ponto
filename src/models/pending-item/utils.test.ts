@@ -5,6 +5,7 @@ import type {
   TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import { toTerminationNegativeBalances } from '@/models/journey-regime/utils'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { getPlaceholderName } from '@/models/user/utils'
 
@@ -96,7 +97,7 @@ const regimeVersion = (
   holidayRestMode: null,
   holidayRestMinutes: null,
   holidayLimit: null,
-  terminationNegativeBalance: 'waive',
+  terminationNegativeBalances: toTerminationNegativeBalances([]),
   nightWork: false,
   nightStart: null,
   nightEnd: null,

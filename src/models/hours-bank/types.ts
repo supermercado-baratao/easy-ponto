@@ -11,6 +11,7 @@ import type {
 import type { TMinutesByPercentage, TOvertime } from '@/models/journey/types'
 import type { TTerminationNegativeBalance } from '@/models/journey-regime/utils'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
+import type { TDismissalReason } from '@/models/user/utils'
 
 import {
   closeSchema,
@@ -59,6 +60,7 @@ export type THoursBankRowTermination = Pick<
   'finalBalance' | 'discount' | 'negativeBalanceTreatment'
 > & {
   date: string
+  dismissalReason: TDismissalReason | null
   // The data changed since the termination was saved and the editor hasn't recalculated or kept it
   outdated: boolean
 }

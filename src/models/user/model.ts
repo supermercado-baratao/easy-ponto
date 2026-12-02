@@ -77,25 +77,28 @@ const throwUserNotFound = (id: string, companyId: string): never => {
   })
 }
 
-// CLT art. 59, § 3º: dismissing an employee closes their hours bank on the dismissal date (#142). The
-// former employees saved from the AFD are dismissed without a date, so they keep having none
+// CLT art. 59, § 3º: dismissing an employee closes their hours bank on the dismissal date (#142), and
+// the reason says what happens to the negative balance (#161). The former employees saved from the AFD
+// are dismissed without a date, and the ones dismissed before #161 without a reason, so they keep
+// having none while the dismissal stays as it was
 const resolveTermination = async ({
   saved,
   status,
-  dismissalDate
+  dismissalDate,
+  dismissalReason
 }: {
   saved: User
   status: string
   dismissalDate: string | null
+  dismissalReason: string | null
 }): Promise<{
   dismissalDate: string | null
+  dismissalReason: string | null
   termination:
     | Awaited<ReturnType<typeof hoursBankModel.prepareTermination>>
     | null
     | undefined
 }> => {
-  const savedTermination =
-    await hoursBankTerminationRepository.findUniqueByUserId(saved.id)
   const date = status === 'dismissed' ? dismissalDate : null
   if (
     status === 'dismissed' &&
@@ -111,22 +114,51 @@ const resolveTermination = async ({
       }
     ])
   }
-  if (date !== null && savedTermination?.endDate === date) {
-    return { dismissalDate: date, termination: undefined }
+  const reason = date === null ? null : dismissalReason
+  const keepsDismissal =
+    saved.status === 'dismissed' && saved.dismissalDate === date
+  if (
+    date !== null &&
+    reason === null &&
+    !(keepsDismissal && saved.dismissalReason === null)
+  ) {
+    throw new z.ZodError([
+      {
+        code: 'custom',
+        path: ['dismissalReason'],
+        message: 'Selecione o motivo do desligamento',
+        input: dismissalReason
+      }
+    ])
+  }
+  const savedTermination =
+    await hoursBankTerminationRepository.findUniqueByUserId(saved.id)
+  if (
+    date !== null &&
+    savedTermination?.endDate === date &&
+    savedTermination.dismissalReason === reason
+  ) {
+    return {
+      dismissalDate: date,
+      dismissalReason: reason,
+      termination: undefined
+    }
   }
   if (savedTermination)
     await hoursBankModel.assertTerminationOpen(savedTermination)
   if (date === null) {
     return {
       dismissalDate: null,
+      dismissalReason: null,
       termination: savedTermination ? null : undefined
     }
   }
   return {
     dismissalDate: date,
+    dismissalReason: reason,
     termination: await hoursBankModel.prepareTermination({
       companyId: saved.companyId,
-      user: saved,
+      user: { ...saved, dismissalReason: reason },
       dismissalDate: date
     })
   }
@@ -162,7 +194,8 @@ const update = async (data: TUserUpdateData): Promise<User> => {
   const termination = await resolveTermination({
     saved: { ...saved, admissionDate: validData.admissionDate },
     status: validData.status,
-    dismissalDate: validData.dismissalDate
+    dismissalDate: validData.dismissalDate,
+    dismissalReason: validData.dismissalReason
   })
   const user = await userRepository.update({
     ...validData,

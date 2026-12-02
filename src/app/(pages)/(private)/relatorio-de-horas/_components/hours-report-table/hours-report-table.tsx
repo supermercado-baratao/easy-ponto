@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import type { HoursBankAdjustment } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
@@ -236,6 +237,8 @@ export const HoursReportTable = ({
               {row.termination && (
                 <span className="block text-muted-foreground">
                   {`Rescisão em ${formatDate(row.termination.date)}`}
+                  {row.termination.dismissalReason &&
+                    ` · ${getDismissalReasonLabel(row.termination.dismissalReason)}`}
                   {row.termination.outdated && ' · desatualizada'}
                 </span>
               )}

@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { dayjs } from '@/infra/dayjs'
 
-import { USER_SEXES, USER_STATUSES } from './utils'
+import { DISMISSAL_REASONS, USER_SEXES, USER_STATUSES } from './utils'
 
 const optionalText = z
   .string()
@@ -41,6 +41,14 @@ export const updateSchema = z
       .optional()
       .transform((value) =>
         value === '' || value === undefined ? null : value
+      ),
+    dismissalReason: z
+      .union([z.enum(DISMISSAL_REASONS), z.literal('')], {
+        error: 'Selecione o motivo do desligamento'
+      })
+      .optional()
+      .transform((reason) =>
+        reason === '' || reason === undefined ? null : reason
       ),
     groupIds: idsSchema,
     jobFunctionIds: idsSchema,

@@ -22,6 +22,7 @@ export type TAccountingRow = TAccountingValues & {
   cpf: User['cpf']
   payrollNumber: User['payrollNumber']
   dismissalDate: string | null
+  dismissalReason: string | null
 }
 
 export type TAccountingReport = {

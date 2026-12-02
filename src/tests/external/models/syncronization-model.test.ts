@@ -90,6 +90,7 @@ describe('Synchronization Model', () => {
       status: 'registered',
       sex: null,
       dismissalDate: null,
+      dismissalReason: null,
       department: null,
       payrollNumber: null,
       position: null,

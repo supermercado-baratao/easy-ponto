@@ -63,7 +63,8 @@ beforeAll(async () => {
     id: users[1].id,
     companyId,
     status: 'dismissed',
-    dismissalDate: '2026-11-02'
+    dismissalDate: '2026-11-02',
+    dismissalReason: 'without-cause'
   })
   await restRuleModel.create({
     companyId,

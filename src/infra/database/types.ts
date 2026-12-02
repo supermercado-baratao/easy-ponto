@@ -59,9 +59,14 @@ export type TInputData<T> = T extends readonly (infer U)[]
 // don't need to send them
 export type TUserInputData = Omit<
   TInputData<User>,
-  'payrollPositionActive' | 'sex' | 'dismissalDate'
+  'payrollPositionActive' | 'sex' | 'dismissalDate' | 'dismissalReason'
 > &
-  Partial<Pick<User, 'payrollPositionActive' | 'sex' | 'dismissalDate'>>
+  Partial<
+    Pick<
+      User,
+      'payrollPositionActive' | 'sex' | 'dismissalDate' | 'dismissalReason'
+    >
+  >
 
 export type TCompanyWithDeviceCredentials = Company & {
   deviceCredentials: DeviceCredentials | null

@@ -10,10 +10,15 @@ import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import { DISMISSAL_REASON_LABELS } from '@/app/utils/dismissal'
 import { STATUS_LABELS } from '@/app/utils/user-status'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 import { findPayrollFunction } from '@/models/job-function/utils'
-import { USER_SEXES, USER_STATUSES } from '@/models/user/utils'
+import {
+  DISMISSAL_REASONS,
+  USER_SEXES,
+  USER_STATUSES
+} from '@/models/user/utils'
 
 import { save } from './actions'
 import { GroupsField, JobFunctionsField } from './organization-fields'
@@ -23,6 +28,11 @@ import { SEX_LABELS } from './utils'
 const STATUS_OPTIONS = USER_STATUSES.map((status) => ({
   value: status,
   label: STATUS_LABELS[status]
+}))
+
+const DISMISSAL_REASON_OPTIONS = DISMISSAL_REASONS.map((reason) => ({
+  value: reason,
+  label: DISMISSAL_REASON_LABELS[reason]
 }))
 
 const SEX_OPTIONS = [
@@ -54,6 +64,15 @@ export const UserForm = ({
   if (values.status !== returnedStatus) {
     setReturnedStatus(values.status)
     setStatus(values.status)
+  }
+  const [dismissalDate, setDismissalDate] = useState(values.dismissalDate)
+  // A dismissal without a date keeps no reason, so the reason field waits for the date
+  const [returnedDismissalDate, setReturnedDismissalDate] = useState(
+    values.dismissalDate
+  )
+  if (values.dismissalDate !== returnedDismissalDate) {
+    setReturnedDismissalDate(values.dismissalDate)
+    setDismissalDate(values.dismissalDate)
   }
   // The payroll position already stands for its function, with the checkbox below it
   const payrollFunction = findPayrollFunction(jobFunctions, position)
@@ -108,9 +127,22 @@ export const UserForm = ({
             name="dismissalDate"
             type="date"
             label="Data do desligamento"
-            description="O saldo do banco de horas é fechado nessa data: o positivo é pago como hora extra e o negativo segue o regime de jornada."
+            description="O saldo do banco de horas é fechado nessa data: o positivo é pago como hora extra."
             defaultValue={values.dismissalDate}
+            onChange={(event) => setDismissalDate(event.target.value)}
             error={state.errors?.dismissalDate}
+          />
+        )}
+        {status === 'dismissed' && dismissalDate && (
+          <Select
+            id={`${id}-dismissal-reason`}
+            name="dismissalReason"
+            label="Motivo do desligamento"
+            placeholder="Selecione o motivo"
+            options={DISMISSAL_REASON_OPTIONS}
+            defaultValue={values.dismissalReason || undefined}
+            description="O regime de jornada diz, por motivo, se o saldo negativo do banco de horas é zerado ou descontado na rescisão."
+            error={state.errors?.dismissalReason}
           />
         )}
         <Select

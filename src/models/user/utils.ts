@@ -20,6 +20,18 @@ export const USER_SEXES = ['female', 'male'] as const
 
 export type TUserSex = (typeof USER_SEXES)[number]
 
+// The agreements usually treat the negative hours bank balance by why the contract ended (#161), and
+// `mutual-agreement` is the one of CLT, art. 484-A
+export const DISMISSAL_REASONS = [
+  'without-cause',
+  'resignation',
+  'with-cause',
+  'mutual-agreement',
+  'fixed-term-end'
+] as const
+
+export type TDismissalReason = (typeof DISMISSAL_REASONS)[number]
+
 export const DEFAULT_USER_STATUS: TUserStatus = 'registered'
 
 export const INACTIVE_USER_STATUSES: readonly TUserStatus[] = ['dismissed']

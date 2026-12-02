@@ -1,3 +1,4 @@
+import { DISMISSAL_REASON_LABELS } from '@/app/utils/dismissal'
 import type { JourneyRegimeVersion, OvertimeBand } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
@@ -6,6 +7,7 @@ import {
   DEFAULT_NIGHT_END,
   DEFAULT_NIGHT_PERCENTAGE,
   DEFAULT_NIGHT_START,
+  getDiscountedReasons,
   getNightWork,
   getOvertimePolicy,
   type TAbsenceFallback,
@@ -15,10 +17,10 @@ import {
   type THolidayRestMode,
   type THolidayTreatment,
   type TOvertimeDestination,
-  type TTerminationNegativeBalance,
   type TWeeklyLimitMode,
   type TWeeklyRestMode
 } from '@/models/journey-regime/utils'
+import { DISMISSAL_REASONS } from '@/models/user/utils'
 
 import type { TRegimeVersionFormValues } from './types'
 
@@ -140,20 +142,19 @@ export const formatHolidayTreatment = ({
     : `${label} · até ${minutesToTime(holidayLimit)}`
 }
 
-export const TERMINATION_NEGATIVE_BALANCE_LABELS: Record<
-  TTerminationNegativeBalance,
-  string
-> = {
-  waive: 'Zerar',
-  discount: 'Descontar na rescisão'
+export const formatTerminationNegativeBalance = (
+  version: Pick<JourneyRegimeVersion, 'terminationNegativeBalances'>
+): string => {
+  const reasons = getDiscountedReasons(version)
+  if (reasons.length === 0) return 'Zerar'
+  if (reasons.length === DISMISSAL_REASONS.length) return 'Descontar'
+  return `Descontar: ${reasons
+    .map((reason) => {
+      const label = DISMISSAL_REASON_LABELS[reason]
+      return `${label.charAt(0).toLowerCase()}${label.slice(1)}`
+    })
+    .join(', ')}`
 }
-
-export const formatTerminationNegativeBalance = ({
-  terminationNegativeBalance
-}: Pick<JourneyRegimeVersion, 'terminationNegativeBalance'>): string =>
-  TERMINATION_NEGATIVE_BALANCE_LABELS[
-    terminationNegativeBalance as TTerminationNegativeBalance
-  ] ?? terminationNegativeBalance
 
 export const formatNightWork = (
   version: Pick<
@@ -300,7 +301,7 @@ export const toFormValues = (
       : minutesToTime(version.holidayRestMinutes),
   holidayLimit:
     version.holidayLimit === null ? '' : minutesToTime(version.holidayLimit),
-  terminationNegativeBalance: version.terminationNegativeBalance,
+  discountedReasons: getDiscountedReasons(version),
   nightWork: String(version.nightWork),
   nightStart: minutesToTime(version.nightStart ?? DEFAULT_NIGHT_START),
   nightEnd: minutesToTime(version.nightEnd ?? DEFAULT_NIGHT_END),

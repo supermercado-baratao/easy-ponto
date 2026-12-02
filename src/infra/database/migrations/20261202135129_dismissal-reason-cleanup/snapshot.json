@@ -1,0 +1,94 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "f16186b7-b11d-4f4d-bfec-d282e090ef70",
+  "prevIds": [
+    "aca1dc65-c2fc-4212-ac48-3361527672b8"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_terminations",
+        "dismissal_reason"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_terminations.dismissal_reason",
+        "n|col|public.hours_bank_terminations.dismissal_reason",
+        "e|col|public.hours_bank_terminations.dismissal_reason"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_terminations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "termination_negative_balance"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.termination_negative_balance",
+        "n|col|public.journey_regime_versions.termination_negative_balance",
+        "e|col|public.journey_regime_versions.termination_negative_balance"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "termination_negative_balances"
+      ],
+      "writes": [
+        "s|colprop|public.journey_regime_versions.termination_negative_balances.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public",
+        "n|col|public.journey_regime_versions.termination_negative_balances"
+      ],
+      "sqlHash": "e0052b152115b990"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_terminations",
+        "name": "dismissal_reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"journey_regime_versions\",\"termination_negative_balance\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"journey_regime_versions\",\"termination_negative_balances\"]",
+      "set": {
+        "notNull": true
+      }
+    }
+  ]
+}

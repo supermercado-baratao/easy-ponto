@@ -8,6 +8,7 @@ import type {
 import { dayjs } from '@/infra/dayjs'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import type { TCycleDayTimes } from '@/models/shift-pattern/utils'
+import { DISMISSAL_REASONS, type TDismissalReason } from '@/models/user/utils'
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
@@ -87,6 +88,42 @@ export const TERMINATION_NEGATIVE_BALANCES = ['waive', 'discount'] as const
 export type TTerminationNegativeBalance =
   (typeof TERMINATION_NEGATIVE_BALANCES)[number]
 
+export type TTerminationNegativeBalances = Record<
+  TDismissalReason,
+  TTerminationNegativeBalance
+>
+
+export const toTerminationNegativeBalances = (
+  discountedReasons: readonly TDismissalReason[]
+): TTerminationNegativeBalances =>
+  Object.fromEntries(
+    DISMISSAL_REASONS.map((reason) => [
+      reason,
+      discountedReasons.includes(reason) ? 'discount' : 'waive'
+    ])
+  ) as TTerminationNegativeBalances
+
+export const getDiscountedReasons = ({
+  terminationNegativeBalances
+}: Pick<
+  JourneyRegimeVersion,
+  'terminationNegativeBalances'
+>): TDismissalReason[] =>
+  DISMISSAL_REASONS.filter(
+    (reason) => terminationNegativeBalances[reason] === 'discount'
+  )
+
+// An employee dismissed before #161 has no reason, and nothing then justifies discounting the balance
+export const getTerminationNegativeBalance = (
+  version: Pick<JourneyRegimeVersion, 'terminationNegativeBalances'> | null,
+  reason: string | null
+): TTerminationNegativeBalance =>
+  version &&
+  reason &&
+  version.terminationNegativeBalances[reason] === 'discount'
+    ? 'discount'
+    : 'waive'
+
 // Lei 605/1949, art. 9º: the worked holiday without a day off is paid in double
 export const HOLIDAY_PAY_PERCENTAGE = 100
 
@@ -127,7 +164,7 @@ export type TJourneyRegimeVersionData = Omit<
   absenceFallback: TAbsenceFallback | null
   holidayTreatment: THolidayTreatment
   holidayRestMode: THolidayRestMode | null
-  terminationNegativeBalance: TTerminationNegativeBalance
+  terminationNegativeBalances: TTerminationNegativeBalances
 }
 
 // A company without any agreement: the CLT has no hours bank then, so the overtime is paid, the
@@ -153,7 +190,7 @@ const LEGAL_VERSION = {
   holidayRestMode: null,
   holidayRestMinutes: null,
   holidayLimit: null,
-  terminationNegativeBalance: 'waive',
+  terminationNegativeBalances: toTerminationNegativeBalances([]),
   nightWork: false,
   nightStart: null,
   nightEnd: null,
