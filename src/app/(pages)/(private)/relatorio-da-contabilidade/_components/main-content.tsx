@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { getContractTypeLabel } from '@/app/utils/contract-type'
 import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { formatCpf } from '@/app/utils/document'
 import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
@@ -105,6 +106,7 @@ export const MainContent = ({ report }: { report: TAccountingReport }) => {
               <TableRow>
                 <TableHead>Funcionário</TableHead>
                 <TableHead>CPF</TableHead>
+                <TableHead>Contrato</TableHead>
                 <TableHead>Rescisão</TableHead>
                 <TableHead>Motivo do desligamento</TableHead>
                 {columns.map(({ key, label }) => (
@@ -118,6 +120,14 @@ export const MainContent = ({ report }: { report: TAccountingReport }) => {
                   <TableCell>{row.name}</TableCell>
                   <TableCell className={cn(NUMBER_CELL, 'whitespace-nowrap')}>
                     {row.cpf ? formatCpf(row.cpf) : ''}
+                  </TableCell>
+                  <TableCell>
+                    {row.contractType
+                      ? getContractTypeLabel({
+                          contractType: row.contractType,
+                          untrackedReason: null
+                        })
+                      : ''}
                   </TableCell>
                   <TableCell className={NUMBER_CELL}>
                     {row.dismissalDate
@@ -139,7 +149,7 @@ export const MainContent = ({ report }: { report: TAccountingReport }) => {
             </TableBody>
             <TableFooter>
               <TableRow>
-                <TableHead scope="row" colSpan={4}>
+                <TableHead scope="row" colSpan={5}>
                   Total
                 </TableHead>
                 {columns.map(({ key, getValue }) => (

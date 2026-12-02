@@ -6,6 +6,7 @@ export const getFilterQuery = ({
   name,
   position,
   status,
+  contractType,
   group,
   jobFunction
 }: TCalendarFilters): Record<string, string | null> => ({
@@ -13,7 +14,8 @@ export const getFilterQuery = ({
   cargo: position,
   funcao: jobFunction,
   grupo: group,
-  situacao: status
+  situacao: status,
+  contrato: contractType
 })
 
 export const getCalendarHref = ({

@@ -8,10 +8,30 @@ import {
 } from './utils'
 
 const users = [
-  { name: 'João Conceição', position: 'Caixa', status: 'registered' },
-  { name: 'Maria Souza', position: 'Repositor', status: 'probation' },
-  { name: 'José Antônio', position: 'Caixa', status: 'on-leave' },
-  { name: 'Ana Lima', position: null, status: 'dismissed' }
+  {
+    name: 'João Conceição',
+    position: 'Caixa',
+    status: 'registered',
+    contractType: 'full-time'
+  },
+  {
+    name: 'Maria Souza',
+    position: 'Repositor',
+    status: 'probation',
+    contractType: 'apprentice'
+  },
+  {
+    name: 'José Antônio',
+    position: 'Caixa',
+    status: 'on-leave',
+    contractType: 'untracked'
+  },
+  {
+    name: 'Ana Lima',
+    position: null,
+    status: 'dismissed',
+    contractType: 'untracked'
+  }
 ]
 
 const names = (filtered: typeof users): string[] =>
@@ -43,6 +63,15 @@ describe('filterUsers', () => {
     expect(names(filterUsers(users, { name: 'jose ant' }))).toEqual([
       'José Antônio'
     ])
+  })
+
+  test('Keeps only the users of the given contract type', () => {
+    expect(names(filterUsers(users, { contractType: 'untracked' }))).toEqual([
+      'José Antônio'
+    ])
+    expect(
+      names(filterUsers(users, { status: 'all', contractType: 'untracked' }))
+    ).toEqual(['José Antônio', 'Ana Lima'])
   })
 
   test('Combines the name, position and status filters', () => {

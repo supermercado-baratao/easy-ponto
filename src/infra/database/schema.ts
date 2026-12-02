@@ -373,6 +373,9 @@ export const users = pgTable(
     // Saved with the dismissal date, so the employees dismissed before #161 and the former employees saved from the AFD have none
     dismissalReason: text('dismissal_reason'),
     sex: text('sex'),
+    contractType: text('contract_type').notNull().default('full-time'),
+    // The inciso of CLT art. 62, saved only for an employee outside the journey control
+    untrackedReason: text('untracked_reason'),
     companyId: text('companyId').notNull(),
     authUserId: text('auth_user_id'),
     ...timestamps()

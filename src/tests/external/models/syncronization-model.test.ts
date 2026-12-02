@@ -89,6 +89,8 @@ describe('Synchronization Model', () => {
       admissionDate: null,
       status: 'registered',
       sex: null,
+      contractType: 'full-time',
+      untrackedReason: null,
       dismissalDate: null,
       dismissalReason: null,
       department: null,

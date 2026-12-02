@@ -32,6 +32,30 @@ export const DISMISSAL_REASONS = [
 
 export type TDismissalReason = (typeof DISMISSAL_REASONS)[number]
 
+// Each type has limits of its own (#163). An intern isn't an employee (Lei 11.788/2008) but usually punches
+export const CONTRACT_TYPES = [
+  'full-time',
+  'part-time',
+  'apprentice',
+  'intern',
+  'untracked'
+] as const
+
+export type TContractType = (typeof CONTRACT_TYPES)[number]
+
+export const DEFAULT_CONTRACT_TYPE: TContractType = 'full-time'
+
+// The incisos of CLT art. 62: external work, management and telework by production or task
+export const UNTRACKED_REASONS = ['external', 'management', 'telework'] as const
+
+export type TUntrackedReason = (typeof UNTRACKED_REASONS)[number]
+
+// CLT art. 62 leaves the employee out of the chapter on the duration of work, the night work included
+// (art. 73), so their punches are kept but no journey, hours bank or pending item is calculated for them
+export const isUntracked = ({
+  contractType
+}: Pick<User, 'contractType'>): boolean => contractType === 'untracked'
+
 export const DEFAULT_USER_STATUS: TUserStatus = 'registered'
 
 export const INACTIVE_USER_STATUSES: readonly TUserStatus[] = ['dismissed']
@@ -52,6 +76,7 @@ export type TUserFilters = {
   name?: string
   position?: string
   status?: TUserStatus | 'all'
+  contractType?: TContractType
 }
 
 const normalize = (text: string): string =>
@@ -62,16 +87,17 @@ const normalize = (text: string): string =>
     .trim()
 
 export const filterUsers = <
-  T extends Pick<User, 'name' | 'position' | 'status'>
+  T extends Pick<User, 'name' | 'position' | 'status' | 'contractType'>
 >(
   users: T[],
-  { name, position, status }: TUserFilters
+  { name, position, status, contractType }: TUserFilters
 ): T[] => {
   const normalizedName = name ? normalize(name) : ''
   return users.filter(
     (user) =>
       normalize(user.name).includes(normalizedName) &&
       (!position || user.position === position) &&
+      (!contractType || user.contractType === contractType) &&
       (status === 'all' ||
         (status ? user.status === status : !isInactiveUser(user)))
   )

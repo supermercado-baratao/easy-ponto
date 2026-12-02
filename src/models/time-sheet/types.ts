@@ -15,7 +15,14 @@ export type TTimeSheetCompany = {
 
 export type TTimeSheetUser = Pick<
   User,
-  'id' | 'name' | 'cpf' | 'pis' | 'admissionDate' | 'position'
+  | 'id'
+  | 'name'
+  | 'cpf'
+  | 'pis'
+  | 'admissionDate'
+  | 'position'
+  | 'contractType'
+  | 'untrackedReason'
 >
 
 export type TTimeSheetDay = TJourneyDay & {

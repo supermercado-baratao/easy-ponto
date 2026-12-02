@@ -22,6 +22,7 @@ import type {
   TJourneyCalculationRules,
   TJourneyDay,
   TJourneyDayInput,
+  TJourneyDayKind,
   TJourneyPair,
   TJourneyTotals,
   TLegalAlert,
@@ -249,6 +250,7 @@ const calculateJourney = ({
   absenceRegime,
   holidayRegime,
   nightRegime,
+  untracked,
   today
 }: TJourneyDayInput): TJourney => {
   const pairs = buildPairs(punchRecords, date)
@@ -275,6 +277,7 @@ const calculateJourney = ({
     suppressedRest: 0,
     night: calculateNight({ pairs, shiftDay, nightRegime })
   }
+  if (untracked) return { ...journey, kind: 'untracked', worked: 0, night: [] }
   if (date > today) return { ...journey, kind: 'future' }
   const getOvertime = (minutes: number, dayKind: TDayKind): TOvertime =>
     splitOvertime(minutes, dayKind, rules.overtimeBands)
@@ -504,7 +507,13 @@ export const getPreviousRest = (
 // The day in progress has the breaks still to come, so only the days before today are checked
 export const calculateDay = (input: TJourneyDayInput): TJourney => {
   const journey = calculateJourney(input)
-  if (input.date >= input.today || journey.pairs.length === 0) return journey
+  if (
+    input.untracked ||
+    input.date >= input.today ||
+    journey.pairs.length === 0
+  ) {
+    return journey
+  }
   const { alerts, suppressedBreak, suppressedRest } = findLegalAlerts({
     intervals: journey.hasOddPunches ? [] : getWorkedIntervals(journey.pairs),
     firstEntry: journey.pairs[0].entry,
@@ -540,8 +549,14 @@ export const getLostRestWeeks = (
     )
   ].toSorted((a, b) => a.localeCompare(b))
 
+const UNCALCULATED_DAY_KINDS: ReadonlySet<TJourneyDayKind> = new Set([
+  'no-schedule',
+  'untracked',
+  'future'
+])
+
 export const isCalculated = ({ kind }: Pick<TJourney, 'kind'>): boolean =>
-  kind !== 'no-schedule' && kind !== 'future'
+  !UNCALCULATED_DAY_KINDS.has(kind)
 
 export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
   const totals: TJourneyTotals = {

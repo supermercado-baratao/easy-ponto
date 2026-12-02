@@ -127,7 +127,9 @@ const find = async (params: TTimeSheetFindParams): Promise<TTimeSheet> => {
           cpf: user.cpf,
           pis: user.pis,
           admissionDate: user.admissionDate,
-          position: user.position
+          position: user.position,
+          contractType: user.contractType,
+          untrackedReason: user.untrackedReason
         },
         days: journeyDays.map((day) => ({
           ...day,

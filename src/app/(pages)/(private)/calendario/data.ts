@@ -1,3 +1,7 @@
+import {
+  CONTRACT_TYPE_PARAMS,
+  getContractTypeFromParameter
+} from '@/app/utils/contract-type'
 import { getStatusFromParameter, STATUS_PARAMS } from '@/app/utils/user-status'
 import { requireCompany } from '@/entry/session'
 import type { JobFunction, User, UserGroup } from '@/infra/database/types'
@@ -35,6 +39,7 @@ type TSearchParameters = {
   name?: string
   position?: string
   status?: string
+  contractType?: string
   group?: string
   jobFunction?: string
 }
@@ -66,16 +71,21 @@ const filterCalendarUsers = (
   const name = searchParameters.name?.trim() ?? ''
   const position = searchParameters.position?.trim() || null
   const status = getStatusFromParameter(searchParameters.status)
+  const contractType = getContractTypeFromParameter(
+    searchParameters.contractType
+  )
   return {
     users: filterUsers(users, {
       name,
       position: position ?? undefined,
-      status
+      status,
+      contractType
     }).filter(({ id }) => organizationUserIds.has(id)),
     filters: {
       name,
       position,
       status: status ? STATUS_PARAMS[status] : null,
+      contractType: contractType ? CONTRACT_TYPE_PARAMS[contractType] : null,
       group: organizationFilters.group,
       jobFunction: organizationFilters.jobFunction
     }

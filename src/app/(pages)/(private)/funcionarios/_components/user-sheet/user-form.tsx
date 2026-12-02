@@ -10,12 +10,18 @@ import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import {
+  CONTRACT_TYPE_LABELS,
+  UNTRACKED_REASON_LABELS
+} from '@/app/utils/contract-type'
 import { DISMISSAL_REASON_LABELS } from '@/app/utils/dismissal'
 import { STATUS_LABELS } from '@/app/utils/user-status'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 import { findPayrollFunction } from '@/models/job-function/utils'
 import {
+  CONTRACT_TYPES,
   DISMISSAL_REASONS,
+  UNTRACKED_REASONS,
   USER_SEXES,
   USER_STATUSES
 } from '@/models/user/utils'
@@ -33,6 +39,16 @@ const STATUS_OPTIONS = USER_STATUSES.map((status) => ({
 const DISMISSAL_REASON_OPTIONS = DISMISSAL_REASONS.map((reason) => ({
   value: reason,
   label: DISMISSAL_REASON_LABELS[reason]
+}))
+
+const CONTRACT_TYPE_OPTIONS = CONTRACT_TYPES.map((contractType) => ({
+  value: contractType,
+  label: CONTRACT_TYPE_LABELS[contractType]
+}))
+
+const UNTRACKED_REASON_OPTIONS = UNTRACKED_REASONS.map((reason) => ({
+  value: reason,
+  label: UNTRACKED_REASON_LABELS[reason]
 }))
 
 const SEX_OPTIONS = [
@@ -64,6 +80,15 @@ export const UserForm = ({
   if (values.status !== returnedStatus) {
     setReturnedStatus(values.status)
     setStatus(values.status)
+  }
+  const [contractType, setContractType] = useState(values.contractType)
+  // The contract type Select remounts with the values the action returns, so the inciso field follows it
+  const [returnedContractType, setReturnedContractType] = useState(
+    values.contractType
+  )
+  if (values.contractType !== returnedContractType) {
+    setReturnedContractType(values.contractType)
+    setContractType(values.contractType)
   }
   const [dismissalDate, setDismissalDate] = useState(values.dismissalDate)
   // A dismissal without a date keeps no reason, so the reason field waits for the date
@@ -143,6 +168,30 @@ export const UserForm = ({
             defaultValue={values.dismissalReason || undefined}
             description="O regime de jornada diz, por motivo, se o saldo negativo do banco de horas é zerado ou descontado na rescisão."
             error={state.errors?.dismissalReason}
+          />
+        )}
+        <Select
+          id={`${id}-contract-type`}
+          name="contractType"
+          label="Tipo de contrato"
+          placeholder="Selecione o tipo de contrato"
+          options={CONTRACT_TYPE_OPTIONS}
+          defaultValue={values.contractType}
+          onValueChange={(value) => {
+            if (value) setContractType(value)
+          }}
+          error={state.errors?.contractType}
+        />
+        {contractType === 'untracked' && (
+          <Select
+            id={`${id}-untracked-reason`}
+            name="untrackedReason"
+            label="Inciso do art. 62"
+            placeholder="Selecione o inciso"
+            options={UNTRACKED_REASON_OPTIONS}
+            defaultValue={values.untrackedReason || undefined}
+            description="As batidas continuam registradas, mas a jornada, o banco de horas e as pendências não são calculados para o funcionário."
+            error={state.errors?.untrackedReason}
           />
         )}
         <Select
