@@ -19,6 +19,7 @@ export const toAccountingRow = (
   lostWeeklyRests: row.lostWeeklyRests,
   night: row.night,
   suppressedBreak: row.suppressedBreak,
+  suppressedRest: row.suppressedRest,
   terminationDiscount: row.termination?.discount ?? 0,
   dismissalDate: row.termination?.date ?? null
 })
@@ -35,6 +36,7 @@ export const sumAccountingRows = (
   lostWeeklyRests: rows.reduce((total, row) => total + row.lostWeeklyRests, 0),
   night: mergeByPercentage(...rows.map(({ night }) => night)),
   suppressedBreak: rows.reduce((total, row) => total + row.suppressedBreak, 0),
+  suppressedRest: rows.reduce((total, row) => total + row.suppressedRest, 0),
   terminationDiscount: rows.reduce(
     (total, row) => total + row.terminationDiscount,
     0

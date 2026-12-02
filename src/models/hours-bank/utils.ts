@@ -44,6 +44,7 @@ type TJourneyTotals = Pick<
   | 'lostWeeklyRests'
   | 'holidayRest'
   | 'suppressedBreak'
+  | 'suppressedRest'
   | 'night'
   | 'lateness'
   | 'compensation'
@@ -59,6 +60,7 @@ export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
     lostWeeklyRests: getLostRestWeeks(days).length,
     holidayRest: 0,
     suppressedBreak: 0,
+    suppressedRest: 0,
     night: [],
     lateness: 0,
     compensation: 0,
@@ -73,6 +75,7 @@ export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
     }
     totals.holidayRest += journey.holidayRest
     totals.suppressedBreak += journey.suppressedBreak
+    totals.suppressedRest += journey.suppressedRest
     totals.night = mergeByPercentage(totals.night, journey.night)
     totals.lateness += journey.lateness
     totals.compensation += journey.compensation

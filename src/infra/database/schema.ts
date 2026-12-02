@@ -798,6 +798,7 @@ export const hoursBankBalances = pgTable(
     lostWeeklyRests: integer('lost_weekly_rests').notNull().default(0),
     holidayRest: integer('holiday_rest').notNull().default(0),
     suppressedBreak: integer('suppressed_break').notNull().default(0),
+    suppressedRest: integer('suppressed_rest').notNull().default(0),
     // The night hours by the percentage of the regime in effect, since a period may cross two versions
     night: jsonb('night')
       .$type<{ percentage: number; minutes: number }[]>()
@@ -843,6 +844,7 @@ export const hoursBankTerminations = pgTable(
     lostWeeklyRests: integer('lost_weekly_rests').notNull(),
     holidayRest: integer('holiday_rest').notNull(),
     suppressedBreak: integer('suppressed_break').notNull(),
+    suppressedRest: integer('suppressed_rest').notNull().default(0),
     night: jsonb('night')
       .$type<{ percentage: number; minutes: number }[]>()
       .notNull(),

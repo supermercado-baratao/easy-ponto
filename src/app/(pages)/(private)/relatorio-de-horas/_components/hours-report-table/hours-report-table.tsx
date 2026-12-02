@@ -145,6 +145,16 @@ const getAfterBalanceColumns = (
         }
       ]
     : []),
+  // CLT art. 66 and TST, Súmula 110: the rest not granted is paid like the suppressed break (#159)
+  ...(rows.some(({ suppressedRest }) => suppressedRest !== 0)
+    ? [
+        {
+          key: 'suppressed-rest',
+          label: 'Descanso suprimido (50%)',
+          getMinutes: (row: THoursBankRow) => row.suppressedRest
+        }
+      ]
+    : []),
   // CLT art. 73: the night premium is always paid, outside the balance (#140)
   ...getNightPercentages(rows).map((percentage) => ({
     key: `night-${percentage}`,

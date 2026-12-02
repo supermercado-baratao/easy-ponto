@@ -33,6 +33,7 @@ export type TLegalAlert =
   | 'short-meal-break'
   | 'short-rest-break'
   | 'short-rest-between-journeys'
+  | 'short-weekly-rest'
   | 'long-overtime'
 
 export type TScheduleAlert =
@@ -88,6 +89,9 @@ export type TJourney = {
   alerts: TLegalAlert[]
   // CLT art. 71, § 4º: the break not granted is paid for the suppressed time only, with 50% more
   suppressedBreak: number
+  // The time missing from the rest between journeys (CLT art. 66) or from the 35 hours around the weekly rest
+  // (TST, Súmula 110), paid like the suppressed break since the TST cancelled the OJ 355 of the SDI-1 (#159)
+  suppressedRest: number
   // The night hours by the premium of the regime in effect, counted with the reduced hour when the regime has it
   night: TMinutesByPercentage
 }
@@ -102,6 +106,7 @@ export type TJourneyTotals = Pick<
   | 'overtime'
   | 'holidayRest'
   | 'suppressedBreak'
+  | 'suppressedRest'
   | 'night'
 > & {
   salaryAbsence: number
@@ -119,8 +124,10 @@ export type TJourneyDayInput = {
   absenceRegime: TAbsenceRegime | null
   holidayRegime: THolidayRegime | null
   nightRegime: TNightRegime | null
-  // The last exit of the day before, in minutes from its midnight, for the rest between journeys
+  // The last exit before the day's first entry, in minutes from the day's midnight (negative on a day before)
   previousExit: number | null
+  // A day off without punches between the two journeys: the rest is the weekly one, 24 hours longer
+  weeklyRest: boolean
   today: string
 }
 

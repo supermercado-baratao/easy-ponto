@@ -16,6 +16,7 @@ const values = (input: Partial<TAccountingValues>): TAccountingValues => ({
   lostWeeklyRests: 0,
   night: [],
   suppressedBreak: 0,
+  suppressedRest: 0,
   terminationDiscount: 0,
   ...input
 })
@@ -37,6 +38,7 @@ describe('sumAccountingRows', () => {
             { percentage: 100, minutes: 120 }
           ],
           suppressedBreak: 15,
+          suppressedRest: 120,
           terminationDiscount: 90
         })
       ])
@@ -50,6 +52,7 @@ describe('sumAccountingRows', () => {
       lostWeeklyRests: 1,
       night: [{ percentage: 20, minutes: 30 }],
       suppressedBreak: 15,
+      suppressedRest: 120,
       terminationDiscount: 90
     })
   })
@@ -66,6 +69,7 @@ describe('toAccountingRow', () => {
       lostWeeklyRests: 0,
       night: [],
       suppressedBreak: 0,
+      suppressedRest: 0,
       termination: {
         date: '2026-11-20',
         discount: 120,

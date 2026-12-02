@@ -262,6 +262,18 @@ const EmployeePage = ({
           value={minutesToTime(totals.absence + totals.salaryAbsence)}
         />
         <Field label="Atrasos" value={minutesToTime(totals.lateness)} />
+        {totals.suppressedBreak > 0 && (
+          <Field
+            label="Intervalo suprimido"
+            value={minutesToTime(totals.suppressedBreak)}
+          />
+        )}
+        {totals.suppressedRest > 0 && (
+          <Field
+            label="Descanso suprimido"
+            value={minutesToTime(totals.suppressedRest)}
+          />
+        )}
         {nightWork?.reducedHour && (
           <Text>
             As horas noturnas são contadas pela hora reduzida de 52min30s.

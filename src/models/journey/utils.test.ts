@@ -9,6 +9,7 @@ import { timeToMinutes } from '@/infra/time'
 import type { TNightRegime } from '@/models/journey-regime/utils'
 import { DEFAULT_JOURNEY_RULES } from '@/models/journey-rules/utils'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
+import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
 
 import type {
   TJourney,
@@ -22,6 +23,7 @@ import {
   calculateDay,
   getLostRestWeeks,
   getOvertimePercentages,
+  getPreviousRest,
   getWeekStart,
   mergeByPercentage,
   splitOvertime,
@@ -102,6 +104,7 @@ const calculate = (input: Partial<TJourneyDayInput>): TJourney =>
     holidayRegime: null,
     nightRegime: null,
     previousExit: null,
+    weeklyRest: false,
     today: TODAY,
     ...input
   })
@@ -721,14 +724,41 @@ describe('calculateDay with the limits of the CLT', () => {
     ).toMatchObject({ alerts: ['short-rest-break'], suppressedBreak: 15 })
   })
 
-  test('Alerts less than 11 hours since the last exit of the day before', () => {
+  test('Alerts less than 11 hours since the last exit of the day before and keeps the suppressed time', () => {
     const punchRecords = punches(MONDAY, '07:00', '11:00', '13:00', '17:00')
     expect(
-      calculate({ punchRecords, previousExit: timeToMinutes('22:00') }).alerts
-    ).toEqual(['short-rest-between-journeys'])
+      calculate({
+        punchRecords,
+        previousExit: timeToMinutes('22:00') - MINUTES_PER_DAY
+      })
+    ).toMatchObject({
+      alerts: ['short-rest-between-journeys'],
+      suppressedRest: 120
+    })
     expect(
-      calculate({ punchRecords, previousExit: timeToMinutes('20:00') }).alerts
-    ).toEqual([])
+      calculate({
+        punchRecords,
+        previousExit: timeToMinutes('20:00') - MINUTES_PER_DAY
+      })
+    ).toMatchObject({ alerts: [], suppressedRest: 0 })
+  })
+
+  test('Alerts less than 35 hours around the weekly rest and keeps the suppressed time', () => {
+    const punchRecords = punches(MONDAY, '07:00', '11:00', '13:00', '17:00')
+    expect(
+      calculate({
+        punchRecords,
+        previousExit: timeToMinutes('22:00') - 2 * MINUTES_PER_DAY,
+        weeklyRest: true
+      })
+    ).toMatchObject({ alerts: ['short-weekly-rest'], suppressedRest: 120 })
+    expect(
+      calculate({
+        punchRecords,
+        previousExit: timeToMinutes('20:00') - 2 * MINUTES_PER_DAY,
+        weeklyRest: true
+      })
+    ).toMatchObject({ alerts: [], suppressedRest: 0 })
   })
 
   test('Alerts more overtime than the limit on a workday only', () => {
@@ -761,7 +791,7 @@ describe('calculateDay with the limits of the CLT', () => {
     expect(
       calculate({
         punchRecords: punches(MONDAY, '07:00', '12:00', '13:00'),
-        previousExit: timeToMinutes('22:00')
+        previousExit: timeToMinutes('22:00') - MINUTES_PER_DAY
       })
     ).toMatchObject({
       alerts: ['short-rest-between-journeys'],
@@ -775,6 +805,63 @@ const journeyDay = (input: Partial<TJourneyDayInput>): TJourneyDay => ({
   punchRecords: input.punchRecords ?? [],
   disregardedRecords: [],
   journey: calculate(input)
+})
+
+describe('getPreviousRest', () => {
+  const SATURDAY = '2026-11-07'
+  const workday = (date: string, ...times: string[]): TJourneyDay =>
+    journeyDay({
+      date,
+      shiftDay: { ...WORKDAY, date },
+      punchRecords: punches(date, ...times)
+    })
+  const sunday = journeyDay({ date: SUNDAY, shiftDay: DAY_OFF })
+  const saturday = workday(SATURDAY, '14:00', '22:00')
+  const none = { previousExit: null, weeklyRest: false }
+
+  test('Takes the last exit of the day before', () => {
+    expect(
+      getPreviousRest([workday(SUNDAY, '14:00', '22:00')], MONDAY)
+    ).toEqual({
+      previousExit: timeToMinutes('22:00') - MINUTES_PER_DAY,
+      weeklyRest: false
+    })
+  })
+
+  test('Takes the last exit before a day off without punches as the weekly rest', () => {
+    expect(getPreviousRest([saturday, sunday], MONDAY)).toEqual({
+      previousExit: timeToMinutes('22:00') - 2 * MINUTES_PER_DAY,
+      weeklyRest: true
+    })
+  })
+
+  test('Takes the exit past midnight of a night shift before the weekly rest', () => {
+    const punchRecords = [
+      ...punches(SATURDAY, '18:00'),
+      ...punches(SUNDAY, '02:00')
+    ]
+    const nightShift = journeyDay({
+      date: SATURDAY,
+      shiftDay: { ...WORKDAY, date: SATURDAY },
+      punchRecords
+    })
+    expect(
+      calculate({
+        punchRecords: punches(MONDAY, '07:00', '11:00', '13:00', '17:00'),
+        ...getPreviousRest([nightShift, sunday], MONDAY)
+      })
+    ).toMatchObject({ alerts: ['short-weekly-rest'], suppressedRest: 360 })
+  })
+
+  test('Checks no rest after an absence, an open pair or a missing day', () => {
+    const absence = journeyDay({
+      date: SUNDAY,
+      shiftDay: { ...WORKDAY, date: SUNDAY }
+    })
+    expect(getPreviousRest([saturday, absence], MONDAY)).toEqual(none)
+    expect(getPreviousRest([workday(SUNDAY, '14:00')], MONDAY)).toEqual(none)
+    expect(getPreviousRest([saturday], MONDAY)).toEqual(none)
+  })
 })
 
 describe('calculateDay with the night work', () => {
@@ -904,6 +991,7 @@ describe('sumDays', () => {
       overtime: overtime(60, 60),
       holidayRest: 0,
       suppressedBreak: 0,
+      suppressedRest: 0,
       night: [],
       salaryAbsence: 0,
       lostWeeklyRests: 0

@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e83cee8d-0a4e-43d6-aa7e-300eaf20fd66",
+  "prevIds": [
+    "dc77a7de-c5ab-4b5f-b810-52453e8c7de1"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "suppressed_rest"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.suppressed_rest",
+        "n|col|public.hours_bank_balances.suppressed_rest",
+        "e|col|public.hours_bank_balances.suppressed_rest"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_terminations",
+        "suppressed_rest"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_terminations.suppressed_rest",
+        "n|col|public.hours_bank_terminations.suppressed_rest",
+        "e|col|public.hours_bank_terminations.suppressed_rest"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_terminations",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "suppressed_rest",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_terminations",
+        "name": "suppressed_rest",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

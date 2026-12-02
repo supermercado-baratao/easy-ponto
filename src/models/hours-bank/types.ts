@@ -75,6 +75,8 @@ export type THoursBankRow = TBankLedger & {
   holidayRest: number
   // CLT art. 71, § 4º: paid apart, with 50% more, so it stays outside the balance (#139)
   suppressedBreak: number
+  // CLT art. 66 and TST, Súmula 110: paid like the suppressed break, so it also stays outside the balance (#159)
+  suppressedRest: number
   // CLT art. 73: the premium is always paid, so the night hours stay outside the balance (#140)
   night: TMinutesByPercentage
   lateness: number

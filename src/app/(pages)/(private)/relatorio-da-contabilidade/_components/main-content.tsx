@@ -93,7 +93,7 @@ export const MainContent = ({ report }: { report: TAccountingReport }) => {
             : 'Os valores podem mudar até o período ser fechado no Relatório de Horas.'}{' '}
           As horas extras a pagar são as pagas pelo regime e as vencidas do
           banco, pelo valor antes da proporção. As horas noturnas e o intervalo
-          suprimido ficam fora do banco de horas.
+          e o descanso suprimidos ficam fora do banco de horas.
         </p>
         {report.rows.length > 0 ? (
           <Table

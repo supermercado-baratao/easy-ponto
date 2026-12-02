@@ -23,17 +23,17 @@ import type {
   TJourneyRegimeVersion,
   TJourneyUserDays
 } from './types'
-import { calculateDay, getLastExit, getOvertimePercentages } from './utils'
+import { calculateDay, getOvertimePercentages, getPreviousRest } from './utils'
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
-// The rest between journeys of the first day needs the last exit of the day before, so the days are
-// calculated from it and it is left out (#139)
-const withDayBefore = ({
+// The rest between journeys of the first day needs the last exit before it, up to the day before a weekly
+// rest, so the days are calculated from 2 days before and they are left out (#139, #159)
+const withDaysBefore = ({
   initialDate,
   finalDate
 }: TPunchRecordPeriod): TPunchRecordPeriod => ({
-  initialDate: dayjs(initialDate).subtract(1, 'day').format(DATE_FORMAT),
+  initialDate: dayjs(initialDate).subtract(2, 'day').format(DATE_FORMAT),
   finalDate
 })
 
@@ -49,9 +49,6 @@ const calculateDays = ({
   const calculated: TJourneyDay[] = []
   for (const day of days) {
     const regime = selectRegimeVersionInEffect(regimeVersions, day.date)
-    const previous = calculated.at(-1)
-    const isDayBefore =
-      previous?.date === dayjs(day.date).subtract(1, 'day').format(DATE_FORMAT)
     calculated.push({
       ...day,
       journey: calculateDay({
@@ -66,7 +63,7 @@ const calculateDays = ({
         absenceRegime: regime,
         holidayRegime: regime,
         nightRegime: regime,
-        previousExit: isDayBefore ? getLastExit(previous.journey.pairs) : null,
+        ...getPreviousRest(calculated, day.date),
         today
       })
     })
@@ -81,7 +78,7 @@ const findUserDays = async ({
   finalDate
 }: TJourneyFindUserDaysParams): Promise<TJourneyUserDays> => {
   const period = { initialDate, finalDate }
-  const calculatedPeriod = withDayBefore(period)
+  const calculatedPeriod = withDaysBefore(period)
   const [shiftDays, justifications, holidays, rules, regimeVersions] =
     await Promise.all([
       shiftAssignmentModel.findUserDays({
@@ -132,7 +129,7 @@ const findCompanyDays = async ({
 }): Promise<{ userId: string; days: TJourneyDay[] }[]> => {
   if (users.length === 0) return []
 
-  const surroundingPeriod = getSurroundingPeriod(withDayBefore(period))
+  const surroundingPeriod = getSurroundingPeriod(withDaysBefore(period))
   const [punchRecords, shiftDays, justifications, holidays] = await Promise.all(
     [
       punchRecordRepository.findMany({
@@ -163,7 +160,7 @@ const findCompanyDays = async ({
       days: calculateDays({
         days: groupByDay(
           punchRecords.filter(({ pis }) => pis === user.pis),
-          withDayBefore(period),
+          withDaysBefore(period),
           {
             shiftDays: userShiftDays,
             maxContinuousWork: rules.journeyRules.maxContinuousWork

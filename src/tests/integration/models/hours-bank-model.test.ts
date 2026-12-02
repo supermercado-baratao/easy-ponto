@@ -59,6 +59,7 @@ const createSeptemberClosing = async (
       lostWeeklyRests: 0,
       holidayRest: 0,
       suppressedBreak: 0,
+      suppressedRest: 0,
       night: [],
       lateness: 0,
       compensation: 0,
@@ -179,6 +180,7 @@ describe('Hours Bank Model', () => {
       lostWeeklyRests: 0,
       holidayRest: 0,
       suppressedBreak: 15,
+      suppressedRest: 0,
       night: [],
       lateness: 30,
       compensation: 240,
@@ -597,7 +599,7 @@ describe('Hours Bank Worked Holiday', () => {
   })
 })
 
-describe('Hours Bank Suppressed Break', () => {
+describe('Hours Bank Suppressed Break and Rest', () => {
   const DAY = '2026-11-02'
   const PERIOD = { initialDate: DAY, finalDate: DAY }
   let breakCompanyId: string
@@ -617,22 +619,27 @@ describe('Hours Bank Suppressed Break', () => {
       startDate: '2026-01-05',
       days: [workday, workday, workday, workday, workday, [], []]
     })
+    const saturday = ['14:00', '22:00'].map((time) => `2026-10-31T${time}`)
+    const monday = ['07:00', '11:00', '11:30', '15:30'].map(
+      (time) => `${DAY}T${time}`
+    )
     await punchRecordModel.createManyNonExistentInAfd(
-      ['07:00', '11:00', '11:30', '15:30'].map((time) => ({
+      [...saturday, ...monday].map((datetime) => ({
         companyId: breakCompanyId,
         pis: employee.pis,
-        datetime: new Date(`${DAY}T${time}:00.000Z`)
+        datetime: new Date(`${datetime}:00.000Z`)
       }))
     )
   })
 
-  test('Keeps the break not granted outside the balance and in the closing', async () => {
+  test('Keeps the break and the rest not granted outside the balance and in the closing', async () => {
     const report = await hoursBankModel.generate({
       companyId: breakCompanyId,
       ...PERIOD
     })
     expect(findRow(report.rows, employee.id)).toMatchObject({
       suppressedBreak: 30,
+      suppressedRest: 120,
       balance: 0
     })
 
@@ -643,7 +650,8 @@ describe('Hours Bank Suppressed Break', () => {
     })
     expect(closed.closing).not.toBeNull()
     expect(findRow(closed.rows, employee.id)).toMatchObject({
-      suppressedBreak: 30
+      suppressedBreak: 30,
+      suppressedRest: 120
     })
   })
 })

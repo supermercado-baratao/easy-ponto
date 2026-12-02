@@ -271,6 +271,7 @@ const calculateJourney = ({
     holidayRest: 0,
     alerts: [],
     suppressedBreak: 0,
+    suppressedRest: 0,
     night: calculateNight({ pairs, shiftDay, nightRegime })
   }
   if (date > today) return { ...journey, kind: 'future' }
@@ -401,48 +402,117 @@ const findSuppressedBreak = (
   }
 }
 
+// TST, Súmula 110: the weekly rest of 24 hours adds to the rest between journeys
+export const WEEKLY_REST = MINUTES_PER_DAY
+
+const findSuppressedRest = ({
+  firstEntry,
+  previousExit,
+  weeklyRest,
+  minRestBetweenJourneys
+}: {
+  firstEntry: number | null
+  previousExit: number | null
+  weeklyRest: boolean
+  minRestBetweenJourneys: number
+}): { alert: TLegalAlert; suppressed: number } | null => {
+  if (firstEntry === null || previousExit === null) return null
+  const minRest = minRestBetweenJourneys + (weeklyRest ? WEEKLY_REST : 0)
+  const suppressed = minRest - (firstEntry - previousExit)
+  if (suppressed <= 0) return null
+  return {
+    alert: weeklyRest ? 'short-weekly-rest' : 'short-rest-between-journeys',
+    suppressed
+  }
+}
+
 export const findLegalAlerts = ({
   intervals,
   firstEntry,
   previousExit,
+  weeklyRest,
   overtime,
   limits
 }: {
   intervals: TInterval[]
   firstEntry: number | null
   previousExit: number | null
+  weeklyRest: boolean
   overtime: number
   limits: TLegalAlertLimits
-}): { alerts: TLegalAlert[]; suppressedBreak: number } => {
+}): {
+  alerts: TLegalAlert[]
+  suppressedBreak: number
+  suppressedRest: number
+} => {
   const alerts: TLegalAlert[] = []
   const suppressedBreak = findSuppressedBreak(intervals, limits.minBreak)
   if (suppressedBreak) alerts.push(suppressedBreak.alert)
-  if (
-    firstEntry !== null &&
-    previousExit !== null &&
-    firstEntry + MINUTES_PER_DAY - previousExit < limits.minRestBetweenJourneys
-  ) {
-    alerts.push('short-rest-between-journeys')
-  }
+  const suppressedRest = findSuppressedRest({
+    firstEntry,
+    previousExit,
+    weeklyRest,
+    minRestBetweenJourneys: limits.minRestBetweenJourneys
+  })
+  if (suppressedRest) alerts.push(suppressedRest.alert)
   if (overtime > limits.maxDailyOvertime) alerts.push('long-overtime')
-  return { alerts, suppressedBreak: suppressedBreak?.suppressed ?? 0 }
+  return {
+    alerts,
+    suppressedBreak: suppressedBreak?.suppressed ?? 0,
+    suppressedRest: suppressedRest?.suppressed ?? 0
+  }
 }
 
 export const getLastExit = (pairs: { exit: number | null }[]): number | null =>
   pairs.at(-1)?.exit ?? null
 
+const isDayBefore = (previous: string, date: string): boolean =>
+  dayjs(previous).add(1, 'day').format('YYYY-MM-DD') === date
+
+// The rest before a day runs from the last exit of the day before, or of the day before a day off without
+// punches, the weekly rest. Two days off make more than 35 hours, so no other day is looked at (#159)
+export const getPreviousRest = (
+  calculated: Pick<TJourneyDay, 'date' | 'journey'>[],
+  date: string
+): Pick<TJourneyDayInput, 'previousExit' | 'weeklyRest'> => {
+  const last = calculated.at(-1)
+  const beforeLast = calculated.at(-2)
+  const none = { previousExit: null, weeklyRest: false }
+  if (!last || !isDayBefore(last.date, date)) return none
+  if (last.journey.pairs.length > 0) {
+    const exit = getLastExit(last.journey.pairs)
+    return {
+      previousExit: exit === null ? null : exit - MINUTES_PER_DAY,
+      weeklyRest: false
+    }
+  }
+  if (
+    !beforeLast ||
+    last.journey.kind !== 'day-off' ||
+    !isDayBefore(beforeLast.date, last.date)
+  ) {
+    return none
+  }
+  const exit = getLastExit(beforeLast.journey.pairs)
+  return {
+    previousExit: exit === null ? null : exit - 2 * MINUTES_PER_DAY,
+    weeklyRest: exit !== null
+  }
+}
+
 // The day in progress has the breaks still to come, so only the days before today are checked
 export const calculateDay = (input: TJourneyDayInput): TJourney => {
   const journey = calculateJourney(input)
   if (input.date >= input.today || journey.pairs.length === 0) return journey
-  const { alerts, suppressedBreak } = findLegalAlerts({
+  const { alerts, suppressedBreak, suppressedRest } = findLegalAlerts({
     intervals: journey.hasOddPunches ? [] : getWorkedIntervals(journey.pairs),
     firstEntry: journey.pairs[0].entry,
     previousExit: input.previousExit,
+    weeklyRest: input.weeklyRest,
     overtime: journey.kind === 'workday' ? sumOvertime(journey.overtime) : 0,
     limits: input.rules.journeyRules
   })
-  return { ...journey, alerts, suppressedBreak }
+  return { ...journey, alerts, suppressedBreak, suppressedRest }
 }
 
 export const isSalaryAbsence = ({
@@ -482,6 +552,7 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     overtime: [],
     holidayRest: 0,
     suppressedBreak: 0,
+    suppressedRest: 0,
     night: [],
     salaryAbsence: 0,
     lostWeeklyRests: getLostRestWeeks(days).length
@@ -497,6 +568,7 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     totals.overtime = mergeByPercentage(totals.overtime, journey.overtime)
     totals.holidayRest += journey.holidayRest
     totals.suppressedBreak += journey.suppressedBreak
+    totals.suppressedRest += journey.suppressedRest
     totals.night = mergeByPercentage(totals.night, journey.night)
   }
   return totals
@@ -525,12 +597,15 @@ export const summarizeScheduleDay = (
   if (scheduled.some(({ start, end }) => end - start > maxContinuousWork)) {
     alerts.push('long-continuous-work')
   }
+  const previousExit = getLastExit(previousPairs)
   // The schedule makes the expected hours, so its overtime is the journey past the daily limit
   alerts.push(
     ...findLegalAlerts({
       intervals: scheduled,
       firstEntry: pairs[0]?.entry ?? null,
-      previousExit: getLastExit(previousPairs),
+      previousExit:
+        previousExit === null ? null : previousExit - MINUTES_PER_DAY,
+      weeklyRest: false,
       overtime: journey - maxDailyJourney,
       limits
     }).alerts
