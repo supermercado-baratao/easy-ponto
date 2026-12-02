@@ -122,19 +122,23 @@ describe('Shift Pattern Model', () => {
       companyId,
       name: 'Escala da loja',
       startDate: '2026-03-01',
+      preAssignedBreak: 'true',
       ...SIX_BY_ONE
     })
 
     expect(shiftPattern.name).toBe('Escala da loja')
     expect(
-      shiftPattern.versions.map(({ startDate, cycleLength, days }) => [
-        startDate,
-        cycleLength,
-        days.length
-      ])
+      shiftPattern.versions.map(
+        ({ startDate, cycleLength, preAssignedBreak, days }) => [
+          startDate,
+          cycleLength,
+          preAssignedBreak,
+          days.length
+        ]
+      )
     ).toEqual([
-      ['2026-03-01', 7, 7],
-      ['2026-01-01', 2, 2]
+      ['2026-03-01', 7, true, 7],
+      ['2026-01-01', 2, false, 2]
     ])
   })
 
@@ -150,14 +154,15 @@ describe('Shift Pattern Model', () => {
     })
 
     expect(
-      shiftPattern.versions.map(({ id, startDate, days }) => [
+      shiftPattern.versions.map(({ id, startDate, preAssignedBreak, days }) => [
         id,
         startDate,
+        preAssignedBreak,
         days.length
       ])
     ).toEqual([
-      [latest.id, '2026-04-01', 2],
-      [previous.id, '2026-01-01', 2]
+      [latest.id, '2026-04-01', false, 2],
+      [previous.id, '2026-01-01', false, 2]
     ])
   })
 

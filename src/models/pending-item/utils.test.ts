@@ -27,6 +27,7 @@ const day = (
   pairs,
   adjusted: false,
   usualMinutes: 0,
+  preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
 })
@@ -123,6 +124,7 @@ const sixByOne: TShiftPatternWithVersions = {
       startDate: '2026-01-05',
       cycleLength: 7,
       shiftPatternId: 'six-by-one',
+      preAssignedBreak: false,
       ...TIMESTAMPS,
       days: Array.from({ length: 6 }, (_, index) => ({
         id: `day-${index + 1}`,

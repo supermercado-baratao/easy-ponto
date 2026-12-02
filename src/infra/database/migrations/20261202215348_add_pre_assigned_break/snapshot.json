@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "f87ab0af-7a9b-45fe-b1a6-c0b2b7cf9894",
+  "prevIds": [
+    "21b08758-a3c2-4184-9a6b-e773cf662953"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_pattern_versions",
+        "pre_assigned_break"
+      ],
+      "writes": [
+        "s|col|public.shift_pattern_versions.pre_assigned_break",
+        "n|col|public.shift_pattern_versions.pre_assigned_break",
+        "e|col|public.shift_pattern_versions.pre_assigned_break"
+      ],
+      "reads": [
+        "n|tbl|public.shift_pattern_versions",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_versions",
+        "name": "pre_assigned_break",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

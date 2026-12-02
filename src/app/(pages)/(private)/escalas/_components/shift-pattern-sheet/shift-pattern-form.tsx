@@ -65,6 +65,9 @@ export const ShiftPatternForm = ({
   const [compensatedHolidays, setCompensatedHolidays] = useState(
     defaultValues.compensatedHolidays !== 'false'
   )
+  const [preAssignedBreak, setPreAssignedBreak] = useState(
+    defaultValues.preAssignedBreak === 'true'
+  )
   const [cycleLength, setCycleLength] = useState(
     defaultValues.cycleLength ?? ''
   )
@@ -194,7 +197,7 @@ export const ShiftPatternForm = ({
           </div>
         )}
         <Select
-          key={templateKey}
+          key={`template-${templateKey}`}
           id={`${id}-template`}
           name="template"
           label="Modelo"
@@ -226,6 +229,29 @@ export const ShiftPatternForm = ({
             error={state.errors?.cycleLength}
           />
         </div>
+        <div className="grid gap-3">
+          <input
+            type="hidden"
+            name="preAssignedBreak"
+            value={String(preAssignedBreak)}
+          />
+          <Label className="font-normal">
+            <Checkbox
+              checked={preAssignedBreak}
+              onCheckedChange={setPreAssignedBreak}
+              aria-describedby={`${id}-pre-assigned-break-description`}
+            />
+            Intervalo pré-assinalado
+          </Label>
+          <p
+            id={`${id}-pre-assigned-break-description`}
+            className="-mt-1 text-sm text-muted-foreground"
+          >
+            Vale só para esta versão. O funcionário bate a entrada e a saída, e
+            os intervalos da escala são descontados (CLT, art. 74, § 2º). Se ele
+            também bater o intervalo, vale o que foi batido.
+          </p>
+        </div>
         <div
           aria-hidden="true"
           className="hidden gap-2 md:grid md:grid-cols-[4rem_repeat(6,minmax(0,1fr))]"
@@ -238,7 +264,7 @@ export const ShiftPatternForm = ({
           ))}
         </div>
         {/* Every day stays mounted, so changing the cycle length doesn't lose the times typed in the hidden ones */}
-        <div key={templateKey} className="flex flex-col gap-4">
+        <div key={`days-${templateKey}`} className="flex flex-col gap-4">
           {CYCLE_DAYS.map((cycleDay) => {
             const isOutOfCycle = cycleDay > countCycleDays(cycleLength)
             const names = TIME_FIELDS.map((field) =>

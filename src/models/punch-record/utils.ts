@@ -85,7 +85,13 @@ const getNextDayCutoff = ({
     const lastEntry = getMinutesFromDate(lastRecord.datetime, date)
     const openPairCutoff = getMidpoint(Math.max(lastExit, lastEntry), nextStart)
     // A forgotten exit would otherwise take the first punch of a next day without a schedule
-    cutoffs.push(Math.min(openPairCutoff, lastEntry + maxContinuousWork))
+    // The pre-assigned break has no punch, so the last stretch of work starts at its end (#164)
+    const lastBreak = shiftDay?.preAssignedBreaks.at(-1)
+    const stretchStart =
+      lastBreak && punchRecords.length === 1
+        ? Math.max(lastEntry, lastBreak.end)
+        : lastEntry
+    cutoffs.push(Math.min(openPairCutoff, stretchStart + maxContinuousWork))
   }
   return Math.max(...cutoffs)
 }

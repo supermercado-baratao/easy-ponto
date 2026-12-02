@@ -49,6 +49,11 @@ test.describe('Shift patterns', () => {
     await expect(versionSheet.getByLabel('Dia 1 – Saída 1')).toHaveValue(
       '07:00'
     )
+    const preAssignedBreak = versionSheet.getByRole('checkbox', {
+      name: 'Intervalo pré-assinalado'
+    })
+    await expect(preAssignedBreak).not.toBeChecked()
+    await preAssignedBreak.click()
     await versionSheet.getByRole('combobox', { name: 'Modelo' }).click()
     await page.getByRole('option', { name: '6x1 (44 horas semanais)' }).click()
     await versionSheet.getByRole('button', { name: 'Salvar' }).click()
@@ -76,6 +81,10 @@ test.describe('Shift patterns', () => {
     })
     await expect(
       futureVersion.getByText('Ciclo de 7 dias: 6 de trabalho e 1 de folga')
+    ).toBeVisible()
+    await expect(section.getByText('Intervalo pré-assinalado')).toHaveCount(1)
+    await expect(
+      futureVersion.getByText('Intervalo pré-assinalado')
     ).toBeVisible()
     await expect(
       section.getByRole('region', { name: /Em vigor$/ })

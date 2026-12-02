@@ -95,6 +95,7 @@ const createAssignment = (
         startDate: '2027-03-01',
         cycleLength: days.length,
         shiftPatternId: 'pattern',
+        preAssignedBreak: false,
         createdAt: new Date(),
         updatedAt: new Date(),
         days: days.map((day, index) => ({

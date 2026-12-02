@@ -474,6 +474,8 @@ export const shiftPatternVersions = pgTable(
     id: id(),
     startDate: dateOnly('start_date').notNull(),
     cycleLength: integer('cycle_length').notNull(),
+    // CLT art. 74, § 2º: the employee punches only the entry and the exit, and the break of the schedule counts
+    preAssignedBreak: boolean('pre_assigned_break').notNull().default(false),
     shiftPatternId: text('shift_pattern_id').notNull(),
     ...timestamps()
   },

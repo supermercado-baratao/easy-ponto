@@ -79,6 +79,7 @@ const toSavedPattern = ({
       startDate: version.startDate,
       cycleLength: version.cycleLength,
       shiftPatternId: SAVED_ID,
+      preAssignedBreak: false,
       createdAt: new Date(),
       updatedAt: new Date(),
       days: version.days.map((day) => ({

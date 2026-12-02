@@ -18,7 +18,11 @@ import type {
   TPunchRecordDay,
   TPunchRecordPeriod
 } from '@/models/punch-record/types'
-import type { TResolvedDay, TShiftPair } from '@/models/shift-assignment/utils'
+import type {
+  TBreak,
+  TResolvedDay,
+  TShiftPair
+} from '@/models/shift-assignment/utils'
 
 export type TJourneyPair = {
   entry: number
@@ -93,6 +97,8 @@ export type TJourney = {
   compensatedHoliday: boolean
   optionalHolidayName: string | null
   pairs: TJourneyPair[]
+  // The breaks of the schedule counted without punches (CLT art. 74, § 2º), already split in the pairs
+  preAssignedBreaks: TBreak[]
   hasOddPunches: boolean
   expected: number
   worked: number
@@ -157,6 +163,9 @@ export type TJourneyDayInput = {
 }
 
 export type TJourneyDay = TPunchRecordDay & { journey: TJourney }
+
+// A mark without a record is a pre-assigned one
+export type TDayMark = { datetime: Date; record: PunchRecord | null }
 
 export type TJourneyRegimeVersion = TAbsenceRegime &
   THolidayRegime &

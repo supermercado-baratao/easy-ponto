@@ -35,6 +35,7 @@ const workday = (date: string, ...times: string[]): TResolvedDay => ({
   })),
   adjusted: false,
   usualMinutes: 0,
+  preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
 })
@@ -47,6 +48,7 @@ const dayOff = (date: string): TResolvedDay => ({
   pairs: [],
   adjusted: false,
   usualMinutes: 0,
+  preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
 })
@@ -88,6 +90,36 @@ describe('resolvePeriod', () => {
     expect(
       resolvePeriod({ initialDate: '2026-03-10', finalDate: '2026-03-02' }, now)
     ).toEqual({ initialDate: '2026-03-02', finalDate: '2026-03-10' })
+  })
+})
+
+describe('groupByDay with the pre-assigned break', () => {
+  test('Counts the longest stretch from the end of the break without punches', () => {
+    const shiftDay = workday('2026-03-02', '14:00', '18:00', '19:00', '22:00')
+    const records = [
+      createRecord('2026-03-02T14:00:00Z'),
+      createRecord('2026-03-03T00:10:00Z')
+    ]
+    const group = (shiftDays: TResolvedDay[]): Record<string, string[]> =>
+      groupDates(
+        groupByDay(
+          records,
+          { initialDate: '2026-03-02', finalDate: '2026-03-02' },
+          { shiftDays, maxContinuousWork: MAX_CONTINUOUS_WORK }
+        )
+      )
+
+    expect(group([shiftDay])['2026-03-02']).toEqual(['2026-03-02T14:00'])
+    expect(
+      group([
+        {
+          ...shiftDay,
+          preAssignedBreaks: [
+            { start: timeToMinutes('18:00'), end: timeToMinutes('19:00') }
+          ]
+        }
+      ])['2026-03-02']
+    ).toEqual(['2026-03-02T14:00', '2026-03-03T00:10'])
   })
 })
 

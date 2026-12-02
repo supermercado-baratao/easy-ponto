@@ -32,6 +32,7 @@ const schedule = (date: string, kind: TResolvedDay['kind']): TResolvedDay => ({
   pairs: kind === 'work' ? WORKDAY_PAIRS : [],
   adjusted: false,
   usualMinutes: 0,
+  preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
 })
@@ -43,20 +44,22 @@ const day = (
     absence = 0,
     punchRecords = [],
     disregardedRecords = [],
-    scheduleKind = 'work'
+    scheduleKind = 'work',
+    preAssignedBreaks = []
   }: {
     kind?: TJourney['kind']
     absence?: number
     punchRecords?: PunchRecord[]
     disregardedRecords?: PunchRecord[]
     scheduleKind?: TResolvedDay['kind']
+    preAssignedBreaks?: TJourney['preAssignedBreaks']
   } = {}
 ): TTimeSheetDay =>
   ({
     date,
     punchRecords,
     disregardedRecords,
-    journey: { kind, absence } as TJourney,
+    journey: { kind, absence, preAssignedBreaks } as TJourney,
     schedule: schedule(date, scheduleKind),
     justifications: []
   }) as TTimeSheetDay
@@ -185,6 +188,43 @@ describe('buildAej', () => {
     expect(lines).toContain(
       '05|1|2026-11-01T09:00:00-0300|1|E|001|O|08001200-13001720|'
     )
+  })
+
+  test('Writes the pre-assigned break between the punches, without the REP or a reason', () => {
+    const lines = build({
+      sheet: {
+        company: {
+          name: 'Supermercado Teste',
+          documentType: 'cnpj',
+          document: '11222333000181',
+          cei: null
+        },
+        period: { initialDate: '2026-11-02', finalDate: '2026-11-02' },
+        nightWork: null,
+        employees: [
+          {
+            ...EMPLOYEE,
+            days: [
+              day('2026-11-02', {
+                punchRecords: [
+                  record('2026-11-02T08:00:00Z'),
+                  record('2026-11-02T17:20:00Z')
+                ],
+                preAssignedBreaks: [{ start: 720, end: 780 }]
+              })
+            ],
+            bankMovements: []
+          }
+        ]
+      }
+    })
+
+    expect(lines.filter((line) => line.startsWith('05|'))).toEqual([
+      '05|1|2026-11-02T08:00:00-0300|1|E|001|O|08001200-13001720|',
+      '05|1|2026-11-02T12:00:00-0300||S|001|P||',
+      '05|1|2026-11-02T13:00:00-0300||E|002|P||',
+      '05|1|2026-11-02T17:20:00-0300|1|S|002|O||'
+    ])
   })
 
   test('Counts the night hours of a schedule by the reduced hour', () => {

@@ -43,6 +43,8 @@ export type TShiftAdjustmentInput = Pick<
 
 export type TShiftPair = { entry: number; exit: number }
 
+export type TBreak = { start: number; end: number }
+
 export type TResolvedDay = {
   date: string
   kind: 'work' | 'off' | 'unassigned'
@@ -55,6 +57,9 @@ export type TResolvedDay = {
   monthlyCompensation: boolean
   // CLT art. 59-A, parágrafo único: the 12x36 pay may also cover the holidays, a day of the schedule (#160)
   compensatedHolidays: boolean
+  // CLT art. 74, § 2º: the breaks that count without punches, only the ones inside a pattern with the
+  // option, since the time between two patterns is not a break of either (#164)
+  preAssignedBreaks: TBreak[]
 }
 
 const DATE_FORMAT = 'YYYY-MM-DD'
@@ -91,6 +96,12 @@ const getPatternDay = (
   const cycleDay = getCycleDay(assignment, version.cycleLength, date)
   return version.days.find((day) => day.cycleDay === cycleDay) ?? null
 }
+
+const hasPreAssignedBreak = (
+  { shiftPattern }: TShiftAssignmentInput,
+  date: string
+): boolean =>
+  selectVersionInEffect(shiftPattern.versions, date)?.preAssignedBreak ?? false
 
 // The workday that repeats the most is the pattern's load, the one a swapped day off follows
 export const getUsualWorkday = (version: {
@@ -139,6 +150,29 @@ const getUsualMinutes = (
 const sortPairs = (pairs: TShiftPair[]): TShiftPair[] =>
   pairs.toSorted((a, b) => a.entry - b.entry)
 
+const getBreaks = (pairs: TShiftPair[]): TBreak[] =>
+  pairs
+    .slice(1)
+    .map(({ entry }, index) => ({ start: pairs[index].exit, end: entry }))
+    .filter(({ start, end }) => start < end)
+
+// The pairs of another pattern may fall inside the break, which is then worked
+const getPreAssignedBreaks = (
+  inEffect: TShiftAssignmentInput[],
+  basePairs: TShiftPair[],
+  date: string
+): TBreak[] =>
+  inEffect
+    .filter((assignment) => hasPreAssignedBreak(assignment, date))
+    .flatMap((assignment) => {
+      const day = getPatternDay(assignment, date)
+      return day ? getBreaks(toPairs(day)) : []
+    })
+    .filter(({ start, end }) =>
+      basePairs.every(({ entry, exit }) => exit <= start || entry >= end)
+    )
+    .toSorted((a, b) => a.start - b.start)
+
 type TResolvedDayBase = Pick<
   TResolvedDay,
   'usualMinutes' | 'monthlyCompensation' | 'compensatedHolidays'
@@ -148,12 +182,14 @@ const toResolvedDay = (
   date: string,
   pairs: TShiftPair[],
   adjusted: boolean,
+  preAssignedBreaks: TBreak[],
   base: TResolvedDayBase
 ): TResolvedDay => ({
   date,
   kind: pairs.length > 0 ? 'work' : 'off',
   pairs: sortPairs(pairs),
   adjusted,
+  preAssignedBreaks,
   ...base
 })
 
@@ -164,7 +200,18 @@ const resolveAdjustment = (
 ): TResolvedDay => {
   const { date } = adjustment
   if (adjustment.kind === 'custom') {
-    return toResolvedDay(date, toPairs(adjustment), true, base)
+    const pairs = toPairs(adjustment)
+    const isPreAssigned = assignments.some(
+      (assignment) =>
+        isInEffect(assignment, date) && hasPreAssignedBreak(assignment, date)
+    )
+    return toResolvedDay(
+      date,
+      pairs,
+      true,
+      isPreAssigned ? getBreaks(pairs) : [],
+      base
+    )
   }
   if (adjustment.kind === 'work') {
     const assignment = assignments.find(
@@ -174,9 +221,16 @@ const resolveAdjustment = (
       assignment &&
       selectVersionInEffect(assignment.shiftPattern.versions, date)
     const workday = version ? getUsualWorkday(version) : null
-    return toResolvedDay(date, workday ? toPairs(workday) : [], true, base)
+    const pairs = workday ? toPairs(workday) : []
+    return toResolvedDay(
+      date,
+      pairs,
+      true,
+      version?.preAssignedBreak ? getBreaks(pairs) : [],
+      base
+    )
   }
-  return toResolvedDay(date, [], true, base)
+  return toResolvedDay(date, [], true, [], base)
 }
 
 export const resolveDay = ({
@@ -217,10 +271,17 @@ export const resolveDay = ({
       adjusted: false,
       usualMinutes: 0,
       monthlyCompensation: false,
-      compensatedHolidays: false
+      compensatedHolidays: false,
+      preAssignedBreaks: []
     }
   }
-  return toResolvedDay(date, basePairs, false, base)
+  return toResolvedDay(
+    date,
+    basePairs,
+    false,
+    getPreAssignedBreaks(inEffect, basePairs, date),
+    base
+  )
 }
 
 export const resolveDays = ({

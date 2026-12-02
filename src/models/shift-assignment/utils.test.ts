@@ -49,6 +49,7 @@ const version = (
   startDate,
   cycleLength: days.length,
   shiftPatternId: 'pattern',
+  preAssignedBreak: false,
   createdAt: new Date(),
   updatedAt: new Date(),
   days: days.map((day, index) => ({
@@ -188,6 +189,7 @@ describe('resolveDay', () => {
       pairs: pairs('08:00', '12:00', '13:00', '17:00'),
       adjusted: false,
       usualMinutes: 480,
+      preAssignedBreaks: [],
       monthlyCompensation: false,
       compensatedHolidays: false
     })
@@ -316,6 +318,87 @@ const NIGHT: TCycleDayTimes = {
   entry1: toMinutes('22:00'),
   exit1: toMinutes('06:00') + 1440
 }
+
+const FULL_DAY = work('08:00', '12:00', '13:00', '17:00')
+
+const LUNCH = { start: toMinutes('12:00'), end: toMinutes('13:00') }
+
+const preAssigned = (
+  startDate: string,
+  days: TCycleDayTimes[]
+): ReturnType<typeof version> => ({
+  ...version(startDate, days),
+  preAssignedBreak: true
+})
+
+const getPreAssignedBreaks = (
+  assignments: TShiftAssignmentInput[],
+  adjustment?: Partial<TShiftAdjustmentInput>,
+  date = '2026-11-03'
+): { start: number; end: number }[] =>
+  resolveDay({
+    date,
+    assignments,
+    adjustments: adjustment
+      ? [{ ...OFF, date, kind: 'off', shiftAssignmentId: null, ...adjustment }]
+      : []
+  }).preAssignedBreaks
+
+describe('resolveDay with the pre-assigned break', () => {
+  test('Follows the option of the version in effect', () => {
+    const versions = [
+      version('2026-01-01', [FULL_DAY]),
+      preAssigned('2026-11-10', [FULL_DAY])
+    ]
+    const assignments = [assignment({ versions })]
+
+    expect(getPreAssignedBreaks(assignments)).toEqual([])
+    expect(getPreAssignedBreaks(assignments, undefined, '2026-11-10')).toEqual([
+      LUNCH
+    ])
+  })
+
+  test('Leaves out the time between two patterns', () => {
+    const morning = preAssigned('2026-01-01', [MORNING])
+    const afternoon = preAssigned('2026-01-01', [AFTERNOON])
+    const assignments = [
+      assignment({ versions: [morning] }),
+      assignment({ id: 'afternoon', versions: [afternoon] })
+    ]
+
+    expect(getPreAssignedBreaks(assignments)).toEqual([])
+  })
+
+  test('Leaves out a break another pattern works in', () => {
+    const fullDay = preAssigned('2026-01-01', [FULL_DAY])
+    const lunch = version('2026-01-01', [work('12:00', '12:30')])
+    const assignments = [
+      assignment({ versions: [fullDay] }),
+      assignment({ id: 'lunch', versions: [lunch] })
+    ]
+
+    expect(getPreAssignedBreaks(assignments)).toEqual([])
+  })
+
+  test('Takes the breaks of the adjustment of the day', () => {
+    const versions = [preAssigned('2026-01-01', [FULL_DAY])]
+    const assignments = [assignment({ versions })]
+
+    expect(getPreAssignedBreaks(assignments, { kind: 'off' })).toEqual([])
+    expect(
+      getPreAssignedBreaks(assignments, {
+        kind: 'custom',
+        ...work('08:00', '11:00', '11:30', '14:00')
+      })
+    ).toEqual([{ start: 11 * 60, end: 11 * 60 + 30 }])
+    expect(
+      getPreAssignedBreaks(assignments, {
+        kind: 'work',
+        shiftAssignmentId: 'assignment'
+      })
+    ).toEqual([LUNCH])
+  })
+})
 
 describe('findShiftConflict', () => {
   test('Accepts patterns in effect together whose times fit the same days', () => {
