@@ -130,14 +130,15 @@ export const getPercentageMinutes = (
 export const splitOvertime = (
   minutes: number,
   dayKind: TDayKind,
-  overtimeBands: TJourneyCalculationRules['overtimeBands']
+  overtimeBands: TJourneyCalculationRules['overtimeBands'],
+  unbandedPercentage = UNBANDED_PERCENTAGE
 ): TOvertime => {
   if (minutes <= 0) return []
   const bands = overtimeBands
     .filter((band) => band.dayKind === dayKind)
     .toSorted((a, b) => (a.upTo ?? Infinity) - (b.upTo ?? Infinity))
   if (bands.length === 0) {
-    return [{ percentage: UNBANDED_PERCENTAGE, minutes }]
+    return [{ percentage: unbandedPercentage, minutes }]
   }
 
   const overtime: TOvertime = []
@@ -251,6 +252,8 @@ const calculateJourney = ({
   holidayRegime,
   nightRegime,
   untracked,
+  overContract = 0,
+  unbandedPercentage,
   today
 }: TJourneyDayInput): TJourney => {
   const pairs = buildPairs(punchRecords, date)
@@ -280,7 +283,7 @@ const calculateJourney = ({
   if (untracked) return { ...journey, kind: 'untracked', worked: 0, night: [] }
   if (date > today) return { ...journey, kind: 'future' }
   const getOvertime = (minutes: number, dayKind: TDayKind): TOvertime =>
-    splitOvertime(minutes, dayKind, rules.overtimeBands)
+    splitOvertime(minutes, dayKind, rules.overtimeBands, unbandedPercentage)
 
   if (holiday && !journey.compensatedHoliday) {
     if (punchRecords.length === 0) return { ...journey, kind: 'holiday' }
@@ -331,8 +334,12 @@ const calculateJourney = ({
     }
   }
 
-  const expected =
-    sumIntervals(scheduled) - getCoveredMinutes(scheduled, excuses)
+  const expected = Math.max(
+    0,
+    sumIntervals(scheduled) -
+      overContract -
+      getCoveredMinutes(scheduled, excuses)
+  )
   const deductions = justifications.filter(
     ({ type }) => type.effect === 'deduct'
   )
@@ -362,7 +369,7 @@ const calculateJourney = ({
   const balance =
     compensation === 0 &&
     isWithinTolerance(punchTimes, scheduled, rules.journeyRules)
-      ? 0
+      ? overContract
       : worked - due
   return {
     ...journey,

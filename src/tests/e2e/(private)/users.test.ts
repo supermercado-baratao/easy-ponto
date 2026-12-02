@@ -5,6 +5,49 @@ import { deviceUsers } from '@/tests/_mocks/device-users'
 const { name } = deviceUsers.at(-1)!
 
 test.describe('Users', () => {
+  test('Asks for the limit of the contract and keeps it with the birth date', async ({
+    page
+  }) => {
+    const { name: partTimeName } = deviceUsers.at(-2)!
+    await page.goto('/funcionarios')
+    const table = page.getByRole('table', { name: 'Funcionários' })
+    const editButton = table.getByRole('button', {
+      name: `Editar ${partTimeName}`
+    })
+    await editButton.click()
+    const sheet = page.getByRole('dialog', { name: 'Editar funcionário' })
+    const variant = sheet.getByRole('combobox', { name: 'Limite do contrato' })
+    const weeklyHours = sheet.getByLabel('Horas semanais do contrato')
+    await expect(variant).toBeHidden()
+
+    await sheet.getByRole('combobox', { name: 'Tipo de contrato' }).click()
+    await page.getByRole('option', { name: 'Tempo parcial' }).click()
+    await variant.click()
+    await page
+      .getByRole('option', { name: 'Até 26h semanais, com até 6h extras' })
+      .click()
+    await sheet.getByLabel('Data de nascimento').fill('1998-04-10')
+    await weeklyHours.fill('28:00')
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(sheet.getByText('Informe no máximo 26:00')).toBeVisible()
+    await expect(variant).toContainText('Até 26h semanais')
+
+    await weeklyHours.fill('25:00')
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(sheet).toBeHidden()
+
+    await editButton.click()
+    await expect(variant).toContainText('Até 26h semanais')
+    await expect(weeklyHours).toHaveValue('25:00')
+    await expect(sheet.getByLabel('Data de nascimento')).toHaveValue(
+      '1998-04-10'
+    )
+    await sheet.getByRole('combobox', { name: 'Tipo de contrato' }).click()
+    await page.getByRole('option', { name: 'Integral' }).click()
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(sheet).toBeHidden()
+  })
+
   test('Edits the status, the dismissal date, the dismissal reason, the sex and the contract type of a user and filters the list by them', async ({
     page
   }) => {

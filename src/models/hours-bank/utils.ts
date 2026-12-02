@@ -6,6 +6,7 @@ import { dayjs } from '@/infra/dayjs'
 import type { TJourneyDay, TOvertime } from '@/models/journey/types'
 import {
   getLostRestWeeks,
+  getWeekStart,
   isSalaryAbsence,
   mergeByPercentage,
   UNBANDED_PERCENTAGE
@@ -88,8 +89,32 @@ const DEFAULT_BANK_REGIME: Omit<TBankRegime, 'startDate'> = {
   overtimeDestination: 'bank',
   overtimePolicies: [],
   bankDeadlineMode: null,
-  bankDeadlineMonths: null
+  bankDeadlineMonths: null,
+  partTimeOvertimeDestination: 'pay'
 }
+
+// CLT art. 58-A, § 5º: the part-time overtime is compensated until the end of the week after it
+const getFollowingSunday = (date: string): string =>
+  dayjs(getWeekStart(date)).add(13, 'day').format(DATE_FORMAT)
+
+const resolveOvertimePolicy = ({
+  regime,
+  percentage,
+  partTime,
+  date
+}: {
+  regime: Omit<TBankRegime, 'startDate'>
+  percentage: number
+  partTime: boolean
+  date: string
+}): { paid: boolean; ratio: number; expiryDate?: string } =>
+  partTime
+    ? {
+        paid: regime.partTimeOvertimeDestination !== 'next-week',
+        ratio: MIN_COMPENSATION_RATIO,
+        expiryDate: getFollowingSunday(date)
+      }
+    : getOvertimePolicy(regime, percentage)
 
 export type TBankDay = {
   date: string
@@ -163,11 +188,13 @@ export type TBankMovement = { date: string; credit: number; debit: number }
 export const getBankMovements = ({
   days,
   adjustments,
-  regimeVersions
+  regimeVersions,
+  partTime = false
 }: {
   days: TBankDay[]
   adjustments: Pick<HoursBankAdjustment, 'date' | 'minutes'>[]
   regimeVersions: TBankRegime[]
+  partTime?: boolean
 }): TBankMovement[] =>
   toEntries(days, adjustments)
     .map(({ date, overtime, holidayRest, debit, adjustment }) => {
@@ -175,7 +202,12 @@ export const getBankMovements = ({
         selectRegimeVersionInEffect(regimeVersions, date) ?? DEFAULT_BANK_REGIME
       let credit = holidayRest + Math.max(adjustment, 0)
       for (const { percentage, minutes } of overtime) {
-        const { paid, ratio } = getOvertimePolicy(regime, percentage)
+        const { paid, ratio } = resolveOvertimePolicy({
+          regime,
+          percentage,
+          partTime,
+          date
+        })
         if (!paid) credit += Math.round(minutes * ratio)
       }
       return { date, credit, debit: debit + Math.max(-adjustment, 0) }
@@ -191,7 +223,8 @@ export const runBankLedger = ({
   days,
   adjustments,
   regimeVersions,
-  finalDate
+  finalDate,
+  partTime = false
 }: {
   previousBalance: number
   previousLots: TBankLot[]
@@ -199,6 +232,7 @@ export const runBankLedger = ({
   adjustments: Pick<HoursBankAdjustment, 'date' | 'minutes'>[]
   regimeVersions: TBankRegime[]
   finalDate: string
+  partTime?: boolean
 }): TBankLedger => {
   const getRegime = (date: string): Omit<TBankRegime, 'startDate'> =>
     selectRegimeVersionInEffect(regimeVersions, date) ?? DEFAULT_BANK_REGIME
@@ -212,7 +246,8 @@ export const runBankLedger = ({
 
   const expireBefore = (date: string): void => {
     lots = lots.filter((lot) => {
-      const expiryDate = getBankExpiryDate(getRegime(lot.date), lot.date)
+      const expiryDate =
+        lot.expiryDate ?? getBankExpiryDate(getRegime(lot.date), lot.date)
       if (expiryDate === null || expiryDate >= date) return true
       expired += lot.minutes
       payable = mergeByPercentage(payable, [
@@ -268,14 +303,25 @@ export const runBankLedger = ({
       })
     }
     for (const { percentage, minutes } of overtime) {
-      const { paid, ratio } = getOvertimePolicy(getRegime(date), percentage)
+      const { paid, ratio, expiryDate } = resolveOvertimePolicy({
+        regime: getRegime(date),
+        percentage,
+        partTime,
+        date
+      })
       if (paid) {
         payable = mergeByPercentage(payable, [{ percentage, minutes }])
         continue
       }
       const bankMinutes = Math.round(minutes * ratio)
       banked += bankMinutes
-      credit({ date, percentage, ratio, minutes: bankMinutes })
+      credit({
+        date,
+        percentage,
+        ratio,
+        minutes: bankMinutes,
+        ...(expiryDate && { expiryDate })
+      })
     }
     credit({
       date,

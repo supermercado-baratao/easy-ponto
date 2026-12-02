@@ -1,5 +1,6 @@
 import type {
   TContractType,
+  TContractVariant,
   TUntrackedReason,
   TUserFilters
 } from '@/models/user/utils'
@@ -16,6 +17,16 @@ export const UNTRACKED_REASON_LABELS: Record<TUntrackedReason, string> = {
   external: 'Trabalho externo (art. 62, I)',
   management: 'Cargo de gestão (art. 62, II)',
   telework: 'Teletrabalho por produção ou tarefa (art. 62, III)'
+}
+
+export const CONTRACT_VARIANT_LABELS: Record<TContractVariant, string> = {
+  'without-overtime': 'Até 30h semanais, sem hora extra',
+  'with-overtime': 'Até 26h semanais, com até 6h extras',
+  'six-hours': '6h por dia',
+  'eight-hours': '8h por dia, com o ensino fundamental completo',
+  'twenty-hours': '4h por dia e 20h semanais',
+  'thirty-hours': '6h por dia e 30h semanais',
+  'forty-hours': '40h semanais, previstas no projeto pedagógico'
 }
 
 export const CONTRACT_TYPE_PARAMS: Record<

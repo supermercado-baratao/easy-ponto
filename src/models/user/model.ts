@@ -205,7 +205,14 @@ const update = async (data: TUserUpdateData): Promise<User> => {
   }
   const payrollFunction = findPayrollFunction(jobFunctions, validData.position)
   const termination = await resolveTermination({
-    saved: { ...saved, admissionDate: validData.admissionDate },
+    saved: {
+      ...saved,
+      admissionDate: validData.admissionDate,
+      contractType: validData.contractType,
+      contractVariant: validData.contractVariant,
+      contractWeeklyMinutes: validData.contractWeeklyMinutes,
+      birthDate: validData.birthDate
+    },
     status: validData.status,
     dismissalDate: validData.dismissalDate,
     dismissalReason: validData.dismissalReason,

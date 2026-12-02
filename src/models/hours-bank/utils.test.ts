@@ -88,7 +88,8 @@ const REGIME: TBankRegime = {
   overtimeDestination: 'bank',
   overtimePolicies: [],
   bankDeadlineMode: 'months',
-  bankDeadlineMonths: 12
+  bankDeadlineMonths: 12,
+  partTimeOvertimeDestination: 'pay'
 }
 
 const bankDay = (
@@ -110,6 +111,12 @@ const ledger = (
     finalDate: '2026-11-30',
     ...input
   })
+
+const getPartTimeMovements = (
+  regimeVersions: TBankRegime[],
+  days: Pick<TJourneyDay, 'date' | 'journey'>[]
+): ReturnType<typeof getBankMovements> =>
+  getBankMovements({ days, adjustments: [], regimeVersions, partTime: true })
 
 describe('runBankLedger', () => {
   test('Adds the overtime and the adjustments and discounts the absences, lateness and compensations', () => {
@@ -136,6 +143,67 @@ describe('runBankLedger', () => {
       expired: 0,
       payable: [],
       balance: 100 + 300 + 120 - 30 - 440 - 15 - 200
+    })
+  })
+
+  describe('With a part-time contract', () => {
+    // Monday, November 2, 2026, whose following week ends on November 15
+    const days = [
+      bankDay('2026-11-02', { overtime: [{ percentage: 50, minutes: 120 }] }),
+      bankDay('2026-11-10', { lateness: 30 })
+    ]
+    const NEXT_WEEK: TBankRegime = {
+      ...REGIME,
+      partTimeOvertimeDestination: 'next-week'
+    }
+
+    test('Pays the overtime whatever the destination of the others', () => {
+      expect(ledger({ partTime: true, days })).toMatchObject({
+        banked: 0,
+        payable: [{ percentage: 50, minutes: 120 }],
+        balance: -30
+      })
+    })
+
+    test('Compensates the overtime until the end of the following week and pays the rest', () => {
+      const input = { partTime: true, days, regimeVersions: [NEXT_WEEK] }
+
+      expect(ledger({ ...input, finalDate: '2026-11-14' })).toMatchObject({
+        payable: [],
+        balance: 90,
+        lots: [{ minutes: 90, expiryDate: '2026-11-15' }]
+      })
+      expect(ledger({ ...input, finalDate: '2026-11-15' })).toMatchObject({
+        payable: [{ percentage: 50, minutes: 90 }],
+        expired: 90,
+        balance: 0
+      })
+    })
+
+    test('Keeps the deadline of a saved lot when the contract changes', () => {
+      const { lots, balance } = ledger({
+        partTime: true,
+        days,
+        regimeVersions: [NEXT_WEEK],
+        finalDate: '2026-11-12'
+      })
+
+      expect(
+        ledger({ previousLots: lots, previousBalance: balance })
+      ).toMatchObject({
+        payable: [{ percentage: 50, minutes: 90 }],
+        balance: 0
+      })
+    })
+
+    test('Moves only the compensated overtime in the hours bank', () => {
+      expect(getPartTimeMovements([REGIME], days)).toEqual([
+        { date: '2026-11-10', credit: 0, debit: 30 }
+      ])
+      expect(getPartTimeMovements([NEXT_WEEK], days)).toEqual([
+        { date: '2026-11-02', credit: 120, debit: 0 },
+        { date: '2026-11-10', credit: 0, debit: 30 }
+      ])
     })
   })
 

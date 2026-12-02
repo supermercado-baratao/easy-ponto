@@ -730,6 +730,50 @@ describe('Hours Bank Night Work', () => {
   })
 })
 
+describe('Hours Bank Part-Time', () => {
+  test('Counts as overtime what passes the weekly hours of the contract, even before the period', async () => {
+    const partTimeCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(5, 6), partTimeCompanyId)
+    )
+    const [employee] = await userModel.findManyByCompanyId(partTimeCompanyId)
+    await orchestrator.createOvertimeBands(partTimeCompanyId)
+    await userModel.update({
+      id: employee.id,
+      companyId: partTimeCompanyId,
+      status: 'registered',
+      contractType: 'part-time',
+      contractVariant: 'with-overtime',
+      contractWeeklyMinutes: '10:00'
+    })
+    const workday = ['08:00', '12:00']
+    await orchestrator.assignShift({
+      companyId: partTimeCompanyId,
+      userId: employee.id,
+      startDate: '2026-01-05',
+      days: [workday, workday, workday, [], [], [], []]
+    })
+    companyId = partTimeCompanyId
+    await punch(employee.pis, '2026-11-02', '08:00', '12:00')
+    await punch(employee.pis, '2026-11-03', '08:00', '12:00')
+    await punch(employee.pis, '2026-11-04', '08:00', '12:00')
+
+    const { rows } = await hoursBankModel.generate({
+      companyId: partTimeCompanyId,
+      initialDate: '2026-11-04',
+      finalDate: '2026-11-04'
+    })
+
+    expect(findRow(rows, employee.id)).toMatchObject({
+      lateness: 0,
+      overtime: [{ percentage: 50, minutes: 120 }],
+      banked: 0,
+      payable: [{ percentage: 50, minutes: 120 }],
+      balance: 0
+    })
+  })
+})
+
 describe('Hours Bank Termination', () => {
   const OCTOBER = { initialDate: '2026-10-01', finalDate: '2026-10-31' }
   const DISMISSAL_DATE = '2026-10-06'

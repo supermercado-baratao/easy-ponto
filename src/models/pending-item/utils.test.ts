@@ -42,6 +42,7 @@ const createContext = (
     { dayKind: 'holiday' }
   ],
   users: [],
+  contracts: new Map(),
   allUsers: [],
   lastPunchDates: new Map(),
   shiftDays: [],
@@ -104,6 +105,7 @@ const regimeVersion = (
   nightReducedHour: null,
   nightPercentage: null,
   nightExtension: null,
+  partTimeOvertimeDestination: 'pay',
   companyId: 'company',
   ...TIMESTAMPS
 })
@@ -174,6 +176,77 @@ describe('detectPendingItems', () => {
         key: 'user-without-schedule:ana',
         type: 'user-without-schedule',
         user: ana
+      }
+    ])
+  })
+
+  test('Lists the contracts without their limit', () => {
+    const contract = {
+      contractVariant: null,
+      contractWeeklyMinutes: null,
+      birthDate: null
+    }
+    const contracts = new Map([
+      ['ana', { ...contract, contractType: 'intern' }],
+      ['bruno', { ...contract, contractType: 'full-time' }]
+    ])
+    const shiftDays = [ana, bruno].map(({ id }) => ({
+      userId: id,
+      days: [day(TODAY, 'off')]
+    }))
+
+    expect(
+      detectPendingItems(
+        createContext({
+          users: [ana, bruno],
+          shiftDays,
+          contracts
+        })
+      )
+    ).toEqual([
+      { key: 'incomplete-contract:ana', type: 'incomplete-contract', user: ana }
+    ])
+  })
+
+  test('Lists each contract limit the planned schedule passes once, with its days from today on', () => {
+    const contracts = new Map([
+      [
+        'ana',
+        {
+          contractType: 'apprentice',
+          contractVariant: 'six-hours',
+          contractWeeklyMinutes: null,
+          birthDate: null
+        }
+      ]
+    ])
+    const days = [
+      day('2026-11-30', 'work', [{ entry: 480, exit: 960 }]),
+      day(TODAY, 'work', [{ entry: 480, exit: 900 }]),
+      day('2026-12-02', 'work', [{ entry: 480, exit: 930 }]),
+      day('2026-12-03', 'work', [{ entry: 480, exit: 840 }])
+    ]
+    const shiftDays = [{ userId: 'ana', days: [day(TODAY, 'off')] }]
+
+    expect(
+      detectPendingItems(
+        createContext({
+          users: [ana],
+          shiftDays,
+          contracts,
+          plannedDays: [{ userId: 'ana', days }]
+        })
+      )
+    ).toEqual([
+      {
+        key: 'contract-limit:contract-daily-limit:ana:450:360',
+        type: 'contract-limit',
+        user: ana,
+        alert: 'contract-daily-limit',
+        date: TODAY,
+        count: 2,
+        minutes: 450,
+        limitMinutes: 360
       }
     ])
   })

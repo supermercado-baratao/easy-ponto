@@ -135,7 +135,8 @@ describe('Journey Regime Model', () => {
       nightEnd: '05:00',
       nightReducedHour: 'false',
       nightPercentage: '25',
-      nightExtension: 'true'
+      nightExtension: 'true',
+      partTimeOvertimeDestination: 'next-week'
     })
 
     expect(updated).toMatchObject({
@@ -170,7 +171,8 @@ describe('Journey Regime Model', () => {
       nightEnd: 300,
       nightReducedHour: false,
       nightPercentage: 25,
-      nightExtension: true
+      nightExtension: true,
+      partTimeOvertimeDestination: 'next-week'
     })
     await expect(
       journeyRegimeModel.update({

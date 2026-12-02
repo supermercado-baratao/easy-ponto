@@ -36,6 +36,7 @@ export type TBankRegime = Pick<
   | 'overtimePolicies'
   | 'bankDeadlineMode'
   | 'bankDeadlineMonths'
+  | 'partTimeOvertimeDestination'
 >
 
 export type TBankLedger = {

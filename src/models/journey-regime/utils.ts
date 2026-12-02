@@ -33,6 +33,13 @@ export const OVERTIME_DESTINATIONS = ['bank', 'pay', 'mixed'] as const
 
 export type TOvertimeDestination = (typeof OVERTIME_DESTINATIONS)[number]
 
+// CLT, art. 58-A, §§ 3º and 5º: the part-time overtime is paid, or compensated until the end of the
+// following week and paid when it isn't (#163)
+export const PART_TIME_OVERTIME_DESTINATIONS = ['pay', 'next-week'] as const
+
+export type TPartTimeOvertimeDestination =
+  (typeof PART_TIME_OVERTIME_DESTINATIONS)[number]
+
 // CLT, art. 59 only allows the hours bank on one of these agreements: collective, compensated in up to
 // 1 year (§ 2º), written individual, in up to 6 months (§ 5º), or individual, tacit or written, in the
 // same month (§ 6º). Easy Ponto doesn't check the agreement itself: the accountant confirms it exists
@@ -165,6 +172,7 @@ export type TJourneyRegimeVersionData = Omit<
   holidayTreatment: THolidayTreatment
   holidayRestMode: THolidayRestMode | null
   terminationNegativeBalances: TTerminationNegativeBalances
+  partTimeOvertimeDestination: TPartTimeOvertimeDestination
 }
 
 // A company without any agreement: the CLT has no hours bank then, so the overtime is paid, the
@@ -196,7 +204,8 @@ const LEGAL_VERSION = {
   nightEnd: null,
   nightReducedHour: null,
   nightPercentage: null,
-  nightExtension: null
+  nightExtension: null,
+  partTimeOvertimeDestination: 'pay'
 } as const
 
 // CF/88 (44 hours and 1 rest) and EC 141/2026, art. 6º (42 hours and 2 rests from 16/12/2026, 40 hours

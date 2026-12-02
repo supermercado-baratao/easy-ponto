@@ -24,6 +24,7 @@ import {
   formatTerminationNegativeBalance,
   formatWeeklyRests,
   formatWeeks,
+  getPartTimeOvertimeLabel,
   getPolicyPercentages,
   getWeeklyLimitModeLabel,
   toFormValues
@@ -84,6 +85,7 @@ export const JourneyRegimeCard = ({
               <TableHead>Descansos</TableHead>
               <TableHead>Domingo de descanso a cada</TableHead>
               <TableHead>Hora extra</TableHead>
+              <TableHead>Hora extra do tempo parcial</TableHead>
               <TableHead>Banco de horas</TableHead>
               <TableHead>Falta injustificada</TableHead>
               <TableHead>Feriado trabalhado</TableHead>
@@ -123,6 +125,11 @@ export const JourneyRegimeCard = ({
                   </TableCell>
                   <TableCell>
                     {formatOvertimeDestination(version, percentages)}
+                  </TableCell>
+                  <TableCell>
+                    {getPartTimeOvertimeLabel(
+                      version.partTimeOvertimeDestination
+                    )}
                   </TableCell>
                   <TableCell>{formatHoursBank(version)}</TableCell>
                   <TableCell>{formatAbsenceTreatment(version)}</TableCell>

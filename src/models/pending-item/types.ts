@@ -10,8 +10,10 @@ import type {
 } from '@/infra/database/types'
 import type { TRestAbsence } from '@/models/absence/types'
 import type { TCompanySetupStep } from '@/models/company/utils'
+import type { TScheduleContractBreak } from '@/models/contract-limit/utils'
 import type {
   TAlertLimits,
+  TContractUser,
   TLegalAlert,
   TScheduleAlert
 } from '@/models/journey/types'
@@ -41,6 +43,13 @@ export type TPendingItem = { key: string } & (
       user: TPendingItemUser & Pick<User, 'pis'>
       lastPunchDate: string | null
     }
+  | { type: 'incomplete-contract'; user: TPendingItemUser }
+  | ({
+      type: 'contract-limit'
+      user: TPendingItemUser
+      // The days of the period past the limit, or the weeks for the weekly limit, from `date` on
+      count: number
+    } & TScheduleContractBreak)
   | {
       type: 'schedule-alert'
       user: TPendingItemUser
@@ -121,6 +130,7 @@ export type TPendingItemContext = {
   overtimeBands: Pick<OvertimeBand, 'dayKind'>[]
   // The active employees under the journey control: the schedule of one outside it (CLT art. 62) is only planning
   users: TPendingItemUser[]
+  contracts: ReadonlyMap<string, TContractUser>
   // Every employee, the inactive ones included, since a former employee may lack a name
   allUsers: (TPendingItemUser & Pick<User, 'pis'>)[]
   // The date (YYYY-MM-DD) of the last punch of each PIS
@@ -132,7 +142,10 @@ export type TPendingItemContext = {
   restRestrictions: TRestRestrictionInput[]
   // The days of the active employees with the moves of the rest rules, as generating each month leaves
   // them, so a day off counts on the day it moved to
-  plannedDays: { userId: string; days: Pick<TResolvedDay, 'date' | 'kind'>[] }[]
+  plannedDays: {
+    userId: string
+    days: Pick<TResolvedDay, 'date' | 'kind' | 'pairs'>[]
+  }[]
   plannedFinalDate: string
   femaleUserIds: ReadonlySet<string>
   shiftPatterns: TShiftPatternWithVersions[]

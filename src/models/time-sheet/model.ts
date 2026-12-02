@@ -8,6 +8,7 @@ import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
 import { normalizeLeftZeros } from '@/infra/normalize'
 import { companyModel } from '@/models/company/model'
+import { isCountedPartTime } from '@/models/contract-limit/utils'
 import { getBankMovements } from '@/models/hours-bank/utils'
 import { journeyModel } from '@/models/journey/model'
 import { sumDays } from '@/models/journey/utils'
@@ -144,7 +145,8 @@ const find = async (params: TTimeSheetFindParams): Promise<TTimeSheet> => {
           adjustments: adjustments.filter(
             (adjustment) => adjustment.userId === user.id
           ),
-          regimeVersions
+          regimeVersions,
+          partTime: isCountedPartTime(user)
         })
       }
     })

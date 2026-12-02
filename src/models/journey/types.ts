@@ -29,6 +29,15 @@ export type TMinutesByPercentage = { percentage: number; minutes: number }[]
 
 export type TOvertime = TMinutesByPercentage
 
+// The limits of each contract type and of the employee under 18 (#163)
+export type TContractAlert =
+  | 'contract-daily-limit'
+  | 'contract-weekly-limit'
+  | 'contract-overtime'
+  | 'minor-night-work'
+  | 'minor-overtime'
+  | 'minor-overtime-break'
+
 // The limits of the CLT, checked both in the schedule and in the punches (#139)
 export type TLegalAlert =
   | 'short-meal-break'
@@ -36,6 +45,7 @@ export type TLegalAlert =
   | 'short-rest-between-journeys'
   | 'short-weekly-rest'
   | 'long-overtime'
+  | TContractAlert
 
 export type TScheduleAlert =
   'long-lunch' | 'long-journey' | 'long-continuous-work' | TLegalAlert
@@ -138,6 +148,11 @@ export type TJourneyDayInput = {
   // A day off without punches between the two journeys: the rest is the weekly one, 24 hours longer
   weeklyRest: boolean
   untracked: boolean
+  // The minutes of the day's schedule past the weekly hours of a part-time contract, which are overtime
+  // even though the schedule has them (CLT art. 58-A, § 3º)
+  overContract?: number
+  // The percentage of the overtime of a day kind without bands
+  unbandedPercentage?: number
   today: string
 }
 
@@ -155,11 +170,16 @@ export type TJourneyCalculateDaysParams = {
   justifications: TJustificationWithType[]
   rules: TJourneyCalculationRules
   regimeVersions: TJourneyRegimeVersion[]
-  untracked?: boolean
+  user?: TContractUser
   today?: string
 }
 
-export type TJourneyUser = Pick<User, 'id' | 'pis' | 'contractType'>
+export type TContractUser = Pick<
+  User,
+  'contractType' | 'contractVariant' | 'contractWeeklyMinutes' | 'birthDate'
+>
+
+export type TJourneyUser = Pick<User, 'id' | 'pis'> & TContractUser
 
 export type TJourneyFindUserDaysParams = TPunchRecordPeriod & {
   companyId: string

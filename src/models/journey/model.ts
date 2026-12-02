@@ -1,9 +1,15 @@
 import { dayjs, wallClockNow } from '@/infra/dayjs'
+import {
+  findPunchContractAlerts,
+  getOverContractMinutes,
+  isCountedPartTime
+} from '@/models/contract-limit/utils'
 import { holidayModel } from '@/models/holiday/model'
 import { findHoliday, findOptionalHoliday } from '@/models/holiday/utils'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { selectRegimeVersionInEffect } from '@/models/journey-regime/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
+import { MIN_OVERTIME_PERCENTAGE } from '@/models/journey-rules/utils'
 import { justificationModel } from '@/models/justification/model'
 import { coversDate } from '@/models/justification/utils'
 import { punchRecordModel } from '@/models/punch-record/model'
@@ -24,17 +30,26 @@ import type {
   TJourneyUser,
   TJourneyUserDays
 } from './types'
-import { calculateDay, getOvertimePercentages, getPreviousRest } from './utils'
+import {
+  calculateDay,
+  getOvertimePercentages,
+  getPreviousRest,
+  getWeekStart
+} from './utils'
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
 // The rest between journeys of the first day needs the last exit before it, up to the day before a weekly
-// rest, so the days are calculated from 2 days before and they are left out (#139, #159)
+// rest, and the weekly limits of the contract need the whole week (#163), so the days before the period are
+// calculated too and left out (#139, #159)
 const withDaysBefore = ({
   initialDate,
   finalDate
 }: TPunchRecordPeriod): TPunchRecordPeriod => ({
-  initialDate: dayjs(initialDate).subtract(2, 'day').format(DATE_FORMAT),
+  initialDate: [
+    dayjs(initialDate).subtract(2, 'day').format(DATE_FORMAT),
+    getWeekStart(initialDate)
+  ].toSorted((a, b) => a.localeCompare(b))[0],
   finalDate
 })
 
@@ -45,10 +60,13 @@ const calculateDays = ({
   justifications,
   rules,
   regimeVersions,
-  untracked = false,
+  user,
   today = wallClockNow().format(DATE_FORMAT)
 }: TJourneyCalculateDaysParams): TJourneyDay[] => {
   const calculated: TJourneyDay[] = []
+  const overContract = user
+    ? getOverContractMinutes(user, shiftDays)
+    : new Map<string, number>()
   for (const day of days) {
     const regime = selectRegimeVersionInEffect(regimeVersions, day.date)
     calculated.push({
@@ -66,12 +84,29 @@ const calculateDays = ({
         holidayRegime: regime,
         nightRegime: regime,
         ...getPreviousRest(calculated, day.date),
-        untracked,
+        untracked: !!user && isUntracked(user),
+        overContract: overContract.get(day.date),
+        // CLT art. 58-A, § 3º: the part-time overtime is paid with at least 50% more
+        unbandedPercentage:
+          user && isCountedPartTime(user) ? MIN_OVERTIME_PERCENTAGE : undefined,
         today
       })
     })
   }
-  return calculated
+  if (!user || isUntracked(user)) return calculated
+  const alerts = findPunchContractAlerts({
+    user,
+    days: calculated,
+    tolerance: rules.journeyRules.dailyTolerance,
+    today
+  })
+  return calculated.map((day) => ({
+    ...day,
+    journey: {
+      ...day.journey,
+      alerts: [...day.journey.alerts, ...(alerts.get(day.date) ?? [])]
+    }
+  }))
 }
 
 const findUserDays = async ({
@@ -80,8 +115,7 @@ const findUserDays = async ({
   initialDate,
   finalDate
 }: TJourneyFindUserDaysParams): Promise<TJourneyUserDays> => {
-  const period = { initialDate, finalDate }
-  const calculatedPeriod = withDaysBefore(period)
+  const calculatedPeriod = withDaysBefore({ initialDate, finalDate })
   const [shiftDays, justifications, holidays, rules, regimeVersions] =
     await Promise.all([
       shiftAssignmentModel.findUserDays({
@@ -89,7 +123,10 @@ const findUserDays = async ({
         userId: user.id,
         ...getSurroundingPeriod(calculatedPeriod)
       }),
-      justificationModel.findManyInPeriod({ userId: user.id, ...period }),
+      justificationModel.findManyInPeriod({
+        userId: user.id,
+        ...calculatedPeriod
+      }),
       holidayModel.findManyByCompanyId(companyId),
       journeyRulesModel.findByCompanyId(companyId),
       journeyRegimeModel.findManyByCompanyId(companyId)
@@ -104,11 +141,13 @@ const findUserDays = async ({
     justifications,
     rules,
     regimeVersions,
-    untracked: isUntracked(user)
+    user
   }).filter(({ date }) => date >= initialDate)
   return {
     days,
-    justifications,
+    justifications: justifications.filter(
+      ({ endDate }) => endDate >= initialDate
+    ),
     overtimePercentages: getOvertimePercentages({
       overtimeBands: rules.overtimeBands,
       overtimes: days.map(({ journey }) => journey.overtime)
@@ -150,7 +189,7 @@ const findCompanyDays = async ({
       }),
       justificationRepository.findManyInPeriodByUserIds({
         userIds: users.map(({ id }) => id),
-        ...period
+        ...withDaysBefore(period)
       }),
       holidayRepository.findManyByCompanyId(companyId)
     ]
@@ -177,7 +216,7 @@ const findCompanyDays = async ({
         ),
         rules,
         regimeVersions,
-        untracked: isUntracked(user)
+        user
       }).filter(({ date }) => date >= period.initialDate)
     }
   })

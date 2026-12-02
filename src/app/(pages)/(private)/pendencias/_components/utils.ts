@@ -31,6 +31,16 @@ export const PENDING_ITEM_GROUPS: Record<
     description:
       'Ex-funcionários com batidas no relógio que não estão mais cadastrados nele nem têm o nome no AFD: o nome aparece se a pessoa for cadastrada no relógio de novo.'
   },
+  'incomplete-contract': {
+    title: 'Contratos sem o limite de horas',
+    description:
+      'Funcionários de tempo parcial, aprendizes e estagiários ativos sem o limite do contrato: sem ele, os limites do contrato não são verificados e a hora extra do tempo parcial é calculada como a do tempo integral.'
+  },
+  'contract-limit': {
+    title: 'Escalas acima do contrato',
+    description:
+      'Funcionários cuja escala, de hoje até o fim do próximo mês, passa do limite diário ou semanal do contrato, e menores de 18 anos escalados para o trabalho noturno, das 22:00 às 05:00 (CLT, art. 404). Conta os ajustes do dia e as regras de folga.'
+  },
   'regime-limit': {
     title: 'Escalas acima do regime de jornada',
     description:
@@ -47,7 +57,7 @@ export const PENDING_ITEM_GROUPS: Record<
   },
   'punch-alert': {
     title: 'Alertas das batidas',
-    description: `Dias até ontem, dentro dos últimos ${PUNCH_ALERT_DAYS}, em que as batidas passam dos limites da CLT das regras da jornada: o intervalo, o descanso entre jornadas e as horas extras do dia.`
+    description: `Dias até ontem, dentro dos últimos ${PUNCH_ALERT_DAYS}, em que as batidas passam dos limites da CLT das regras da jornada (o intervalo, o descanso entre jornadas e as horas extras do dia) ou dos limites do tipo de contrato e do menor de 18 anos.`
   },
   'unmoved-rest': {
     title: 'Folgas não movidas',
@@ -104,6 +114,18 @@ export const getPendingItemLabel = (
         description: item.lastPunchDate
           ? `Última batida em ${dayjs(item.lastPunchDate).format('DD/MM/YYYY')}`
           : null
+      }
+    }
+    case 'incomplete-contract': {
+      return {
+        title: item.user.name,
+        description: 'Sem o limite do contrato'
+      }
+    }
+    case 'contract-limit': {
+      return {
+        title: item.user.name,
+        description: getContractLimitLabel(item)
       }
     }
     case 'regime-limit': {
@@ -176,6 +198,27 @@ export const getPendingItemLabel = (
   }
 }
 
+const getContractLimitLabel = (
+  item: Extract<TPendingItem, { type: 'contract-limit' }>
+): string => {
+  const start = `A partir de ${dayjs(item.date).format('ddd, DD/MM')}`
+  const days = item.count === 1 ? '1 dia' : `${item.count} dias`
+  const duration = `${item.count === 1 ? 'de' : 'de até'} ${minutesToTime(item.minutes)}`
+  const limitMinutes = minutesToTime(item.limitMinutes ?? 0)
+  switch (item.alert) {
+    case 'contract-daily-limit': {
+      return `${start} · ${days} ${duration}, acima do limite diário de ${limitMinutes} do contrato`
+    }
+    case 'contract-weekly-limit': {
+      const weeks = item.count === 1 ? '1 semana' : `${item.count} semanas`
+      return `${start} · ${weeks} ${duration}, acima das ${limitMinutes} semanais do contrato`
+    }
+    case 'minor-night-work': {
+      return `${start} · ${days} com trabalho noturno de menor de 18 anos`
+    }
+  }
+}
+
 const getRegimeLimitLabel = (
   item: Extract<TPendingItem, { type: 'regime-limit' }>
 ): string => {
@@ -212,7 +255,8 @@ export const getResolvePath = (item: TPendingItem): string => {
     case 'company-setup': {
       return '/configuracoes'
     }
-    case 'user-without-schedule': {
+    case 'user-without-schedule':
+    case 'incomplete-contract': {
       return withName('/funcionarios', item.user.name)
     }
     case 'unnamed-user': {
@@ -234,6 +278,7 @@ export const getResolvePath = (item: TPendingItem): string => {
       return withName('/expedientes', item.user.name)
     }
     case 'unmoved-rest':
+    case 'contract-limit':
     case 'weekly-rest':
     case 'sunday-rest': {
       return `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.user.id }).toString()}`

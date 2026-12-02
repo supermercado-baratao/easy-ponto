@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { TIME_PATTERN, timeToMinutes } from '@/infra/time'
+import { durationSchema, TIME_PATTERN, timeToMinutes } from '@/infra/time'
 import { UNBANDED_PERCENTAGE } from '@/models/journey/utils'
 import { DISMISSAL_REASONS } from '@/models/user/utils'
 
@@ -19,6 +19,7 @@ import {
   MAX_WEEKLY_RESTS,
   MIN_COMPENSATION_RATIO,
   OVERTIME_DESTINATIONS,
+  PART_TIME_OVERTIME_DESTINATIONS,
   type TBankBasis,
   type TBankDeadlineMode,
   type THoursBankUse,
@@ -30,36 +31,6 @@ import {
 } from './utils'
 
 const MINUTES_PER_WEEK = 7 * 24 * 60
-
-// The weekly limit passes 24 hours, which an input of type time can't hold
-const DURATION_PATTERN = /^(\d{1,3}):([0-5]\d)$/
-
-const durationSchema = (
-  max: number,
-  maxLabel: string,
-  example: string
-): z.ZodType<number, string> =>
-  z
-    .string({ error: 'Informe a duração' })
-    .trim()
-    .refine((value) => value !== '', {
-      message: 'Informe a duração',
-      abort: true
-    })
-    .refine((value) => DURATION_PATTERN.test(value), {
-      message: `Informe em horas e minutos, por exemplo ${example}`,
-      abort: true
-    })
-    .transform((value) => {
-      const [hours, minutes] = value.split(':').map(Number)
-      return hours * 60 + minutes
-    })
-    .refine((minutes) => minutes > 0, {
-      message: 'Informe uma duração maior que zero'
-    })
-    .refine((minutes) => minutes <= max, {
-      message: `Informe no máximo ${maxLabel}`
-    })
 
 const MINUTES_PER_DAY = 24 * 60
 
@@ -239,7 +210,12 @@ const dataSchema = z
     nightEnd: z.string().trim().optional(),
     nightReducedHour: z.stringbool().default(false),
     nightPercentage: z.string().trim().optional(),
-    nightExtension: z.stringbool().default(false)
+    nightExtension: z.stringbool().default(false),
+    partTimeOvertimeDestination: z
+      .enum(PART_TIME_OVERTIME_DESTINATIONS, {
+        error: 'Selecione o destino da hora extra do tempo parcial'
+      })
+      .default('pay')
   })
   .refine(
     ({ dailyLimit, weeklyLimit }) =>

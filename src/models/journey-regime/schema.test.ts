@@ -49,6 +49,7 @@ describe('createSchema', () => {
       nightReducedHour: null,
       nightPercentage: null,
       nightExtension: null,
+      partTimeOvertimeDestination: 'pay',
       terminationNegativeBalances: toTerminationNegativeBalances([])
     })
   })

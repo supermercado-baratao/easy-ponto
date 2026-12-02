@@ -18,6 +18,7 @@ import type {
   UserGroup
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import { minutesToTime } from '@/infra/time'
 import { getUserFunctions } from '@/models/job-function/utils'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
 import { isInEffect } from '@/models/shift-assignment/utils'
@@ -159,6 +160,12 @@ export const UsersTable = ({
                       sex: user.sex ?? '',
                       contractType: user.contractType,
                       untrackedReason: user.untrackedReason ?? '',
+                      contractVariant: user.contractVariant ?? '',
+                      contractWeeklyMinutes:
+                        user.contractWeeklyMinutes === null
+                          ? ''
+                          : minutesToTime(user.contractWeeklyMinutes),
+                      birthDate: user.birthDate ?? '',
                       position: user.position ?? '',
                       payrollPositionActive: String(user.payrollPositionActive),
                       groupIds: user.groupIds,
