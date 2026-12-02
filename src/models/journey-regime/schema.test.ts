@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { createSchema } from './schema'
+import { toTerminationNegativeBalances } from './utils'
 
 const DATA = {
   companyId: '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed',
@@ -17,8 +18,7 @@ const DATA = {
   bankDeadlineMode: 'months',
   bankDeadlineMonths: '12',
   absenceTreatment: 'bank',
-  holidayTreatment: 'overtime',
-  terminationNegativeBalance: 'waive'
+  holidayTreatment: 'overtime'
 }
 
 const getPaths = (
@@ -48,7 +48,8 @@ describe('createSchema', () => {
       nightEnd: null,
       nightReducedHour: null,
       nightPercentage: null,
-      nightExtension: null
+      nightExtension: null,
+      terminationNegativeBalances: toTerminationNegativeBalances([])
     })
   })
 
@@ -138,11 +139,31 @@ describe('createSchema', () => {
     ['bankDeadlineMode', 'none'],
     ['absenceTreatment', 'justify'],
     ['holidayTreatment', 'double'],
-    ['terminationNegativeBalance', 'keep'],
     ['holidayLimit', '25:00'],
     ['holidayLimit', '5']
   ])('Refuses %s %j', (field, value) => {
     expect(getPaths({ [field]: value })).toEqual([field])
+  })
+
+  test('Refuses an unknown dismissal reason', () => {
+    expect(getPaths({ discountedReasons: ['dismissal'] })).toEqual([
+      'discountedReasons.0'
+    ])
+  })
+
+  test('Discounts the negative balance only for the reasons picked', () => {
+    expect(
+      createSchema.parse({
+        ...DATA,
+        discountedReasons: ['resignation', 'with-cause']
+      }).terminationNegativeBalances
+    ).toEqual({
+      'without-cause': 'waive',
+      resignation: 'discount',
+      'with-cause': 'discount',
+      'mutual-agreement': 'waive',
+      'fixed-term-end': 'waive'
+    })
   })
 
   test('Refuses a weekly limit below the daily one', () => {

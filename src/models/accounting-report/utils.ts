@@ -21,7 +21,8 @@ export const toAccountingRow = (
   suppressedBreak: row.suppressedBreak,
   suppressedRest: row.suppressedRest,
   terminationDiscount: row.termination?.discount ?? 0,
-  dismissalDate: row.termination?.date ?? null
+  dismissalDate: row.termination?.date ?? null,
+  dismissalReason: row.termination?.dismissalReason ?? null
 })
 
 export const sumAccountingRows = (

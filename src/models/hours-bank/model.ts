@@ -17,12 +17,14 @@ import type { TJourneyCalculationRules } from '@/models/journey/types'
 import { getOvertimePercentages } from '@/models/journey/utils'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import {
+  getTerminationNegativeBalance,
   selectRegimeVersionInEffect,
   type TTerminationNegativeBalance
 } from '@/models/journey-regime/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { resolvePeriod } from '@/models/punch-record/utils'
+import type { TDismissalReason } from '@/models/user/utils'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import {
@@ -88,6 +90,7 @@ const toRowTermination = (
   discount: termination.discount,
   negativeBalanceTreatment:
     termination.negativeBalanceTreatment as TTerminationNegativeBalance | null,
+  dismissalReason: termination.dismissalReason as TDismissalReason | null,
   outdated
 })
 
@@ -286,10 +289,10 @@ const calculateTermination = async ({
   })
   const settlement = settleTermination({
     ledger: row,
-    negativeBalanceTreatment: (selectRegimeVersionInEffect(
-      regimeVersions,
-      dismissalDate
-    )?.terminationNegativeBalance ?? 'waive') as TTerminationNegativeBalance
+    negativeBalanceTreatment: getTerminationNegativeBalance(
+      selectRegimeVersionInEffect(regimeVersions, dismissalDate),
+      user.dismissalReason
+    )
   })
   return {
     userId: user.id,
@@ -314,7 +317,8 @@ const calculateTermination = async ({
     payable: settlement.payable,
     finalBalance: settlement.finalBalance,
     discount: settlement.discount,
-    negativeBalanceTreatment: settlement.negativeBalanceTreatment
+    negativeBalanceTreatment: settlement.negativeBalanceTreatment,
+    dismissalReason: user.dismissalReason
   }
 }
 
@@ -353,7 +357,8 @@ const getTerminationHash = (
         toMinutesKey(termination.payable),
         termination.finalBalance,
         termination.discount,
-        termination.negativeBalanceTreatment
+        termination.negativeBalanceTreatment,
+        termination.dismissalReason
       ])
     )
     .digest('hex')

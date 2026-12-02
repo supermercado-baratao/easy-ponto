@@ -42,7 +42,8 @@ beforeAll(async () => {
     id: dismissedUserId,
     companyId,
     status: 'dismissed',
-    dismissalDate: '2026-01-15'
+    dismissalDate: '2026-01-15',
+    dismissalReason: 'without-cause'
   })
   await orchestrator.assignShift({
     companyId,

@@ -23,6 +23,7 @@ import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
+import type { TUserUpdateData } from '@/models/user/types'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import orchestrator from '@/tests/orchestrator'
@@ -449,8 +450,7 @@ describe('Hours Bank Overtime Destination', () => {
       bankBasis: 'collective',
       bankDeadlineMode: 'same-month',
       absenceTreatment: 'bank',
-      holidayTreatment: 'overtime',
-      terminationNegativeBalance: 'waive'
+      holidayTreatment: 'overtime'
     })
     await createSeptemberClosing(destinationCompanyId, [
       { userId: employee.id, overtime: [{ percentage: 60, minutes: 120 }] }
@@ -567,8 +567,7 @@ describe('Hours Bank Worked Holiday', () => {
       bankDeadlineMonths: '12',
       absenceTreatment: 'bank',
       holidayTreatment: 'rest',
-      holidayRestMode: 'schedule',
-      terminationNegativeBalance: 'waive'
+      holidayRestMode: 'schedule'
     })
 
     companyId = holidayCompanyId
@@ -696,7 +695,6 @@ describe('Hours Bank Night Work', () => {
       bankDeadlineMonths: '12',
       absenceTreatment: 'bank',
       holidayTreatment: 'overtime',
-      terminationNegativeBalance: 'waive',
       nightWork: 'true',
       nightStart: '22:00',
       nightEnd: '05:00',
@@ -739,8 +737,8 @@ describe('Hours Bank Termination', () => {
   let negative: User
   let reverted: User
 
-  const setNegativeBalance = async (
-    terminationNegativeBalance: 'waive' | 'discount'
+  const setDiscountedReasons = async (
+    discountedReasons: string[]
   ): Promise<void> => {
     const versions =
       await journeyRegimeModel.findManyByCompanyId(terminationCompanyId)
@@ -764,16 +762,21 @@ describe('Hours Bank Termination', () => {
       bankDeadlineMonths: '12',
       absenceTreatment: 'bank',
       holidayTreatment: 'overtime',
-      terminationNegativeBalance
+      discountedReasons
     })
   }
 
-  const dismiss = async (user: User, dismissalDate?: string) =>
+  const dismiss = async (
+    user: User,
+    dismissalDate?: string,
+    dismissalReason: TUserUpdateData['dismissalReason'] = 'without-cause'
+  ) =>
     await userModel.update({
       id: user.id,
       companyId: terminationCompanyId,
       status: 'dismissed',
-      dismissalDate
+      dismissalDate,
+      dismissalReason
     })
 
   const generateOctober = async () =>
@@ -803,7 +806,7 @@ describe('Hours Bank Termination', () => {
         days: [['07:00', '11:00'], [], [], [], [], [], []]
       })
     }
-    await setNegativeBalance('waive')
+    await setDiscountedReasons([])
     await createSeptemberClosing(
       terminationCompanyId,
       [positive, negative, reverted].map(({ id }) => ({
@@ -826,11 +829,19 @@ describe('Hours Bank Termination', () => {
     }
   })
 
+  test('Requires the dismissal reason with the date', async () => {
+    await expect(dismiss(negative, DISMISSAL_DATE, '')).rejects.toMatchObject({
+      name: z.ZodError.name,
+      issues: [expect.objectContaining({ path: ['dismissalReason'] })]
+    })
+  })
+
   test('Pays the positive balance by percentage on the dismissal date and ends the bank there', async () => {
     const user = await dismiss(positive, DISMISSAL_DATE)
     expect(user).toMatchObject({
       status: 'dismissed',
-      dismissalDate: DISMISSAL_DATE
+      dismissalDate: DISMISSAL_DATE,
+      dismissalReason: 'without-cause'
     })
 
     const report = await generateOctober()
@@ -849,6 +860,7 @@ describe('Hours Bank Termination', () => {
         finalBalance: 300,
         discount: 0,
         negativeBalanceTreatment: null,
+        dismissalReason: 'without-cause',
         outdated: false
       }
     })
@@ -868,14 +880,14 @@ describe('Hours Bank Termination', () => {
       dismissalDate: DISMISSAL_DATE
     })
 
-    expect(user.dismissalDate).toBeNull()
+    expect(user).toMatchObject({ dismissalDate: null, dismissalReason: null })
     expect(await findOctoberRow(reverted.id)).toMatchObject({
       termination: null
     })
   })
 
-  test('Zeroes or discounts the negative balance by the regime, and warns when the saved one is outdated', async () => {
-    await dismiss(negative, DISMISSAL_DATE)
+  test('Zeroes or discounts the negative balance by the dismissal reason, and warns when the saved one is outdated', async () => {
+    await dismiss(negative, DISMISSAL_DATE, 'resignation')
     expect(await findOctoberRow(negative.id)).toMatchObject({
       absence: 240,
       balance: 0,
@@ -883,11 +895,12 @@ describe('Hours Bank Termination', () => {
         finalBalance: -240,
         discount: 0,
         negativeBalanceTreatment: 'waive',
+        dismissalReason: 'resignation',
         outdated: false
       }
     })
 
-    await setNegativeBalance('discount')
+    await setDiscountedReasons(['resignation', 'with-cause'])
     const outdated = await generateOctober()
     expect(findRow(outdated.rows, negative.id)?.termination?.outdated).toBe(
       true
@@ -921,6 +934,29 @@ describe('Hours Bank Termination', () => {
         finalBalance: -240,
         discount: 240,
         negativeBalanceTreatment: 'discount',
+        outdated: false
+      }
+    })
+  })
+
+  test('Recalculates the termination when the dismissal reason changes', async () => {
+    await dismiss(negative, DISMISSAL_DATE, 'without-cause')
+    expect(await findOctoberRow(negative.id)).toMatchObject({
+      termination: {
+        finalBalance: -240,
+        discount: 0,
+        negativeBalanceTreatment: 'waive',
+        dismissalReason: 'without-cause',
+        outdated: false
+      }
+    })
+
+    await dismiss(negative, DISMISSAL_DATE, 'with-cause')
+    expect(await findOctoberRow(negative.id)).toMatchObject({
+      termination: {
+        discount: 240,
+        negativeBalanceTreatment: 'discount',
+        dismissalReason: 'with-cause',
         outdated: false
       }
     })

@@ -16,6 +16,7 @@ import {
 import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import { DISMISSAL_REASON_LABELS } from '@/app/utils/dismissal'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import {
   ABSENCE_FALLBACKS,
@@ -32,11 +33,11 @@ import {
   MAX_WORKDAYS_IN_A_ROW,
   OVERTIME_DESTINATIONS,
   type TBankBasis,
-  TERMINATION_NEGATIVE_BALANCES,
   usesHoursBank,
   WEEKLY_LIMIT_MODES,
   WEEKLY_REST_MODES
 } from '@/models/journey-regime/utils'
+import { DISMISSAL_REASONS } from '@/models/user/utils'
 
 import { save } from './actions'
 import type { TRegimeVersionFormState, TRegimeVersionFormValues } from './types'
@@ -48,7 +49,6 @@ import {
   HOLIDAY_REST_MODE_LABELS,
   HOLIDAY_TREATMENT_LABELS,
   OVERTIME_DESTINATION_LABELS,
-  TERMINATION_NEGATIVE_BALANCE_LABELS,
   WEEKLY_LIMIT_MODE_LABELS,
   WEEKLY_REST_MODE_LABELS
 } from './utils'
@@ -103,13 +103,6 @@ const HOLIDAY_REST_MODE_OPTIONS = HOLIDAY_REST_MODES.map((mode) => ({
   label: HOLIDAY_REST_MODE_LABELS[mode]
 }))
 
-const TERMINATION_NEGATIVE_BALANCE_OPTIONS = TERMINATION_NEGATIVE_BALANCES.map(
-  (treatment) => ({
-    value: treatment,
-    label: TERMINATION_NEGATIVE_BALANCE_LABELS[treatment]
-  })
-)
-
 const toggle = (list: string[], value: string, checked: boolean): string[] =>
   checked ? [...list, value] : list.filter((item) => item !== value)
 
@@ -146,6 +139,9 @@ export const RegimeVersionForm = ({
   )
   const [paidPercentages, setPaidPercentages] = useState(
     values.paidPercentages ?? []
+  )
+  const [discountedReasons, setDiscountedReasons] = useState(
+    values.discountedReasons ?? []
   )
   const [bankBasis, setBankBasis] = useState(parseBankBasis(values.bankBasis))
   const [deadlineMode, setDeadlineMode] = useState(
@@ -234,6 +230,14 @@ export const RegimeVersionForm = ({
             type="hidden"
             name="paidPercentages[]"
             value={percentage}
+          />
+        ))}
+        {discountedReasons.map((reason) => (
+          <input
+            key={reason}
+            type="hidden"
+            name="discountedReasons[]"
+            value={reason}
           />
         ))}
         <FormField
@@ -549,16 +553,45 @@ export const RegimeVersionForm = ({
             error={state.errors?.bankDeadlineMonths}
           />
         )}
-        <Select
-          id={`${id}-termination-negative-balance`}
-          name="terminationNegativeBalance"
-          label="Saldo negativo na rescisão"
-          placeholder="Selecione o tratamento"
-          options={TERMINATION_NEGATIVE_BALANCE_OPTIONS}
-          defaultValue={values.terminationNegativeBalance ?? 'waive'}
-          description="O saldo positivo é pago como hora extra (CLT, art. 59, § 3º). A lei não trata do negativo: o desconto depende do acordo ou da convenção coletiva."
-          error={state.errors?.terminationNegativeBalance}
-        />
+        <FieldSet
+          tabIndex={-1}
+          data-invalid={!!state.errors?.discountedReasons}
+          aria-describedby={
+            state.errors?.discountedReasons
+              ? `${id}-discounted-reasons-error`
+              : undefined
+          }
+        >
+          <FieldLegend variant="label">
+            Descontar o saldo negativo na rescisão
+          </FieldLegend>
+          <FieldDescription>
+            O saldo positivo é pago como hora extra (CLT, art. 59, § 3º). A lei
+            não trata do negativo: o desconto depende do acordo ou da convenção
+            coletiva, que costuma separar os motivos do desligamento. Nos
+            motivos desmarcados, o saldo negativo é zerado.
+          </FieldDescription>
+          <div className="flex flex-col gap-3">
+            {DISMISSAL_REASONS.map((reason) => (
+              <Label key={reason} className="font-normal">
+                <Checkbox
+                  checked={discountedReasons.includes(reason)}
+                  onCheckedChange={(checked) =>
+                    setDiscountedReasons((current) =>
+                      toggle(current, reason, checked)
+                    )
+                  }
+                />
+                {DISMISSAL_REASON_LABELS[reason]}
+              </Label>
+            ))}
+          </div>
+          {state.errors?.discountedReasons && (
+            <FieldError id={`${id}-discounted-reasons-error`}>
+              {state.errors.discountedReasons}
+            </FieldError>
+          )}
+        </FieldSet>
         <div className="grid gap-3">
           <input type="hidden" name="nightWork" value={String(nightWork)} />
           <Label className="font-normal">

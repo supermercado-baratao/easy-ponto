@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { formatCpf } from '@/app/utils/document'
 import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import { dayjs } from '@/infra/dayjs'
@@ -105,6 +106,7 @@ export const MainContent = ({ report }: { report: TAccountingReport }) => {
                 <TableHead>Funcionário</TableHead>
                 <TableHead>CPF</TableHead>
                 <TableHead>Rescisão</TableHead>
+                <TableHead>Motivo do desligamento</TableHead>
                 {columns.map(({ key, label }) => (
                   <TableHead key={key}>{label}</TableHead>
                 ))}
@@ -122,6 +124,11 @@ export const MainContent = ({ report }: { report: TAccountingReport }) => {
                       ? dayjs(row.dismissalDate).format('DD/MM/YYYY')
                       : ''}
                   </TableCell>
+                  <TableCell>
+                    {row.dismissalReason
+                      ? getDismissalReasonLabel(row.dismissalReason)
+                      : ''}
+                  </TableCell>
                   {columns.map(({ key, getValue }) => (
                     <TableCell key={key} className={NUMBER_CELL}>
                       {getValue(row)}
@@ -132,7 +139,7 @@ export const MainContent = ({ report }: { report: TAccountingReport }) => {
             </TableBody>
             <TableFooter>
               <TableRow>
-                <TableHead scope="row" colSpan={3}>
+                <TableHead scope="row" colSpan={4}>
                   Total
                 </TableHead>
                 {columns.map(({ key, getValue }) => (

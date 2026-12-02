@@ -14,6 +14,7 @@ import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
+import { getDiscountedReasons } from '@/models/journey-regime/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
@@ -114,7 +115,7 @@ const enableHoursBank = async (companyId: string) => {
       bankDeadlineMonths: '12',
       absenceTreatment: 'bank',
       holidayTreatment: 'overtime',
-      terminationNegativeBalance: version.terminationNegativeBalance
+      discountedReasons: getDiscountedReasons(version)
     })
   }
 }

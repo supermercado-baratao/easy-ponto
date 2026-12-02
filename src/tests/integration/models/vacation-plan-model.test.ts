@@ -6,6 +6,7 @@ import { minutesToTime } from '@/infra/time'
 import { companyModel } from '@/models/company/model'
 import { holidayModel } from '@/models/holiday/model'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
+import { getDiscountedReasons } from '@/models/journey-regime/utils'
 import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
@@ -48,7 +49,8 @@ const setUser = async (
     companyId,
     status,
     admissionDate,
-    dismissalDate: status === 'dismissed' ? '2026-11-02' : ''
+    dismissalDate: status === 'dismissed' ? '2026-11-02' : '',
+    dismissalReason: status === 'dismissed' ? 'without-cause' : ''
   })
 }
 
@@ -72,7 +74,7 @@ const sendAbsencesToSalary = async (): Promise<void> => {
       bankDeadlineMonths: version.bankDeadlineMonths?.toString(),
       absenceTreatment: 'salary',
       holidayTreatment: version.holidayTreatment,
-      terminationNegativeBalance: version.terminationNegativeBalance
+      discountedReasons: getDiscountedReasons(version)
     })
   }
 }

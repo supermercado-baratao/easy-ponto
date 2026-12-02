@@ -37,8 +37,7 @@ const VERSION_DATA = {
   bankDeadlineMode: 'months',
   bankDeadlineMonths: '12',
   absenceTreatment: 'bank',
-  holidayTreatment: 'overtime',
-  terminationNegativeBalance: 'waive'
+  holidayTreatment: 'overtime'
 }
 
 describe('Journey Regime Model', () => {
@@ -130,7 +129,7 @@ describe('Journey Regime Model', () => {
       holidayRestMode: 'fixed',
       holidayRestMinutes: '07:20',
       holidayLimit: '05:00',
-      terminationNegativeBalance: 'discount',
+      discountedReasons: ['resignation', 'with-cause'],
       nightWork: 'true',
       nightStart: '21:00',
       nightEnd: '05:00',
@@ -159,7 +158,13 @@ describe('Journey Regime Model', () => {
       holidayRestMode: 'fixed',
       holidayRestMinutes: 440,
       holidayLimit: 300,
-      terminationNegativeBalance: 'discount',
+      terminationNegativeBalances: {
+        'without-cause': 'waive',
+        resignation: 'discount',
+        'with-cause': 'discount',
+        'mutual-agreement': 'waive',
+        'fixed-term-end': 'waive'
+      },
       nightWork: true,
       nightStart: 1260,
       nightEnd: 300,

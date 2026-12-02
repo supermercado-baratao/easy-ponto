@@ -138,9 +138,10 @@ export const journeyRegimeVersions = pgTable(
     holidayRestMode: text('holiday_rest_mode'),
     holidayRestMinutes: integer('holiday_rest_minutes'),
     holidayLimit: integer('holiday_limit'),
-    terminationNegativeBalance: text('termination_negative_balance')
-      .notNull()
-      .default('waive'),
+    // By dismissal reason (#161), since the agreements usually discount it only when the employee resigns or is dismissed for cause
+    terminationNegativeBalances: jsonb('termination_negative_balances')
+      .$type<Record<string, string>>()
+      .notNull(),
     nightWork: boolean('night_work').notNull().default(false),
     // Only a version with the night work turned on has these settings, so the others keep them null
     nightStart: integer('night_start'),
@@ -369,6 +370,8 @@ export const users = pgTable(
     status: text('status').notNull().default('registered'),
     // The former employees saved from the AFD are dismissed without a date, so they have no termination
     dismissalDate: dateOnly('dismissal_date'),
+    // Saved with the dismissal date, so the employees dismissed before #161 and the former employees saved from the AFD have none
+    dismissalReason: text('dismissal_reason'),
     sex: text('sex'),
     companyId: text('companyId').notNull(),
     authUserId: text('auth_user_id'),
@@ -866,6 +869,8 @@ export const hoursBankTerminations = pgTable(
     finalBalance: integer('final_balance').notNull(),
     discount: integer('discount').notNull(),
     negativeBalanceTreatment: text('negative_balance_treatment'),
+    // The treatment of the negative balance depends on it (#161), and the closed periods show the saved one
+    dismissalReason: text('dismissal_reason'),
     // The result of a recalculation the editor chose not to apply, so the same difference isn't warned again
     keptHash: text('kept_hash'),
     userId: text('user_id').notNull(),

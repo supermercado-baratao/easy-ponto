@@ -14,7 +14,6 @@ type TJourneyRegimeFormField =
   | 'overtimeDestination'
   | 'absenceTreatment'
   | 'holidayTreatment'
-  | 'terminationNegativeBalance'
 
 export type TJourneyRegimeCreateData = { companyId: string } & Record<
   TJourneyRegimeFormField,
@@ -36,6 +35,7 @@ export type TJourneyRegimeCreateData = { companyId: string } & Record<
     policyPercentages?: string[]
     policyRatios?: string[]
     paidPercentages?: string[]
+    discountedReasons?: string[]
   }
 
 export type TJourneyRegimeUpdateData = TJourneyRegimeCreateData & {

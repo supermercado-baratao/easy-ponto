@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { TIME_PATTERN, timeToMinutes } from '@/infra/time'
 import { UNBANDED_PERCENTAGE } from '@/models/journey/utils'
+import { DISMISSAL_REASONS } from '@/models/user/utils'
 
 import {
   ABSENCE_FALLBACKS,
@@ -20,8 +21,8 @@ import {
   OVERTIME_DESTINATIONS,
   type TBankBasis,
   type TBankDeadlineMode,
-  TERMINATION_NEGATIVE_BALANCES,
   type THoursBankUse,
+  toTerminationNegativeBalances,
   type TOvertimePolicy,
   usesHoursBank,
   WEEKLY_LIMIT_MODES,
@@ -226,9 +227,13 @@ const dataSchema = z
     holidayRestMode: z.string().trim().optional(),
     holidayRestMinutes: optionalDurationSchema('08:00'),
     holidayLimit: optionalDurationSchema('05:00'),
-    terminationNegativeBalance: z.enum(TERMINATION_NEGATIVE_BALANCES, {
-      error: 'Selecione o tratamento do saldo negativo na rescisão'
-    }),
+    discountedReasons: z
+      .array(
+        z.enum(DISMISSAL_REASONS, {
+          error: 'Selecione os motivos do desligamento'
+        })
+      )
+      .default([]),
     nightWork: z.stringbool().default(false),
     nightStart: z.string().trim().optional(),
     nightEnd: z.string().trim().optional(),
@@ -364,6 +369,7 @@ const dataSchema = z
       nightReducedHour,
       nightPercentage,
       nightExtension,
+      discountedReasons,
       ...data
     }) => {
       const restMode =
@@ -397,7 +403,9 @@ const dataSchema = z
         nightPercentage: data.nightWork
           ? parseNightPercentage(nightPercentage)
           : null,
-        nightExtension: data.nightWork ? nightExtension : null
+        nightExtension: data.nightWork ? nightExtension : null,
+        terminationNegativeBalances:
+          toTerminationNegativeBalances(discountedReasons)
       }
     }
   )

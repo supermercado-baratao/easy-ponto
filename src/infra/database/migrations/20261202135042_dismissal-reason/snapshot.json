@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c163bbaa-0579-4fb8-bc7b-b7f00de87454",
+  "prevIds": [
+    "5eb821ab-4c65-4959-a64e-90fa9588b191"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "termination_negative_balances"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.termination_negative_balances",
+        "n|col|public.journey_regime_versions.termination_negative_balances",
+        "e|col|public.journey_regime_versions.termination_negative_balances"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "dismissal_reason"
+      ],
+      "writes": [
+        "s|col|public.users.dismissal_reason",
+        "n|col|public.users.dismissal_reason",
+        "e|col|public.users.dismissal_reason"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "termination_negative_balances",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "dismissal_reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { CPF } from 'validation-br/cpf'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { z } from 'zod'
 
+import type { TUserInputData } from '@/infra/database/types'
 import { EMPLOYEE_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
 import { JobFunctionNotFoundError } from '@/models/job-function/errors'
@@ -28,7 +29,8 @@ const createCompany = async (): Promise<string> => {
 
 const createUser = async (
   companyId: string,
-  authUserId: string | null = null
+  authUserId: string | null = null,
+  fields: Partial<TUserInputData> = {}
 ): Promise<string> => {
   const pis = faker.string.numeric(12)
   await userModel.createMany([
@@ -48,7 +50,8 @@ const createUser = async (
       department: 'Frente de loja',
       status: 'registered',
       companyId,
-      authUserId
+      authUserId,
+      ...fields
     }
   ])
   const users = await userModel.findManyByCompanyId(companyId)
@@ -75,6 +78,7 @@ describe('User Model', () => {
         companyId,
         status: 'dismissed',
         dismissalDate: '2025-06-30',
+        dismissalReason: 'resignation',
         position: ' Repositor ',
         department: '',
         payrollNumber: '20',
@@ -85,10 +89,58 @@ describe('User Model', () => {
         id,
         status: 'dismissed',
         dismissalDate: '2025-06-30',
+        dismissalReason: 'resignation',
         position: 'Repositor',
         department: null,
         payrollNumber: '20',
         admissionDate: new Date('2025-04-10T00:00:00.000Z')
+      })
+    })
+
+    test('Keeps an employee dismissed before the reasons without one while the date stays', async () => {
+      const id = await createUser(companyId, null, {
+        status: 'dismissed',
+        dismissalDate: '2025-06-30'
+      })
+
+      const user = await userModel.update({
+        id,
+        companyId,
+        status: 'dismissed',
+        dismissalDate: '2025-06-30'
+      })
+      expect(user).toMatchObject({
+        dismissalDate: '2025-06-30',
+        dismissalReason: null
+      })
+
+      await expect(
+        userModel.update({
+          id,
+          companyId,
+          status: 'dismissed',
+          dismissalDate: '2025-07-31'
+        })
+      ).rejects.toMatchObject({
+        name: z.ZodError.name,
+        issues: [expect.objectContaining({ path: ['dismissalReason'] })]
+      })
+    })
+
+    test('Refuses an unknown dismissal reason', async () => {
+      const id = await createUser(companyId)
+
+      await expect(
+        userModel.update({
+          id,
+          companyId,
+          status: 'dismissed',
+          dismissalDate: '2025-06-30',
+          dismissalReason: 'retirement' as 'resignation'
+        })
+      ).rejects.toMatchObject({
+        name: z.ZodError.name,
+        issues: [expect.objectContaining({ path: ['dismissalReason'] })]
       })
     })
 

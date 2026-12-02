@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { getStatusLabel } from '@/app/utils/user-status'
 import type {
   JobFunction,
@@ -126,6 +127,8 @@ export const UsersTable = ({
               {user.dismissalDate && (
                 <span className="block text-muted-foreground">
                   {`Em ${dayjs(user.dismissalDate).format('DD/MM/YYYY')}`}
+                  {user.dismissalReason &&
+                    ` · ${getDismissalReasonLabel(user.dismissalReason)}`}
                 </span>
               )}
             </TableCell>
@@ -160,7 +163,8 @@ export const UsersTable = ({
                       admissionDate: user.admissionDate
                         ? dayjs(user.admissionDate).format('YYYY-MM-DD')
                         : '',
-                      dismissalDate: user.dismissalDate ?? ''
+                      dismissalDate: user.dismissalDate ?? '',
+                      dismissalReason: user.dismissalReason ?? ''
                     }}
                   />
                 </div>
