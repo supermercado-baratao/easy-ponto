@@ -44,5 +44,23 @@ export const getAlertLabel = (
     case 'long-overtime': {
       return `Mais de ${formatHours(maxDailyOvertime)} extras no dia`
     }
+    case 'contract-daily-limit': {
+      return 'Acima do limite diário do contrato'
+    }
+    case 'contract-weekly-limit': {
+      return 'Acima do limite semanal do contrato'
+    }
+    case 'contract-overtime': {
+      return 'Hora extra além do que o contrato permite'
+    }
+    case 'minor-night-work': {
+      return 'Trabalho noturno de menor de 18 anos'
+    }
+    case 'minor-overtime': {
+      return 'Hora extra de menor de 18 anos'
+    }
+    case 'minor-overtime-break': {
+      return 'Menor de 18 anos sem 15 min antes da hora extra'
+    }
   }
 }

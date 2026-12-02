@@ -65,6 +65,9 @@ export type TUserInputData = Omit<
   | 'dismissalReason'
   | 'contractType'
   | 'untrackedReason'
+  | 'contractVariant'
+  | 'contractWeeklyMinutes'
+  | 'birthDate'
 > &
   Partial<
     Pick<
@@ -75,6 +78,9 @@ export type TUserInputData = Omit<
       | 'dismissalReason'
       | 'contractType'
       | 'untrackedReason'
+      | 'contractVariant'
+      | 'contractWeeklyMinutes'
+      | 'birthDate'
     >
   >
 

@@ -1,12 +1,15 @@
 import type { User } from '@/infra/database/types'
+import { findScheduleContractBreaks } from '@/models/contract-limit/utils'
 import type { TAlertLimits } from '@/models/journey/types'
 import { summarizeScheduleDays } from '@/models/journey/utils'
 import type { TUserShiftDays } from '@/models/shift-assignment/types'
 import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
+import { isUntracked } from '@/models/user/utils'
 
 import type { TAgendaDay, TAgendaRow } from './types'
 
-// The shift days start the day before the agenda, for the rest between journeys of its first day
+// The shift days start before the agenda, for the rest between journeys of its first day and the weekly limit
+// of the contract
 export const buildAgendaRow = ({
   user,
   shiftDays,
@@ -23,7 +26,19 @@ export const buildAgendaRow = ({
     limits,
     initialDate
   )
-  const days = summaries
+  // The schedule of an employee outside the journey control is only planning, and they have no contract limit
+  const contractBreaks = isUntracked(user)
+    ? []
+    : findScheduleContractBreaks(user, shiftDays?.days ?? [])
+  const days = summaries.map((day) => ({
+    ...day,
+    alerts: [
+      ...day.alerts,
+      ...contractBreaks
+        .filter(({ date }) => date === day.date)
+        .map(({ alert }) => alert)
+    ]
+  }))
   const firstDate = days[0]?.date ?? ''
   const lastDate = days.at(-1)?.date ?? ''
   return {

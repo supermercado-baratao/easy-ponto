@@ -17,6 +17,7 @@ import {
   type THolidayRestMode,
   type THolidayTreatment,
   type TOvertimeDestination,
+  type TPartTimeOvertimeDestination,
   type TWeeklyLimitMode,
   type TWeeklyRestMode
 } from '@/models/journey-regime/utils'
@@ -48,6 +49,27 @@ export const OVERTIME_DESTINATION_LABELS: Record<TOvertimeDestination, string> =
     pay: 'Pagamento pelos adicionais',
     mixed: 'Pagamento dos adicionais escolhidos, o resto no banco'
   }
+
+export const PART_TIME_OVERTIME_DESTINATION_LABELS: Record<
+  TPartTimeOvertimeDestination,
+  string
+> = {
+  pay: 'Pagamento pelos adicionais',
+  'next-week': 'Compensação até a semana seguinte'
+}
+
+const PART_TIME_OVERTIME_SHORT_LABELS: Record<
+  TPartTimeOvertimeDestination,
+  string
+> = {
+  pay: 'Paga',
+  'next-week': 'Até a semana seguinte'
+}
+
+export const getPartTimeOvertimeLabel = (destination: string): string =>
+  PART_TIME_OVERTIME_SHORT_LABELS[
+    destination as TPartTimeOvertimeDestination
+  ] ?? destination
 
 export const BANK_BASIS_LABELS: Record<TBankBasis, string> = {
   collective: 'Acordo ou convenção coletiva, até 1 ano (CLT, art. 59, § 2º)',
@@ -307,5 +329,6 @@ export const toFormValues = (
   nightEnd: minutesToTime(version.nightEnd ?? DEFAULT_NIGHT_END),
   nightReducedHour: String(version.nightReducedHour ?? true),
   nightPercentage: String(version.nightPercentage ?? DEFAULT_NIGHT_PERCENTAGE),
-  nightExtension: String(version.nightExtension ?? true)
+  nightExtension: String(version.nightExtension ?? true),
+  partTimeOvertimeDestination: version.partTimeOvertimeDestination
 })

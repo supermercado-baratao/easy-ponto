@@ -12,6 +12,7 @@ import type {
 } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
+import { isCountedPartTime } from '@/models/contract-limit/utils'
 import { journeyModel } from '@/models/journey/model'
 import type { TJourneyCalculationRules } from '@/models/journey/types'
 import { getOvertimePercentages } from '@/models/journey/utils'
@@ -214,7 +215,8 @@ const calculateRows = async ({
       days,
       adjustments: userAdjustments,
       regimeVersions,
-      finalDate: period.finalDate
+      finalDate: period.finalDate,
+      partTime: isCountedPartTime(user)
     })
     return {
       userId: user.id,

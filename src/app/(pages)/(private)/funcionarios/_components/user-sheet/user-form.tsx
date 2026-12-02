@@ -12,6 +12,7 @@ import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
 import {
   CONTRACT_TYPE_LABELS,
+  CONTRACT_VARIANT_LABELS,
   UNTRACKED_REASON_LABELS
 } from '@/app/utils/contract-type'
 import { DISMISSAL_REASON_LABELS } from '@/app/utils/dismissal'
@@ -21,6 +22,7 @@ import { findPayrollFunction } from '@/models/job-function/utils'
 import {
   CONTRACT_TYPES,
   DISMISSAL_REASONS,
+  getContractVariants,
   UNTRACKED_REASONS,
   USER_SEXES,
   USER_STATUSES
@@ -50,6 +52,13 @@ const UNTRACKED_REASON_OPTIONS = UNTRACKED_REASONS.map((reason) => ({
   value: reason,
   label: UNTRACKED_REASON_LABELS[reason]
 }))
+
+const CONTRACT_VARIANT_DESCRIPTIONS: Partial<Record<string, string>> = {
+  'part-time': 'As duas opções do tempo parcial (CLT, art. 58-A).',
+  apprentice:
+    'As horas da aprendizagem teórica também contam no limite (CLT, art. 432), mas não são batidas no relógio.',
+  intern: 'A jornada do termo de compromisso (Lei 11.788/2008, art. 10).'
+}
 
 const SEX_OPTIONS = [
   { value: null, label: 'Não informado' },
@@ -90,6 +99,7 @@ export const UserForm = ({
     setReturnedContractType(values.contractType)
     setContractType(values.contractType)
   }
+  const contractVariants = getContractVariants(contractType)
   const [dismissalDate, setDismissalDate] = useState(values.dismissalDate)
   // A dismissal without a date keeps no reason, so the reason field waits for the date
   const [returnedDismissalDate, setReturnedDismissalDate] = useState(
@@ -194,6 +204,46 @@ export const UserForm = ({
             error={state.errors?.untrackedReason}
           />
         )}
+        {contractVariants.length > 0 && (
+          <Select
+            // Each type has limits of its own, so changing the type clears the choice
+            key={contractType}
+            id={`${id}-contract-variant`}
+            name="contractVariant"
+            label="Limite do contrato"
+            placeholder="Selecione o limite"
+            options={contractVariants.map((variant) => ({
+              value: variant,
+              label: CONTRACT_VARIANT_LABELS[variant]
+            }))}
+            defaultValue={contractVariants.find(
+              (variant) => variant === values.contractVariant
+            )}
+            description={
+              contractType && CONTRACT_VARIANT_DESCRIPTIONS[contractType]
+            }
+            error={state.errors?.contractVariant}
+          />
+        )}
+        {contractType === 'part-time' && (
+          <FormField
+            id={`${id}-contract-weekly-minutes`}
+            name="contractWeeklyMinutes"
+            label="Horas semanais do contrato"
+            description="Em horas e minutos, por exemplo 25:00. O que passar delas na semana, de segunda a domingo, é hora extra, mesmo que esteja na escala."
+            defaultValue={values.contractWeeklyMinutes}
+            error={state.errors?.contractWeeklyMinutes}
+          />
+        )}
+        <FormField
+          id={`${id}-birth-date`}
+          name="birthDate"
+          type="date"
+          label="Data de nascimento"
+          description="Antes dos 18 anos, o trabalho noturno e a hora extra do funcionário geram alertas."
+          defaultValue={values.birthDate}
+          error={state.errors?.birthDate}
+        />
         <Select
           id={`${id}-sex`}
           name="sex"

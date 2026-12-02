@@ -1,11 +1,16 @@
 import { z } from 'zod'
 
-import { dayjs } from '@/infra/dayjs'
+import { dayjs, wallClockNow } from '@/infra/dayjs'
+import { durationSchema, minutesToTime } from '@/infra/time'
 
 import {
   CONTRACT_TYPES,
   DEFAULT_CONTRACT_TYPE,
   DISMISSAL_REASONS,
+  getContractVariants,
+  MAX_PART_TIME_MINUTES,
+  type TContractType,
+  type TContractVariant,
   UNTRACKED_REASONS,
   USER_SEXES,
   USER_STATUSES
@@ -21,6 +26,24 @@ const idsSchema = z
   .array(z.uuidv4())
   .default([])
   .transform((ids) => [...new Set(ids)])
+
+const parseContractVariant = (
+  contractType: TContractType,
+  value: string | undefined
+): TContractVariant | null =>
+  getContractVariants(contractType).find((variant) => variant === value) ?? null
+
+const getMaxPartTimeMinutes = (variant: TContractVariant | null): number =>
+  variant === 'with-overtime'
+    ? MAX_PART_TIME_MINUTES['with-overtime']
+    : MAX_PART_TIME_MINUTES['without-overtime']
+
+const contractWeeklySchema = (
+  variant: TContractVariant | null
+): z.ZodType<number, string> => {
+  const max = getMaxPartTimeMinutes(variant)
+  return durationSchema(max, minutesToTime(max), '25:00')
+}
 
 export const statusSchema = z.enum(USER_STATUSES, {
   error: 'Selecione a situação'
@@ -45,6 +68,19 @@ export const updateSchema = z
       .optional()
       .transform((reason) =>
         reason === '' || reason === undefined ? null : reason
+      ),
+    contractVariant: z.string().trim().optional(),
+    contractWeeklyMinutes: z.string().trim().default(''),
+    birthDate: z
+      .union([z.iso.date({ error: 'Informe uma data válida' }), z.literal('')])
+      .optional()
+      .transform((value) =>
+        value === '' || value === undefined ? null : value
+      )
+      .refine(
+        (value) =>
+          value === null || value < wallClockNow().format('YYYY-MM-DD'),
+        { message: 'A data de nascimento deve ser antes de hoje' }
       ),
     position: optionalText,
     payrollPositionActive: z.stringbool().default(true),
@@ -82,10 +118,46 @@ export const updateSchema = z
       })
     }
   })
+  .superRefine(
+    ({ contractType, contractVariant, contractWeeklyMinutes }, context) => {
+      const variant = parseContractVariant(contractType, contractVariant)
+      if (variant === null && getContractVariants(contractType).length > 0) {
+        context.addIssue({
+          code: 'custom',
+          path: ['contractVariant'],
+          message: 'Selecione o limite do contrato',
+          input: contractVariant
+        })
+      }
+      if (contractType !== 'part-time') return
+      const { error } = contractWeeklySchema(variant).safeParse(
+        contractWeeklyMinutes
+      )
+      const issues = error?.issues ?? []
+      for (const { message } of issues) {
+        context.addIssue({
+          code: 'custom',
+          path: ['contractWeeklyMinutes'],
+          message,
+          input: contractWeeklyMinutes
+        })
+      }
+    }
+  )
   .transform(({ jobFunctionIds, activeJobFunctionIds, ...data }) => ({
     ...data,
     untrackedReason:
       data.contractType === 'untracked' ? data.untrackedReason : null,
+    contractVariant: parseContractVariant(
+      data.contractType,
+      data.contractVariant
+    ),
+    contractWeeklyMinutes:
+      data.contractType === 'part-time'
+        ? contractWeeklySchema(
+            parseContractVariant(data.contractType, data.contractVariant)
+          ).parse(data.contractWeeklyMinutes)
+        : null,
     jobFunctions: jobFunctionIds.map((jobFunctionId) => ({
       jobFunctionId,
       active: activeJobFunctionIds.includes(jobFunctionId)

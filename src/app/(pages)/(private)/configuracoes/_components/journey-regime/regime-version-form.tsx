@@ -32,6 +32,7 @@ import {
   MAX_WEEKLY_RESTS,
   MAX_WORKDAYS_IN_A_ROW,
   OVERTIME_DESTINATIONS,
+  PART_TIME_OVERTIME_DESTINATIONS,
   type TBankBasis,
   usesHoursBank,
   WEEKLY_LIMIT_MODES,
@@ -49,6 +50,7 @@ import {
   HOLIDAY_REST_MODE_LABELS,
   HOLIDAY_TREATMENT_LABELS,
   OVERTIME_DESTINATION_LABELS,
+  PART_TIME_OVERTIME_DESTINATION_LABELS,
   WEEKLY_LIMIT_MODE_LABELS,
   WEEKLY_REST_MODE_LABELS
 } from './utils'
@@ -69,6 +71,12 @@ const OVERTIME_DESTINATION_OPTIONS = OVERTIME_DESTINATIONS.map(
     label: OVERTIME_DESTINATION_LABELS[destination]
   })
 )
+
+const PART_TIME_OVERTIME_DESTINATION_OPTIONS =
+  PART_TIME_OVERTIME_DESTINATIONS.map((destination) => ({
+    value: destination,
+    label: PART_TIME_OVERTIME_DESTINATION_LABELS[destination]
+  }))
 
 const BANK_BASIS_OPTIONS = BANK_BASES.map((basis) => ({
   value: basis,
@@ -433,6 +441,16 @@ export const RegimeVersionForm = ({
             )}
           </FieldSet>
         )}
+        <Select
+          id={`${id}-part-time-overtime-destination`}
+          name="partTimeOvertimeDestination"
+          label="Hora extra do tempo parcial"
+          placeholder="Selecione o destino"
+          options={PART_TIME_OVERTIME_DESTINATION_OPTIONS}
+          defaultValue={values.partTimeOvertimeDestination ?? 'pay'}
+          description="A hora extra que não for compensada até o fim da semana seguinte é paga (CLT, art. 58-A, §§ 3º e 5º)."
+          error={state.errors?.partTimeOvertimeDestination}
+        />
         <Select
           id={`${id}-absence-treatment`}
           name="absenceTreatment"

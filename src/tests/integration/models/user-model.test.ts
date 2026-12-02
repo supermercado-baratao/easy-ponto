@@ -192,6 +192,7 @@ describe('User Model', () => {
         companyId,
         status: 'registered',
         contractType: 'apprentice',
+        contractVariant: 'eight-hours',
         untrackedReason: 'telework'
       })
 
@@ -204,6 +205,77 @@ describe('User Model', () => {
         untrackedReason: null
       })
     })
+
+    test('Saves the birth date and the limit of the contract type only', async () => {
+      const id = await createUser(companyId)
+      const data = {
+        id,
+        companyId,
+        status: 'registered' as const,
+        birthDate: '2010-05-20',
+        contractVariant: 'with-overtime',
+        contractWeeklyMinutes: '25:30'
+      }
+
+      expect(
+        await userModel.update({ ...data, contractType: 'part-time' })
+      ).toMatchObject({
+        birthDate: '2010-05-20',
+        contractVariant: 'with-overtime',
+        contractWeeklyMinutes: 1530
+      })
+      expect(
+        await userModel.update({ ...data, contractType: 'full-time' })
+      ).toMatchObject({
+        birthDate: '2010-05-20',
+        contractVariant: null,
+        contractWeeklyMinutes: null
+      })
+    })
+
+    test.each([
+      [
+        { contractType: 'part-time', contractWeeklyMinutes: '20:00' },
+        'contractVariant'
+      ],
+      [
+        { contractType: 'part-time', contractVariant: 'with-overtime' },
+        'contractWeeklyMinutes'
+      ],
+      [
+        {
+          contractType: 'part-time',
+          contractVariant: 'with-overtime',
+          contractWeeklyMinutes: '26:01'
+        },
+        'contractWeeklyMinutes'
+      ],
+      [
+        {
+          contractType: 'part-time',
+          contractVariant: 'without-overtime',
+          contractWeeklyMinutes: '30:01'
+        },
+        'contractWeeklyMinutes'
+      ],
+      [
+        { contractType: 'intern', contractVariant: 'six-hours' },
+        'contractVariant'
+      ],
+      [{ contractType: 'full-time', birthDate: '2099-01-01' }, 'birthDate']
+    ] as const)(
+      'Refuses an invalid contract limit or birth date: %o',
+      async (data, path) => {
+        const id = await createUser(companyId)
+
+        await expect(
+          userModel.update({ id, companyId, status: 'registered', ...data })
+        ).rejects.toMatchObject({
+          name: z.ZodError.name,
+          issues: [expect.objectContaining({ path: [path] })]
+        })
+      }
+    )
 
     test('Requires the inciso of an employee outside the journey control', async () => {
       const id = await createUser(companyId)

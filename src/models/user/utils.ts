@@ -32,7 +32,7 @@ export const DISMISSAL_REASONS = [
 
 export type TDismissalReason = (typeof DISMISSAL_REASONS)[number]
 
-// Each type has limits of its own (#163). An intern isn't an employee (Lei 11.788/2008) but usually punches
+// Each type has limits of its own (src/models/contract-limit/utils.ts). An intern isn't an employee (Lei 11.788/2008) but usually punches
 export const CONTRACT_TYPES = [
   'full-time',
   'part-time',
@@ -55,6 +55,34 @@ export type TUntrackedReason = (typeof UNTRACKED_REASONS)[number]
 export const isUntracked = ({
   contractType
 }: Pick<User, 'contractType'>): boolean => contractType === 'untracked'
+
+// What sets the limits of each type (#163):
+// - part-time (CLT art. 58-A): up to 30 hours a week without overtime, or up to 26 with 6 of overtime
+// - apprentice (art. 432): 6 hours a day, or 8 after elementary school, counting the theoretical lessons
+// - intern (Lei 11.788/2008, art. 10): 4 hours a day and 20 a week, 6 and 30, or 40 a week
+export const CONTRACT_VARIANTS = {
+  'part-time': ['without-overtime', 'with-overtime'],
+  apprentice: ['six-hours', 'eight-hours'],
+  intern: ['twenty-hours', 'thirty-hours', 'forty-hours']
+} as const satisfies Partial<Record<TContractType, readonly string[]>>
+
+export type TContractVariant =
+  (typeof CONTRACT_VARIANTS)[keyof typeof CONTRACT_VARIANTS][number]
+
+export const getContractVariants = (
+  contractType: string | undefined
+): readonly TContractVariant[] =>
+  Object.entries(CONTRACT_VARIANTS).find(
+    ([type]) => type === contractType
+  )?.[1] ?? []
+
+export const MAX_PART_TIME_MINUTES: Record<
+  (typeof CONTRACT_VARIANTS)['part-time'][number],
+  number
+> = {
+  'without-overtime': 30 * 60,
+  'with-overtime': 26 * 60
+}
 
 export const DEFAULT_USER_STATUS: TUserStatus = 'registered'
 

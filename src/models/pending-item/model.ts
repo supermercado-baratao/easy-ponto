@@ -164,6 +164,20 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     users: users
       .filter((user) => !isInactiveUser(user) && !isUntracked(user))
       .map(({ id, name }) => ({ id, name })),
+    contracts: new Map(
+      users.map(
+        ({
+          id,
+          contractType,
+          contractVariant,
+          contractWeeklyMinutes,
+          birthDate
+        }) => [
+          id,
+          { contractType, contractVariant, contractWeeklyMinutes, birthDate }
+        ]
+      )
+    ),
     allUsers: users.map(({ id, name, pis }) => ({ id, name, pis })),
     lastPunchDates: new Map(
       lastPunchDatetimes.flatMap(({ pis, datetime }) =>

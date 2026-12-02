@@ -149,6 +149,10 @@ export const journeyRegimeVersions = pgTable(
     nightReducedHour: boolean('night_reduced_hour'),
     nightPercentage: integer('night_percentage'),
     nightExtension: boolean('night_extension'),
+    // CLT art. 58-A, §§ 3º and 5º: the part-time overtime has no hours bank, only the following week
+    partTimeOvertimeDestination: text('part_time_overtime_destination')
+      .notNull()
+      .default('pay'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -376,6 +380,11 @@ export const users = pgTable(
     contractType: text('contract_type').notNull().default('full-time'),
     // The inciso of CLT art. 62, saved only for an employee outside the journey control
     untrackedReason: text('untracked_reason'),
+    // The limit of the part-time, apprentice or intern contract, so the other types keep it null (#163)
+    contractVariant: text('contract_variant'),
+    // The weekly hours of a part-time contract, in minutes
+    contractWeeklyMinutes: integer('contract_weekly_minutes'),
+    birthDate: dateOnly('birth_date'),
     companyId: text('companyId').notNull(),
     authUserId: text('auth_user_id'),
     ...timestamps()
@@ -798,7 +807,14 @@ export const hoursBankBalances = pgTable(
       .default([]),
     lots: jsonb('lots')
       .$type<
-        { date: string; percentage: number; ratio: number; minutes: number }[]
+        {
+          date: string
+          percentage: number
+          ratio: number
+          minutes: number
+          // Only the part-time overtime has a deadline of its own, which a later contract change must not move
+          expiryDate?: string
+        }[]
       >()
       .notNull()
       .default([]),

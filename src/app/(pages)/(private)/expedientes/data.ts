@@ -8,7 +8,7 @@ import type { JobFunction, UserGroup } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { timeSchema, timeToMinutes } from '@/infra/time'
 import type { TAlertLimits } from '@/models/journey/types'
-import { SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
+import { getWeekStart, SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { userModel } from '@/models/user/model'
@@ -50,6 +50,7 @@ export const getAgendaPageData = async (searchParameters: {
     canEdit
   } = await requireCompany()
   const today = dayjs(wallClockNow().format(DATE_FORMAT))
+  const yesterday = today.subtract(1, 'day').format(DATE_FORMAT)
   const dates = Array.from({ length: SCHEDULE_AGENDA_DAYS }, (_, index) =>
     today.add(index, 'day').format(DATE_FORMAT)
   )
@@ -61,7 +62,8 @@ export const getAgendaPageData = async (searchParameters: {
     userModel.findManyWithOrganization(companyId),
     shiftAssignmentModel.findCompanyDays({
       companyId,
-      initialDate: today.subtract(1, 'day').format(DATE_FORMAT),
+      // The rest between journeys needs the day before, and the weekly limit of the contract the whole week
+      initialDate: getWeekStart(yesterday),
       finalDate: dates.at(-1)!
     }),
     journeyRulesModel.findByCompanyId(companyId)

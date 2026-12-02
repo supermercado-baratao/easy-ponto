@@ -16,6 +16,9 @@ type TDeviceUserFields = Omit<
   | 'dismissalReason'
   | 'contractType'
   | 'untrackedReason'
+  | 'contractVariant'
+  | 'contractWeeklyMinutes'
+  | 'birthDate'
 >
 
 export const mapDeviceUserToUserFields = (
