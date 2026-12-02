@@ -17,7 +17,7 @@ import { PeriodFilter } from './period-filter/period-filter'
 import type { TPunchReasonOption } from './punch-record/types'
 import { SynchronizationButton } from './synchronization-button/synchronization-button'
 import { UserHeader } from './user-header/user-header'
-import { getRestBalanceOfDay } from './utils'
+import { getBreakAction, getRestBalanceOfDay } from './utils'
 
 export const MainContent = ({
   hasDevice,
@@ -77,6 +77,7 @@ export const MainContent = ({
                         justifications={dayJustifications}
                         punchRecords={[...punchRecords, ...disregardedRecords]}
                         punchReasons={punchReasons}
+                        breakAction={getBreakAction(journey)}
                         restBalance={getRestBalanceOfDay(
                           restBalances,
                           date,

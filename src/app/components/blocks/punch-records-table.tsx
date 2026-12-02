@@ -205,6 +205,11 @@ const WorkedCell = ({ journey }: { journey: TJourney }) => (
         </>
       )}
     </span>
+    {journey.ungrantedBreaks.length > 0 && (
+      <span className="block font-sans text-xs text-muted-foreground">
+        Intervalo não concedido
+      </span>
+    )}
   </TableCell>
 )
 

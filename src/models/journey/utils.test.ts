@@ -1183,6 +1183,28 @@ describe('calculateDay with the pre-assigned break', () => {
     ).toMatchObject({ alerts: ['short-meal-break'], suppressedBreak: 30 })
   })
 
+  test('Counts the break marked as not granted as worked and as a suppressed break', () => {
+    expect(
+      calculatePunches(['07:00', '17:00'], { breakUngranted: true })
+    ).toMatchObject({
+      pairs: pairs('07:00', '17:00'),
+      preAssignedBreaks: [],
+      ungrantedBreaks: PRE_ASSIGNED.preAssignedBreaks,
+      worked: 600,
+      overtime: overtime(60, 120),
+      alerts: ['short-meal-break'],
+      suppressedBreak: 60
+    })
+  })
+
+  test('Follows the punched break on a day marked as not granted', () => {
+    expect(
+      calculatePunches(['07:00', '11:00', '13:00', '17:00'], {
+        breakUngranted: true
+      })
+    ).toMatchObject({ ungrantedBreaks: [], worked: 480, suppressedBreak: 0 })
+  })
+
   test('Takes the break from a worked holiday, never from an untracked employee', () => {
     expect(
       calculatePunches(['07:00', '17:00'], { holiday: {} as Holiday })

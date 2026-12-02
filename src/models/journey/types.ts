@@ -99,6 +99,8 @@ export type TJourney = {
   pairs: TJourneyPair[]
   // The breaks of the schedule counted without punches (CLT art. 74, § 2º), already split in the pairs
   preAssignedBreaks: TBreak[]
+  // The pre-assigned breaks the editor marked as not granted, which count as worked (#180)
+  ungrantedBreaks: TBreak[]
   hasOddPunches: boolean
   expected: number
   worked: number
@@ -154,6 +156,7 @@ export type TJourneyDayInput = {
   // A day off without punches between the two journeys: the rest is the weekly one, 24 hours longer
   weeklyRest: boolean
   untracked: boolean
+  breakUngranted?: boolean
   // The minutes of the day's schedule past the weekly hours of a part-time contract, which are overtime
   // even though the schedule has them (CLT art. 58-A, § 3º)
   overContract?: number
@@ -179,6 +182,7 @@ export type TJourneyCalculateDaysParams = {
   justifications: TJustificationWithType[]
   rules: TJourneyCalculationRules
   regimeVersions: TJourneyRegimeVersion[]
+  ungrantedBreakDates?: string[]
   user?: TContractUser
   today?: string
 }
