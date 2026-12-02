@@ -1,0 +1,2 @@
+ALTER TABLE "hours_bank_balances" ADD COLUMN "suppressed_rest" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "hours_bank_terminations" ADD COLUMN "suppressed_rest" integer DEFAULT 0 NOT NULL;

@@ -1,4 +1,5 @@
 import type { TAlertLimits, TScheduleAlert } from '@/models/journey/types'
+import { WEEKLY_REST } from '@/models/journey/utils'
 
 const formatHours = (minutes: number): string => {
   const hours = Math.floor(minutes / 60)
@@ -36,6 +37,9 @@ export const getAlertLabel = (
     }
     case 'short-rest-between-journeys': {
       return `Menos de ${formatHours(minRestBetweenJourneys)} entre jornadas`
+    }
+    case 'short-weekly-rest': {
+      return `Menos de ${formatHours(minRestBetweenJourneys + WEEKLY_REST)} no descanso semanal`
     }
     case 'long-overtime': {
       return `Mais de ${formatHours(maxDailyOvertime)} extras no dia`

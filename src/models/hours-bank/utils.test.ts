@@ -22,6 +22,7 @@ const day = (journey: Partial<TJourney>): TJourneyDay =>
       overtime: [],
       holidayRest: 0,
       suppressedBreak: 0,
+      suppressedRest: 0,
       night: [],
       ...journey
     }
@@ -35,7 +36,11 @@ describe('sumJourneys', () => {
     expect(
       sumJourneys([
         day({ absence: 440, overtime: [{ percentage: 100, minutes: 60 }] }),
-        day({ lateness: 15, overtime: [{ percentage: 60, minutes: 30 }] }),
+        day({
+          lateness: 15,
+          overtime: [{ percentage: 60, minutes: 30 }],
+          suppressedRest: 120
+        }),
         day({
           compensation: 200,
           overtime: [{ percentage: 60, minutes: 10 }],
@@ -50,6 +55,7 @@ describe('sumJourneys', () => {
       lostWeeklyRests: 0,
       holidayRest: 0,
       suppressedBreak: 0,
+      suppressedRest: 120,
       night: [{ percentage: 20, minutes: 80 }],
       lateness: 15,
       compensation: 200,

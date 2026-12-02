@@ -47,6 +47,15 @@ export const MonthTotals = ({
           }
         ]
       : []),
+    ...(totals.suppressedRest > 0
+      ? [
+          {
+            key: 'suppressed-rest',
+            label: 'Descanso suprimido',
+            value: minutesToTime(totals.suppressedRest)
+          }
+        ]
+      : []),
     ...totals.night.map(({ percentage, minutes }) => ({
       key: `night-${percentage}`,
       label: `Horas noturnas (${percentage}%)`,

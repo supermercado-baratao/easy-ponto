@@ -59,6 +59,11 @@ export const getValueColumns = ({
     getValue: ({ suppressedBreak }) => formatMinutes(suppressedBreak)
   },
   {
+    key: 'suppressed-rest',
+    label: 'Descanso suprimido',
+    getValue: ({ suppressedRest }) => formatMinutes(suppressedRest)
+  },
+  {
     key: 'termination-discount',
     label: 'Desconto na rescisão',
     getValue: ({ terminationDiscount }) => formatMinutes(terminationDiscount)
