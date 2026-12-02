@@ -256,6 +256,7 @@ const calculateJourney = ({
   const journey: TJourney = {
     kind: 'workday',
     holidayName: holiday?.name ?? null,
+    compensatedHoliday: !!holiday && !!shiftDay?.compensatedHolidays,
     optionalHolidayName: holiday ? null : (optionalHoliday?.name ?? null),
     pairs,
     hasOddPunches: punchRecords.length % 2 !== 0,
@@ -278,7 +279,7 @@ const calculateJourney = ({
   const getOvertime = (minutes: number, dayKind: TDayKind): TOvertime =>
     splitOvertime(minutes, dayKind, rules.overtimeBands)
 
-  if (holiday) {
+  if (holiday && !journey.compensatedHoliday) {
     if (punchRecords.length === 0) return { ...journey, kind: 'holiday' }
     const holidayTreatment = getHolidayTreatment(holidayRegime)
     const holidayJourney: TJourney = {

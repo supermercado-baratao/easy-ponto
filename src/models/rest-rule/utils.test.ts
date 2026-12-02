@@ -88,6 +88,7 @@ const createAssignment = (
   cycleStartDay: 1,
   shiftPattern: {
     monthlyCompensation: false,
+    compensatedHolidays: false,
     versions: [
       {
         id: 'version',

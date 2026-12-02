@@ -1,0 +1,1 @@
+ALTER TABLE "shift_patterns" ADD COLUMN "compensated_holidays" boolean DEFAULT false NOT NULL;

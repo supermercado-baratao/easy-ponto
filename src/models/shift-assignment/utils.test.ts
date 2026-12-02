@@ -73,6 +73,7 @@ const assignment = (
   ...data,
   shiftPattern: {
     monthlyCompensation: false,
+    compensatedHolidays: false,
     versions: data.versions.toSorted((a, b) =>
       b.startDate.localeCompare(a.startDate)
     )
@@ -187,8 +188,33 @@ describe('resolveDay', () => {
       pairs: pairs('08:00', '12:00', '13:00', '17:00'),
       adjusted: false,
       usualMinutes: 480,
-      monthlyCompensation: false
+      monthlyCompensation: false,
+      compensatedHolidays: false
     })
+  })
+
+  test('Covers the holidays of a day when a pattern in effect has them covered by its pay', () => {
+    const twelveByThirtySix = assignment({
+      id: '12x36',
+      versions: [version('2026-01-01', TWELVE_BY_THIRTY_SIX)]
+    })
+    const assignments = [
+      {
+        ...twelveByThirtySix,
+        shiftPattern: {
+          ...twelveByThirtySix.shiftPattern,
+          monthlyCompensation: true,
+          compensatedHolidays: true
+        }
+      }
+    ]
+
+    expect(
+      resolveDay({ date: '2026-11-03', assignments, adjustments: [] })
+    ).toMatchObject({ kind: 'off', compensatedHolidays: true })
+    expect(
+      resolveDay({ date: '2026-10-01', assignments, adjustments: [] })
+    ).toMatchObject({ kind: 'unassigned', compensatedHolidays: false })
   })
 
   test('Keeps the workday of the patterns without the adjustment, or their usual one on a day off', () => {

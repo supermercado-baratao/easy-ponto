@@ -204,6 +204,27 @@ describe('createSchema', () => {
   })
 })
 
+describe('createSchema with the holidays of the 12x36', () => {
+  test('Covers the holidays by the pay of a 12x36 by default', () => {
+    expect(
+      parse({ ...DAY_TIMES, monthlyCompensation: 'true' }).data
+    ).toMatchObject({ monthlyCompensation: true, compensatedHolidays: true })
+    expect(
+      parse({
+        ...DAY_TIMES,
+        monthlyCompensation: 'true',
+        compensatedHolidays: 'false'
+      }).data
+    ).toMatchObject({ monthlyCompensation: true, compensatedHolidays: false })
+  })
+
+  test('Leaves the holidays uncovered on a pattern without the 12x36', () => {
+    expect(
+      parse({ ...DAY_TIMES, compensatedHolidays: 'true' }).data
+    ).toMatchObject({ monthlyCompensation: false, compensatedHolidays: false })
+  })
+})
+
 describe('updateSchema', () => {
   test('Keeps the version id, or leaves it out for a new version', () => {
     const data = {

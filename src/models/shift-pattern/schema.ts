@@ -204,20 +204,44 @@ const nameSchema = z.string().trim().min(1, 'Informe o nome')
 
 const monthlyCompensationSchema = z.stringbool().default(false)
 
+// CLT art. 59-A, parágrafo único: the 12x36 pay covers the holidays, but some decisions still apply the
+// double of TST, Súmula 444 when the agreement doesn't say so, so the company may turn it off (#160)
+const compensatedHolidaysSchema = z.stringbool().default(true)
+
+const toCompensationFlags = ({
+  monthlyCompensation,
+  compensatedHolidays
+}: {
+  monthlyCompensation: boolean
+  compensatedHolidays: boolean
+}): { monthlyCompensation: boolean; compensatedHolidays: boolean } => ({
+  monthlyCompensation,
+  compensatedHolidays: monthlyCompensation && compensatedHolidays
+})
+
 export const createSchema = z
   .object({
     companyId: z.uuidv4(),
     name: nameSchema,
     monthlyCompensation: monthlyCompensationSchema,
+    compensatedHolidays: compensatedHolidaysSchema,
     ...versionShape
   })
   .superRefine(refineCycle)
-  .transform(({ companyId, name, monthlyCompensation, ...version }) => ({
-    companyId,
-    name,
-    monthlyCompensation,
-    version: toVersion(version)
-  }))
+  .transform(
+    ({
+      companyId,
+      name,
+      monthlyCompensation,
+      compensatedHolidays,
+      ...version
+    }) => ({
+      companyId,
+      name,
+      ...toCompensationFlags({ monthlyCompensation, compensatedHolidays }),
+      version: toVersion(version)
+    })
+  )
 
 export const updateSchema = z
   .object({
@@ -226,15 +250,24 @@ export const updateSchema = z
     companyId: z.uuidv4(),
     name: nameSchema,
     monthlyCompensation: monthlyCompensationSchema,
+    compensatedHolidays: compensatedHolidaysSchema,
     ...versionShape
   })
   .superRefine(refineCycle)
   .transform(
-    ({ id, versionId, companyId, name, monthlyCompensation, ...version }) => ({
+    ({
       id,
+      versionId,
       companyId,
       name,
       monthlyCompensation,
+      compensatedHolidays,
+      ...version
+    }) => ({
+      id,
+      companyId,
+      name,
+      ...toCompensationFlags({ monthlyCompensation, compensatedHolidays }),
       version: { id: versionId, ...toVersion(version) }
     })
   )

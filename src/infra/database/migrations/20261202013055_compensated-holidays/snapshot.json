@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "f3db45bd-e79b-4f67-a9a4-cc5bdfbe295b",
+  "prevIds": [
+    "e83cee8d-0a4e-43d6-aa7e-300eaf20fd66"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_patterns",
+        "compensated_holidays"
+      ],
+      "writes": [
+        "s|col|public.shift_patterns.compensated_holidays",
+        "n|col|public.shift_patterns.compensated_holidays",
+        "e|col|public.shift_patterns.compensated_holidays"
+      ],
+      "reads": [
+        "n|tbl|public.shift_patterns",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_patterns",
+        "name": "compensated_holidays",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -31,7 +31,7 @@ export type TShiftAssignmentInput = Pick<
 > & {
   shiftPattern: Pick<
     TShiftPatternWithVersions,
-    'versions' | 'monthlyCompensation'
+    'versions' | 'monthlyCompensation' | 'compensatedHolidays'
   >
 }
 
@@ -53,6 +53,8 @@ export type TResolvedDay = {
   usualMinutes: number
   // CLT art. 59-A, parágrafo único: the 12x36 pay already covers the night work past its period (#140)
   monthlyCompensation: boolean
+  // CLT art. 59-A, parágrafo único: the 12x36 pay may also cover the holidays, a day of the schedule (#160)
+  compensatedHolidays: boolean
 }
 
 const DATE_FORMAT = 'YYYY-MM-DD'
@@ -139,7 +141,7 @@ const sortPairs = (pairs: TShiftPair[]): TShiftPair[] =>
 
 type TResolvedDayBase = Pick<
   TResolvedDay,
-  'usualMinutes' | 'monthlyCompensation'
+  'usualMinutes' | 'monthlyCompensation' | 'compensatedHolidays'
 >
 
 const toResolvedDay = (
@@ -197,6 +199,9 @@ export const resolveDay = ({
     usualMinutes: getUsualMinutes(inEffect, basePairs, date),
     monthlyCompensation: inEffect.some(
       ({ shiftPattern }) => shiftPattern.monthlyCompensation
+    ),
+    compensatedHolidays: inEffect.some(
+      ({ shiftPattern }) => shiftPattern.compensatedHolidays
     )
   }
   const adjustment = adjustments.find((adjustment) => adjustment.date === date)
@@ -211,7 +216,8 @@ export const resolveDay = ({
       pairs: [],
       adjusted: false,
       usualMinutes: 0,
-      monthlyCompensation: false
+      monthlyCompensation: false,
+      compensatedHolidays: false
     }
   }
   return toResolvedDay(date, basePairs, false, base)

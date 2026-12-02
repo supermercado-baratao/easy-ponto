@@ -62,6 +62,9 @@ export const ShiftPatternForm = ({
   const [monthlyCompensation, setMonthlyCompensation] = useState(
     defaultValues.monthlyCompensation === 'true'
   )
+  const [compensatedHolidays, setCompensatedHolidays] = useState(
+    defaultValues.compensatedHolidays !== 'false'
+  )
   const [cycleLength, setCycleLength] = useState(
     defaultValues.cycleLength ?? ''
   )
@@ -164,6 +167,32 @@ export const ShiftPatternForm = ({
             regime de jornada.
           </p>
         </div>
+        {monthlyCompensation && (
+          <div className="grid gap-3">
+            <input
+              type="hidden"
+              name="compensatedHolidays"
+              value={String(compensatedHolidays)}
+            />
+            <Label className="font-normal">
+              <Checkbox
+                checked={compensatedHolidays}
+                onCheckedChange={setCompensatedHolidays}
+                aria-describedby={`${id}-compensated-holidays-description`}
+              />
+              Feriados compensados pela remuneração
+            </Label>
+            <p
+              id={`${id}-compensated-holidays-description`}
+              className="-mt-1 text-sm text-muted-foreground"
+            >
+              O feriado é um dia normal da escala, sem hora extra de feriado
+              (CLT, art. 59-A, parágrafo único). Desmarque se o acordo não prevê
+              essa compensação: o feriado trabalhado segue então o tratamento de
+              feriado do regime de jornada.
+            </p>
+          </div>
+        )}
         <Select
           key={templateKey}
           id={`${id}-template`}

@@ -19,12 +19,12 @@ import type {
 
 type TCompanyScopedId = { id: string; companyId: string }
 
-// The column has a default, so the report import doesn't need to send it
+// The columns have a default, so the report import doesn't need to send them
 type TShiftPatternInsert = Omit<
   TInputData<ShiftPattern>,
-  'monthlyCompensation'
+  'monthlyCompensation' | 'compensatedHolidays'
 > &
-  Partial<Pick<ShiftPattern, 'monthlyCompensation'>>
+  Partial<Pick<ShiftPattern, 'monthlyCompensation' | 'compensatedHolidays'>>
 
 export type TShiftPatternVersionData = {
   id?: string
@@ -122,6 +122,7 @@ export const shiftPatternRepository = {
       companyId,
       name,
       monthlyCompensation,
+      compensatedHolidays,
       version
     }: TShiftPatternInsert & {
       version: TShiftPatternVersionData
@@ -131,7 +132,7 @@ export const shiftPatternRepository = {
     await runInTransaction(transaction, async (tx) => {
       const [{ id }] = await tx
         .insert(shiftPatterns)
-        .values({ companyId, name, monthlyCompensation })
+        .values({ companyId, name, monthlyCompensation, compensatedHolidays })
         .returning({ id: shiftPatterns.id })
       await saveVersion(tx, id, version)
       return await getSaved(tx, { id, companyId })
@@ -142,6 +143,7 @@ export const shiftPatternRepository = {
     companyId,
     name,
     monthlyCompensation,
+    compensatedHolidays,
     version
   }: TInputData<ShiftPattern> & {
     id: string
@@ -150,7 +152,7 @@ export const shiftPatternRepository = {
     await database.transaction(async (tx) => {
       await tx
         .update(shiftPatterns)
-        .set({ name, monthlyCompensation })
+        .set({ name, monthlyCompensation, compensatedHolidays })
         .where(
           and(eq(shiftPatterns.id, id), eq(shiftPatterns.companyId, companyId))
         )

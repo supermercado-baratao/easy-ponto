@@ -8,6 +8,7 @@ export type TShiftPatternFormValues = Partial<
     | 'versionId'
     | 'name'
     | 'monthlyCompensation'
+    | 'compensatedHolidays'
     | 'startDate'
     | 'cycleLength'
     | TShiftPatternTimeFieldName,
