@@ -5,7 +5,7 @@ import { deviceUsers } from '@/tests/_mocks/device-users'
 const { name } = deviceUsers.at(-1)!
 
 test.describe('Users', () => {
-  test('Edits the status, the dismissal date, the dismissal reason and the sex of a user and filters the list by the status', async ({
+  test('Edits the status, the dismissal date, the dismissal reason, the sex and the contract type of a user and filters the list by them', async ({
     page
   }) => {
     await page.goto('/funcionarios')
@@ -19,6 +19,12 @@ test.describe('Users', () => {
     await page.getByRole('option', { name: 'Desligado' }).click()
     await sheet.getByRole('combobox', { name: 'Sexo' }).click()
     await page.getByRole('option', { name: 'Feminino' }).click()
+    await sheet.getByRole('combobox', { name: 'Tipo de contrato' }).click()
+    await page.getByRole('option', { name: 'Sem controle de jornada' }).click()
+    await sheet.getByRole('combobox', { name: 'Inciso do art. 62' }).click()
+    await page
+      .getByRole('option', { name: 'Cargo de gestão (art. 62, II)' })
+      .click()
     await sheet.getByLabel('Admissão').fill('2025-02-03')
     await sheet.getByLabel('Data do desligamento').fill('2026-08-31')
     await sheet
@@ -46,6 +52,7 @@ test.describe('Users', () => {
       '—',
       '—',
       '03/02/2025',
+      'Sem controle de jornada · Cargo de gestão (art. 62, II)',
       '—',
       'DesligadoEm 31/08/2026 · Pedido de demissão',
       ''
@@ -60,9 +67,21 @@ test.describe('Users', () => {
     await page.getByLabel('Nome').fill(name.slice(0, 4).toUpperCase())
     await page.getByRole('combobox', { name: 'Cargo na folha' }).click()
     await page.getByRole('option', { name: 'Repositor' }).click()
+    await page.getByRole('combobox', { name: 'Contrato' }).click()
+    await page.getByRole('option', { name: 'Sem controle de jornada' }).click()
     await page.getByRole('button', { name: 'Filtrar' }).click()
-    await expect(page).toHaveURL(/cargo=Repositor/)
+    await expect(page).toHaveURL(/cargo=Repositor.*contrato=sem-controle/)
     await expect(table.locator('tbody tr')).toHaveCount(1)
+
+    await page.getByRole('combobox', { name: 'Contrato' }).click()
+    await page.getByRole('option', { name: 'Aprendiz' }).click()
+    await page.getByRole('button', { name: 'Filtrar' }).click()
+    await expect(page).toHaveURL(/contrato=aprendiz/)
+    await expect(
+      page.getByText('Nenhum funcionário encontrado com esses filtros')
+    ).toBeVisible()
+    await page.getByRole('combobox', { name: 'Contrato' }).click()
+    await page.getByRole('option', { name: 'Todos' }).click()
 
     await page.getByLabel('Nome').fill('nobody with this name')
     await page.getByRole('button', { name: 'Filtrar' }).click()

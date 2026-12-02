@@ -7,6 +7,8 @@ export type TUserFormValues = Partial<
     | 'id'
     | 'status'
     | 'sex'
+    | 'contractType'
+    | 'untrackedReason'
     | 'position'
     | 'payrollPositionActive'
     | 'department'

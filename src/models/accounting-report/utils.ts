@@ -7,12 +7,13 @@ import type { TAccountingRow, TAccountingValues } from './types'
 
 export const toAccountingRow = (
   row: THoursBankRow,
-  user: Pick<User, 'cpf' | 'payrollNumber'> | undefined
+  user: Pick<User, 'cpf' | 'payrollNumber' | 'contractType'> | undefined
 ): TAccountingRow => ({
   userId: row.userId,
   name: row.name,
   cpf: user?.cpf ?? null,
   payrollNumber: user?.payrollNumber ?? null,
+  contractType: user?.contractType ?? null,
   payable: row.payable,
   salaryAbsence: row.salaryAbsence,
   salaryAbsenceDays: row.salaryAbsenceDays,

@@ -1,3 +1,4 @@
+import { getContractTypeLabel } from '@/app/utils/contract-type'
 import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import { dayjs } from '@/infra/dayjs'
@@ -85,6 +86,7 @@ export const toSpreadsheetRows = (report: TAccountingReport): string[][] => {
       'Funcionário',
       'CPF',
       'Matrícula',
+      'Contrato',
       'Rescisão',
       'Motivo do desligamento',
       ...columns.map(({ label }) => label)
@@ -93,12 +95,19 @@ export const toSpreadsheetRows = (report: TAccountingReport): string[][] => {
       row.name,
       row.cpf ?? '',
       row.payrollNumber ?? '',
+      row.contractType
+        ? getContractTypeLabel({
+            contractType: row.contractType,
+            untrackedReason: null
+          })
+        : '',
       row.dismissalDate ? dayjs(row.dismissalDate).format('DD/MM/YYYY') : '',
       row.dismissalReason ? getDismissalReasonLabel(row.dismissalReason) : '',
       ...columns.map(({ getValue }) => getValue(row))
     ]),
     [
       'Total',
+      '',
       '',
       '',
       '',

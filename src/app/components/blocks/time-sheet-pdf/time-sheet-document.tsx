@@ -1,5 +1,6 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
+import { getContractTypeLabel } from '@/app/utils/contract-type'
 import { formatCnpj, formatCpf } from '@/app/utils/document'
 import { getJustificationShortLabel } from '@/app/utils/justification'
 import { getOvertimeLabel } from '@/app/utils/overtime'
@@ -63,6 +64,7 @@ const sumMinutes = (items: { minutes: number }[]): number =>
   items.reduce((total, { minutes }) => total + minutes, 0)
 
 const getScheduleLabel = ({ schedule, journey }: TTimeSheetDay): string => {
+  if (journey.kind === 'untracked') return 'Sem controle'
   if (journey.kind === 'holiday') return 'Feriado'
   if (schedule?.kind === 'work' && schedule.pairs.length > 0) {
     return formatPairs(schedule.pairs)
@@ -184,6 +186,7 @@ const EmployeePage = ({
             }
           />
           <Field label="Cargo" value={user.position ?? '—'} />
+          <Field label="Contrato" value={getContractTypeLabel(user)} />
         </View>
         <View style={styles.row}>
           <Field

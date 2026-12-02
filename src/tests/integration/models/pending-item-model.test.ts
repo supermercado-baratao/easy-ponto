@@ -231,4 +231,35 @@ describe('pendingItemModel', () => {
     })
     expect(getKeys(open)).toContain('company-setup:device')
   })
+
+  test('Leaves the employees outside the journey control out of the pending items', async () => {
+    const { pis } = deviceUsers[3]
+    await userModel.createMany(mapDeviceUserToUser([deviceUsers[3]], companyId))
+    const users = await userModel.findManyByCompanyId(companyId)
+    const untrackedUserId = users.find((user) => user.pis === pis)!.id
+    await orchestrator.assignShift({
+      companyId,
+      userId: untrackedUserId,
+      startDate: '2026-01-01',
+      days: [['07:00', '19:00']]
+    })
+    const findUserKeys = async (): Promise<string[]> => {
+      const { open } = await pendingItemModel.findManyByCompanyId({
+        companyId,
+        canEdit: true
+      })
+      return getKeys(open).filter((key) => key.includes(untrackedUserId))
+    }
+    expect(await findUserKeys()).not.toEqual([])
+
+    await userModel.update({
+      id: untrackedUserId,
+      companyId,
+      status: 'registered',
+      contractType: 'untracked',
+      untrackedReason: 'management'
+    })
+
+    expect(await findUserKeys()).toEqual([])
+  })
 })

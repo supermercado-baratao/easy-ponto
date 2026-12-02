@@ -25,6 +25,7 @@ import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import type { TUserUpdateData } from '@/models/user/types'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
+import { hoursBankTerminationRepository } from '@/repositories/hours-bank-termination-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import orchestrator from '@/tests/orchestrator'
 
@@ -881,6 +882,50 @@ describe('Hours Bank Termination', () => {
     })
 
     expect(user).toMatchObject({ dismissalDate: null, dismissalReason: null })
+    expect(await findOctoberRow(reverted.id)).toMatchObject({
+      termination: null
+    })
+  })
+
+  test('Leaves an employee outside the journey control out of the bank and removes their termination', async () => {
+    const update = async (
+      data: Pick<TUserUpdateData, 'status' | 'contractType'>
+    ) =>
+      await userModel.update({
+        id: reverted.id,
+        companyId: terminationCompanyId,
+        untrackedReason: 'external',
+        dismissalDate: DISMISSAL_DATE,
+        dismissalReason: 'resignation',
+        ...data
+      })
+
+    await update({ status: 'dismissed', contractType: 'full-time' })
+    expect(
+      await hoursBankTerminationRepository.findUniqueByUserId(reverted.id)
+    ).not.toBeNull()
+
+    const user = await update({
+      status: 'dismissed',
+      contractType: 'untracked'
+    })
+    expect(user).toMatchObject({
+      contractType: 'untracked',
+      untrackedReason: 'external',
+      dismissalDate: DISMISSAL_DATE,
+      dismissalReason: 'resignation'
+    })
+    expect(
+      await hoursBankTerminationRepository.findUniqueByUserId(reverted.id)
+    ).toBeNull()
+    expect(await findOctoberRow(reverted.id)).toBeUndefined()
+
+    await update({ status: 'registered', contractType: 'untracked' })
+    expect(await findOctoberRow(reverted.id)).toBeUndefined()
+
+    expect(
+      await update({ status: 'registered', contractType: 'full-time' })
+    ).toMatchObject({ contractType: 'full-time', untrackedReason: null })
     expect(await findOctoberRow(reverted.id)).toMatchObject({
       termination: null
     })

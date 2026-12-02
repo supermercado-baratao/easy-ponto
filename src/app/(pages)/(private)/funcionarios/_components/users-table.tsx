@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { getContractTypeLabel } from '@/app/utils/contract-type'
 import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { getStatusLabel } from '@/app/utils/user-status'
 import type {
@@ -86,6 +87,7 @@ export const UsersTable = ({
           <TableHead>Grupos</TableHead>
           <TableHead>Departamento</TableHead>
           <TableHead>Admissão</TableHead>
+          <TableHead>Contrato</TableHead>
           <TableHead>Escala</TableHead>
           <TableHead>Situação</TableHead>
           {canEdit && (
@@ -121,6 +123,7 @@ export const UsersTable = ({
                 ? dayjs(user.admissionDate).format('DD/MM/YYYY')
                 : EMPTY_VALUE}
             </TableCell>
+            <TableCell>{getContractTypeLabel(user)}</TableCell>
             <TableCell>{getCurrentShiftPatterns(user.id)}</TableCell>
             <TableCell>
               {getStatusLabel(user.status)}
@@ -154,6 +157,8 @@ export const UsersTable = ({
                       id: user.id,
                       status: user.status,
                       sex: user.sex ?? '',
+                      contractType: user.contractType,
+                      untrackedReason: user.untrackedReason ?? '',
                       position: user.position ?? '',
                       payrollPositionActive: String(user.payrollPositionActive),
                       groupIds: user.groupIds,

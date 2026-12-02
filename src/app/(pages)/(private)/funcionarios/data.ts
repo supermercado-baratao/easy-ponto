@@ -1,4 +1,8 @@
 import type { TUsersFilterValues } from '@/app/components/blocks/users-filter'
+import {
+  CONTRACT_TYPE_PARAMS,
+  getContractTypeFromParameter
+} from '@/app/utils/contract-type'
 import { getStatusFromParameter, STATUS_PARAMS } from '@/app/utils/user-status'
 import { requireCompany } from '@/entry/session'
 import type {
@@ -39,6 +43,7 @@ export const getUsersPageData = async (searchParameters: {
   name?: string
   position?: string
   status?: string
+  contractType?: string
   group?: string
   jobFunction?: string
 }): Promise<TUsersPageData> => {
@@ -59,6 +64,9 @@ export const getUsersPageData = async (searchParameters: {
   const name = searchParameters.name?.trim() ?? ''
   const position = searchParameters.position?.trim() || null
   const status = getStatusFromParameter(searchParameters.status)
+  const contractType = getContractTypeFromParameter(
+    searchParameters.contractType
+  )
   const organization = { groups, jobFunctions }
   const organizationFilters = resolveOrganizationFilters(
     organization,
@@ -69,7 +77,8 @@ export const getUsersPageData = async (searchParameters: {
       filterUsers(allUsers, {
         name,
         position: position ?? undefined,
-        status
+        status,
+        contractType
       }),
       organizationFilters,
       organization
@@ -82,6 +91,7 @@ export const getUsersPageData = async (searchParameters: {
       name,
       position,
       status: status ? STATUS_PARAMS[status] : null,
+      contractType: contractType ? CONTRACT_TYPE_PARAMS[contractType] : null,
       group: organizationFilters.group,
       jobFunction: organizationFilters.jobFunction
     },

@@ -119,6 +119,7 @@ export type TPendingItemContext = {
   today: string
   company: Pick<Company, 'deviceCredentialsId' | 'cpfCnpj'>
   overtimeBands: Pick<OvertimeBand, 'dayKind'>[]
+  // The active employees under the journey control: the schedule of one outside it (CLT art. 62) is only planning
   users: TPendingItemUser[]
   // Every employee, the inactive ones included, since a former employee may lack a name
   allUsers: (TPendingItemUser & Pick<User, 'pis'>)[]

@@ -13,6 +13,7 @@ import { userRepository } from '@/repositories/user-repository'
 
 import { findManyByCompanyIdSchema, updateSchema } from './schema'
 import type { TUsersWithOrganization, TUserUpdateData } from './types'
+import { isUntracked } from './utils'
 
 const groupByUserId = <T extends { userId: string }>(
   rows: T[]
@@ -80,17 +81,20 @@ const throwUserNotFound = (id: string, companyId: string): never => {
 // CLT art. 59, § 3º: dismissing an employee closes their hours bank on the dismissal date (#142), and
 // the reason says what happens to the negative balance (#161). The former employees saved from the AFD
 // are dismissed without a date, and the ones dismissed before #161 without a reason, so they keep
-// having none while the dismissal stays as it was
+// having none while the dismissal stays as it was. An employee outside the journey control (CLT art. 62)
+// has no hours bank, so they have no termination
 const resolveTermination = async ({
   saved,
   status,
   dismissalDate,
-  dismissalReason
+  dismissalReason,
+  untracked
 }: {
   saved: User
   status: string
   dismissalDate: string | null
   dismissalReason: string | null
+  untracked: boolean
 }): Promise<{
   dismissalDate: string | null
   dismissalReason: string | null
@@ -133,6 +137,15 @@ const resolveTermination = async ({
   }
   const savedTermination =
     await hoursBankTerminationRepository.findUniqueByUserId(saved.id)
+  if (untracked) {
+    if (savedTermination)
+      await hoursBankModel.assertTerminationOpen(savedTermination)
+    return {
+      dismissalDate: date,
+      dismissalReason: reason,
+      termination: savedTermination ? null : undefined
+    }
+  }
   if (
     date !== null &&
     savedTermination?.endDate === date &&
@@ -195,7 +208,8 @@ const update = async (data: TUserUpdateData): Promise<User> => {
     saved: { ...saved, admissionDate: validData.admissionDate },
     status: validData.status,
     dismissalDate: validData.dismissalDate,
-    dismissalReason: validData.dismissalReason
+    dismissalReason: validData.dismissalReason,
+    untracked: isUntracked(validData)
   })
   const user = await userRepository.update({
     ...validData,

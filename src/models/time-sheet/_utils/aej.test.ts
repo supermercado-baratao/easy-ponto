@@ -68,6 +68,8 @@ const EMPLOYEE: TTimeSheetEmployee = {
     cpf: '52998224725',
     pis: '012345678901',
     admissionDate: null,
+    contractType: 'full-time',
+    untrackedReason: null,
     position: null
   },
   days: [

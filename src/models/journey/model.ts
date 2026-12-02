@@ -1,4 +1,3 @@
-import type { User } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { holidayModel } from '@/models/holiday/model'
 import { findHoliday, findOptionalHoliday } from '@/models/holiday/utils'
@@ -11,6 +10,7 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { getSurroundingPeriod, groupByDay } from '@/models/punch-record/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
+import { isUntracked } from '@/models/user/utils'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
@@ -21,6 +21,7 @@ import type {
   TJourneyDay,
   TJourneyFindUserDaysParams,
   TJourneyRegimeVersion,
+  TJourneyUser,
   TJourneyUserDays
 } from './types'
 import { calculateDay, getOvertimePercentages, getPreviousRest } from './utils'
@@ -44,6 +45,7 @@ const calculateDays = ({
   justifications,
   rules,
   regimeVersions,
+  untracked = false,
   today = wallClockNow().format(DATE_FORMAT)
 }: TJourneyCalculateDaysParams): TJourneyDay[] => {
   const calculated: TJourneyDay[] = []
@@ -64,6 +66,7 @@ const calculateDays = ({
         holidayRegime: regime,
         nightRegime: regime,
         ...getPreviousRest(calculated, day.date),
+        untracked,
         today
       })
     })
@@ -100,7 +103,8 @@ const findUserDays = async ({
     holidays,
     justifications,
     rules,
-    regimeVersions
+    regimeVersions,
+    untracked: isUntracked(user)
   }).filter(({ date }) => date >= initialDate)
   return {
     days,
@@ -122,7 +126,7 @@ const findCompanyDays = async ({
   regimeVersions
 }: {
   companyId: string
-  users: Pick<User, 'id' | 'pis'>[]
+  users: TJourneyUser[]
   period: TPunchRecordPeriod
   rules: TJourneyCalculationRules
   regimeVersions: TJourneyRegimeVersion[]
@@ -172,7 +176,8 @@ const findCompanyDays = async ({
           ({ userId }) => userId === user.id
         ),
         rules,
-        regimeVersions
+        regimeVersions,
+        untracked: isUntracked(user)
       }).filter(({ date }) => date >= period.initialDate)
     }
   })

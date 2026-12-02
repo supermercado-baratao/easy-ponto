@@ -115,6 +115,7 @@ const calculate = (input: Partial<TJourneyDayInput>): TJourney =>
     nightRegime: null,
     previousExit: null,
     weeklyRest: false,
+    untracked: false,
     today: TODAY,
     ...input
   })
@@ -149,6 +150,40 @@ describe('buildPairs', () => {
 })
 
 describe('calculateDay', () => {
+  test('Keeps the punches of an employee outside the journey control without calculating the day', () => {
+    expect(
+      calculate({
+        untracked: true,
+        shiftDay: { ...WORKDAY, pairs: pairs('22:00', '30:00') },
+        punchRecords: [
+          ...punches(MONDAY, '20:00'),
+          ...punches(TUESDAY, '09:00')
+        ],
+        previousExit: timeToMinutes('22:00') - MINUTES_PER_DAY
+      })
+    ).toMatchObject({
+      kind: 'untracked',
+      pairs: [{ entry: timeToMinutes('20:00'), exit: timeToMinutes('33:00') }],
+      expected: 0,
+      worked: 0,
+      lateness: 0,
+      absence: 0,
+      overtime: [],
+      night: [],
+      alerts: [],
+      suppressedBreak: 0,
+      suppressedRest: 0
+    })
+  })
+
+  test('Leaves an employee outside the journey control without absence on a workday without punches', () => {
+    expect(calculate({ untracked: true })).toMatchObject({
+      kind: 'untracked',
+      absence: 0,
+      absenceTreatment: null
+    })
+  })
+
   test('Calculates a shift past midnight with the punches of the next day', () => {
     expect(
       calculate({
@@ -958,6 +993,20 @@ describe('calculateDay with the night work', () => {
       ],
       ...input
     }).night
+
+  test('Counts no night hours for an employee outside the journey control', () => {
+    expect(
+      calculate({
+        untracked: true,
+        shiftDay: NIGHT_SHIFT,
+        punchRecords: [
+          ...punches(MONDAY, '22:00'),
+          ...punches(TUESDAY, '06:00')
+        ],
+        nightRegime: NIGHT_REGIME
+      }).night
+    ).toEqual([])
+  })
 
   test('Counts no night hours while the regime has no night work', () => {
     expect(

@@ -8,9 +8,13 @@ import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
+import {
+  CONTRACT_TYPE_LABELS,
+  CONTRACT_TYPE_PARAMS
+} from '@/app/utils/contract-type'
 import { STATUS_LABELS, STATUS_PARAMS } from '@/app/utils/user-status'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
-import { USER_STATUSES } from '@/models/user/utils'
+import { CONTRACT_TYPES, USER_STATUSES } from '@/models/user/utils'
 import { getGroupLabel, sortGroupsByPath } from '@/models/user-group/utils'
 
 const STATUS_OPTIONS = [
@@ -22,10 +26,19 @@ const STATUS_OPTIONS = [
   { value: STATUS_PARAMS.all, label: 'Todos' }
 ]
 
+const CONTRACT_TYPE_OPTIONS = [
+  { value: null, label: 'Todos' },
+  ...CONTRACT_TYPES.map((contractType) => ({
+    value: CONTRACT_TYPE_PARAMS[contractType],
+    label: CONTRACT_TYPE_LABELS[contractType]
+  }))
+]
+
 export type TUsersFilterValues = {
   name: string
   position: string | null
   status: string | null
+  contractType: string | null
   group: string | null
   jobFunction: string | null
 }
@@ -139,6 +152,15 @@ export const UsersFilter = <T extends TUsersFilterValues>({
           options={STATUS_OPTIONS}
           defaultValue={filters.status}
           className="w-44"
+        />
+        <Select
+          id="contrato"
+          name="contrato"
+          label="Contrato"
+          placeholder="Contrato"
+          options={CONTRACT_TYPE_OPTIONS}
+          defaultValue={filters.contractType}
+          className="w-56"
         />
         {children}
         <Button type="submit" variant="outline">

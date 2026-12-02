@@ -4,7 +4,8 @@ import type {
   JourneyRules,
   OvertimeBand,
   PunchRecord,
-  TJustificationWithType
+  TJustificationWithType,
+  User
 } from '@/infra/database/types'
 import type {
   TAbsenceFallback,
@@ -67,7 +68,13 @@ export type TJourneyCalculationRules = {
 }
 
 export type TJourneyDayKind =
-  'workday' | 'day-off' | 'holiday' | 'excused' | 'no-schedule' | 'future'
+  | 'workday'
+  | 'day-off'
+  | 'holiday'
+  | 'excused'
+  | 'no-schedule'
+  | 'untracked'
+  | 'future'
 
 export type TJourney = {
   kind: TJourneyDayKind
@@ -130,6 +137,7 @@ export type TJourneyDayInput = {
   previousExit: number | null
   // A day off without punches between the two journeys: the rest is the weekly one, 24 hours longer
   weeklyRest: boolean
+  untracked: boolean
   today: string
 }
 
@@ -147,12 +155,15 @@ export type TJourneyCalculateDaysParams = {
   justifications: TJustificationWithType[]
   rules: TJourneyCalculationRules
   regimeVersions: TJourneyRegimeVersion[]
+  untracked?: boolean
   today?: string
 }
 
+export type TJourneyUser = Pick<User, 'id' | 'pis' | 'contractType'>
+
 export type TJourneyFindUserDaysParams = TPunchRecordPeriod & {
   companyId: string
-  user: { id: string; pis: string }
+  user: TJourneyUser
 }
 
 export type TJourneyUserDays = {

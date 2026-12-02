@@ -166,6 +166,13 @@ const ExpectedCell = ({ journey }: { journey: TJourney }) => {
     case 'no-schedule': {
       return <TableCell className="text-muted-foreground">Sem escala</TableCell>
     }
+    case 'untracked': {
+      return (
+        <TableCell className="text-muted-foreground">
+          Sem controle de jornada
+        </TableCell>
+      )
+    }
     case 'future': {
       return <TableCell />
     }

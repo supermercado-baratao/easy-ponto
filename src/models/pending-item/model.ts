@@ -16,7 +16,7 @@ import {
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
-import { isInactiveUser } from '@/models/user/utils'
+import { isInactiveUser, isUntracked } from '@/models/user/utils'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { pendingItemRepository } from '@/repositories/pending-item-repository'
@@ -162,7 +162,7 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     company,
     overtimeBands,
     users: users
-      .filter((user) => !isInactiveUser(user))
+      .filter((user) => !isInactiveUser(user) && !isUntracked(user))
       .map(({ id, name }) => ({ id, name })),
     allUsers: users.map(({ id, name, pis }) => ({ id, name, pis })),
     lastPunchDates: new Map(

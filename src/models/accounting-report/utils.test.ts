@@ -81,10 +81,15 @@ describe('toAccountingRow', () => {
     } as unknown as THoursBankRow
 
     expect(
-      toAccountingRow(row, { cpf: '52998224725', payrollNumber: '7' })
+      toAccountingRow(row, {
+        cpf: '52998224725',
+        payrollNumber: '7',
+        contractType: 'apprentice'
+      })
     ).toMatchObject({
       cpf: '52998224725',
       payrollNumber: '7',
+      contractType: 'apprentice',
       terminationDiscount: 120,
       dismissalDate: '2026-11-20',
       dismissalReason: 'resignation'

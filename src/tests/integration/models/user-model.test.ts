@@ -177,6 +177,51 @@ describe('User Model', () => {
       expect(cleared.sex).toBeNull()
     })
 
+    test('Saves the contract type and the inciso of an employee outside the journey control', async () => {
+      const id = await createUser(companyId)
+
+      const untracked = await userModel.update({
+        id,
+        companyId,
+        status: 'registered',
+        contractType: 'untracked',
+        untrackedReason: 'telework'
+      })
+      const apprentice = await userModel.update({
+        id,
+        companyId,
+        status: 'registered',
+        contractType: 'apprentice',
+        untrackedReason: 'telework'
+      })
+
+      expect(untracked).toMatchObject({
+        contractType: 'untracked',
+        untrackedReason: 'telework'
+      })
+      expect(apprentice).toMatchObject({
+        contractType: 'apprentice',
+        untrackedReason: null
+      })
+    })
+
+    test('Requires the inciso of an employee outside the journey control', async () => {
+      const id = await createUser(companyId)
+
+      await expect(
+        userModel.update({
+          id,
+          companyId,
+          status: 'registered',
+          contractType: 'untracked',
+          untrackedReason: ''
+        })
+      ).rejects.toMatchObject({
+        name: z.ZodError.name,
+        issues: [expect.objectContaining({ path: ['untrackedReason'] })]
+      })
+    })
+
     test('Refuses an unknown sex', async () => {
       const id = await createUser(companyId)
 

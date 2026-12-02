@@ -24,7 +24,7 @@ import {
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { resolvePeriod } from '@/models/punch-record/utils'
-import type { TDismissalReason } from '@/models/user/utils'
+import { isUntracked, type TDismissalReason } from '@/models/user/utils'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import {
@@ -417,10 +417,13 @@ const buildRows = async ({
 }): Promise<THoursBankRow[]> => {
   const findTermination = (userId: string): HoursBankTermination | undefined =>
     terminations.find((termination) => termination.userId === userId)
-  // The bank of a dismissed employee ends with the termination, so the later periods leave them out
+  // The bank of a dismissed employee ends with the termination, so the later periods leave them out, and an
+  // employee outside the journey control (CLT art. 62) has no bank
   const activeUsers = users.filter(
-    ({ id }) =>
-      (findTermination(id)?.endDate ?? period.initialDate) >= period.initialDate
+    (user) =>
+      !isUntracked(user) &&
+      (findTermination(user.id)?.endDate ?? period.initialDate) >=
+        period.initialDate
   )
   const terminatedUsers = activeUsers.filter(({ id }) => {
     const termination = findTermination(id)

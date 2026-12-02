@@ -21,6 +21,8 @@ export type TAccountingRow = TAccountingValues & {
   name: string
   cpf: User['cpf']
   payrollNumber: User['payrollNumber']
+  // The employees outside the journey control (CLT art. 62) have no hours bank, so they never get here
+  contractType: User['contractType'] | null
   dismissalDate: string | null
   dismissalReason: string | null
 }
