@@ -432,6 +432,9 @@ export const shiftPatterns = pgTable(
     monthlyCompensation: boolean('monthly_compensation')
       .notNull()
       .default(false),
+    compensatedHolidays: boolean('compensated_holidays')
+      .notNull()
+      .default(false),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },

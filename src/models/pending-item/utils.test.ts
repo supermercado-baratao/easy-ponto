@@ -26,7 +26,8 @@ const day = (
   pairs,
   adjusted: false,
   usualMinutes: 0,
-  monthlyCompensation: false
+  monthlyCompensation: false,
+  compensatedHolidays: false
 })
 
 const createContext = (
@@ -110,6 +111,7 @@ const sixByOne: TShiftPatternWithVersions = {
   id: 'six-by-one',
   name: '6x1',
   monthlyCompensation: false,
+  compensatedHolidays: false,
   companyId: 'company',
   ...TIMESTAMPS,
   versions: [
@@ -419,7 +421,11 @@ describe('detectUnmovedRests', () => {
     startDate: '2026-12-01',
     endDate: null,
     cycleStartDay: 1,
-    shiftPattern: { monthlyCompensation: false, versions: [] }
+    shiftPattern: {
+      monthlyCompensation: false,
+      compensatedHolidays: false,
+      versions: []
+    }
   }
   const restRule = {
     id: 'rule',

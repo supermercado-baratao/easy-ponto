@@ -363,6 +363,18 @@ export const PunchRecordsTable = ({
               </TableCell>
               <TableCell>
                 <span className="capitalize">{dayDate.format('ddd')}</span>
+                {journey.compensatedHoliday && journey.holidayName && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      title={journey.holidayName}
+                      className="block text-xs text-muted-foreground"
+                    >
+                      Feriado compensado
+                    </span>
+                    <span className="sr-only">{`, feriado compensado: ${journey.holidayName}`}</span>
+                  </>
+                )}
                 {journey.optionalHolidayName && (
                   <>
                     <span

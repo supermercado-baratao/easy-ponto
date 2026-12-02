@@ -55,7 +55,8 @@ const WORKDAY: TResolvedDay = {
   pairs: pairs('07:00', '11:00', '13:00', '17:00'),
   adjusted: false,
   usualMinutes: 480,
-  monthlyCompensation: false
+  monthlyCompensation: false,
+  compensatedHolidays: false
 }
 
 const DAY_OFF: TResolvedDay = {
@@ -64,7 +65,8 @@ const DAY_OFF: TResolvedDay = {
   pairs: [],
   adjusted: false,
   usualMinutes: 480,
-  monthlyCompensation: false
+  monthlyCompensation: false,
+  compensatedHolidays: false
 }
 
 const RULES: TJourneyCalculationRules = {
@@ -73,6 +75,14 @@ const RULES: TJourneyCalculationRules = {
     { dayKind: 'workday', upTo: null, percentage: 60 },
     { dayKind: 'day-off', upTo: null, percentage: 100 },
     { dayKind: 'holiday', upTo: null, percentage: 100 }
+  ]
+}
+
+const HOLIDAY_RULES: TJourneyCalculationRules = {
+  ...RULES,
+  overtimeBands: [
+    ...RULES.overtimeBands.filter(({ dayKind }) => dayKind !== 'holiday'),
+    { dayKind: 'holiday', upTo: null, percentage: 150 }
   ]
 }
 
@@ -381,6 +391,63 @@ describe('calculateDay', () => {
       holidayTreatment: 'pay',
       holidayRest: 0,
       overtime: overtime(100, 240)
+    })
+  })
+
+  test('Calculates a holiday of a 12x36 covered by its pay as a day of the schedule', () => {
+    const holiday = { name: 'Finados' } as Holiday
+    const shiftDay = { ...WORKDAY, compensatedHolidays: true }
+    expect(
+      calculate({
+        holiday,
+        shiftDay,
+        punchRecords: punches(MONDAY, '07:00', '11:00', '13:00', '19:00')
+      })
+    ).toMatchObject({
+      kind: 'workday',
+      holidayName: 'Finados',
+      compensatedHoliday: true,
+      expected: 480,
+      overtime: overtime(60, 120),
+      holidayTreatment: null
+    })
+    expect(calculate({ holiday, shiftDay })).toMatchObject({
+      kind: 'workday',
+      absence: 480
+    })
+    expect(
+      calculate({
+        holiday,
+        shiftDay: { ...DAY_OFF, compensatedHolidays: true },
+        punchRecords: punches(MONDAY, '07:00', '11:00'),
+        rules: HOLIDAY_RULES
+      })
+    ).toMatchObject({ kind: 'day-off', overtime: overtime(100, 240) })
+    expect(calculate({ holiday, shiftDay, date: '2026-11-16' })).toMatchObject({
+      kind: 'future',
+      compensatedHoliday: true
+    })
+    expect(calculate({ holiday, date: '2026-11-16' })).toMatchObject({
+      kind: 'future',
+      compensatedHoliday: false
+    })
+  })
+
+  test("Follows the holiday treatment of the regime on a 12x36 whose pay doesn't cover the holidays", () => {
+    expect(
+      calculate({
+        holiday: { name: 'Finados' } as Holiday,
+        shiftDay: { ...WORKDAY, monthlyCompensation: true },
+        punchRecords: punches(MONDAY, '07:00', '11:00'),
+        rules: HOLIDAY_RULES
+      })
+    ).toMatchObject({
+      kind: 'holiday',
+      compensatedHoliday: false,
+      expected: 0,
+      absence: 0,
+      overtime: overtime(150, 240),
+      holidayTreatment: 'overtime'
     })
   })
 

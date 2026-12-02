@@ -72,6 +72,8 @@ export type TJourneyDayKind =
 export type TJourney = {
   kind: TJourneyDayKind
   holidayName: string | null
+  // A holiday of a 12x36 covered by its pay is a day of the schedule, only marked (CLT art. 59-A, #160)
+  compensatedHoliday: boolean
   optionalHolidayName: string | null
   pairs: TJourneyPair[]
   hasOddPunches: boolean

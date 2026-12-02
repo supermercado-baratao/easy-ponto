@@ -11,7 +11,7 @@ import { RemoveButton } from './remove-button/remove-button'
 import { ShiftPatternSheet } from './shift-pattern-sheet/shift-pattern-sheet'
 import type { TShiftPatternFormValues } from './shift-pattern-sheet/types'
 import { getDayFormValues } from './shift-pattern-sheet/utils'
-import { getCycleSummary } from './utils'
+import { getCycleSummary, getPatternFormValues } from './utils'
 
 const formatDate = (date: string): string => dayjs(date).format('DD/MM/YYYY')
 
@@ -59,6 +59,9 @@ export const ShiftPatternSection = ({
           {shiftPattern.monthlyCompensation && (
             <Badge variant="outline">Compensada no mês</Badge>
           )}
+          {shiftPattern.compensatedHolidays && (
+            <Badge variant="outline">Feriados compensados</Badge>
+          )}
         </div>
         {canEdit && (
           <div className="flex items-center gap-1">
@@ -69,9 +72,7 @@ export const ShiftPatternSection = ({
                 triggerId={newVersionButtonId}
                 description={shiftPattern.name}
                 defaultValues={{
-                  id: shiftPattern.id,
-                  name: shiftPattern.name,
-                  monthlyCompensation: String(shiftPattern.monthlyCompensation),
+                  ...getPatternFormValues(shiftPattern),
                   startDate: today,
                   ...getVersionFormValues(versionInEffect)
                 }}
@@ -119,12 +120,8 @@ export const ShiftPatternSection = ({
                     label={`Editar a versão de ${startDate} de ${shiftPattern.name}`}
                     description={`${shiftPattern.name}, a partir de ${startDate}`}
                     defaultValues={{
-                      id: shiftPattern.id,
+                      ...getPatternFormValues(shiftPattern),
                       versionId: version.id,
-                      name: shiftPattern.name,
-                      monthlyCompensation: String(
-                        shiftPattern.monthlyCompensation
-                      ),
                       startDate: version.startDate,
                       ...getVersionFormValues(version)
                     }}

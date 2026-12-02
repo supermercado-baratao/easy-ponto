@@ -25,7 +25,8 @@ const workday = (date: string, adjusted = false): TResolvedDay => ({
   pairs: MORNING,
   adjusted,
   usualMinutes: 0,
-  monthlyCompensation: false
+  monthlyCompensation: false,
+  compensatedHolidays: false
 })
 
 const dayOff = (date: string, adjusted = false): TResolvedDay => ({
@@ -34,7 +35,8 @@ const dayOff = (date: string, adjusted = false): TResolvedDay => ({
   pairs: [],
   adjusted,
   usualMinutes: 0,
-  monthlyCompensation: false
+  monthlyCompensation: false,
+  compensatedHolidays: false
 })
 
 const adjustment = (date: string): ShiftAdjustment => ({
@@ -177,7 +179,8 @@ describe('summarizeCalendarDays', () => {
           pairs: [],
           adjusted: false,
           usualMinutes: 0,
-          monthlyCompensation: false
+          monthlyCompensation: false,
+          compensatedHolidays: false
         }
       ],
       holidays: [

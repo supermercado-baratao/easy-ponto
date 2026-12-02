@@ -69,6 +69,7 @@ const toSavedPattern = ({
   id: SAVED_ID,
   name,
   monthlyCompensation: false,
+  compensatedHolidays: false,
   companyId: COMPANY_ID,
   createdAt: new Date(),
   updatedAt: new Date(),
