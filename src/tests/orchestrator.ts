@@ -8,10 +8,12 @@ import { CPF } from 'validation-br/cpf'
 import { TIME_FIELDS } from '@/constants/time'
 import { database } from '@/infra/database/client'
 import { authAccounts, authUsers, members } from '@/infra/database/schema'
+import { minutesToTime } from '@/infra/time'
 import { accountModel } from '@/models/account/model'
 import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
@@ -89,6 +91,33 @@ const createOvertimeBands = async (companyId: string) =>
     'day-off-1-percentage': '100',
     'holiday-1-percentage': '100'
   })
+
+// The default regime is the one of a company without any agreement, which has no hours bank, so the
+// tests of the bank turn it on: the overtime and the absences go to it, on a collective agreement
+const enableHoursBank = async (companyId: string) => {
+  const versions = await journeyRegimeModel.findManyByCompanyId(companyId)
+  for (const version of versions) {
+    await journeyRegimeModel.update({
+      id: version.id,
+      companyId,
+      startDate: version.startDate,
+      dailyLimit: minutesToTime(version.dailyLimit),
+      weeklyLimit: minutesToTime(version.weeklyLimit),
+      weeklyLimitMode: version.weeklyLimitMode,
+      weeklyRests: String(version.weeklyRests),
+      weeklyRestMode: version.weeklyRestMode,
+      sundayRestInterval: String(version.sundayRestInterval),
+      womenSundayRestInterval: String(version.womenSundayRestInterval),
+      overtimeDestination: 'bank',
+      bankBasis: 'collective',
+      bankDeadlineMode: 'months',
+      bankDeadlineMonths: '12',
+      absenceTreatment: 'bank',
+      holidayTreatment: 'overtime',
+      terminationNegativeBalance: version.terminationNegativeBalance
+    })
+  }
+}
 
 const populateDatabaseWithMockedData = async () => {
   const { company: createdCompany } = await accountModel.setup({
@@ -205,6 +234,7 @@ const orchestrator = {
   createCompanyData,
   populateDatabaseWithRealData,
   createOvertimeBands,
+  enableHoursBank,
   populateDatabaseWithMockedData,
   findMockedCompanyId,
   assignShift,

@@ -125,6 +125,7 @@ beforeAll(async () => {
   ;[otherUser] = await userModel.findManyByCompanyId(otherCompanyId)
 
   await orchestrator.createOvertimeBands(companyId)
+  await orchestrator.enableHoursBank(companyId)
   await orchestrator.assignShift({
     companyId,
     userId: scheduled.id,
@@ -963,6 +964,7 @@ describe('Hours Bank Start', () => {
     )
     ;[employee] = await userModel.findManyByCompanyId(startCompanyId)
     await orchestrator.createOvertimeBands(startCompanyId)
+    await orchestrator.enableHoursBank(startCompanyId)
     await orchestrator.assignShift({
       companyId: startCompanyId,
       userId: employee.id,

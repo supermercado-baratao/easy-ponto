@@ -130,22 +130,26 @@ export type TJourneyRegimeVersionData = Omit<
   terminationNegativeBalance: TTerminationNegativeBalance
 }
 
+// A company without any agreement: the CLT has no hours bank then, so the overtime is paid, the
+// unjustified absence is discounted from the salary and the worked holiday is paid in double (Lei
+// 605/1949, art. 9º). Each company configures what its agreement changes (#158)
 const LEGAL_VERSION = {
   // CF/88, art. 7º, XIII
   dailyLimit: 480,
   weeklyLimitMode: 'week',
   weeklyRestMode: 'week',
-  // Lei 10.101/2000, art. 6º, parágrafo único (commerce), and CLT, art. 386 (women)
-  sundayRestInterval: 3,
+  // Portaria MTE 2.041/2026 (4 weeks outside commerce, which has 3 by Lei 10.101/2000, art. 6º,
+  // parágrafo único) and CLT, art. 386 (women)
+  sundayRestInterval: 4,
   womenSundayRestInterval: 2,
-  overtimeDestination: 'bank',
+  overtimeDestination: 'pay',
   overtimePolicies: [] as TOvertimePolicy[],
-  bankBasis: 'collective',
-  bankDeadlineMode: 'months',
-  bankDeadlineMonths: 12,
-  absenceTreatment: 'bank',
+  bankBasis: null,
+  bankDeadlineMode: null,
+  bankDeadlineMonths: null,
+  absenceTreatment: 'salary',
   absenceFallback: null,
-  holidayTreatment: 'overtime',
+  holidayTreatment: 'pay',
   holidayRestMode: null,
   holidayRestMinutes: null,
   holidayLimit: null,

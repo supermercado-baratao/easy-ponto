@@ -82,6 +82,37 @@ test.describe('Settings', () => {
     ).toHaveValue('10')
   })
 
+  test('Warns of a tolerance past the CLT and of a holiday band below 100%', async ({
+    page
+  }) => {
+    await page.goto('/configuracoes')
+    const rules = page.locator('#journey-rules-form')
+    const holiday = page
+      .locator('#overtime-bands-form')
+      .getByRole('group', { name: 'Feriado' })
+    const toleranceWarning = rules.getByText(
+      'A tolerância passa do limite da CLT'
+    )
+    const holidayWarning = holiday.getByText(
+      'O adicional do feriado está abaixo de 100%'
+    )
+
+    await rules.getByLabel('Tolerância por batida (minutos)').fill('5')
+    await rules.getByLabel('Tolerância por dia (minutos)').fill('11')
+    await expect(toleranceWarning).toBeVisible()
+    await rules.getByLabel('Tolerância por dia (minutos)').fill('10')
+    await expect(toleranceWarning).toBeHidden()
+
+    await holiday
+      .getByLabel('Adicional de todas as horas extras (%)')
+      .fill('50')
+    await expect(holidayWarning).toBeVisible()
+    await holiday
+      .getByLabel('Adicional de todas as horas extras (%)')
+      .fill('100')
+    await expect(holidayWarning).toBeHidden()
+  })
+
   test('Saves the overtime bands of a day kind', async ({ page }) => {
     await page.goto('/configuracoes')
     const form = page.locator('#overtime-bands-form')
@@ -246,6 +277,12 @@ test.describe('Settings', () => {
       .click()
     await page.getByRole('option', { name: 'Uma duração fixa' }).click()
     await sheet.getByLabel('Duração fixa').fill('07:20')
+    await sheet
+      .getByRole('combobox', { name: 'Base do banco de horas' })
+      .click()
+    await page
+      .getByRole('option', { name: /Acordo individual, tácito ou escrito/ })
+      .click()
     await sheet
       .getByLabel('Limite de horas no feriado (opcional)')
       .fill('05:00')

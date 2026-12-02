@@ -2,13 +2,19 @@ import type { JourneyRules, OvertimeBand } from '@/infra/database/types'
 
 import type { TOvertimeBandField } from './types'
 
+// A collective agreement may raise the tolerances (CLT, art. 611-A), but the TST still diverges on the
+// ones past the legal limits (STF, Tema 1046; TST, Tema 3002, pending), so they only warn
+export const LEGAL_PUNCH_TOLERANCE = 5
+
+export const LEGAL_DAILY_TOLERANCE = 10
+
 // CLT art. 58, § 1º (up to 5 minutes per punch and 10 a day are neither discounted nor paid as
 // overtime), art. 71 (a break of 1 to 2 hours, required after 6 hours in a row), art. 58 (8 hours a
 // day), art. 66 (11 hours between two journeys) and art. 59 (at most 2 overtime hours a day). A
-// collective agreement may change them, so each company edits its own until the CLT review (#65)
+// collective agreement may change them, so each company edits its own
 export const DEFAULT_JOURNEY_RULES = {
-  punchTolerance: 5,
-  dailyTolerance: 10,
+  punchTolerance: LEGAL_PUNCH_TOLERANCE,
+  dailyTolerance: LEGAL_DAILY_TOLERANCE,
   maxLunch: 120,
   maxDailyJourney: 480,
   maxContinuousWork: 360,
@@ -36,6 +42,9 @@ export const DAY_KIND_LABELS: Record<TDayKind, string> = {
 }
 
 export const MAX_OVERTIME_BANDS = 4
+
+// CF/88, art. 7º, XVI: no agreement may lower it (CLT, art. 611-B, X)
+export const MIN_OVERTIME_PERCENTAGE = 50
 
 export const MAX_OVERTIME_PERCENTAGE = 999
 

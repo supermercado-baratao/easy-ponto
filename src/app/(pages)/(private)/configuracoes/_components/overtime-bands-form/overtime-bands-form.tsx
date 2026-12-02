@@ -1,22 +1,29 @@
 'use client'
 
-import { Minus, Plus } from 'lucide-react'
+import { Minus, Plus, TriangleAlert } from 'lucide-react'
 import { useActionState, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormCard, FormField } from '@/app/components/ui/custom/form'
 import { Loader } from '@/app/components/ui/custom/loader'
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle
+} from '@/app/components/ui/shadcn/alert'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { CardContent, CardFooter } from '@/app/components/ui/shadcn/card'
 import { showActionError } from '@/app/utils/action-error'
 import type { OvertimeBand } from '@/infra/database/types'
 import { minutesToTime } from '@/infra/time'
+import { HOLIDAY_PAY_PERCENTAGE } from '@/models/journey-regime/utils'
 import {
   DAY_KIND_LABELS,
   DAY_KINDS,
   getOvertimeBandFieldName,
   MAX_OVERTIME_BANDS,
   MAX_OVERTIME_PERCENTAGE,
+  MIN_OVERTIME_PERCENTAGE,
   type TDayKind
 } from '@/models/journey-rules/utils'
 
@@ -58,6 +65,23 @@ const getPercentageLabel = (index: number, count: number): string => {
   return `Adicional da ${index}ª faixa (%)`
 }
 
+const HolidayPayWarning = () => (
+  <Alert role={undefined}>
+    <TriangleAlert aria-hidden="true" />
+    <AlertTitle>{`O adicional do feriado está abaixo de ${HOLIDAY_PAY_PERCENTAGE}%`}</AlertTitle>
+    <AlertDescription>
+      O feriado trabalhado é pago em dobro, a não ser que a empresa dê outra
+      folga no lugar dele (Lei 605/1949, art. 9º, e Súmula 146 do TST). Use um
+      adicional menor só se a folga for dada.
+    </AlertDescription>
+  </Alert>
+)
+
+// The double pay isn't due when another day off compensates the holiday (TST, Súmula 146), so a lower
+// band only warns
+const isBelowHolidayPay = (value: string | undefined): boolean =>
+  !!value?.trim() && Number(value) < HOLIDAY_PAY_PERCENTAGE
+
 const DayKindFieldset = ({
   dayKind,
   count,
@@ -72,6 +96,22 @@ const DayKindFieldset = ({
   errors?: Partial<Record<string, string>>
 }) => {
   const indexes = Array.from({ length: count }, (_, index) => index + 1)
+  const [percentages, setPercentages] = useState(values)
+  const showsHolidayPayWarning =
+    dayKind === 'holiday' &&
+    indexes.some((index) =>
+      isBelowHolidayPay(
+        percentages[getOvertimeBandFieldName(dayKind, index, 'percentage')]
+      )
+    )
+  // A band added again starts from its saved value, so the removed one's typed value goes with it
+  const changeCount = (nextCount: number): void => {
+    if (nextCount < count) {
+      const removed = getOvertimeBandFieldName(dayKind, count, 'percentage')
+      setPercentages((current) => ({ ...current, [removed]: values[removed] }))
+    }
+    onCountChange(nextCount)
+  }
   return (
     <fieldset className="flex flex-col gap-4">
       <legend className="mb-4 font-medium">{DAY_KIND_LABELS[dayKind]}</legend>
@@ -98,11 +138,17 @@ const DayKindFieldset = ({
               name={percentage}
               type="number"
               inputMode="numeric"
-              min={1}
+              min={MIN_OVERTIME_PERCENTAGE}
               max={MAX_OVERTIME_PERCENTAGE}
               label={getPercentageLabel(index, count)}
               defaultValue={values[percentage]}
               error={errors?.[percentage]}
+              onChange={(event) =>
+                setPercentages((current) => ({
+                  ...current,
+                  [percentage]: event.target.value
+                }))
+              }
               className={
                 index === count && count > 1 ? 'sm:col-start-2' : undefined
               }
@@ -110,6 +156,10 @@ const DayKindFieldset = ({
           </div>
         )
       })}
+      {/* Always rendered, so screen readers announce the warning that appears while typing */}
+      <div role="status" className="empty:hidden">
+        {showsHolidayPayWarning && <HolidayPayWarning />}
+      </div>
       <div className="flex flex-wrap gap-2">
         {/* Always rendered, so the focus stays on the button when it stops applying */}
         <Button
@@ -118,7 +168,7 @@ const DayKindFieldset = ({
           size="sm"
           disabled={count >= MAX_OVERTIME_BANDS}
           focusableWhenDisabled
-          onClick={() => onCountChange(count + 1)}
+          onClick={() => changeCount(count + 1)}
         >
           <Plus aria-hidden="true" />
           Adicionar faixa
@@ -130,7 +180,7 @@ const DayKindFieldset = ({
           size="sm"
           disabled={count <= 1}
           focusableWhenDisabled
-          onClick={() => onCountChange(count - 1)}
+          onClick={() => changeCount(count - 1)}
         >
           <Minus aria-hidden="true" />
           Remover a última faixa

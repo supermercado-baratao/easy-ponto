@@ -8,6 +8,7 @@ import {
   MAX_OVERTIME_PERCENTAGE,
   MAX_TOLERANCE,
   MIN_BREAK_LIMIT,
+  MIN_OVERTIME_PERCENTAGE,
   OVERTIME_BAND_INDEXES,
   type TDayKind
 } from './utils'
@@ -56,7 +57,10 @@ export const journeyRulesSchema = z
 const percentageSchema = z.coerce
   .number({ error: 'Informe o adicional' })
   .int('Informe um número inteiro')
-  .min(1, 'Informe um adicional maior que zero')
+  .min(
+    MIN_OVERTIME_PERCENTAGE,
+    `Informe pelo menos ${MIN_OVERTIME_PERCENTAGE}%, o mínimo da Constituição`
+  )
   .max(MAX_OVERTIME_PERCENTAGE, `Informe no máximo ${MAX_OVERTIME_PERCENTAGE}%`)
 
 type TBand = { dayKind: TDayKind; upTo: number | null; percentage: number }

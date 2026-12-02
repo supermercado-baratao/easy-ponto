@@ -42,9 +42,9 @@ const setAbsenceTreatment = async (
     sundayRestInterval: String(oldest.sundayRestInterval),
     womenSundayRestInterval: String(oldest.womenSundayRestInterval),
     overtimeDestination: oldest.overtimeDestination,
-    bankBasis: oldest.bankBasis ?? undefined,
-    bankDeadlineMode: oldest.bankDeadlineMode ?? undefined,
-    bankDeadlineMonths: oldest.bankDeadlineMonths?.toString(),
+    bankBasis: oldest.bankBasis ?? 'collective',
+    bankDeadlineMode: oldest.bankDeadlineMode ?? 'months',
+    bankDeadlineMonths: oldest.bankDeadlineMonths?.toString() ?? '12',
     absenceTreatment,
     holidayTreatment: oldest.holidayTreatment,
     terminationNegativeBalance: oldest.terminationNegativeBalance,
@@ -114,24 +114,29 @@ afterAll(() => {
 })
 
 describe('absenceModel', () => {
-  test('Sends the absences to the bank by default', async () => {
+  test('Discounts the absences from the salary by default and takes the paid rest of their weeks', async () => {
     expect(await findJourney()).toMatchObject({
       absence: 240,
-      absenceTreatment: 'bank',
+      absenceTreatment: 'salary',
       canUseRest: false
     })
-    expect(await absenceModel.findCompanyRestAbsences(companyId)).toEqual([])
-  })
-
-  test('Discounts the absences from the salary and takes the paid rest of their weeks', async () => {
-    await setAbsenceTreatment('salary')
-
     expect(await findReportRow()).toMatchObject({
       absence: 0,
       salaryAbsence: 11 * 240,
       salaryAbsenceDays: 11,
       lostWeeklyRests: 3,
       balance: 0
+    })
+    expect(await absenceModel.findCompanyRestAbsences(companyId)).toEqual([])
+  })
+
+  test('Sends the absences to the bank', async () => {
+    await setAbsenceTreatment('bank')
+
+    expect(await findReportRow()).toMatchObject({
+      absence: 11 * 240,
+      salaryAbsence: 0,
+      balance: -11 * 240
     })
   })
 

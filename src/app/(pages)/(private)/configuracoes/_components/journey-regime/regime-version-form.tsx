@@ -307,7 +307,7 @@ export const RegimeVersionForm = ({
               min={1}
               max={MAX_SUNDAY_REST_INTERVAL}
               label="Todos"
-              description="No comércio, 3 (Lei 10.101/2000)."
+              description="Pela regra geral, 4. No comércio, 3 (Lei 10.101/2000)."
               defaultValue={values.sundayRestInterval}
               error={state.errors?.sundayRestInterval}
             />
