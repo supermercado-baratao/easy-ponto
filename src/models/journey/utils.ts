@@ -13,11 +13,12 @@ import {
 } from '@/models/journey-regime/utils'
 import type { TDayKind } from '@/models/journey-rules/utils'
 import { getMinutesFromDate } from '@/models/punch-record/utils'
-import type { TShiftPair } from '@/models/shift-assignment/utils'
+import type { TBreak, TShiftPair } from '@/models/shift-assignment/utils'
 import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
 
 import type {
   TAlertLimits,
+  TDayMark,
   TJourney,
   TJourneyCalculationRules,
   TJourneyDay,
@@ -50,6 +51,48 @@ export const buildPairs = (
     exit: times[index * 2 + 1] ?? null
   }))
 }
+
+// The punched break prevails over the pre-assigned one, so only a day with just the entry and the exit takes the
+// breaks, and only the ones between them: leaving before the end of a break takes none of it (#164)
+const findPreAssignedBreaks = (
+  pairs: TJourneyPair[],
+  breaks: TBreak[]
+): TBreak[] => {
+  const [pair] = pairs
+  if (pairs.length !== 1 || pair.exit === null) return []
+  const { entry, exit } = pair
+  return breaks.filter(({ start, end }) => entry < start && end < exit)
+}
+
+const splitByBreaks = (
+  pairs: TJourneyPair[],
+  breaks: TBreak[]
+): TJourneyPair[] => {
+  if (breaks.length === 0) return pairs
+  const [{ entry, exit }] = pairs
+  return [
+    { entry, exit: breaks[0].start },
+    ...breaks.map(({ end }, index) => ({
+      entry: end,
+      exit: breaks[index + 1]?.start ?? exit
+    }))
+  ]
+}
+
+export const getDayMarks = ({
+  date,
+  punchRecords,
+  journey
+}: Pick<TJourneyDay, 'date' | 'punchRecords' | 'journey'>): TDayMark[] =>
+  [
+    ...punchRecords.map((record) => ({ datetime: record.datetime, record })),
+    ...journey.preAssignedBreaks
+      .flatMap(({ start, end }) => [start, end])
+      .map((minutes) => ({
+        datetime: dayjs(date).add(minutes, 'minute').toDate(),
+        record: null
+      }))
+  ].toSorted((a, b) => a.datetime.getTime() - b.datetime.getTime())
 
 const sumIntervals = (intervals: TInterval[]): number =>
   intervals.reduce((total, { start, end }) => total + end - start, 0)
@@ -256,7 +299,11 @@ const calculateJourney = ({
   unbandedPercentage,
   today
 }: TJourneyDayInput): TJourney => {
-  const pairs = buildPairs(punchRecords, date)
+  const punchedPairs = buildPairs(punchRecords, date)
+  const preAssignedBreaks = untracked
+    ? []
+    : findPreAssignedBreaks(punchedPairs, shiftDay?.preAssignedBreaks ?? [])
+  const pairs = splitByBreaks(punchedPairs, preAssignedBreaks)
   const worked = sumIntervals(getWorkedIntervals(pairs))
   const journey: TJourney = {
     kind: 'workday',
@@ -264,6 +311,7 @@ const calculateJourney = ({
     compensatedHoliday: !!holiday && !!shiftDay?.compensatedHolidays,
     optionalHolidayName: holiday ? null : (optionalHoliday?.name ?? null),
     pairs,
+    preAssignedBreaks,
     hasOddPunches: punchRecords.length % 2 !== 0,
     expected: 0,
     worked,
@@ -363,9 +411,9 @@ const calculateJourney = ({
     }
   }
 
-  const punchTimes = punchRecords.map(({ datetime }) =>
-    getMinutesFromDate(datetime, date)
-  )
+  const punchTimes = pairs
+    .flatMap(({ entry, exit }) => [entry, exit])
+    .filter((time) => time !== null)
   const balance =
     compensation === 0 &&
     isWithinTolerance(punchTimes, scheduled, rules.journeyRules)

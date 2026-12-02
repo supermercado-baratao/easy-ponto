@@ -1,0 +1,1 @@
+ALTER TABLE "shift_pattern_versions" ADD COLUMN "pre_assigned_break" boolean DEFAULT false NOT NULL;

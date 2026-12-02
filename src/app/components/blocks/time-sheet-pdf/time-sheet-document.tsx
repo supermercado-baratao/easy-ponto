@@ -8,7 +8,7 @@ import { getPunchRecordTime } from '@/app/utils/punch-record'
 import type { PunchRecord } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
-import { isCalculated, sumOvertime } from '@/models/journey/utils'
+import { getDayMarks, isCalculated, sumOvertime } from '@/models/journey/utils'
 import { isIncluded } from '@/models/punch-record/utils'
 import type { TShiftPair } from '@/models/shift-assignment/utils'
 import type {
@@ -90,7 +90,10 @@ const getDayNotes = ({ journey, justifications }: TTimeSheetDay): string =>
 const sortByTime = (records: PunchRecord[]): PunchRecord[] =>
   records.toSorted((a, b) => a.datetime.getTime() - b.datetime.getTime())
 
-const formatRecord = (record: PunchRecord, date: string): string => {
+const formatRecord = (
+  record: Pick<PunchRecord, 'datetime'>,
+  date: string
+): string => {
   const time = getPunchRecordTime(record)
   return dayjs(record.datetime).format('YYYY-MM-DD') === date
     ? time
@@ -108,17 +111,15 @@ const getDevicePunches = ({
     .map((record) => formatRecord(record, date))
     .join(' ')
 
-const getTreatedPunches = ({
-  date,
-  punchRecords,
-  disregardedRecords
-}: TTimeSheetDay): string =>
-  [
-    ...punchRecords
-      .filter((record) => isIncluded(record))
-      .map((record) => `I ${formatRecord(record, date)}`),
+const getTreatedPunches = (day: TTimeSheetDay): string => {
+  const { date, disregardedRecords } = day
+  return [
+    ...getDayMarks(day)
+      .filter(({ record }) => !record || isIncluded(record))
+      .map((mark) => `${mark.record ? 'I' : 'P'} ${formatRecord(mark, date)}`),
     ...disregardedRecords.map((record) => `D ${formatRecord(record, date)}`)
   ].join(' ')
+}
 
 const getTreatments = (
   days: TTimeSheetDay[]
@@ -284,7 +285,7 @@ const EmployeePage = ({
         )}
         <Text>
           I: marcação incluída. D: marcação desconsiderada, que não conta na
-          jornada.
+          jornada. P: intervalo pré-assinalado na escala (CLT, art. 74, § 2º).
         </Text>
       </View>
 

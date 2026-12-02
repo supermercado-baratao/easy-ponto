@@ -19,6 +19,7 @@ const getVersionFormValues = (
   version: TShiftPatternVersionWithDays
 ): TShiftPatternFormValues => ({
   cycleLength: String(version.cycleLength),
+  preAssignedBreak: String(version.preAssignedBreak),
   ...getDayFormValues(version.days)
 })
 
@@ -112,6 +113,9 @@ export const ShiftPatternSection = ({
                 <p className="text-sm text-muted-foreground">
                   {getCycleSummary(version)}
                 </p>
+                {version.preAssignedBreak && (
+                  <Badge variant="outline">Intervalo pré-assinalado</Badge>
+                )}
               </div>
               {canEdit && (
                 <div className="flex items-center gap-1">

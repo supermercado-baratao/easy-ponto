@@ -26,10 +26,12 @@ import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import type {
   TAlertLimits,
+  TDayMark,
   TJourney,
   TJourneyDay
 } from '@/models/journey/types'
 import {
+  getDayMarks,
   getPercentageMinutes,
   isCalculated,
   isSalaryAbsence
@@ -45,28 +47,38 @@ const MIN_PUNCH_COLUMNS = 4
 const STICKY_COLUMN_CLASS_NAME =
   'sticky left-0 z-10 bg-background shadow-[inset_-1px_0_0_var(--color-border)] in-[tr:is(:hover,:has([aria-expanded=true]))]:bg-linear-to-r in-[tr:is(:hover,:has([aria-expanded=true]))]:from-muted/50 in-[tr:is(:hover,:has([aria-expanded=true]))]:to-muted/50'
 
-const isNextDay = (record: PunchRecord, date: string): boolean =>
-  dayjs(record.datetime).format('YYYY-MM-DD') !== date
+const isNextDay = ({ datetime }: TDayMark, date: string): boolean =>
+  dayjs(datetime).format('YYYY-MM-DD') !== date
 
-const PunchRecordCell = ({
-  record,
-  date
-}: {
-  record?: PunchRecord
-  date: string
-}) => {
-  if (!record) return <TableCell />
+const PRE_ASSIGNED_LABEL = 'Intervalo pré-assinalado'
 
+const PunchRecordCell = ({ mark, date }: { mark?: TDayMark; date: string }) => {
+  if (!mark) return <TableCell />
+
+  const { datetime, record } = mark
   return (
-    <TableCell className="font-mono tabular-nums">
-      {dayjs(record.datetime).format('HH:mm')}
-      {isNextDay(record, date) && (
+    <TableCell
+      className={cn(
+        'font-mono tabular-nums',
+        !record && 'text-muted-foreground'
+      )}
+    >
+      {dayjs(datetime).format('HH:mm')}
+      {isNextDay(mark, date) && (
         <>
           <sup aria-hidden="true">+1</sup>
           <span className="sr-only"> (dia seguinte)</span>
         </>
       )}
-      {isIncluded(record) && (
+      {!record && (
+        <>
+          <span aria-hidden="true" title={PRE_ASSIGNED_LABEL}>
+            †
+          </span>
+          <span className="sr-only">{` (${PRE_ASSIGNED_LABEL.toLowerCase()})`}</span>
+        </>
+      )}
+      {record && isIncluded(record) && (
         <>
           <span aria-hidden="true" title={record.reason ?? undefined}>
             *
@@ -260,9 +272,13 @@ export const PunchRecordsTable = ({
     justifications: TJustificationWithType[]
   ) => ReactNode
 }) => {
+  const marksByDate = new Map(days.map((day) => [day.date, getDayMarks(day)]))
   const columns = Math.max(
     MIN_PUNCH_COLUMNS,
-    ...days.map(({ punchRecords }) => punchRecords.length)
+    ...marksByDate.values().map((marks) => marks.length)
+  )
+  const hasPreAssignedBreaks = days.some(
+    ({ journey }) => journey.preAssignedBreaks.length > 0
   )
   const hasManualRecords = days.some(({ punchRecords }) =>
     punchRecords.some((record) => isIncluded(record))
@@ -270,9 +286,9 @@ export const PunchRecordsTable = ({
   const hasDisregardedRecords = days.some(
     ({ disregardedRecords }) => disregardedRecords.length > 0
   )
-  const hasNextDayRecords = days.some(({ date, punchRecords }) =>
-    punchRecords.some((record) => isNextDay(record, date))
-  )
+  const hasNextDayRecords = marksByDate
+    .entries()
+    .some(([date, marks]) => marks.some((mark) => isNextDay(mark, date)))
   const hasOddPunchDays = days.some(({ journey }) => journey.hasOddPunches)
   const nightPercentages = [
     ...new Set(
@@ -298,10 +314,14 @@ export const PunchRecordsTable = ({
           'rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
       }}
     >
-      {(hasManualRecords || hasNextDayRecords || hasOddPunchDays) && (
+      {(hasManualRecords ||
+        hasPreAssignedBreaks ||
+        hasNextDayRecords ||
+        hasOddPunchDays) && (
         <TableCaption className="text-left">
           <ul className="flex flex-col gap-1">
             {hasManualRecords && <li>* Batida incluída manualmente</li>}
+            {hasPreAssignedBreaks && <li>{`† ${PRE_ASSIGNED_LABEL}`}</li>}
             {hasNextDayRecords && (
               <li>
                 <sup>+1</sup> Batida do dia seguinte
@@ -353,7 +373,7 @@ export const PunchRecordsTable = ({
       </TableHeader>
       <TableBody>
         {days.map((day) => {
-          const { date, punchRecords, disregardedRecords, journey } = day
+          const { date, disregardedRecords, journey } = day
           const dayDate = dayjs(date)
           const dayJustifications = justifications.filter((justification) =>
             coversDate(justification, date)
@@ -398,7 +418,7 @@ export const PunchRecordsTable = ({
               {Array.from({ length: columns }, (_, index) => (
                 <PunchRecordCell
                   key={index}
-                  record={punchRecords[index]}
+                  mark={marksByDate.get(date)?.[index]}
                   date={date}
                 />
               ))}

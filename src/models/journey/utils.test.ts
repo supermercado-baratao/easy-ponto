@@ -55,6 +55,7 @@ const WORKDAY: TResolvedDay = {
   pairs: pairs('07:00', '11:00', '13:00', '17:00'),
   adjusted: false,
   usualMinutes: 480,
+  preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
 }
@@ -65,6 +66,7 @@ const DAY_OFF: TResolvedDay = {
   pairs: [],
   adjusted: false,
   usualMinutes: 480,
+  preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
 }
@@ -1083,6 +1085,111 @@ describe('calculateDay with the night work', () => {
     expect(calculateNight(['22:00', '05:00'], { shiftDay: DAY_OFF })).toEqual([
       { percentage: 20, minutes: 480 }
     ])
+  })
+})
+
+describe('calculateDay with the pre-assigned break', () => {
+  const PRE_ASSIGNED: TResolvedDay = {
+    ...WORKDAY,
+    preAssignedBreaks: [
+      { start: timeToMinutes('11:00'), end: timeToMinutes('13:00') }
+    ]
+  }
+  const calculatePunches = (
+    times: string[],
+    input: Partial<TJourneyDayInput> = {}
+  ): TJourney =>
+    calculate({
+      shiftDay: PRE_ASSIGNED,
+      punchRecords: punches(MONDAY, ...times),
+      ...input
+    })
+
+  test('Takes the break of the schedule from a day with only the entry and the exit', () => {
+    expect(calculatePunches(['07:03', '17:04'])).toMatchObject({
+      pairs: pairs('07:03', '11:00', '13:00', '17:04'),
+      preAssignedBreaks: PRE_ASSIGNED.preAssignedBreaks,
+      worked: 481,
+      lateness: 0,
+      overtime: [],
+      alerts: [],
+      suppressedBreak: 0
+    })
+  })
+
+  test('Counts the whole stretch as worked without the option', () => {
+    expect(
+      calculatePunches(['07:00', '17:00'], { shiftDay: WORKDAY })
+    ).toMatchObject({
+      preAssignedBreaks: [],
+      worked: 600,
+      overtime: overtime(60, 120),
+      alerts: ['short-meal-break'],
+      suppressedBreak: 60
+    })
+  })
+
+  test('Follows the punched break over the pre-assigned one', () => {
+    expect(
+      calculatePunches(['07:00', '12:00', '12:30', '17:00'])
+    ).toMatchObject({
+      preAssignedBreaks: [],
+      worked: 570,
+      alerts: ['short-meal-break'],
+      suppressedBreak: 30
+    })
+  })
+
+  test('Takes no break from an odd number of punches or from a day that ends before its end', () => {
+    expect(calculatePunches(['07:00', '11:00', '13:00'])).toMatchObject({
+      preAssignedBreaks: [],
+      hasOddPunches: true
+    })
+    expect(calculatePunches(['07:00', '12:00'])).toMatchObject({
+      preAssignedBreaks: [],
+      worked: 300
+    })
+  })
+
+  test('Splits the day by every break of the schedule', () => {
+    expect(
+      calculatePunches(['07:00', '17:00'], {
+        shiftDay: {
+          ...WORKDAY,
+          pairs: pairs('07:00', '11:00', '12:00', '15:00', '15:15', '17:00'),
+          preAssignedBreaks: [
+            { start: timeToMinutes('11:00'), end: timeToMinutes('12:00') },
+            { start: timeToMinutes('15:00'), end: timeToMinutes('15:15') }
+          ]
+        }
+      })
+    ).toMatchObject({
+      pairs: pairs('07:00', '11:00', '12:00', '15:00', '15:15', '17:00'),
+      worked: 525
+    })
+  })
+
+  test('Still warns of a break of the schedule below the legal one', () => {
+    expect(
+      calculatePunches(['07:00', '15:30'], {
+        shiftDay: {
+          ...WORKDAY,
+          pairs: pairs('07:00', '11:00', '11:30', '15:30'),
+          preAssignedBreaks: [
+            { start: timeToMinutes('11:00'), end: timeToMinutes('11:30') }
+          ]
+        }
+      })
+    ).toMatchObject({ alerts: ['short-meal-break'], suppressedBreak: 30 })
+  })
+
+  test('Takes the break from a worked holiday, never from an untracked employee', () => {
+    expect(
+      calculatePunches(['07:00', '17:00'], { holiday: {} as Holiday })
+    ).toMatchObject({ kind: 'holiday', worked: 480 })
+    expect(
+      calculatePunches(['07:00', '17:00'], { untracked: true })
+    ).toMatchObject({ pairs: pairs('07:00', '17:00'), preAssignedBreaks: [] })
   })
 })
 

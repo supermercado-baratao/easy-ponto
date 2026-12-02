@@ -11,6 +11,7 @@ export type TShiftPatternFormValues = Partial<
     | 'compensatedHolidays'
     | 'startDate'
     | 'cycleLength'
+    | 'preAssignedBreak'
     | TShiftPatternTimeFieldName,
     string
   >

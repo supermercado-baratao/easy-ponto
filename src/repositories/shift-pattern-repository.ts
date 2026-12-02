@@ -30,6 +30,7 @@ export type TShiftPatternVersionData = {
   id?: string
   startDate: string
   cycleLength: number
+  preAssignedBreak: boolean
   days: Omit<TInputData<ShiftPatternVersionDay>, 'versionId'>[]
 }
 
@@ -52,12 +53,18 @@ const findUnique = async (
 const saveVersion = async (
   tx: TTransaction,
   shiftPatternId: string,
-  { id, startDate, cycleLength, days }: TShiftPatternVersionData
+  {
+    id,
+    startDate,
+    cycleLength,
+    preAssignedBreak,
+    days
+  }: TShiftPatternVersionData
 ): Promise<void> => {
   const [{ id: versionId }] = id
     ? await tx
         .update(shiftPatternVersions)
-        .set({ startDate, cycleLength })
+        .set({ startDate, cycleLength, preAssignedBreak })
         .where(
           and(
             eq(shiftPatternVersions.id, id),
@@ -67,7 +74,7 @@ const saveVersion = async (
         .returning({ id: shiftPatternVersions.id })
     : await tx
         .insert(shiftPatternVersions)
-        .values({ startDate, cycleLength, shiftPatternId })
+        .values({ startDate, cycleLength, preAssignedBreak, shiftPatternId })
         .returning({ id: shiftPatternVersions.id })
 
   await tx

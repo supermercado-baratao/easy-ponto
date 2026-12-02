@@ -23,6 +23,7 @@ const day = (kind: TResolvedDay['kind'], adjusted = false): TResolvedDay => ({
   pairs: [],
   adjusted,
   usualMinutes: 0,
+  preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
 })

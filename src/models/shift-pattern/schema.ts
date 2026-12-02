@@ -38,6 +38,7 @@ const versionShape = {
       MAX_CYCLE_LENGTH,
       `O ciclo deve ter no máximo ${MAX_CYCLE_LENGTH} dias`
     ),
+  preAssignedBreak: z.stringbool().default(false),
   ...timeFieldsShape
 }
 
@@ -191,12 +192,20 @@ const refineCycle = (times: TCycleTimes, context: z.RefinementCtx): void => {
 
 const toVersion = ({
   startDate,
+  preAssignedBreak,
   ...times
 }: TCycleTimes & {
   startDate: string
-}): { startDate: string; cycleLength: number; days: TCycleDay[] } => ({
+  preAssignedBreak: boolean
+}): {
+  startDate: string
+  cycleLength: number
+  preAssignedBreak: boolean
+  days: TCycleDay[]
+} => ({
   startDate,
   cycleLength: times.cycleLength,
+  preAssignedBreak,
   days: parseCycle(times).days
 })
 

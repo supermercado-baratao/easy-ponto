@@ -1,5 +1,6 @@
 import { CNPJ_LENGTH } from '@/constants/length'
 import type { PunchRecord } from '@/infra/database/types'
+import { getDayMarks } from '@/models/journey/utils'
 import { isIncluded } from '@/models/punch-record/utils'
 
 import type { TAejProgram, TTimeSheet, TTimeSheetEmployee } from '../types'
@@ -50,40 +51,42 @@ const getDocumentType = (document: string): string =>
   document.length === CNPJ_LENGTH ? '1' : '2'
 
 type TMark = {
-  record: PunchRecord
+  datetime: Date
+  // A pre-assigned mark has no record
+  record: PunchRecord | null
   type: 'E' | 'S' | 'D'
   sequence: number
 }
 
 // Each active punch alternates entry and exit by its pair, and a disregarded one takes the pair it falls in
-const toMarks = ({
-  punchRecords,
-  disregardedRecords
-}: Pick<
-  TTimeSheetEmployee['days'][number],
-  'punchRecords' | 'disregardedRecords'
->): TMark[] => {
-  const marks: TMark[] = punchRecords.map((record, index) => ({
-    record,
+const toMarks = (day: TTimeSheetEmployee['days'][number]): TMark[] => {
+  const activeMarks = getDayMarks(day)
+  const marks: TMark[] = activeMarks.map((mark, index) => ({
+    ...mark,
     type: index % 2 === 0 ? 'E' : 'S',
     sequence: Math.floor(index / 2) + 1
   }))
-  for (const record of disregardedRecords) {
-    const activeBefore = punchRecords.filter(
+  for (const record of day.disregardedRecords) {
+    const activeBefore = activeMarks.filter(
       ({ datetime }) => datetime < record.datetime
     ).length
     marks.push({
+      datetime: record.datetime,
       record,
       type: 'D',
       sequence: Math.floor(activeBefore / 2) + 1
     })
   }
-  return marks.toSorted(
-    (a, b) => a.record.datetime.getTime() - b.record.datetime.getTime()
-  )
+  return marks.toSorted((a, b) => a.datetime.getTime() - b.datetime.getTime())
+}
+
+const getMarkSource = ({ record }: TMark): 'O' | 'I' | 'P' => {
+  if (!record) return 'P'
+  return isIncluded(record) ? 'I' : 'O'
 }
 
 const getMarkReason = ({ record, type }: TMark): string => {
+  if (!record) return ''
   if (type === 'D') return sanitizeText(record.disregardReason ?? '')
   return isIncluded(record) ? sanitizeText(record.reason ?? '') : ''
 }
@@ -95,16 +98,16 @@ const toMarkLines = (
   const usualCode = getUsualScheduleCode(employee.days)
   return employee.days.flatMap((day) =>
     toMarks(day).map((mark) => {
-      const included = isIncluded(mark.record)
+      const source = getMarkSource(mark)
       const isFirstEntry = mark.type === 'E' && mark.sequence === 1
       return toLine([
         '05',
         employeeId,
-        formatAejDatetime(mark.record.datetime),
-        included ? '' : REP_ID,
+        formatAejDatetime(mark.datetime),
+        source === 'O' ? REP_ID : '',
         mark.type,
         String(mark.sequence).padStart(3, '0'),
-        included ? 'I' : 'O',
+        source,
         isFirstEntry ? (getDayScheduleCode(day) ?? usualCode ?? '') : '',
         getMarkReason(mark)
       ])
