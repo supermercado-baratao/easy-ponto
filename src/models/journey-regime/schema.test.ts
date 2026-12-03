@@ -50,8 +50,22 @@ describe('createSchema', () => {
       nightPercentage: null,
       nightExtension: null,
       partTimeOvertimeDestination: 'pay',
+      exceptionBasis: null,
       terminationNegativeBalances: toTerminationNegativeBalances([])
     })
+  })
+
+  test('Keeps the basis of the records by exception only when it is turned on', () => {
+    expect(
+      createSchema.parse({ ...DATA, exceptionBasis: 'written-individual' })
+        .exceptionBasis
+    ).toBe('written-individual')
+    expect(
+      createSchema.parse({ ...DATA, exceptionBasis: 'none' }).exceptionBasis
+    ).toBeNull()
+    expect(getPaths({ exceptionBasis: 'same-month' })).toEqual([
+      'exceptionBasis'
+    ])
   })
 
   test('Pairs each percentage with its ratio and paid flag', () => {

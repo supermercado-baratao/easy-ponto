@@ -337,4 +337,38 @@ test.describe('Settings', () => {
       .click()
     await expect(row).toHaveCount(0)
   })
+
+  test('Saves the basis of the records by exception of a regime version', async ({
+    page
+  }) => {
+    await page.goto('/configuracoes')
+    await page.getByRole('button', { name: 'Nova versão' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Nova versão' })
+    const basis = sheet.getByRole('combobox', {
+      name: 'Registro de ponto por exceção'
+    })
+    await expect(basis).toContainText('Desligado')
+
+    await sheet.getByLabel('Vigente a partir de').fill('2034-01-01')
+    await basis.click()
+    await page
+      .getByRole('option', { name: 'Acordo individual escrito', exact: true })
+      .click()
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page.getByText('Versão salva com sucesso!')).toBeVisible()
+
+    const row = page.getByRole('row').filter({ hasText: '01/01/2034' })
+    await expect(
+      row.getByRole('cell', { name: 'Acordo individual escrito', exact: true })
+    ).toBeVisible()
+
+    await row
+      .getByRole('button', { name: 'Remover a versão de 01/01/2034' })
+      .click()
+    await page
+      .getByRole('alertdialog', { name: 'Remover versão?' })
+      .getByRole('button', { name: 'Remover' })
+      .click()
+    await expect(row).toHaveCount(0)
+  })
 })

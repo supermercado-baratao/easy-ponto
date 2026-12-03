@@ -108,6 +108,7 @@ const regimeVersion = (
   nightPercentage: null,
   nightExtension: null,
   partTimeOvertimeDestination: 'pay',
+  exceptionBasis: null,
   companyId: 'company',
   ...TIMESTAMPS
 })

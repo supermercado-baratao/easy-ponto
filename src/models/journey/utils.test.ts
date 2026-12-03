@@ -1353,6 +1353,141 @@ describe('splitOvertime', () => {
   })
 })
 
+const calculateException = (input: Partial<TJourneyDayInput> = {}): TJourney =>
+  calculate({ exceptionRecords: true, ...input })
+
+describe('calculateDay with the records by exception', () => {
+  test('Counts a day without punches as worked by the schedule', () => {
+    expect(calculateException()).toMatchObject({
+      kind: 'workday',
+      exception: 'schedule',
+      pairs: WORKDAY.pairs,
+      expected: 480,
+      worked: 480,
+      absence: 0,
+      lateness: 0,
+      overtime: []
+    })
+  })
+
+  test('Keeps the absence of a day without punches while they are off', () => {
+    expect(calculate({})).toMatchObject({
+      exception: null,
+      pairs: [],
+      worked: 0,
+      absence: 480
+    })
+  })
+
+  test('Follows the punches of a day that has any', () => {
+    expect(
+      calculateException({
+        punchRecords: punches(MONDAY, '07:00', '11:00', '13:00', '18:00'),
+        exceptionAbsence: true
+      })
+    ).toMatchObject({
+      exception: null,
+      worked: 540,
+      absence: 0,
+      overtime: overtime(60, 60)
+    })
+  })
+
+  test('Makes the registered absence follow the treatment of the regime', () => {
+    expect(
+      calculateException({
+        exceptionAbsence: true,
+        absenceRegime: { absenceTreatment: 'salary', absenceFallback: null }
+      })
+    ).toMatchObject({
+      exception: 'absence',
+      worked: 0,
+      absence: 480,
+      absenceTreatment: 'salary'
+    })
+  })
+
+  test('Waits for the end of today, unless its absence is registered', () => {
+    expect(calculateException({ today: MONDAY })).toMatchObject({
+      kind: 'future',
+      exception: 'pending',
+      pairs: [],
+      worked: 0,
+      absence: 0
+    })
+    expect(
+      calculateException({ today: MONDAY, exceptionAbsence: true })
+    ).toMatchObject({ exception: 'absence', absence: 480 })
+  })
+
+  test.each(['excuse', 'deduct'] as const)(
+    'Leaves the time of a partial justification (%s) out of the worked hours',
+    (effect) => {
+      expect(
+        calculateException({
+          justifications: [justification(effect, ['10:00', '14:00'])]
+        })
+      ).toMatchObject({
+        exception: 'schedule',
+        pairs: pairs('07:00', '10:00', '14:00', '17:00'),
+        worked: 360,
+        absence: 0,
+        lateness: 0,
+        compensation: effect === 'deduct' ? 120 : 0,
+        overtime: []
+      })
+    }
+  )
+
+  test.each(['excuse', 'deduct'] as const)(
+    'Never counts a day justified as a whole (%s) as worked',
+    (effect) => {
+      expect(
+        calculateException({ justifications: [justification(effect)] })
+      ).toMatchObject({ exception: null, pairs: [], worked: 0, absence: 0 })
+    }
+  )
+
+  test('Leaves the days off and the holidays as they are', () => {
+    expect(calculateException({ shiftDay: DAY_OFF })).toMatchObject({
+      kind: 'day-off',
+      exception: null,
+      worked: 0
+    })
+    expect(
+      calculateException({ holiday: { name: 'Feriado' } as Holiday })
+    ).toMatchObject({ kind: 'holiday', exception: null, worked: 0 })
+  })
+
+  test('Pays the night hours and the break the schedule suppresses', () => {
+    expect(
+      calculateException({
+        shiftDay: { ...WORKDAY, pairs: pairs('21:00', '29:00') },
+        nightRegime: {
+          nightWork: true,
+          nightStart: null,
+          nightEnd: null,
+          nightReducedHour: false,
+          nightPercentage: null,
+          nightExtension: null
+        }
+      })
+    ).toMatchObject({
+      night: [{ percentage: 20, minutes: 420 }],
+      alerts: ['short-meal-break'],
+      suppressedBreak: 60
+    })
+  })
+
+  test('Makes the schedule past the part-time contract overtime', () => {
+    expect(calculateException({ overContract: 60 })).toMatchObject({
+      expected: 420,
+      worked: 480,
+      overtime: overtime(60, 60)
+    })
+  })
+})
+
 describe('mergeByPercentage', () => {
   test('Sums the minutes by percentage and leaves out the empty ones', () => {
     expect(

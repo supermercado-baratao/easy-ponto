@@ -96,7 +96,7 @@ const calculate = (
     justifications: [],
     rules: { journeyRules: DEFAULT_JOURNEY_RULES, overtimeBands: [] },
     regimeVersions: [],
-    user,
+    user: { ...user, admissionDate: null, dismissalDate: null },
     today
   })
 

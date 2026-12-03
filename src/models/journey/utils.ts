@@ -79,19 +79,33 @@ const splitByBreaks = (
   ]
 }
 
+const getUnpunchedTimes = ({
+  exception,
+  pairs,
+  preAssignedBreaks
+}: Pick<TJourney, 'exception' | 'pairs' | 'preAssignedBreaks'>): number[] =>
+  exception === 'schedule'
+    ? pairs
+        .flatMap(({ entry, exit }) => [entry, exit])
+        .filter((time) => time !== null)
+    : preAssignedBreaks.flatMap(({ start, end }) => [start, end])
+
 export const getDayMarks = ({
   date,
   punchRecords,
   journey
 }: Pick<TJourneyDay, 'date' | 'punchRecords' | 'journey'>): TDayMark[] =>
   [
-    ...punchRecords.map((record) => ({ datetime: record.datetime, record })),
-    ...journey.preAssignedBreaks
-      .flatMap(({ start, end }) => [start, end])
-      .map((minutes) => ({
-        datetime: dayjs(date).add(minutes, 'minute').toDate(),
-        record: null
-      }))
+    ...punchRecords.map((record) => ({
+      datetime: record.datetime,
+      record,
+      bySchedule: false
+    })),
+    ...getUnpunchedTimes(journey).map((minutes) => ({
+      datetime: dayjs(date).add(minutes, 'minute').toDate(),
+      record: null,
+      bySchedule: journey.exception === 'schedule'
+    }))
   ].toSorted((a, b) => a.datetime.getTime() - b.datetime.getTime())
 
 const sumIntervals = (intervals: TInterval[]): number =>
@@ -129,6 +143,36 @@ const getCoveredMinutes = (
   }
   return total
 }
+
+const subtractIntervals = (
+  intervals: TInterval[],
+  removed: TInterval[]
+): TInterval[] => {
+  let remaining = intervals
+  for (const { start, end } of removed) {
+    remaining = remaining.flatMap((interval) =>
+      [
+        { start: interval.start, end: Math.min(interval.end, start) },
+        { start: Math.max(interval.start, end), end: interval.end }
+      ].filter((part) => part.start < part.end)
+    )
+  }
+  return remaining
+}
+
+// CLT art. 74, § 4º: without punches, the employee worked the schedule, except the justified time (#167)
+const getScheduleIntervals = (
+  scheduled: TInterval[],
+  justifications: TJustificationWithType[]
+): TInterval[] =>
+  justifications.some(({ startTime }) => startTime === null)
+    ? []
+    : subtractIntervals(
+        scheduled,
+        justifications
+          .map(({ startTime, endTime }) => ({ start: startTime, end: endTime }))
+          .filter(isInterval)
+      )
 
 const isWithinTolerance = (
   punchTimes: number[],
@@ -296,6 +340,8 @@ const calculateJourney = ({
   nightRegime,
   untracked,
   breakUngranted = false,
+  exceptionRecords = false,
+  exceptionAbsence = false,
   overContract = 0,
   unbandedPercentage,
   today
@@ -315,6 +361,7 @@ const calculateJourney = ({
     pairs,
     preAssignedBreaks,
     ungrantedBreaks: breakUngranted ? scheduledBreaks : [],
+    exception: null,
     hasOddPunches: punchRecords.length % 2 !== 0,
     expected: 0,
     worked,
@@ -399,13 +446,42 @@ const calculateJourney = ({
     : Math.min(expected, getCoveredMinutes(scheduled, deductions))
   const due = expected - compensation
   if (punchRecords.length === 0) {
-    if (due === 0) return { ...journey, expected, compensation }
+    const intervals = exceptionRecords
+      ? getScheduleIntervals(scheduled, justifications)
+      : []
+    if (!exceptionAbsence && intervals.length > 0) {
+      // The day in progress isn't worked yet, and the AEJ must not declare hours still to come
+      if (date === today) {
+        return { ...journey, kind: 'future', exception: 'pending' }
+      }
+      const schedulePairs = intervals.map(({ start, end }) => ({
+        entry: start,
+        exit: end
+      }))
+      const scheduleMinutes = sumIntervals(intervals)
+      return {
+        ...journey,
+        exception: 'schedule',
+        pairs: schedulePairs,
+        worked: scheduleMinutes,
+        night: calculateNight({ pairs: schedulePairs, shiftDay, nightRegime }),
+        expected,
+        compensation,
+        overtime: getOvertime(
+          Math.min(overContract, scheduleMinutes - due),
+          'workday'
+        )
+      }
+    }
+    const exception = intervals.length > 0 ? 'absence' : null
+    if (due === 0) return { ...journey, exception, expected, compensation }
     const regime = absenceRegime ?? {
       absenceTreatment: 'bank',
       absenceFallback: null
     }
     return {
       ...journey,
+      exception,
       expected,
       compensation,
       absence: due,

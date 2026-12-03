@@ -40,6 +40,15 @@ export const PART_TIME_OVERTIME_DESTINATIONS = ['pay', 'next-week'] as const
 export type TPartTimeOvertimeDestination =
   (typeof PART_TIME_OVERTIME_DESTINATIONS)[number]
 
+// CLT, art. 74, § 4º: only these agreements allow the records by exception, where a day without punches
+// counts as worked by the schedule (#167). The accountant confirms the agreement exists
+export const EXCEPTION_BASES = ['collective', 'written-individual'] as const
+
+// The option of the form that turns the records by exception off, saved as null
+export const NO_EXCEPTION = 'none'
+
+export type TExceptionBasis = (typeof EXCEPTION_BASES)[number]
+
 // CLT, art. 59 only allows the hours bank on one of these agreements: collective, compensated in up to
 // 1 year (§ 2º), written individual, in up to 6 months (§ 5º), or individual, tacit or written, in the
 // same month (§ 6º). Easy Ponto doesn't check the agreement itself: the accountant confirms it exists
@@ -173,6 +182,7 @@ export type TJourneyRegimeVersionData = Omit<
   holidayRestMode: THolidayRestMode | null
   terminationNegativeBalances: TTerminationNegativeBalances
   partTimeOvertimeDestination: TPartTimeOvertimeDestination
+  exceptionBasis: TExceptionBasis | null
 }
 
 // A company without any agreement: the CLT has no hours bank then, so the overtime is paid, the
@@ -205,7 +215,8 @@ const LEGAL_VERSION = {
   nightReducedHour: null,
   nightPercentage: null,
   nightExtension: null,
-  partTimeOvertimeDestination: 'pay'
+  partTimeOvertimeDestination: 'pay',
+  exceptionBasis: null
 } as const
 
 // CF/88 (44 hours and 1 rest) and EC 141/2026, art. 6º (42 hours and 2 rests from 16/12/2026, 40 hours
@@ -243,6 +254,20 @@ export const selectRegimeVersionInEffect = <T extends { startDate: string }>(
   return (
     sorted.find(({ startDate }) => startDate <= date) ?? sorted.at(-1) ?? null
   )
+}
+
+export type TExceptionRegime = Pick<JourneyRegimeVersion, 'exceptionBasis'>
+
+// The first date, from the given one on, with the records by exception in effect
+export const findExceptionStart = (
+  versions: (TExceptionRegime & { startDate: string })[],
+  date: string
+): string | null => {
+  return selectRegimeVersionInEffect(versions, date)?.exceptionBasis
+    ? date
+    : (sortByStartDateDesc(versions).findLast(
+        ({ startDate, exceptionBasis }) => startDate > date && !!exceptionBasis
+      )?.startDate ?? null)
 }
 
 type TOvertimeRegime = Pick<

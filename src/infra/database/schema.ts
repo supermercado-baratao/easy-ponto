@@ -153,6 +153,8 @@ export const journeyRegimeVersions = pgTable(
     partTimeOvertimeDestination: text('part_time_overtime_destination')
       .notNull()
       .default('pay'),
+    // CLT art. 74, § 4º: the agreement that allows the records by exception, null while they are off (#167)
+    exceptionBasis: text('exception_basis'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -603,6 +605,26 @@ export const ungrantedBreaks = pgTable(
     unique('ungranted_breaks_user_id_date_key').on(table.userId, table.date),
     foreignKey({
       name: 'ungranted_breaks_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
+// The absences of the days without punches under the records by exception, which would otherwise count as
+// worked by the schedule (#167)
+export const exceptionAbsences = pgTable(
+  'exception_absences',
+  {
+    id: id(),
+    date: dateOnly('date').notNull(),
+    userId: text('user_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('exception_absences_user_id_date_key').on(table.userId, table.date),
+    foreignKey({
+      name: 'exception_absences_user_id_fkey',
       columns: [table.userId],
       foreignColumns: [users.id]
     }).onDelete('cascade')

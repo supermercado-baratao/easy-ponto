@@ -18,6 +18,7 @@ import type { TJourneyCalculationRules } from '@/models/journey/types'
 import { getOvertimePercentages } from '@/models/journey/utils'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import {
+  findExceptionStart,
   getTerminationNegativeBalance,
   selectRegimeVersionInEffect,
   type TTerminationNegativeBalance
@@ -25,6 +26,7 @@ import {
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { resolvePeriod } from '@/models/punch-record/utils'
+import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { isUntracked, type TDismissalReason } from '@/models/user/utils'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
@@ -235,6 +237,31 @@ const calculateRows = async ({
   })
 }
 
+// An employee under the records by exception may have no punch, so the bank also starts with their first
+// schedule under it (#167)
+const findFirstExceptionDates = async ({
+  companyId,
+  user
+}: {
+  companyId: string
+  user: User
+}): Promise<string[]> => {
+  const [assignments, regimeVersions] = await Promise.all([
+    shiftAssignmentModel.findManyByUserId({ userId: user.id, companyId }),
+    journeyRegimeModel.findManyByCompanyId(companyId)
+  ])
+  const admissionDate = user.admissionDate
+    ? dayjs(user.admissionDate).format(DATE_FORMAT)
+    : ''
+  return assignments.flatMap(({ startDate, endDate }) => {
+    const date = findExceptionStart(
+      regimeVersions,
+      [startDate, admissionDate].toSorted((a, b) => a.localeCompare(b))[1]
+    )
+    return date && (!endDate || date <= endDate) ? [date] : []
+  })
+}
+
 const findTerminationStart = async ({
   companyId,
   user,
@@ -256,8 +283,11 @@ const findTerminationStart = async ({
     companyId,
     pis: user.pis
   })
-  const firstDate = firstPunch ? dayjs(firstPunch).format(DATE_FORMAT) : null
-  return firstDate && firstDate < dismissalDate ? firstDate : dismissalDate
+  return [
+    ...(firstPunch ? [dayjs(firstPunch).format(DATE_FORMAT)] : []),
+    ...(await findFirstExceptionDates({ companyId, user })),
+    dismissalDate
+  ].toSorted((a, b) => a.localeCompare(b))[0]
 }
 
 const calculateTermination = async ({

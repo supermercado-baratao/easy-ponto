@@ -14,7 +14,11 @@ import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
-import { getDiscountedReasons } from '@/models/journey-regime/utils'
+import {
+  getDiscountedReasons,
+  type NO_EXCEPTION,
+  type TExceptionBasis
+} from '@/models/journey-regime/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
@@ -119,6 +123,32 @@ const enableHoursBank = async (companyId: string) => {
     })
   }
 }
+
+// A version with the rules of the law, since the tests of the records by exception only need its basis
+const createRegimeVersion = async ({
+  companyId,
+  startDate,
+  exceptionBasis
+}: {
+  companyId: string
+  startDate: string
+  exceptionBasis: TExceptionBasis | typeof NO_EXCEPTION
+}) =>
+  await journeyRegimeModel.create({
+    companyId,
+    startDate,
+    dailyLimit: '08:00',
+    weeklyLimit: '44:00',
+    weeklyLimitMode: 'week',
+    weeklyRests: '1',
+    weeklyRestMode: 'week',
+    sundayRestInterval: '4',
+    womenSundayRestInterval: '2',
+    overtimeDestination: 'pay',
+    absenceTreatment: 'salary',
+    holidayTreatment: 'pay',
+    exceptionBasis
+  })
 
 const populateDatabaseWithMockedData = async () => {
   const { company: createdCompany } = await accountModel.setup({
@@ -241,6 +271,7 @@ const orchestrator = {
   populateDatabaseWithRealData,
   createOvertimeBands,
   enableHoursBank,
+  createRegimeVersion,
   populateDatabaseWithMockedData,
   findMockedCompanyId,
   assignShift,

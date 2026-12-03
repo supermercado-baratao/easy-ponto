@@ -8,6 +8,7 @@ import {
   ABSENCE_FALLBACKS,
   ABSENCE_TREATMENTS,
   BANK_BASES,
+  EXCEPTION_BASES,
   getBankDeadlineModes,
   getOvertimePolicy,
   HOLIDAY_REST_MODES,
@@ -18,6 +19,7 @@ import {
   MAX_SUNDAY_REST_INTERVAL,
   MAX_WEEKLY_RESTS,
   MIN_COMPENSATION_RATIO,
+  NO_EXCEPTION,
   OVERTIME_DESTINATIONS,
   PART_TIME_OVERTIME_DESTINATIONS,
   type TBankBasis,
@@ -215,7 +217,13 @@ const dataSchema = z
       .enum(PART_TIME_OVERTIME_DESTINATIONS, {
         error: 'Selecione o destino da hora extra do tempo parcial'
       })
-      .default('pay')
+      .default('pay'),
+    exceptionBasis: z
+      .enum([NO_EXCEPTION, ...EXCEPTION_BASES], {
+        error: 'Selecione a base do registro por exceção'
+      })
+      .default(NO_EXCEPTION)
+      .transform((basis) => (basis === NO_EXCEPTION ? null : basis))
   })
   .refine(
     ({ dailyLimit, weeklyLimit }) =>

@@ -23,6 +23,7 @@ import {
   ABSENCE_TREATMENTS,
   BANK_BASES,
   BANK_DEADLINE_MODES,
+  EXCEPTION_BASES,
   getBankDeadlineModes,
   HOLIDAY_REST_MODES,
   HOLIDAY_TREATMENTS,
@@ -31,6 +32,7 @@ import {
   MAX_SUNDAY_REST_INTERVAL,
   MAX_WEEKLY_RESTS,
   MAX_WORKDAYS_IN_A_ROW,
+  NO_EXCEPTION,
   OVERTIME_DESTINATIONS,
   PART_TIME_OVERTIME_DESTINATIONS,
   type TBankBasis,
@@ -47,6 +49,7 @@ import {
   ABSENCE_TREATMENT_LABELS,
   BANK_BASIS_LABELS,
   BANK_DEADLINE_MODE_LABELS,
+  EXCEPTION_LABELS,
   HOLIDAY_REST_MODE_LABELS,
   HOLIDAY_TREATMENT_LABELS,
   OVERTIME_DESTINATION_LABELS,
@@ -110,6 +113,13 @@ const HOLIDAY_REST_MODE_OPTIONS = HOLIDAY_REST_MODES.map((mode) => ({
   value: mode,
   label: HOLIDAY_REST_MODE_LABELS[mode]
 }))
+
+const EXCEPTION_OPTIONS = ([NO_EXCEPTION, ...EXCEPTION_BASES] as const).map(
+  (basis) => ({
+    value: basis,
+    label: EXCEPTION_LABELS[basis]
+  })
+)
 
 const toggle = (list: string[], value: string, checked: boolean): string[] =>
   checked ? [...list, value] : list.filter((item) => item !== value)
@@ -610,6 +620,16 @@ export const RegimeVersionForm = ({
             </FieldError>
           )}
         </FieldSet>
+        <Select
+          id={`${id}-exception-basis`}
+          name="exceptionBasis"
+          label="Registro de ponto por exceção"
+          placeholder="Selecione a base"
+          options={EXCEPTION_OPTIONS}
+          defaultValue={values.exceptionBasis ?? NO_EXCEPTION}
+          description="O dia de trabalho sem batida vale como cumprido pela escala, e a falta é registrada em Registros de Ponto. Um dia com batida conta só pelas batidas, então o funcionário bate a jornada inteira dele. Vale para toda a empresa: no acordo individual, confirme que todos assinaram (CLT, art. 74, § 4º)."
+          error={state.errors?.exceptionBasis}
+        />
         <div className="grid gap-3">
           <input type="hidden" name="nightWork" value={String(nightWork)} />
           <Label className="font-normal">

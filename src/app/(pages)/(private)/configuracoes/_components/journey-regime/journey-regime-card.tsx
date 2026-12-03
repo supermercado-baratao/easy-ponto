@@ -24,6 +24,7 @@ import {
   formatTerminationNegativeBalance,
   formatWeeklyRests,
   formatWeeks,
+  getExceptionLabel,
   getPartTimeOvertimeLabel,
   getPolicyPercentages,
   getWeeklyLimitModeLabel,
@@ -90,6 +91,7 @@ export const JourneyRegimeCard = ({
               <TableHead>Falta injustificada</TableHead>
               <TableHead>Feriado trabalhado</TableHead>
               <TableHead>Trabalho noturno</TableHead>
+              <TableHead>Registro por exceção</TableHead>
               <TableHead>Saldo negativo na rescisão</TableHead>
               <TableHead>
                 <span className="sr-only">Ações</span>
@@ -135,6 +137,7 @@ export const JourneyRegimeCard = ({
                   <TableCell>{formatAbsenceTreatment(version)}</TableCell>
                   <TableCell>{formatHolidayTreatment(version)}</TableCell>
                   <TableCell>{formatNightWork(version)}</TableCell>
+                  <TableCell>{getExceptionLabel(version)}</TableCell>
                   <TableCell>
                     {formatTerminationNegativeBalance(version)}
                   </TableCell>

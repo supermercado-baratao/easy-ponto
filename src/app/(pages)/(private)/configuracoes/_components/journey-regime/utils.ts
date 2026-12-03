@@ -10,10 +10,12 @@ import {
   getDiscountedReasons,
   getNightWork,
   getOvertimePolicy,
+  NO_EXCEPTION,
   type TAbsenceFallback,
   type TAbsenceTreatment,
   type TBankBasis,
   type TBankDeadlineMode,
+  type TExceptionBasis,
   type THolidayRestMode,
   type THolidayTreatment,
   type TOvertimeDestination,
@@ -199,6 +201,20 @@ export const formatNightWork = (
   ].join(' · ')
 }
 
+export const EXCEPTION_LABELS: Record<
+  TExceptionBasis | typeof NO_EXCEPTION,
+  string
+> = {
+  none: 'Desligado',
+  collective: 'Acordo ou convenção coletiva',
+  'written-individual': 'Acordo individual escrito'
+}
+
+export const getExceptionLabel = ({
+  exceptionBasis
+}: Pick<JourneyRegimeVersion, 'exceptionBasis'>): string =>
+  EXCEPTION_LABELS[(exceptionBasis ?? NO_EXCEPTION) as TExceptionBasis]
+
 export const formatRatio = (ratio: number): string =>
   ratio.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
 
@@ -330,5 +346,6 @@ export const toFormValues = (
   nightReducedHour: String(version.nightReducedHour ?? true),
   nightPercentage: String(version.nightPercentage ?? DEFAULT_NIGHT_PERCENTAGE),
   nightExtension: String(version.nightExtension ?? true),
-  partTimeOvertimeDestination: version.partTimeOvertimeDestination
+  partTimeOvertimeDestination: version.partTimeOvertimeDestination,
+  exceptionBasis: version.exceptionBasis ?? NO_EXCEPTION
 })
