@@ -1,5 +1,6 @@
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { absenceModel } from '@/models/absence/model'
+import { collectiveVacationModel } from '@/models/collective-vacation/model'
 import { companyModel } from '@/models/company/model'
 import { findHoliday } from '@/models/holiday/utils'
 import { hoursBankModel } from '@/models/hours-bank/model'
@@ -128,6 +129,7 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     plannedDays,
     punchAlerts,
     vacationDeadlines,
+    collectiveVacations,
     outdatedTerminations
   ] = await Promise.all([
     companyModel.findUniqueById(companyId),
@@ -155,6 +157,7 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     loadPlannedDays(companyId, today, plannedFinalDate),
     loadPunchAlerts(companyId, today),
     vacationPlanModel.findDeadlines(companyId),
+    collectiveVacationModel.findChecks(companyId),
     hoursBankModel.findOutdatedTerminations(companyId)
   ])
   return {
@@ -198,6 +201,7 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     regimeVersions,
     restAbsences,
     vacationDeadlines,
+    collectiveVacations,
     outdatedTerminations: outdatedTerminations.map(
       ({ user: { id, name }, termination: { startDate, endDate } }) => ({
         user: { id, name },

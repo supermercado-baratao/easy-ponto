@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm'
 import { database } from '@/infra/database/client'
 import { vacationPeriods, vacationSales } from '@/infra/database/schema'
 import type {
+  TCollectiveVacationUserWithVacation,
   TInputData,
   TVacationPeriodWithJustification,
   VacationPeriod,
@@ -22,6 +23,14 @@ export const vacationPlanRepository = {
   findSalesByUserIds: async (userIds: string[]): Promise<VacationSale[]> =>
     await database.query.vacationSales.findMany({
       where: { userId: { in: userIds } }
+    }),
+
+  findCollectiveUsersByUserIds: async (
+    userIds: string[]
+  ): Promise<TCollectiveVacationUserWithVacation[]> =>
+    await database.query.collectiveVacationUsers.findMany({
+      where: { userId: { in: userIds } },
+      with: { collectiveVacation: true }
     }),
 
   findUniquePeriod: async ({

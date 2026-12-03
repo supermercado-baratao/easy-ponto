@@ -47,6 +47,9 @@ export type User = typeof schema.users.$inferSelect
 export type UserGroup = typeof schema.userGroups.$inferSelect
 export type UserGroupMember = typeof schema.userGroupMembers.$inferSelect
 export type UserJobFunction = typeof schema.userJobFunctions.$inferSelect
+export type CollectiveVacation = typeof schema.collectiveVacations.$inferSelect
+export type CollectiveVacationUser =
+  typeof schema.collectiveVacationUsers.$inferSelect
 export type VacationPeriod = typeof schema.vacationPeriods.$inferSelect
 
 export type VacationSale = typeof schema.vacationSales.$inferSelect
@@ -116,6 +119,18 @@ export type TJustificationWithType = Justification & {
 
 export type TVacationPeriodWithJustification = VacationPeriod & {
   justification: TJustificationWithType | null
+}
+
+export type TCollectiveVacationUserWithVacation = CollectiveVacationUser & {
+  collectiveVacation: CollectiveVacation
+}
+
+export type TCollectiveVacationWithRelations = CollectiveVacation & {
+  group: UserGroup | null
+  users: (CollectiveVacationUser & {
+    leaveJustification: Justification | null
+  })[]
+  periods: VacationPeriod[]
 }
 
 export type THoursBankClosingWithBalances = HoursBankClosing & {

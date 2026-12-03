@@ -5,6 +5,7 @@ import type {
   TAcquisitionLoss,
   TAcquisitionPeriod,
   TLeave,
+  TVacationHistory,
   TVacationLossEffect,
   TVacationMonth
 } from './types'
@@ -125,46 +126,106 @@ const findLoss = (
   return { ...loss, restart: addDays(absence.endDate, 1) }
 }
 
+// CLT art. 140: only a contract of less than 12 months takes the proportional vacation
+export const isInFirstYear = (admissionDate: string, date: string): boolean =>
+  admissionDate <= date &&
+  date < dayjs(admissionDate).add(1, 'year').format(DATE_FORMAT)
+
+// The months of service from the start to the day before the date, with a fraction over 14 days as a whole one,
+// as the CLT counts the incomplete period of a termination (art. 146, parágrafo único)
+export const getTwelfths = (start: string, date: string): number => {
+  const months = dayjs(date).diff(dayjs(start), 'month')
+  const days = dayjs(date).diff(dayjs(start).add(months, 'month'), 'day')
+  return days > 14 ? months + 1 : months
+}
+
+// A fraction of a day is rounded in favor of the employee (#166)
+export const getProportionalDays = (
+  entitledDays: number,
+  twelfths: number
+): number => Math.ceil((entitledDays * twelfths) / 12)
+
 const getAcquisitionPeriod = (
   firstStart: string,
   index: number,
-  leaves: TLeave[]
+  leaves: TLeave[],
+  restarts: string[]
 ): TAcquisitionPeriod => {
   const first = dayjs(firstStart)
   const start = first.add(index, 'year').format(DATE_FORMAT)
   const concessionStart = first.add(index + 1, 'year').format(DATE_FORMAT)
-  const end = addDays(concessionStart, -1)
+  const concessionEnd = first
+    .add(index + 2, 'year')
+    .subtract(1, 'day')
+    .format(DATE_FORMAT)
+  const [restart] = restarts
+    .filter((date) => start < date && date < concessionStart)
+    .toSorted((a, b) => a.localeCompare(b))
+  const end = addDays(restart ?? concessionStart, -1)
   const loss = findLoss({ start, end }, leaves)
+  if (loss) {
+    return {
+      start,
+      end: addDays(loss.restart, -1),
+      concessionStart,
+      concessionEnd,
+      loss,
+      twelfths: null
+    }
+  }
+  if (restart) {
+    return {
+      start,
+      end,
+      concessionStart: restart,
+      concessionEnd: dayjs(restart)
+        .add(1, 'year')
+        .subtract(1, 'day')
+        .format(DATE_FORMAT),
+      loss: null,
+      twelfths: getTwelfths(start, restart)
+    }
+  }
   return {
     start,
-    end: loss ? addDays(loss.restart, -1) : end,
+    end,
     concessionStart,
-    concessionEnd: first
-      .add(index + 2, 'year')
-      .subtract(1, 'day')
-      .format(DATE_FORMAT),
-    loss
+    concessionEnd,
+    loss: null,
+    twelfths: null
   }
 }
 
-// Every acquisition period started by the date, each lost one restarting the count on the return to service
+// Every acquisition period started by the date. A lost one restarts the count on the return to service, and a
+// collective vacation in the first year of the contract, on its first day
 export const getAcquisitionPeriods = (
   admissionDate: string,
-  leaves: TLeave[],
+  { leaves, restarts }: TVacationHistory,
   date: string
 ): TAcquisitionPeriod[] => {
+  const firstYearRestarts = restarts.filter((restart) =>
+    isInFirstYear(admissionDate, restart)
+  )
   const periods: TAcquisitionPeriod[] = []
   let firstStart = admissionDate
   let index = 0
   for (;;) {
-    const period = getAcquisitionPeriod(firstStart, index, leaves)
+    const period = getAcquisitionPeriod(
+      firstStart,
+      index,
+      leaves,
+      firstYearRestarts
+    )
     if (period.start > date) return periods
     periods.push(period)
     if (period.loss) {
       firstStart = period.loss.restart
       index = 0
-    } else {
+    } else if (period.twelfths === null) {
       index++
+    } else {
+      firstStart = period.concessionStart
+      index = 0
     }
   }
 }
@@ -173,10 +234,10 @@ export const getAcquisitionPeriods = (
 // concession period, so it shows from the loss to the end of the one it would have
 export const findAcquisitionPeriods = (
   admissionDate: string,
-  leaves: TLeave[],
+  history: TVacationHistory,
   { initialDate, finalDate }: { initialDate: string; finalDate: string }
 ): TAcquisitionPeriod[] =>
-  getAcquisitionPeriods(admissionDate, leaves, finalDate).filter(
+  getAcquisitionPeriods(admissionDate, history, finalDate).filter(
     ({ concessionStart, concessionEnd, loss }) =>
       (loss?.date ?? concessionStart) <= finalDate &&
       concessionEnd >= initialDate
@@ -184,10 +245,10 @@ export const findAcquisitionPeriods = (
 
 export const findAcquisitionPeriodByStart = (
   admissionDate: string,
-  leaves: TLeave[],
+  history: TVacationHistory,
   start: string
 ): TAcquisitionPeriod | null =>
-  getAcquisitionPeriods(admissionDate, leaves, start).find(
+  getAcquisitionPeriods(admissionDate, history, start).find(
     (period) => period.start === start
   ) ?? null
 
@@ -215,26 +276,43 @@ export const countDaysPaidInDouble = (
 export const formatDays = (days: number): string =>
   days === 1 ? '1 dia' : `${days} dias`
 
+const sumLengths = (lengths: number[]): number =>
+  lengths.reduce((sum, length) => sum + length, 0)
+
 // CLT art. 134, § 1º: each change must still let the vacation of the acquisition period be split into
-// up to 3 periods, one of at least 14 days and the others of at least 5
+// up to 3 periods, one of at least 14 days and the others of at least 5. The collective vacations follow limits
+// of their own (art. 139, § 1º), so they only take days, count as the long period when long enough and may leave
+// less than 5 days, taken at once (#166)
 export const findSplitError = (
   lengths: number[],
-  vacationDays: number
+  vacationDays: number,
+  collectiveLengths: number[] = []
 ): string | null => {
   if (vacationDays === 0 && lengths.length > 0)
     return 'O período aquisitivo não dá direito a férias'
   if (lengths.length > MAX_VACATION_PERIODS)
     return `As férias podem ser divididas em até ${MAX_VACATION_PERIODS} períodos`
-  if (lengths.some((length) => length < MIN_PERIOD_DAYS))
+
+  const collectiveDays = sumLengths(collectiveLengths)
+  const plannedDays = sumLengths(lengths) + collectiveDays
+  const remainingDays = vacationDays - plannedDays
+  const shortPeriods = lengths.filter((length) => length < MIN_PERIOD_DAYS)
+  const isCollectiveRest =
+    collectiveDays > 0 && shortPeriods.length === 1 && remainingDays === 0
+  if (!isCollectiveRest && shortPeriods.length > 0)
     return `Cada período de férias deve ter pelo menos ${MIN_PERIOD_DAYS} dias`
 
-  const plannedDays = lengths.reduce((sum, length) => sum + length, 0)
-  const remainingDays = vacationDays - plannedDays
   if (remainingDays < 0)
     return `O período aquisitivo dá direito a ${formatDays(vacationDays)} de férias, e ${plannedDays === 1 ? 'foi planejado' : 'foram planejados'} ${formatDays(plannedDays)}`
-  if (vacationDays < MIN_LONG_PERIOD_DAYS) {
+  if (lengths.length === 0) return null
+
+  const individualDays = vacationDays - collectiveDays
+  const hasLongPeriod = [...lengths, ...collectiveLengths].some(
+    (length) => length >= MIN_LONG_PERIOD_DAYS
+  )
+  if (!hasLongPeriod && individualDays < MIN_LONG_PERIOD_DAYS) {
     return remainingDays > 0
-      ? `Com menos de ${MIN_LONG_PERIOD_DAYS} dias de direito, as férias são de uma vez só, com ${formatDays(vacationDays)}`
+      ? `Com menos de ${MIN_LONG_PERIOD_DAYS} dias ${collectiveDays > 0 ? 'fora das coletivas' : 'de direito'}, as férias são de uma vez só, com ${formatDays(individualDays)}`
       : null
   }
 
@@ -244,7 +322,6 @@ export const findSplitError = (
     remainingDays > 0
   )
     return `Sobrariam ${formatDays(remainingDays)} de férias, que não formam outro período de pelo menos ${MIN_PERIOD_DAYS} dias`
-  const hasLongPeriod = lengths.some((length) => length >= MIN_LONG_PERIOD_DAYS)
   return !hasLongPeriod && remainingDays < MIN_LONG_PERIOD_DAYS
     ? `Um dos períodos de férias deve ter pelo menos ${MIN_LONG_PERIOD_DAYS} dias`
     : null

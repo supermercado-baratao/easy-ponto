@@ -965,11 +965,20 @@ export const vacationPeriods = pgTable(
     endDate: dateOnly('end_date').notNull(),
     userId: text('user_id').notNull(),
     justificationId: text('justification_id'),
+    collectiveVacationId: text('collective_vacation_id'),
     ...timestamps()
   },
   (table) => [
     unique('vacation_periods_justification_id_key').on(table.justificationId),
     index('vacation_periods_user_id_idx').on(table.userId),
+    index('vacation_periods_collective_vacation_id_idx').on(
+      table.collectiveVacationId
+    ),
+    foreignKey({
+      name: 'vacation_periods_collective_vacation_id_fkey',
+      columns: [table.collectiveVacationId],
+      foreignColumns: [collectiveVacations.id]
+    }).onDelete('cascade'),
     foreignKey({
       name: 'vacation_periods_user_id_fkey',
       columns: [table.userId],
@@ -978,6 +987,80 @@ export const vacationPeriods = pgTable(
     foreignKey({
       name: 'vacation_periods_justification_id_fkey',
       columns: [table.justificationId],
+      foreignColumns: [justifications.id]
+    }).onDelete('set null')
+  ]
+)
+
+// The férias coletivas (CLT arts. 139 and 140) of the company, or of a group and the groups inside it
+export const collectiveVacations = pgTable(
+  'collective_vacations',
+  {
+    id: id(),
+    startDate: dateOnly('start_date').notNull(),
+    endDate: dateOnly('end_date').notNull(),
+    vacationTypeId: text('vacation_type_id'),
+    leaveTypeId: text('leave_type_id'),
+    groupId: text('group_id'),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    index('collective_vacations_company_id_idx').on(table.companyId),
+    foreignKey({
+      name: 'collective_vacations_vacation_type_id_fkey',
+      columns: [table.vacationTypeId],
+      foreignColumns: [justificationTypes.id]
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'collective_vacations_leave_type_id_fkey',
+      columns: [table.leaveTypeId],
+      foreignColumns: [justificationTypes.id]
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'collective_vacations_group_id_fkey',
+      columns: [table.groupId],
+      foreignColumns: [userGroups.id]
+    }),
+    foreignKey({
+      name: 'collective_vacations_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade')
+  ]
+)
+
+export const collectiveVacationUsers = pgTable(
+  'collective_vacation_users',
+  {
+    id: id(),
+    // Whether a new acquisition period starts on the first day (CLT art. 140)
+    restarts: boolean('restarts').notNull(),
+    collectiveVacationId: text('collective_vacation_id').notNull(),
+    userId: text('user_id').notNull(),
+    // The paid leave of the days past the ones the employee is entitled to
+    leaveJustificationId: text('leave_justification_id'),
+    ...timestamps()
+  },
+  (table) => [
+    unique('collective_vacation_users_collective_vacation_id_user_id_key').on(
+      table.collectiveVacationId,
+      table.userId
+    ),
+    index('collective_vacation_users_user_id_idx').on(table.userId),
+    foreignKey({
+      name: 'collective_vacation_users_collective_vacation_id_fkey',
+      columns: [table.collectiveVacationId],
+      foreignColumns: [collectiveVacations.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'collective_vacation_users_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'collective_vacation_users_leave_justification_id_fkey',
+      columns: [table.leaveJustificationId],
       foreignColumns: [justifications.id]
     }).onDelete('set null')
   ]

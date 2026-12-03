@@ -9,6 +9,7 @@ import type {
   User
 } from '@/infra/database/types'
 import type { TRestAbsence } from '@/models/absence/types'
+import type { TCollectiveVacationCheck } from '@/models/collective-vacation/types'
 import type { TCompanySetupStep } from '@/models/company/utils'
 import type { TScheduleContractBreak } from '@/models/contract-limit/utils'
 import type {
@@ -96,6 +97,16 @@ export type TPendingItem = { key: string } & (
       acquisitionStart: string
       remainingDays: number
     }
+  | ({ type: 'outdated-collective-vacation' } & Pick<
+      TCollectiveVacationCheck,
+      'startDate' | 'endDate' | 'groupName'
+    >)
+  | {
+      type: 'collective-vacation-start'
+      user: TPendingItemUser
+      // The first day of the collective vacation, in the 2 days before a day off (CLT art. 134, § 3º)
+      date: string
+    }
   | {
       type: 'outdated-termination'
       user: TPendingItemUser
@@ -152,6 +163,7 @@ export type TPendingItemContext = {
   regimeVersions: JourneyRegimeVersion[]
   restAbsences: TRestAbsence[]
   vacationDeadlines: TVacationDeadline[]
+  collectiveVacations: TCollectiveVacationCheck[]
   // The saved terminations whose recalculation differs, which the editor hasn't recalculated or kept
   outdatedTerminations: {
     user: TPendingItemUser

@@ -1,11 +1,13 @@
 import { z } from 'zod'
 
 import type { UserGroup, UserGroupMember } from '@/infra/database/types'
+import { collectiveVacationRepository } from '@/repositories/collective-vacation-repository'
 import { restRestrictionRepository } from '@/repositories/rest-restriction-repository'
 import { userGroupRepository } from '@/repositories/user-group-repository'
 
 import {
   UserGroupHasChildrenError,
+  UserGroupInCollectiveVacationError,
   UserGroupInRestrictionError,
   UserGroupNotFoundError
 } from './errors'
@@ -105,6 +107,9 @@ const remove = async (params: TUserGroupRemoveParams): Promise<UserGroup> => {
   }
   if (await restRestrictionRepository.existsByUserGroupId(group.id)) {
     throw new UserGroupInRestrictionError(group.name)
+  }
+  if (await collectiveVacationRepository.existsByGroupId(group.id)) {
+    throw new UserGroupInCollectiveVacationError(group.name)
   }
   await userGroupRepository.remove(validParams)
   return group

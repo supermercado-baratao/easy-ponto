@@ -2,12 +2,17 @@ import { Header } from '@/app/components/blocks/header'
 import { YearNavigation } from '@/app/components/blocks/year-navigation'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import { Typography } from '@/app/components/ui/custom/typography'
-import type { JustificationType } from '@/infra/database/types'
+import type {
+  JustificationType,
+  TCollectiveVacationWithRelations,
+  UserGroup
+} from '@/infra/database/types'
 import type {
   TVacationMonth,
   TVacationPlanRow
 } from '@/models/vacation-plan/types'
 
+import { CollectiveVacations } from './collective-vacations/collective-vacations'
 import { MonthsOverview } from './months-overview'
 import { VacationPlansTable } from './vacation-plans-table'
 
@@ -35,12 +40,16 @@ export const MainContent = ({
   rows,
   months,
   types,
+  collectiveVacations,
+  groups,
   canEdit
 }: {
   year: number
   rows: TVacationPlanRow[]
   months: TVacationMonth[]
   types: JustificationType[]
+  collectiveVacations: TCollectiveVacationWithRelations[]
+  groups: UserGroup[]
   canEdit: boolean
 }) => (
   <>
@@ -50,6 +59,13 @@ export const MainContent = ({
       {rows.length > 0 ? (
         <>
           <MonthsOverview year={year} months={months} />
+          <CollectiveVacations
+            year={year}
+            collectiveVacations={collectiveVacations}
+            groups={groups}
+            types={types}
+            canEdit={canEdit}
+          />
           <VacationPlansTable
             year={year}
             rows={rows}

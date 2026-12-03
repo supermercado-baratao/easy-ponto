@@ -17,6 +17,16 @@ export class UserGroupHasChildrenError extends ValidationError {
   }
 }
 
+export class UserGroupInCollectiveVacationError extends ValidationError {
+  constructor(name: string) {
+    super({
+      message: `O grupo ${name} tem férias coletivas.`,
+      action: 'Remova as férias coletivas do grupo em Férias antes.'
+    })
+    this.name = 'UserGroupInCollectiveVacationError'
+  }
+}
+
 export class UserGroupInRestrictionError extends ValidationError {
   constructor(name: string) {
     super({

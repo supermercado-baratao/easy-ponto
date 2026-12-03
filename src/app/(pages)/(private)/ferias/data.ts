@@ -1,6 +1,12 @@
 import { requireCompany } from '@/entry/session'
-import type { JustificationType } from '@/infra/database/types'
+import type {
+  JustificationType,
+  TCollectiveVacationWithRelations,
+  UserGroup
+} from '@/infra/database/types'
+import { collectiveVacationModel } from '@/models/collective-vacation/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
+import { userGroupModel } from '@/models/user-group/model'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
 import type {
   TVacationMonth,
@@ -13,6 +19,8 @@ type TVacationsPageData = {
   rows: TVacationPlanRow[]
   months: TVacationMonth[]
   types: JustificationType[]
+  collectiveVacations: TCollectiveVacationWithRelations[]
+  groups: UserGroup[]
   canEdit: boolean
 }
 
@@ -24,7 +32,12 @@ export const getVacationsPageData = async (searchParameters: {
     canEdit
   } = await requireCompany()
   const year = vacationPlanModel.resolveYear(searchParameters.year)
-  const rows = await vacationPlanModel.findManyByYear({ companyId, year })
+  const [rows, types, collectiveVacations, groups] = await Promise.all([
+    vacationPlanModel.findManyByYear({ companyId, year }),
+    justificationTypeModel.findManyByCompanyId(companyId),
+    collectiveVacationModel.findManyByYear({ companyId, year }),
+    userGroupModel.findManyByCompanyId(companyId)
+  ])
   return {
     year,
     rows,
@@ -37,7 +50,9 @@ export const getVacationsPageData = async (searchParameters: {
         ].map((vacation) => ({ user, vacation }))
       )
     ),
-    types: await justificationTypeModel.findManyByCompanyId(companyId),
+    types,
+    collectiveVacations,
+    groups,
     canEdit
   }
 }

@@ -1,0 +1,877 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "f35bc51c-667f-41a1-b77e-abca17ce9600",
+  "prevIds": [
+    "03cc2579-fb6d-4a13-822c-a25f4a1ad697"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "collective_vacation_users"
+      ],
+      "writes": [
+        "s|tbl|public.collective_vacation_users",
+        "n|tbl|public.collective_vacation_users",
+        "e|tbl|public.collective_vacation_users",
+        "n|rel|public.collective_vacation_users",
+        "n|type|public.collective_vacation_users",
+        "n|rel|public.collective_vacation_users_pkey",
+        "n|rel|public.collective_vacation_users_collective_vacation_id_user_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "collective_vacations"
+      ],
+      "writes": [
+        "s|tbl|public.collective_vacations",
+        "n|tbl|public.collective_vacations",
+        "e|tbl|public.collective_vacations",
+        "n|rel|public.collective_vacations",
+        "n|type|public.collective_vacations",
+        "n|rel|public.collective_vacations_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "vacation_periods",
+        "collective_vacation_id"
+      ],
+      "writes": [
+        "s|col|public.vacation_periods.collective_vacation_id",
+        "n|col|public.vacation_periods.collective_vacation_id",
+        "e|col|public.vacation_periods.collective_vacation_id"
+      ],
+      "reads": [
+        "n|tbl|public.vacation_periods",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "collective_vacation_users",
+        "collective_vacation_users_user_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.collective_vacation_users_user_id_idx",
+        "n|idx|public.collective_vacation_users_user_id_idx",
+        "e|idx|public.collective_vacation_users_user_id_idx",
+        "n|rel|public.collective_vacation_users_user_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.collective_vacation_users",
+        "n|sch|public",
+        "n|col|public.collective_vacation_users.user_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "collective_vacations",
+        "collective_vacations_company_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.collective_vacations_company_id_idx",
+        "n|idx|public.collective_vacations_company_id_idx",
+        "e|idx|public.collective_vacations_company_id_idx",
+        "n|rel|public.collective_vacations_company_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.collective_vacations",
+        "n|sch|public",
+        "n|col|public.collective_vacations.company_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "vacation_periods",
+        "vacation_periods_collective_vacation_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.vacation_periods_collective_vacation_id_idx",
+        "n|idx|public.vacation_periods_collective_vacation_id_idx",
+        "e|idx|public.vacation_periods_collective_vacation_id_idx",
+        "n|rel|public.vacation_periods_collective_vacation_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.vacation_periods",
+        "n|sch|public",
+        "n|col|public.vacation_periods.collective_vacation_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "collective_vacation_users"
+      ],
+      "writes": [
+        "s|fk|public.collective_vacation_users.collective_vacation_users_collective_vacation_id_fkey",
+        "n|fk|public.collective_vacation_users.collective_vacation_users_collective_vacation_id_fkey",
+        "e|fk|public.collective_vacation_users.collective_vacation_users_collective_vacation_id_fkey",
+        "n|con|public.collective_vacation_users.collective_vacation_users_collective_vacation_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.collective_vacation_users",
+        "n|sch|public",
+        "n|tbl|public.collective_vacations",
+        "n|sch|public",
+        "n|col|public.collective_vacation_users.collective_vacation_id",
+        "n|col|public.collective_vacations.id",
+        "e|uniqueness|public.collective_vacations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "collective_vacation_users"
+      ],
+      "writes": [
+        "s|fk|public.collective_vacation_users.collective_vacation_users_user_id_fkey",
+        "n|fk|public.collective_vacation_users.collective_vacation_users_user_id_fkey",
+        "e|fk|public.collective_vacation_users.collective_vacation_users_user_id_fkey",
+        "n|con|public.collective_vacation_users.collective_vacation_users_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.collective_vacation_users",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.collective_vacation_users.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "collective_vacation_users"
+      ],
+      "writes": [
+        "s|fk|public.collective_vacation_users.collective_vacation_users_leave_justification_id_fkey",
+        "n|fk|public.collective_vacation_users.collective_vacation_users_leave_justification_id_fkey",
+        "e|fk|public.collective_vacation_users.collective_vacation_users_leave_justification_id_fkey",
+        "n|con|public.collective_vacation_users.collective_vacation_users_leave_justification_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.collective_vacation_users",
+        "n|sch|public",
+        "n|tbl|public.justifications",
+        "n|sch|public",
+        "n|col|public.collective_vacation_users.leave_justification_id",
+        "n|col|public.justifications.id",
+        "e|uniqueness|public.justifications.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "collective_vacations"
+      ],
+      "writes": [
+        "s|fk|public.collective_vacations.collective_vacations_vacation_type_id_fkey",
+        "n|fk|public.collective_vacations.collective_vacations_vacation_type_id_fkey",
+        "e|fk|public.collective_vacations.collective_vacations_vacation_type_id_fkey",
+        "n|con|public.collective_vacations.collective_vacations_vacation_type_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.collective_vacations",
+        "n|sch|public",
+        "n|tbl|public.justification_types",
+        "n|sch|public",
+        "n|col|public.collective_vacations.vacation_type_id",
+        "n|col|public.justification_types.id",
+        "e|uniqueness|public.justification_types.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "collective_vacations"
+      ],
+      "writes": [
+        "s|fk|public.collective_vacations.collective_vacations_leave_type_id_fkey",
+        "n|fk|public.collective_vacations.collective_vacations_leave_type_id_fkey",
+        "e|fk|public.collective_vacations.collective_vacations_leave_type_id_fkey",
+        "n|con|public.collective_vacations.collective_vacations_leave_type_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.collective_vacations",
+        "n|sch|public",
+        "n|tbl|public.justification_types",
+        "n|sch|public",
+        "n|col|public.collective_vacations.leave_type_id",
+        "n|col|public.justification_types.id",
+        "e|uniqueness|public.justification_types.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "collective_vacations"
+      ],
+      "writes": [
+        "s|fk|public.collective_vacations.collective_vacations_group_id_fkey",
+        "n|fk|public.collective_vacations.collective_vacations_group_id_fkey",
+        "e|fk|public.collective_vacations.collective_vacations_group_id_fkey",
+        "n|con|public.collective_vacations.collective_vacations_group_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.collective_vacations",
+        "n|sch|public",
+        "n|tbl|public.user_groups",
+        "n|sch|public",
+        "n|col|public.collective_vacations.group_id",
+        "n|col|public.user_groups.id",
+        "e|uniqueness|public.user_groups.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "collective_vacations"
+      ],
+      "writes": [
+        "s|fk|public.collective_vacations.collective_vacations_company_id_fkey",
+        "n|fk|public.collective_vacations.collective_vacations_company_id_fkey",
+        "e|fk|public.collective_vacations.collective_vacations_company_id_fkey",
+        "n|con|public.collective_vacations.collective_vacations_company_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.collective_vacations",
+        "n|sch|public",
+        "n|tbl|public.companies",
+        "n|sch|public",
+        "n|col|public.collective_vacations.company_id",
+        "n|col|public.companies.id",
+        "e|uniqueness|public.companies.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "vacation_periods"
+      ],
+      "writes": [
+        "s|fk|public.vacation_periods.vacation_periods_collective_vacation_id_fkey",
+        "n|fk|public.vacation_periods.vacation_periods_collective_vacation_id_fkey",
+        "e|fk|public.vacation_periods.vacation_periods_collective_vacation_id_fkey",
+        "n|con|public.vacation_periods.vacation_periods_collective_vacation_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.vacation_periods",
+        "n|sch|public",
+        "n|tbl|public.collective_vacations",
+        "n|sch|public",
+        "n|col|public.vacation_periods.collective_vacation_id",
+        "n|col|public.collective_vacations.id",
+        "e|uniqueness|public.collective_vacations.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "collective_vacation_users",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "collective_vacations",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "restarts",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "collective_vacation_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "leave_justification_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "start_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "end_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "vacation_type_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "leave_type_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "group_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "company_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "collective_vacation_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "collective_vacation_users_user_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "collective_vacations_company_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "company_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "vacation_periods_collective_vacation_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "collective_vacation_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "collective_vacation_users_collective_vacation_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "collective_vacation_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "collective_vacations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "collective_vacation_users_user_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "collective_vacation_users_leave_justification_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "leave_justification_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "justifications",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "collective_vacations_vacation_type_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "vacation_type_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "justification_types",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "collective_vacations_leave_type_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "leave_type_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "justification_types",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "collective_vacations_group_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "group_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user_groups",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "collective_vacations_company_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "company_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "companies",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vacation_periods",
+        "name": "vacation_periods_collective_vacation_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "collective_vacation_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "collective_vacations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "collective_vacation_users_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacations",
+        "name": "collective_vacations_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "collective_vacation_users",
+        "name": "collective_vacation_users_collective_vacation_id_user_id_key",
+        "nameExplicit": true,
+        "columns": [
+          "collective_vacation_id",
+          "user_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}
