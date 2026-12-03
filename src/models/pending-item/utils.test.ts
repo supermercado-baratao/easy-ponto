@@ -65,6 +65,7 @@ const createContext = (
   regimeVersions: [],
   restAbsences: [],
   vacationDeadlines: [],
+  collectiveVacations: [],
   outdatedTerminations: [],
   punchAlerts: [],
   isHoliday: () => false,
@@ -376,6 +377,47 @@ describe('detectUnjustifiedAbsences', () => {
         user: { ...bruno, pis: '000000000002' },
         date: '2026-11-03',
         availableRests: 2
+      }
+    ])
+  })
+})
+
+describe('detectPendingItems with collective vacations', () => {
+  test('Lists the outdated ones and the employees whose vacation starts before a day off', () => {
+    const dates = { startDate: '2026-12-21', endDate: '2026-12-30' }
+    const items = detectPendingItems(
+      createContext({
+        collectiveVacations: [
+          {
+            ...dates,
+            id: 'company',
+            groupName: null,
+            outdated: false,
+            usersBeforeDayOff: [ana]
+          },
+          {
+            ...dates,
+            id: 'group',
+            groupName: 'Setor',
+            outdated: true,
+            usersBeforeDayOff: []
+          }
+        ]
+      })
+    )
+
+    expect(items).toEqual([
+      {
+        ...dates,
+        key: 'outdated-collective-vacation:group',
+        type: 'outdated-collective-vacation',
+        groupName: 'Setor'
+      },
+      {
+        key: 'collective-vacation-start:ana:2026-12-21',
+        type: 'collective-vacation-start',
+        user: ana,
+        date: '2026-12-21'
       }
     ])
   })

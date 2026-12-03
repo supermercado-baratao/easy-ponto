@@ -54,6 +54,16 @@ export type TAcquisitionPeriod = {
   concessionEnd: string
   // A lost period ends with the leave and gives no vacation (CLT art. 133, #165)
   loss: TAcquisitionLoss | null
+  // The twelfths of a period cut short by a collective vacation, whose first day starts the next one
+  // (CLT art. 140, #166)
+  twelfths: number | null
+}
+
+// What changes the acquisition periods counted from the admission date
+export type TVacationHistory = {
+  leaves: TLeave[]
+  // The first days of the collective vacations that start a new acquisition period
+  restarts: string[]
 }
 
 export type TVacationAcquisition = TAcquisitionPeriod & {
@@ -67,6 +77,15 @@ export type TVacationAcquisition = TAcquisitionPeriod & {
   plannedDays: number
   remainingDays: number
   vacations: TVacationPeriodWithJustification[]
+}
+
+export type TConcessionAcquisitions = {
+  userId: string
+  // The ones a vacation started on the date can still be taken from without being late, the oldest first
+  acquisitions: TVacationAcquisition[]
+  restarts: boolean
+  // Whether the new period leaves a vacation planned after the date without its days
+  breaksLaterVacation: boolean
 }
 
 export type TVacationPlanRow = {

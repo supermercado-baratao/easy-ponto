@@ -11,7 +11,10 @@ import type {
   TPendingItemType
 } from '@/models/pending-item/types'
 import { PUNCH_ALERT_DAYS } from '@/models/pending-item/utils'
-import { VACATION_DEADLINE_WARNING_DAYS } from '@/models/vacation-plan/utils'
+import {
+  BLOCKED_DAYS_BEFORE_REST,
+  VACATION_DEADLINE_WARNING_DAYS
+} from '@/models/vacation-plan/utils'
 
 export const PENDING_ITEM_GROUPS: Record<
   TPendingItemType,
@@ -81,6 +84,15 @@ export const PENDING_ITEM_GROUPS: Record<
   'vacation-deadline': {
     title: 'Férias a vencer',
     description: `Funcionários cujo período concessivo termina em até ${VACATION_DEADLINE_WARNING_DAYS} dias sem todos os dias de férias planejados. As férias tiradas depois do prazo são pagas em dobro.`
+  },
+  'outdated-collective-vacation': {
+    title: 'Férias coletivas desatualizadas',
+    description:
+      'Férias coletivas em andamento ou futuras que mudariam se fossem salvas de novo, por uma alteração nos funcionários, nas faltas, nas justificativas ou nos feriados. Em Férias, edite e salve as férias coletivas para recalcular.'
+  },
+  'collective-vacation-start': {
+    title: 'Férias coletivas antes de uma folga',
+    description: `Funcionários cujas férias coletivas começam nos ${BLOCKED_DAYS_BEFORE_REST} dias antes de uma folga da escala, o que a CLT proíbe (art. 134, § 3º). Mude a data das férias coletivas ou ajuste a escala, ou dispense a pendência se a contabilidade aceitar a data.`
   },
   'outdated-termination': {
     title: 'Rescisões desatualizadas',
@@ -181,6 +193,18 @@ export const getPendingItemLabel = (
       return {
         title: item.user.name,
         description: `Prazo até ${dayjs(item.date).format('DD/MM/YYYY')} · ${item.remainingDays === 1 ? '1 dia de férias' : `${item.remainingDays} dias de férias`} sem planejar`
+      }
+    }
+    case 'outdated-collective-vacation': {
+      return {
+        title: item.groupName ?? 'Toda a empresa',
+        description: `${dayjs(item.startDate).format('DD/MM/YYYY')} a ${dayjs(item.endDate).format('DD/MM/YYYY')}`
+      }
+    }
+    case 'collective-vacation-start': {
+      return {
+        title: item.user.name,
+        description: `Início em ${dayjs(item.date).format('ddd, DD/MM/YYYY')}`
       }
     }
     case 'outdated-termination': {
@@ -292,8 +316,12 @@ export const getResolvePath = (item: TPendingItem): string => {
         fim: month.endOf('month').format('YYYY-MM-DD')
       }).toString()}`
     }
-    case 'vacation-deadline': {
+    case 'vacation-deadline':
+    case 'collective-vacation-start': {
       return `/ferias?${new URLSearchParams({ ano: item.date.slice(0, 4) }).toString()}`
+    }
+    case 'outdated-collective-vacation': {
+      return `/ferias?${new URLSearchParams({ ano: item.startDate.slice(0, 4) }).toString()}`
     }
     case 'outdated-termination': {
       return `/relatorio-de-horas?${new URLSearchParams({

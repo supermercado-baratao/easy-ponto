@@ -102,6 +102,31 @@ export const relations = defineRelations(schema, (r) => ({
       optional: false
     })
   },
+  collectiveVacations: {
+    group: r.one.userGroups({
+      from: r.collectiveVacations.groupId,
+      to: r.userGroups.id
+    }),
+    users: r.many.collectiveVacationUsers({
+      from: r.collectiveVacations.id,
+      to: r.collectiveVacationUsers.collectiveVacationId
+    }),
+    periods: r.many.vacationPeriods({
+      from: r.collectiveVacations.id,
+      to: r.vacationPeriods.collectiveVacationId
+    })
+  },
+  collectiveVacationUsers: {
+    collectiveVacation: r.one.collectiveVacations({
+      from: r.collectiveVacationUsers.collectiveVacationId,
+      to: r.collectiveVacations.id,
+      optional: false
+    }),
+    leaveJustification: r.one.justifications({
+      from: r.collectiveVacationUsers.leaveJustificationId,
+      to: r.justifications.id
+    })
+  },
   hoursBankClosings: {
     balances: r.many.hoursBankBalances({
       from: r.hoursBankClosings.id,

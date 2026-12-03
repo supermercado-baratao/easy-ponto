@@ -45,8 +45,18 @@ const getVacationDates = ({
 // target, so the focus moves to a column header, which always stays and has none
 const EMPLOYEE_HEADER_ID = 'vacation-plans-employee'
 
+const CollectiveLabel = () => (
+  <span className="text-muted-foreground">Coletivas</span>
+)
+
+const CollectiveHint = () => (
+  <span className="text-muted-foreground">
+    Edite ou remova as férias coletivas para mudar estas férias
+  </span>
+)
+
 // The vacation has no period to follow, so it can only be removed, and a registered one first loses its
-// justification
+// justification. One of a collective vacation only changes with it
 const VacationWithoutPeriod = ({
   user,
   vacation,
@@ -70,14 +80,16 @@ const VacationWithoutPeriod = ({
           ? `Registradas (${vacation.justification.type.name})`
           : 'Planejadas'}
       </span>
+      {vacation.collectiveVacationId && <CollectiveLabel />}
       <span className="text-destructive">{reason}</span>
-      {canEdit && vacation.justification && (
+      {canEdit && vacation.collectiveVacationId && <CollectiveHint />}
+      {canEdit && !vacation.collectiveVacationId && vacation.justification && (
         <span className="text-muted-foreground">
           Para remover estas férias, remova antes a justificativa em Registros
           de Ponto
         </span>
       )}
-      {canEdit && !vacation.justification && (
+      {canEdit && !vacation.collectiveVacationId && !vacation.justification && (
         <RemovePeriodButton
           id={vacation.id}
           label={`de ${user.name} de ${dates}`}
@@ -176,11 +188,13 @@ const Vacation = ({
           ? `Registradas (${vacation.justification.type.name})`
           : 'Planejadas'}
       </span>
+      {vacation.collectiveVacationId && <CollectiveLabel />}
       {paidInDouble > 0 && (
         <span className="text-destructive">
           {formatDays(paidInDouble)} em dobro
         </span>
       )}
+      {canEdit && vacation.collectiveVacationId && <CollectiveHint />}
       {canEdit && (
         <span className="flex items-center gap-1">
           <RegisterSheet
@@ -191,7 +205,7 @@ const Vacation = ({
             types={types}
             defaultValues={{ id: vacation.id }}
           />
-          {!vacation.justification && (
+          {!vacation.justification && !vacation.collectiveVacationId && (
             <>
               <PeriodSheet
                 label={`Editar as férias ${label}`}
@@ -233,7 +247,14 @@ const AcquisitionCells = ({
 
   return (
     <>
-      <TableCell>{acquisitionLabel}</TableCell>
+      <TableCell>
+        {acquisitionLabel}
+        {acquisition.twelfths !== null && (
+          <span className="block text-xs text-muted-foreground">
+            {`${acquisition.twelfths}/12, encerrado pelas férias coletivas`}
+          </span>
+        )}
+      </TableCell>
       <TableCell>{formatDate(acquisition.concessionEnd)}</TableCell>
       <TableCell className="tabular-nums">{acquisition.absences}</TableCell>
       <TableCell>

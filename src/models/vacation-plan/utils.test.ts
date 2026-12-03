@@ -2,7 +2,12 @@ import { describe, expect, test } from 'vitest'
 
 import type { TVacationEffect } from '@/models/justification-type/utils'
 
-import type { TAcquisitionLoss, TAcquisitionPeriod, TLeave } from './types'
+import type {
+  TAcquisitionLoss,
+  TAcquisitionPeriod,
+  TLeave,
+  TVacationHistory
+} from './types'
 import {
   countDaysPaidInDouble,
   findAcquisitionPeriodByStart,
@@ -11,42 +16,50 @@ import {
   findSplitError,
   getAcquisitionPeriods,
   getEntitledDays,
+  getProportionalDays,
   getSoldDays,
+  getTwelfths,
   getVacationLength,
   groupByMonth,
   type TBlockedStart
 } from './utils'
 
+const NO_HISTORY: TVacationHistory = { leaves: [], restarts: [] }
+
 describe('getAcquisitionPeriods', () => {
   test('Counts each acquisition period and its concession period from the admission', () => {
-    expect(getAcquisitionPeriods('2024-03-10', [], '2025-03-10')).toEqual([
+    expect(
+      getAcquisitionPeriods('2024-03-10', NO_HISTORY, '2025-03-10')
+    ).toEqual([
       {
         start: '2024-03-10',
         end: '2025-03-09',
         concessionStart: '2025-03-10',
         concessionEnd: '2026-03-09',
-        loss: null
+        loss: null,
+        twelfths: null
       },
       {
         start: '2025-03-10',
         end: '2026-03-09',
         concessionStart: '2026-03-10',
         concessionEnd: '2027-03-09',
-        loss: null
+        loss: null,
+        twelfths: null
       }
     ])
   })
 
   test('Moves an admission on February 29 to February 28 in a common year', () => {
-    expect(getAcquisitionPeriods('2024-02-29', [], '2024-12-31')).toMatchObject(
-      [
-        {
-          start: '2024-02-29',
-          end: '2025-02-27',
-          concessionStart: '2025-02-28'
-        }
-      ]
-    )
+    expect(
+      getAcquisitionPeriods('2024-02-29', NO_HISTORY, '2024-12-31')
+    ).toMatchObject([
+      {
+        start: '2024-02-29',
+        end: '2025-02-27',
+        concessionStart: '2025-02-28'
+      }
+    ])
   })
 })
 
@@ -59,7 +72,7 @@ const leave = (
 ): TLeave => ({ vacationEffect, startDate, endDate })
 
 const findPeriods = (...leaves: TLeave[]): TAcquisitionPeriod[] =>
-  getAcquisitionPeriods(ADMISSION_DATE, leaves, '2025-12-31')
+  getAcquisitionPeriods(ADMISSION_DATE, { leaves, restarts: [] }, '2025-12-31')
 
 const findLosses = (...leaves: TLeave[]): (TAcquisitionLoss | null)[] =>
   findPeriods(...leaves).map(({ loss }) => loss)
@@ -162,14 +175,90 @@ describe('getAcquisitionPeriods with a leave', () => {
   })
 })
 
+const findWithRestarts = (
+  restarts: string[],
+  leaves: TLeave[] = []
+): TAcquisitionPeriod[] =>
+  getAcquisitionPeriods(ADMISSION_DATE, { leaves, restarts }, '2025-12-31')
+
+describe('getAcquisitionPeriods with a collective vacation', () => {
+  test('Starts a new period on the first day in the first year of the contract', () => {
+    expect(findWithRestarts(['2024-06-17'])).toEqual([
+      {
+        start: '2024-01-01',
+        end: '2024-06-16',
+        concessionStart: '2024-06-17',
+        concessionEnd: '2025-06-16',
+        loss: null,
+        twelfths: 6
+      },
+      {
+        start: '2024-06-17',
+        end: '2025-06-16',
+        concessionStart: '2025-06-17',
+        concessionEnd: '2026-06-16',
+        loss: null,
+        twelfths: null
+      },
+      expect.objectContaining({ start: '2025-06-17', twelfths: null })
+    ])
+  })
+
+  test('Restarts again in the first year, and never after it', () => {
+    expect(
+      findWithRestarts(['2024-10-01', '2024-04-01', '2025-01-01']).map(
+        ({ start, twelfths }) => [start, twelfths]
+      )
+    ).toEqual([
+      ['2024-01-01', 3],
+      ['2024-04-01', 6],
+      ['2024-10-01', null],
+      ['2025-10-01', null]
+    ])
+  })
+
+  test('Keeps the loss of the period before it and cuts the restarted one', () => {
+    expect(
+      findWithRestarts(
+        ['2024-10-01'],
+        [leave('paid-leave', '2024-03-01', '2024-04-30')]
+      ).map(({ start, loss, twelfths }) => [start, !!loss, twelfths])
+    ).toEqual([
+      ['2024-01-01', true, null],
+      ['2024-05-01', false, 5],
+      ['2024-10-01', false, null],
+      ['2025-10-01', false, null]
+    ])
+  })
+})
+
+describe('getTwelfths', () => {
+  test('Counts a fraction over 14 days as a month', () => {
+    expect(getTwelfths('2024-01-01', '2024-01-15')).toBe(0)
+    expect(getTwelfths('2024-01-01', '2024-01-16')).toBe(1)
+    expect(getTwelfths('2024-01-01', '2024-06-15')).toBe(5)
+    expect(getTwelfths('2024-01-01', '2024-06-16')).toBe(6)
+  })
+})
+
+describe('getProportionalDays', () => {
+  test('Rounds a fraction of a day up', () => {
+    expect(getProportionalDays(30, 5)).toBe(13)
+    expect(getProportionalDays(24, 6)).toBe(12)
+    expect(getProportionalDays(30, 12)).toBe(30)
+  })
+})
+
 const findStarts = (
   initialDate: string,
   finalDate: string,
   leaves: TLeave[] = []
 ): string[] =>
-  findAcquisitionPeriods('2024-03-10', leaves, { initialDate, finalDate }).map(
-    ({ start }) => start
-  )
+  findAcquisitionPeriods(
+    '2024-03-10',
+    { leaves, restarts: [] },
+    { initialDate, finalDate }
+  ).map(({ start }) => start)
 
 describe('findAcquisitionPeriods', () => {
   test('Lists the acquisition periods whose concession period reaches the period', () => {
@@ -198,7 +287,8 @@ describe('findAcquisitionPeriods', () => {
 })
 
 const findEnd = (start: string, leaves: TLeave[] = []): string | undefined =>
-  findAcquisitionPeriodByStart('2024-03-10', leaves, start)?.end
+  findAcquisitionPeriodByStart('2024-03-10', { leaves, restarts: [] }, start)
+    ?.end
 
 describe('findAcquisitionPeriodByStart', () => {
   test('Finds only the periods that start on an anniversary of the admission or on a restart', () => {
@@ -316,6 +406,29 @@ describe('findSplitError', () => {
     expect(findSplitError([12], 12)).toBeNull()
     expect(findSplitError([6], 12)).toBe(
       'Com menos de 14 dias de direito, as férias são de uma vez só, com 12 dias'
+    )
+  })
+
+  test('Takes the days of the collective vacations without their own limits', () => {
+    expect(findSplitError([20], 30, [10])).toBeNull()
+    expect(findSplitError([5], 30, [20])).toBeNull()
+    expect(findSplitError([10], 30, [10])).toBe(
+      'Um dos períodos de férias deve ter pelo menos 14 dias'
+    )
+    expect(findSplitError([5], 30, [10, 10])).toBe(
+      'Com menos de 14 dias fora das coletivas, as férias são de uma vez só, com 10 dias'
+    )
+    expect(findSplitError([11], 30, [20])).toBe(
+      'O período aquisitivo dá direito a 30 dias de férias, e foram planejados 31 dias'
+    )
+  })
+
+  test('Takes at once less than 5 days left by a collective vacation', () => {
+    expect(findSplitError([], 30, [28])).toBeNull()
+    expect(findSplitError([2], 30, [28])).toBeNull()
+    expect(findSplitError([3], 13, [10])).toBeNull()
+    expect(findSplitError([1], 30, [28])).toBe(
+      'Cada período de férias deve ter pelo menos 5 dias'
     )
   })
 

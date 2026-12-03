@@ -32,9 +32,11 @@ import {
 } from './schema'
 import type {
   TAcquisitionPeriod,
+  TConcessionAcquisitions,
   TLeave,
   TVacationAcquisition,
   TVacationDeadline,
+  TVacationHistory,
   TVacationPeriodCreateData,
   TVacationPeriodRemoveParams,
   TVacationPeriodUpdateData,
@@ -49,9 +51,13 @@ import {
   findAcquisitionPeriods,
   findBlockedStart,
   findSplitError,
+  getAcquisitionPeriods,
   getEntitledDays,
+  getProportionalDays,
   getSoldDays,
+  getTwelfths,
   getVacationLength,
+  isInFirstYear,
   overlaps,
   VACATION_DEADLINE_WARNING_DAYS
 } from './utils'
@@ -92,6 +98,16 @@ const findPeriod = async (params: {
   return period
 }
 
+const assertNotCollective = (period: VacationPeriod): void => {
+  if (period.collectiveVacationId) {
+    throw new ValidationError({
+      message: 'Essas férias fazem parte de férias coletivas.',
+      action: 'Edite ou remova as férias coletivas para mudá-las.',
+      cause: `VacationPeriod ${period.id} belongs to a collective vacation`
+    })
+  }
+}
+
 const assertNotRegistered = (period: VacationPeriod): void => {
   if (period.justificationId) {
     throw new ValidationError({
@@ -103,18 +119,27 @@ const assertNotRegistered = (period: VacationPeriod): void => {
   }
 }
 
-// A registered vacation is a whole-day justification too, but never a leave
-const loadLeaves = async (
-  userIds: string[]
-): Promise<Map<string, TLeave[]>> => {
-  const [justifications, vacations] = await Promise.all([
+// A registered vacation is a whole-day justification too, but never a leave. A collective vacation being planned
+// again is left out, since saving it replaces what it created
+const loadHistories = async (
+  userIds: string[],
+  ignoredCollectiveVacationId?: string
+): Promise<Map<string, TVacationHistory>> => {
+  const [justifications, vacations, collectiveUsers] = await Promise.all([
     justificationRepository.findWholeDaysByUserIds(userIds),
-    vacationPlanRepository.findPeriodsByUserIds(userIds)
+    vacationPlanRepository.findPeriodsByUserIds(userIds),
+    vacationPlanRepository.findCollectiveUsersByUserIds(userIds)
   ])
-  const vacationIds = new Set(
-    vacations.map(({ justificationId }) => justificationId)
-  )
-  return Map.groupBy(
+  const vacationIds = new Set([
+    ...vacations.map(({ justificationId }) => justificationId),
+    ...collectiveUsers
+      .filter(
+        ({ collectiveVacationId }) =>
+          collectiveVacationId === ignoredCollectiveVacationId
+      )
+      .map(({ leaveJustificationId }) => leaveJustificationId)
+  ])
+  const leaves: Map<string, TLeave[]> = Map.groupBy(
     justifications
       .filter(({ id }) => !vacationIds.has(id))
       .map(({ userId, startDate, endDate, type }) => ({
@@ -124,6 +149,22 @@ const loadLeaves = async (
         vacationEffect: type.vacationEffect
       })),
     ({ userId }) => userId
+  )
+  return new Map(
+    userIds.map((userId) => [
+      userId,
+      {
+        leaves: leaves.get(userId) ?? [],
+        restarts: collectiveUsers
+          .filter(
+            (item) =>
+              item.userId === userId &&
+              item.restarts &&
+              item.collectiveVacationId !== ignoredCollectiveVacationId
+          )
+          .map(({ collectiveVacation }) => collectiveVacation.startDate)
+      }
+    ])
   )
 }
 
@@ -140,17 +181,17 @@ const findAcquisitionPeriod = async (
       cause: `User ${user.id} has no admission date`
     })
   }
-  const leaves = await loadLeaves([user.id])
+  const histories = await loadHistories([user.id])
   const period = findAcquisitionPeriodByStart(
     admissionDate,
-    leaves.get(user.id) ?? [],
+    histories.get(user.id)!,
     acquisitionStart
   )
   if (!period) {
     throw new NotFoundError({
       message: 'O período aquisitivo não foi encontrado.',
       action:
-        'Atualize a página: a data de admissão ou os afastamentos do funcionário podem ter mudado.',
+        'Atualize a página: a data de admissão, os afastamentos ou as férias coletivas do funcionário podem ter mudado.',
       cause: `${acquisitionStart} is not an acquisition period of user ${user.id}`
     })
   }
@@ -206,7 +247,8 @@ const countAbsences = async (
 
 const summarizeAcquisitions = async (
   companyId: string,
-  entries: { user: User; period: TAcquisitionPeriod }[]
+  entries: { user: User; period: TAcquisitionPeriod }[],
+  ignoredCollectiveVacationId?: string
 ): Promise<Map<string, TVacationAcquisition>> => {
   const userIds = [...new Set(entries.map(({ user }) => user.id))]
   const [absences, vacations, sales] = await Promise.all([
@@ -217,9 +259,11 @@ const summarizeAcquisitions = async (
   return new Map(
     entries.map(({ user, period }) => {
       const key = `${user.id}:${period.start}`
-      const entitledDays = period.loss
-        ? 0
-        : getEntitledDays(absences.get(key) ?? 0)
+      const yearDays = period.loss ? 0 : getEntitledDays(absences.get(key) ?? 0)
+      const entitledDays =
+        period.twelfths === null
+          ? yearDays
+          : getProportionalDays(yearDays, period.twelfths)
       const sold = sales.some(
         (sale) =>
           sale.userId === user.id && sale.acquisitionStart === period.start
@@ -228,7 +272,9 @@ const summarizeAcquisitions = async (
       const acquisitionVacations = vacations.filter(
         (vacation) =>
           vacation.userId === user.id &&
-          vacation.acquisitionStart === period.start
+          vacation.acquisitionStart === period.start &&
+          (!ignoredCollectiveVacationId ||
+            vacation.collectiveVacationId !== ignoredCollectiveVacationId)
       )
       const plannedDays = acquisitionVacations.reduce(
         (sum, vacation) => sum + getVacationLength(vacation),
@@ -266,9 +312,9 @@ const findManyByYear = async (
     finalDate: `${year}-12-31`
   }
   const userIds = users.map(({ id }) => id)
-  const [vacations, leaves] = await Promise.all([
+  const [vacations, histories] = await Promise.all([
     vacationPlanRepository.findPeriodsByUserIds(userIds),
-    loadLeaves(userIds)
+    loadHistories(userIds)
   ])
   const takenInYear = (user: User): TVacationPeriodWithJustification[] =>
     vacations.filter(
@@ -284,16 +330,12 @@ const findManyByYear = async (
   const entries = users.flatMap((user) => {
     const admissionDate = getAdmissionDate(user)
     if (!admissionDate) return []
-    const userLeaves = leaves.get(user.id) ?? []
-    const periods = findAcquisitionPeriods(
-      admissionDate,
-      userLeaves,
-      yearPeriod
-    )
+    const history = histories.get(user.id)!
+    const periods = findAcquisitionPeriods(admissionDate, history, yearPeriod)
     for (const { acquisitionStart } of takenInYear(user)) {
       const period = findAcquisitionPeriodByStart(
         admissionDate,
-        userLeaves,
+        history,
         acquisitionStart
       )
       if (period && periods.every(({ start }) => start !== period.start))
@@ -332,13 +374,13 @@ const findDeadlines = async (
     .add(VACATION_DEADLINE_WARNING_DAYS, 'day')
     .format(DATE_FORMAT)
   const users = await userRepository.findManyByCompanyId(id)
-  const leaves = await loadLeaves(users.map((user) => user.id))
+  const histories = await loadHistories(users.map((user) => user.id))
   const entries = users
     .filter((user) => !isInactiveUser(user))
     .flatMap((user) => {
       const admissionDate = getAdmissionDate(user)
       if (!admissionDate) return []
-      return findAcquisitionPeriods(admissionDate, leaves.get(user.id) ?? [], {
+      return findAcquisitionPeriods(admissionDate, histories.get(user.id)!, {
         initialDate: date,
         finalDate: date
       })
@@ -357,6 +399,89 @@ const findDeadlines = async (
     .filter(({ remainingDays }) => remainingDays > 0)
 }
 
+// What each employee may take in a collective vacation started on the date. In the first year of the contract, it
+// starts a new acquisition period, unless the one in progress has no twelfth to take (CLT art. 140, #166)
+const findConcessionAcquisitions = async ({
+  companyId,
+  users,
+  startDate,
+  ignoredCollectiveVacationId
+}: {
+  companyId: string
+  users: User[]
+  startDate: string
+  ignoredCollectiveVacationId?: string
+}): Promise<TConcessionAcquisitions[]> => {
+  const userIds = users.map(({ id }) => id)
+  const [histories, vacations] = await Promise.all([
+    loadHistories(userIds, ignoredCollectiveVacationId),
+    vacationPlanRepository.findPeriodsByUserIds(userIds)
+  ])
+  const laterVacations = vacations.filter(
+    (vacation) =>
+      vacation.startDate > startDate &&
+      (!ignoredCollectiveVacationId ||
+        vacation.collectiveVacationId !== ignoredCollectiveVacationId)
+  )
+  const userPeriods = users.map((user) => {
+    const admissionDate = getAdmissionDate(user)
+    if (!admissionDate)
+      return { user, periods: [], restarts: false, hasUnmatched: false }
+    const history = histories.get(user.id)!
+    const current = getAcquisitionPeriods(admissionDate, history, startDate).at(
+      -1
+    )
+    const restarts =
+      !!current &&
+      !current.loss &&
+      isInFirstYear(admissionDate, startDate) &&
+      getTwelfths(current.start, startDate) > 0
+    const newHistory = restarts
+      ? { ...history, restarts: [...history.restarts, startDate] }
+      : history
+    return {
+      user,
+      restarts,
+      hasUnmatched: laterVacations.some(
+        ({ userId, acquisitionStart }) =>
+          userId === user.id &&
+          !findAcquisitionPeriodByStart(
+            admissionDate,
+            newHistory,
+            acquisitionStart
+          )
+      ),
+      periods: findAcquisitionPeriods(admissionDate, newHistory, {
+        initialDate: startDate,
+        finalDate: startDate
+      }).filter(
+        ({ concessionStart, loss }) => !loss && concessionStart <= startDate
+      )
+    }
+  })
+  const acquisitions = await summarizeAcquisitions(
+    companyId,
+    userPeriods.flatMap(({ user, periods }) =>
+      periods.map((period) => ({ user, period }))
+    ),
+    ignoredCollectiveVacationId
+  )
+  return userPeriods.map(({ user, periods, restarts, hasUnmatched }) => {
+    const userAcquisitions = periods.map(({ start }) =>
+      acquisitions.get(`${user.id}:${start}`)!
+    )
+    return {
+      userId: user.id,
+      restarts,
+      breaksLaterVacation:
+        restarts &&
+        (hasUnmatched ||
+          userAcquisitions.some(({ remainingDays }) => remainingDays < 0)),
+      acquisitions: userAcquisitions
+    }
+  })
+}
+
 const throwFieldError = (
   path: 'startDate' | 'endDate',
   message: string,
@@ -364,6 +489,17 @@ const throwFieldError = (
 ): never => {
   throw new z.ZodError([{ code: 'custom', path: [path], message, input }])
 }
+
+const getLengths = (
+  vacations: VacationPeriod[]
+): { individual: number[]; collective: number[] } => ({
+  individual: vacations
+    .filter(({ collectiveVacationId }) => !collectiveVacationId)
+    .map((vacation) => getVacationLength(vacation)),
+  collective: vacations
+    .filter(({ collectiveVacationId }) => collectiveVacationId)
+    .map((vacation) => getVacationLength(vacation))
+})
 
 const validatePeriod = async ({
   companyId,
@@ -432,14 +568,13 @@ const validatePeriod = async ({
   }
 
   const acquisition = acquisitions.get(`${user.id}:${period.start}`)!
+  const { individual, collective } = getLengths(
+    acquisition.vacations.filter((vacation) => vacation.id !== id)
+  )
   const splitError = findSplitError(
-    [
-      ...acquisition.vacations
-        .filter((vacation) => vacation.id !== id)
-        .map((vacation) => getVacationLength(vacation)),
-      getVacationLength({ startDate, endDate })
-    ],
-    acquisition.vacationDays
+    [...individual, getVacationLength({ startDate, endDate })],
+    acquisition.vacationDays,
+    collective
   )
   if (splitError) throwFieldError('endDate', splitError, endDate)
 }
@@ -462,7 +597,8 @@ const create = async (
     acquisitionStart,
     startDate,
     endDate,
-    justificationId: null
+    justificationId: null,
+    collectiveVacationId: null
   })
 }
 
@@ -471,6 +607,7 @@ const update = async (
 ): Promise<VacationPeriod | null> => {
   const { companyId, id, startDate, endDate } = updateSchema.parse(data)
   const period = await findPeriod({ id, companyId })
+  assertNotCollective(period)
   assertNotRegistered(period)
   const user = await findUser(period.userId, companyId)
   await validatePeriod({
@@ -489,6 +626,7 @@ const remove = async (
 ): Promise<VacationPeriod | null> => {
   const { companyId, id } = removeSchema.parse(params)
   const period = await findPeriod({ id, companyId })
+  assertNotCollective(period)
   assertNotRegistered(period)
   return await vacationPlanRepository.removePeriod(id)
 }
@@ -505,9 +643,11 @@ const setSale = async (data: TVacationSaleSetData): Promise<void> => {
     const { vacations, entitledDays } = acquisitions.get(
       `${user.id}:${period.start}`
     )!
+    const { individual, collective } = getLengths(vacations)
     const splitError = findSplitError(
-      vacations.map((vacation) => getVacationLength(vacation)),
-      entitledDays - getSoldDays(entitledDays)
+      individual,
+      entitledDays - getSoldDays(entitledDays),
+      collective
     )
     if (splitError) {
       throw new ValidationError({
@@ -567,6 +707,7 @@ export const vacationPlanModel = {
   resolveYear,
   findManyByYear,
   findDeadlines,
+  findConcessionAcquisitions,
   create,
   update,
   remove,
