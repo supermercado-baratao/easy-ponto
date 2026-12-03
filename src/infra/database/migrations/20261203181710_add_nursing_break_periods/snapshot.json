@@ -1,0 +1,289 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e2533734-e8ce-461d-873e-9f79925ff109",
+  "prevIds": [
+    "38964b75-2325-43cc-a308-3714ac382b76"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "nursing_break_periods"
+      ],
+      "writes": [
+        "s|tbl|public.nursing_break_periods",
+        "n|tbl|public.nursing_break_periods",
+        "e|tbl|public.nursing_break_periods",
+        "n|rel|public.nursing_break_periods",
+        "n|type|public.nursing_break_periods",
+        "n|rel|public.nursing_break_periods_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "nursing_break_periods",
+        "nursing_break_periods_user_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.nursing_break_periods_user_id_idx",
+        "n|idx|public.nursing_break_periods_user_id_idx",
+        "e|idx|public.nursing_break_periods_user_id_idx",
+        "n|rel|public.nursing_break_periods_user_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.nursing_break_periods",
+        "n|sch|public",
+        "n|col|public.nursing_break_periods.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "nursing_break_periods"
+      ],
+      "writes": [
+        "s|fk|public.nursing_break_periods.nursing_break_periods_user_id_fkey",
+        "n|fk|public.nursing_break_periods.nursing_break_periods_user_id_fkey",
+        "e|fk|public.nursing_break_periods.nursing_break_periods_user_id_fkey",
+        "n|con|public.nursing_break_periods.nursing_break_periods_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.nursing_break_periods",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.nursing_break_periods.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "nursing_break_periods",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "start_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "end_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "break_times",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "nursing_break_periods_user_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "nursing_break_periods_user_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "nursing_break_periods_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "nursing_break_periods_dates_check",
+        "value": "\"start_date\" <= \"end_date\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "nursing_break_periods",
+        "name": "nursing_break_periods_break_times_check",
+        "value": "cardinality(\"break_times\") between 1 and 2",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

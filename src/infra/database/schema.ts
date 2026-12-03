@@ -656,6 +656,37 @@ export const standbyPeriods = pgTable(
   ]
 )
 
+// The nursing breaks of an employee (CLT art. 396, #169): 1 or 2 breaks of 30 minutes a day, starting at the
+// times agreed with the company (§ 2º), in minutes from midnight
+export const nursingBreakPeriods = pgTable(
+  'nursing_break_periods',
+  {
+    id: id(),
+    startDate: dateOnly('start_date').notNull(),
+    endDate: dateOnly('end_date').notNull(),
+    breakTimes: integer('break_times').array().notNull(),
+    note: text('note'),
+    userId: text('user_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    index('nursing_break_periods_user_id_idx').on(table.userId),
+    check(
+      'nursing_break_periods_dates_check',
+      sql`${table.startDate} <= ${table.endDate}`
+    ),
+    check(
+      'nursing_break_periods_break_times_check',
+      sql`cardinality(${table.breakTimes}) between 1 and 2`
+    ),
+    foreignKey({
+      name: 'nursing_break_periods_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
 export const holidays = pgTable(
   'holidays',
   {

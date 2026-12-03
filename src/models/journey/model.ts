@@ -12,6 +12,7 @@ import { journeyRulesModel } from '@/models/journey-rules/model'
 import { MIN_OVERTIME_PERCENTAGE } from '@/models/journey-rules/utils'
 import { justificationModel } from '@/models/justification/model'
 import { coversDate } from '@/models/justification/utils'
+import { getNursingBreakTimes } from '@/models/nursing-break-period/utils'
 import { punchRecordModel } from '@/models/punch-record/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { getSurroundingPeriod, groupByDay } from '@/models/punch-record/utils'
@@ -20,6 +21,7 @@ import { isUntracked } from '@/models/user/utils'
 import { exceptionAbsenceRepository } from '@/repositories/exception-absence-repository'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
+import { nursingBreakPeriodRepository } from '@/repositories/nursing-break-period-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { ungrantedBreakRepository } from '@/repositories/ungranted-break-repository'
 
@@ -72,6 +74,7 @@ const calculateDays = ({
   rules,
   regimeVersions,
   ungrantedBreakDates = [],
+  nursingBreakPeriods = [],
   exceptionAbsenceDates = [],
   user,
   today = wallClockNow().format(DATE_FORMAT)
@@ -99,6 +102,7 @@ const calculateDays = ({
         ...getPreviousRest(calculated, day.date),
         untracked: !!user && isUntracked(user),
         breakUngranted: ungrantedBreakDates.includes(day.date),
+        nursingBreakTimes: getNursingBreakTimes(nursingBreakPeriods, day.date),
         exceptionRecords:
           !!regime?.exceptionBasis &&
           (!user || isUnderContract(user, day.date)),
@@ -141,7 +145,8 @@ const findUserDays = async ({
     rules,
     regimeVersions,
     ungrantedBreaks,
-    exceptionAbsences
+    exceptionAbsences,
+    nursingBreakPeriods
   ] = await Promise.all([
     shiftAssignmentModel.findUserDays({
       companyId,
@@ -162,6 +167,10 @@ const findUserDays = async ({
     exceptionAbsenceRepository.findManyInPeriodByUserIds({
       userIds: [user.id],
       ...calculatedPeriod
+    }),
+    nursingBreakPeriodRepository.findManyInPeriodByUserIds({
+      userIds: [user.id],
+      ...calculatedPeriod
     })
   ])
   const days = calculateDays({
@@ -175,6 +184,7 @@ const findUserDays = async ({
     rules,
     regimeVersions,
     ungrantedBreakDates: ungrantedBreaks.map(({ date }) => date),
+    nursingBreakPeriods,
     exceptionAbsenceDates: exceptionAbsences.map(({ date }) => date),
     user
   }).filter(({ date }) => date >= initialDate)
@@ -214,7 +224,8 @@ const findCompanyDays = async ({
     justifications,
     holidays,
     ungrantedBreaks,
-    exceptionAbsences
+    exceptionAbsences,
+    nursingBreakPeriods
   ] = await Promise.all([
     punchRecordRepository.findMany({
       companyId,
@@ -236,6 +247,10 @@ const findCompanyDays = async ({
       ...withDaysBefore(period)
     }),
     exceptionAbsenceRepository.findManyInPeriodByUserIds({
+      userIds: users.map(({ id }) => id),
+      ...withDaysBefore(period)
+    }),
+    nursingBreakPeriodRepository.findManyInPeriodByUserIds({
       userIds: users.map(({ id }) => id),
       ...withDaysBefore(period)
     })
@@ -265,6 +280,9 @@ const findCompanyDays = async ({
         ungrantedBreakDates: ungrantedBreaks
           .filter(({ userId }) => userId === user.id)
           .map(({ date }) => date),
+        nursingBreakPeriods: nursingBreakPeriods.filter(
+          ({ userId }) => userId === user.id
+        ),
         exceptionAbsenceDates: exceptionAbsences
           .filter(({ userId }) => userId === user.id)
           .map(({ date }) => date),

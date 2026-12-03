@@ -9,6 +9,7 @@ import { MainContent as _MainContent } from '@/app/components/ui/custom/main-con
 import { Typography } from '@/app/components/ui/custom/typography'
 import type {
   JobFunction,
+  NursingBreakPeriod,
   ShiftAssignment,
   TShiftPatternWithVersions,
   UserGroup
@@ -28,6 +29,7 @@ export const MainContent = ({
   shiftPatterns,
   assignments,
   restBreaks,
+  nursingBreakPeriods,
   today,
   canEdit
 }: {
@@ -40,6 +42,7 @@ export const MainContent = ({
   shiftPatterns: TShiftPatternWithVersions[]
   assignments: ShiftAssignment[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
+  nursingBreakPeriods: NursingBreakPeriod[]
   today: string
   canEdit: boolean
 }) => (
@@ -63,6 +66,7 @@ export const MainContent = ({
               shiftPatterns={shiftPatterns}
               assignments={assignments}
               restBreaks={restBreaks}
+              nursingBreakPeriods={nursingBreakPeriods}
               today={today}
               canEdit={canEdit}
             />

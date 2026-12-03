@@ -213,6 +213,11 @@ const WorkedCell = ({ journey }: { journey: TJourney }) => (
         Intervalo não concedido
       </span>
     )}
+    {journey.nursing > 0 && (
+      <span className="block font-sans text-xs text-muted-foreground">
+        {`Amamentação ${formatMinutes(journey.nursing)}`}
+      </span>
+    )}
   </TableCell>
 )
 

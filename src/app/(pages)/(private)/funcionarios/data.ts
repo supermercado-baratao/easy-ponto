@@ -7,11 +7,13 @@ import { getStatusFromParameter, STATUS_PARAMS } from '@/app/utils/user-status'
 import { requireCompany } from '@/entry/session'
 import type {
   JobFunction,
+  NursingBreakPeriod,
   ShiftAssignment,
   TShiftPatternWithVersions,
   UserGroup
 } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
+import { nursingBreakPeriodModel } from '@/models/nursing-break-period/model'
 import { restRestrictionModel } from '@/models/rest-restriction/model'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
@@ -35,6 +37,7 @@ type TUsersPageData = {
   shiftPatterns: TShiftPatternWithVersions[]
   assignments: ShiftAssignment[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
+  nursingBreakPeriods: NursingBreakPeriod[]
   today: string
   canEdit: boolean
 }
@@ -58,9 +61,11 @@ export const getUsersPageData = async (searchParameters: {
       shiftPatternModel.findManyByCompanyId(companyId),
       canEdit ? restRestrictionModel.findAssignmentBreaks(companyId) : {}
     ])
-  const assignments = await shiftAssignmentModel.findManyByUserIds(
-    allUsers.map(({ id }) => id)
-  )
+  const userIds = allUsers.map(({ id }) => id)
+  const [assignments, nursingBreakPeriods] = await Promise.all([
+    shiftAssignmentModel.findManyByUserIds(userIds),
+    canEdit ? nursingBreakPeriodModel.findManyByUserIds(userIds) : []
+  ])
   const name = searchParameters.name?.trim() ?? ''
   const position = searchParameters.position?.trim() || null
   const status = getStatusFromParameter(searchParameters.status)
@@ -119,6 +124,7 @@ export const getUsersPageData = async (searchParameters: {
       })
     ),
     restBreaks,
+    nursingBreakPeriods,
     today: wallClockNow().format('YYYY-MM-DD'),
     canEdit
   }

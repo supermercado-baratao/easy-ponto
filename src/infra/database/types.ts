@@ -45,6 +45,7 @@ export type UngrantedBreak = typeof schema.ungrantedBreaks.$inferSelect
 
 export type ExceptionAbsence = typeof schema.exceptionAbsences.$inferSelect
 export type ShiftAssignment = typeof schema.shiftAssignments.$inferSelect
+export type NursingBreakPeriod = typeof schema.nursingBreakPeriods.$inferSelect
 export type StandbyPeriod = typeof schema.standbyPeriods.$inferSelect
 export type User = typeof schema.users.$inferSelect
 export type UserGroup = typeof schema.userGroups.$inferSelect
