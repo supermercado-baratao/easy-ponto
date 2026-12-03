@@ -1215,6 +1215,121 @@ describe('calculateDay with the pre-assigned break', () => {
   })
 })
 
+describe('calculateDay with the nursing breaks', () => {
+  const BREAK_TIMES = [timeToMinutes('09:00'), timeToMinutes('15:00')]
+
+  const calculateNursing = (
+    times: string[],
+    input: Partial<TJourneyDayInput> = {}
+  ): TJourney =>
+    calculate({
+      punchRecords: punches(MONDAY, ...times),
+      nursingBreakTimes: BREAK_TIMES,
+      ...input
+    })
+
+  test('Takes the breaks taken from the hours due', () => {
+    expect(
+      calculateNursing([
+        '07:00',
+        '09:00',
+        '09:30',
+        '11:00',
+        '13:00',
+        '15:00',
+        '15:30',
+        '17:00'
+      ])
+    ).toMatchObject({
+      expected: 420,
+      nursing: 60,
+      worked: 420,
+      lateness: 0,
+      overtime: [],
+      nursingBreaks: [
+        { start: timeToMinutes('09:00'), end: timeToMinutes('09:30') },
+        { start: timeToMinutes('15:00'), end: timeToMinutes('15:30') }
+      ],
+      alerts: []
+    })
+  })
+
+  test('Makes the breaks not taken overtime', () => {
+    expect(
+      calculateNursing(['07:00', '11:00', '13:00', '17:00'])
+    ).toMatchObject({ nursing: 60, lateness: 0, overtime: overtime(60, 60) })
+  })
+
+  test('Discounts the time of a break past its half hour', () => {
+    expect(
+      calculateNursing(['07:00', '09:00', '09:45', '11:00', '13:00', '17:00'], {
+        nursingBreakTimes: [timeToMinutes('09:00')]
+      })
+    ).toMatchObject({
+      nursing: 30,
+      lateness: 15,
+      nursingBreaks: [
+        { start: timeToMinutes('09:00'), end: timeToMinutes('09:30') }
+      ]
+    })
+  })
+
+  test('Never discounts a later entry at the time of the break', () => {
+    expect(
+      calculateNursing(['07:30', '11:00', '13:00', '17:00'], {
+        nursingBreakTimes: [timeToMinutes('07:00')]
+      })
+    ).toMatchObject({ lateness: 0, overtime: [], nursingBreaks: [] })
+  })
+
+  test('Never takes the nursing break as the break of the journey', () => {
+    expect(
+      calculateNursing(['07:00', '09:00', '09:30', '17:00'], {
+        shiftDay: { ...WORKDAY, pairs: pairs('07:00', '17:00') }
+      })
+    ).toMatchObject({
+      alerts: ['short-meal-break'],
+      suppressedBreak: 60
+    })
+  })
+
+  test('Keeps a break away from the agreed time as a break of the journey', () => {
+    expect(
+      calculateNursing(['07:00', '10:00', '10:30', '17:00'], {
+        shiftDay: { ...WORKDAY, pairs: pairs('07:00', '17:00') },
+        nursingBreakTimes: [timeToMinutes('09:00')]
+      })
+    ).toMatchObject({
+      nursingBreaks: [],
+      alerts: ['short-meal-break'],
+      suppressedBreak: 30
+    })
+  })
+
+  test('Keeps the pre-assigned break of a day with a nursing break', () => {
+    expect(
+      calculateNursing(['07:00', '09:00', '09:30', '17:00'], {
+        shiftDay: {
+          ...WORKDAY,
+          preAssignedBreaks: [
+            { start: timeToMinutes('11:00'), end: timeToMinutes('13:00') }
+          ]
+        },
+        nursingBreakTimes: [timeToMinutes('09:00')]
+      })
+    ).toMatchObject({
+      pairs: pairs('07:00', '09:00', '09:30', '11:00', '13:00', '17:00'),
+      worked: 450,
+      lateness: 0,
+      alerts: []
+    })
+  })
+
+  test('Discounts the whole schedule of an absence', () => {
+    expect(calculateNursing([])).toMatchObject({ nursing: 0, absence: 480 })
+  })
+})
+
 describe('sumDays', () => {
   test('Sums the calculated days and leaves out the ones without a schedule', () => {
     const days = [

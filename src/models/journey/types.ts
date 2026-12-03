@@ -2,6 +2,7 @@ import type {
   Holiday,
   JourneyRegimeVersion,
   JourneyRules,
+  NursingBreakPeriod,
   OvertimeBand,
   PunchRecord,
   TJustificationWithType,
@@ -106,6 +107,11 @@ export type TJourney = {
   preAssignedBreaks: TBreak[]
   // The pre-assigned breaks the editor marked as not granted, which count as worked (#180)
   ungrantedBreaks: TBreak[]
+  // The minutes of the nursing breaks (CLT art. 396) taken from the expected hours, so they are never discounted
+  // and, when not taken, become overtime (#169)
+  nursing: number
+  // The breaks of the punches taken as the nursing ones, which the legal alerts count as worked
+  nursingBreaks: TBreak[]
   exception: TJourneyException | null
   hasOddPunches: boolean
   expected: number
@@ -163,6 +169,8 @@ export type TJourneyDayInput = {
   weeklyRest: boolean
   untracked: boolean
   breakUngranted?: boolean
+  // The start of each nursing break agreed for the day (CLT art. 396, § 2º), in minutes from midnight
+  nursingBreakTimes?: number[]
   // The records by exception are in effect on the day and the employee is under contract
   exceptionRecords?: boolean
   exceptionAbsence?: boolean
@@ -173,6 +181,11 @@ export type TJourneyDayInput = {
   unbandedPercentage?: number
   today: string
 }
+
+export type TNursingBreakPeriod = Pick<
+  NursingBreakPeriod,
+  'startDate' | 'endDate' | 'breakTimes'
+>
 
 export type TJourneyDay = TPunchRecordDay & { journey: TJourney }
 
@@ -197,6 +210,7 @@ export type TJourneyCalculateDaysParams = {
   rules: TJourneyCalculationRules
   regimeVersions: TJourneyRegimeVersion[]
   ungrantedBreakDates?: string[]
+  nursingBreakPeriods?: TNursingBreakPeriod[]
   exceptionAbsenceDates?: string[]
   user?: TContractUser & TEmploymentUser
   today?: string

@@ -12,6 +12,7 @@ import {
   type TNightWork
 } from '@/models/journey-regime/utils'
 import type { TDayKind } from '@/models/journey-rules/utils'
+import { NURSING_BREAK_MINUTES } from '@/models/nursing-break-period/utils'
 import { getMinutesFromDate } from '@/models/punch-record/utils'
 import type { TBreak, TShiftPair } from '@/models/shift-assignment/utils'
 import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
@@ -39,6 +40,12 @@ export const UNBANDED_PERCENTAGE = 0
 
 export type TInterval = { start: number; end: number }
 
+const getOverlap = (first: TInterval, second: TInterval): number =>
+  Math.max(
+    0,
+    Math.min(first.end, second.end) - Math.max(first.start, second.start)
+  )
+
 export const buildPairs = (
   punchRecords: PunchRecord[],
   date: string
@@ -52,32 +59,92 @@ export const buildPairs = (
   }))
 }
 
+// A break agreed before the first entry of a night shift falls after midnight (#169)
+const findNursingGaps = (
+  pairs: TJourneyPair[],
+  breakTimes: number[]
+): TInterval[] => {
+  const intervals = getWorkedIntervals(pairs)
+  const firstStart = intervals[0]?.start
+  const lastEnd = intervals.at(-1)?.end
+  if (firstStart === undefined || lastEnd === undefined) return []
+  const gaps = intervals
+    .slice(1)
+    .map(({ start }, index) => ({ start: intervals[index].end, end: start }))
+  const taken: TInterval[] = []
+  for (const time of breakTimes) {
+    const start =
+      time < firstStart && time + MINUTES_PER_DAY < lastEnd
+        ? time + MINUTES_PER_DAY
+        : time
+    const agreed = { start, end: start + NURSING_BREAK_MINUTES }
+    const gap = gaps.find(
+      (gap) => !taken.includes(gap) && getOverlap(gap, agreed) > 0
+    )
+    if (gap) taken.push(gap)
+  }
+  return taken.toSorted((a, b) => a.start - b.start)
+}
+
+// The time of a nursing break past its half hour is a break like any other
+const toNursingBreaks = (gaps: TInterval[]): TBreak[] =>
+  gaps.map(({ start, end }) => ({
+    start,
+    end: Math.min(end, start + NURSING_BREAK_MINUTES)
+  }))
+
+const joinGaps = (pairs: TJourneyPair[], gaps: TInterval[]): TJourneyPair[] => {
+  const joined: TJourneyPair[] = []
+  for (const pair of pairs) {
+    const last = joined.at(-1)
+    if (last && gaps.some(({ start }) => start === last.exit)) {
+      joined[joined.length - 1] = { entry: last.entry, exit: pair.exit }
+    } else {
+      joined.push(pair)
+    }
+  }
+  return joined
+}
+
 // The punched break prevails over the pre-assigned one, so only a day with just the entry and the exit takes the
-// breaks, and only the ones between them: leaving before the end of a break takes none of it (#164)
+// breaks, and only the ones between them: leaving before the end of a break takes none of it (#164). A nursing
+// break isn't the break of the journey, so the day still takes the others (#169)
 const findPreAssignedBreaks = (
   pairs: TJourneyPair[],
-  breaks: TBreak[]
+  breaks: TBreak[],
+  nursingGaps: TInterval[]
 ): TBreak[] => {
-  const [pair] = pairs
-  if (pairs.length !== 1 || pair.exit === null) return []
+  const joined = joinGaps(pairs, nursingGaps)
+  const [pair] = joined
+  if (joined.length !== 1 || pair.exit === null) return []
   const { entry, exit } = pair
-  return breaks.filter(({ start, end }) => entry < start && end < exit)
+  return breaks.filter(
+    (pairBreak) =>
+      entry < pairBreak.start &&
+      pairBreak.end < exit &&
+      nursingGaps.every((gap) => getOverlap(gap, pairBreak) === 0)
+  )
 }
 
 const splitByBreaks = (
   pairs: TJourneyPair[],
   breaks: TBreak[]
-): TJourneyPair[] => {
-  if (breaks.length === 0) return pairs
-  const [{ entry, exit }] = pairs
-  return [
-    { entry, exit: breaks[0].start },
-    ...breaks.map(({ end }, index) => ({
-      entry: end,
-      exit: breaks[index + 1]?.start ?? exit
-    }))
-  ]
-}
+): TJourneyPair[] =>
+  pairs.flatMap((pair) => {
+    const { entry, exit } = pair
+    const inside =
+      exit === null
+        ? []
+        : breaks.filter(({ start, end }) => entry < start && end < exit)
+    if (inside.length === 0) return [pair]
+    return [
+      { entry, exit: inside[0].start },
+      ...inside.map(({ end }, index) => ({
+        entry: end,
+        exit: inside[index + 1]?.start ?? exit
+      }))
+    ]
+  })
 
 const getUnpunchedTimes = ({
   exception,
@@ -121,14 +188,11 @@ export const getWorkedIntervals = (pairs: TJourneyPair[]): TInterval[] =>
     .map(({ entry, exit }) => ({ start: entry, end: exit }))
     .filter(isInterval)
 
+const toPairs = (intervals: TInterval[]): TJourneyPair[] =>
+  intervals.map(({ start, end }) => ({ entry: start, exit: end }))
+
 export const toIntervals = (pairs: TShiftPair[]): TInterval[] =>
   pairs.map(({ entry, exit }) => ({ start: entry, end: exit }))
-
-const getOverlap = (first: TInterval, second: TInterval): number =>
-  Math.max(
-    0,
-    Math.min(first.end, second.end) - Math.max(first.start, second.start)
-  )
 
 const getCoveredMinutes = (
   scheduled: TInterval[],
@@ -340,6 +404,7 @@ const calculateJourney = ({
   nightRegime,
   untracked,
   breakUngranted = false,
+  nursingBreakTimes = [],
   exceptionRecords = false,
   exceptionAbsence = false,
   overContract = 0,
@@ -347,9 +412,17 @@ const calculateJourney = ({
   today
 }: TJourneyDayInput): TJourney => {
   const punchedPairs = buildPairs(punchRecords, date)
+  const nursingGaps = untracked
+    ? []
+    : findNursingGaps(punchedPairs, nursingBreakTimes)
+  const nursingBreaks = toNursingBreaks(nursingGaps)
   const scheduledBreaks = untracked
     ? []
-    : findPreAssignedBreaks(punchedPairs, shiftDay?.preAssignedBreaks ?? [])
+    : findPreAssignedBreaks(
+        punchedPairs,
+        shiftDay?.preAssignedBreaks ?? [],
+        nursingGaps
+      )
   const preAssignedBreaks = breakUngranted ? [] : scheduledBreaks
   const pairs = splitByBreaks(punchedPairs, preAssignedBreaks)
   const worked = sumIntervals(getWorkedIntervals(pairs))
@@ -361,6 +434,8 @@ const calculateJourney = ({
     pairs,
     preAssignedBreaks,
     ungrantedBreaks: breakUngranted ? scheduledBreaks : [],
+    nursing: 0,
+    nursingBreaks,
     exception: null,
     hasOddPunches: punchRecords.length % 2 !== 0,
     expected: 0,
@@ -376,7 +451,11 @@ const calculateJourney = ({
     alerts: [],
     suppressedBreak: 0,
     suppressedRest: 0,
-    night: calculateNight({ pairs, shiftDay, nightRegime })
+    night: calculateNight({
+      pairs: [...pairs, ...toPairs(nursingBreaks)],
+      shiftDay,
+      nightRegime
+    })
   }
   if (untracked) return { ...journey, kind: 'untracked', worked: 0, night: [] }
   if (date > today) return { ...journey, kind: 'future' }
@@ -490,17 +569,24 @@ const calculateJourney = ({
     }
   }
 
+  // CLT art. 396: the nursing breaks are part of the journey, so they leave the hours due, and a break not
+  // taken is worked past them (#169)
+  const nursing = Math.min(
+    nursingBreakTimes.length * NURSING_BREAK_MINUTES,
+    due
+  )
   const punchTimes = pairs
     .flatMap(({ entry, exit }) => [entry, exit])
     .filter((time) => time !== null)
   const balance =
-    compensation === 0 &&
+    (compensation === 0 &&
     isWithinTolerance(punchTimes, scheduled, rules.journeyRules)
       ? overContract
-      : worked - due
+      : worked - due) + nursing
   return {
     ...journey,
-    expected,
+    expected: expected - nursing,
+    nursing,
     compensation,
     lateness: Math.max(0, -balance),
     overtime: getOvertime(balance, 'workday')
@@ -649,7 +735,12 @@ export const calculateDay = (input: TJourneyDayInput): TJourney => {
     return journey
   }
   const { alerts, suppressedBreak, suppressedRest } = findLegalAlerts({
-    intervals: journey.hasOddPunches ? [] : getWorkedIntervals(journey.pairs),
+    intervals: journey.hasOddPunches
+      ? []
+      : getWorkedIntervals([
+          ...journey.pairs,
+          ...toPairs(journey.nursingBreaks)
+        ]).toSorted((a, b) => a.start - b.start),
     firstEntry: journey.pairs[0].entry,
     previousExit: input.previousExit,
     weeklyRest: input.weeklyRest,

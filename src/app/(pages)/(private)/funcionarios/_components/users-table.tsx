@@ -13,6 +13,7 @@ import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { getStatusLabel } from '@/app/utils/user-status'
 import type {
   JobFunction,
+  NursingBreakPeriod,
   ShiftAssignment,
   TShiftPatternWithVersions,
   UserGroup
@@ -23,8 +24,10 @@ import { getUserFunctions } from '@/models/job-function/utils'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
 import { isInEffect } from '@/models/shift-assignment/utils'
 import type { TUserWithOrganization } from '@/models/user/types'
+import { isUntracked } from '@/models/user/utils'
 import { getGroupLabel } from '@/models/user-group/utils'
 
+import { NursingBreaksSheet } from './nursing-breaks-sheet/nursing-breaks-sheet'
 import { ResetPasswordButton } from './reset-password-button/reset-password-button'
 import { ShiftAssignmentsSheet } from './shift-assignments-sheet/shift-assignments-sheet'
 import { UserSheet } from './user-sheet/user-sheet'
@@ -38,6 +41,7 @@ export const UsersTable = ({
   shiftPatterns,
   assignments,
   restBreaks,
+  nursingBreakPeriods,
   today,
   canEdit
 }: {
@@ -47,6 +51,7 @@ export const UsersTable = ({
   shiftPatterns: TShiftPatternWithVersions[]
   assignments: ShiftAssignment[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
+  nursingBreakPeriods: NursingBreakPeriod[]
   today: string
   canEdit: boolean
 }) => {
@@ -147,6 +152,17 @@ export const UsersTable = ({
                     shiftPatterns={shiftPatterns}
                     today={today}
                   />
+                  {user.sex !== 'male' && !isUntracked(user) && (
+                    <NursingBreaksSheet
+                      userId={user.id}
+                      name={user.name}
+                      periods={nursingBreakPeriods
+                        .filter(({ userId }) => userId === user.id)
+                        .toSorted((a, b) =>
+                          b.startDate.localeCompare(a.startDate)
+                        )}
+                    />
+                  )}
                   {user.authUserId && (
                     <ResetPasswordButton id={user.id} name={user.name} />
                   )}
