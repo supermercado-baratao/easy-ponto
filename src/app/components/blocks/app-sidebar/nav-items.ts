@@ -18,6 +18,7 @@ import {
   Hourglass,
   LayoutDashboard,
   LucideIcon,
+  PhoneCall,
   Settings,
   TreePalm,
   UserCog,
@@ -90,6 +91,11 @@ export const navItems: TNavItem[] = [
             title: 'Férias',
             path: '/ferias',
             icon: TreePalm
+          },
+          {
+            title: 'Sobreaviso e Prontidão',
+            path: '/sobreaviso',
+            icon: PhoneCall
           }
         ]
       },

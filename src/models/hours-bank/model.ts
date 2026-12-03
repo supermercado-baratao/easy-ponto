@@ -27,6 +27,7 @@ import { journeyRulesModel } from '@/models/journey-rules/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { resolvePeriod } from '@/models/punch-record/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
+import { standbyPeriodModel } from '@/models/standby-period/model'
 import { isUntracked, type TDismissalReason } from '@/models/user/utils'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
@@ -125,6 +126,8 @@ const toSavedRows = (
       holidayRest: balance.holidayRest,
       suppressedBreak: balance.suppressedBreak,
       suppressedRest: balance.suppressedRest,
+      onCall: balance.onCall,
+      standby: balance.standby,
       night: balance.night,
       lateness: balance.lateness,
       compensation: balance.compensation,
@@ -156,6 +159,8 @@ const toTerminationRow = (
   holidayRest: termination.holidayRest,
   suppressedBreak: termination.suppressedBreak,
   suppressedRest: termination.suppressedRest,
+  onCall: termination.onCall,
+  standby: termination.standby,
   night: termination.night,
   lateness: termination.lateness,
   compensation: termination.compensation,
@@ -187,12 +192,19 @@ const calculateRows = async ({
 }): Promise<THoursBankRow[]> => {
   if (users.length === 0) return []
 
-  const [previousClosing, companyDays] = await Promise.all([
+  const [previousClosing, companyDays, standbyTotals] = await Promise.all([
     hoursBankClosingRepository.findLastEndedBefore({
       companyId,
       date: period.initialDate
     }),
     journeyModel.findCompanyDays({
+      companyId,
+      users,
+      period,
+      rules,
+      regimeVersions
+    }),
+    standbyPeriodModel.findTotals({
       companyId,
       users,
       period,
@@ -226,6 +238,7 @@ const calculateRows = async ({
       pis: user.pis,
       previousBalance,
       ...sumJourneys(days),
+      ...(standbyTotals.get(user.id) ?? { onCall: 0, standby: 0 }),
       adjustment: userAdjustments.reduce(
         (total, { minutes }) => total + minutes,
         0
@@ -339,6 +352,8 @@ const calculateTermination = async ({
     holidayRest: row.holidayRest,
     suppressedBreak: row.suppressedBreak,
     suppressedRest: row.suppressedRest,
+    onCall: row.onCall,
+    standby: row.standby,
     night: row.night,
     lateness: row.lateness,
     compensation: row.compensation,
@@ -390,7 +405,11 @@ const getTerminationHash = (
         termination.finalBalance,
         termination.discount,
         termination.negativeBalanceTreatment,
-        termination.dismissalReason
+        termination.dismissalReason,
+        // Left out while there are none, so the hashes kept before #168 still match
+        ...(termination.onCall || termination.standby
+          ? [termination.onCall, termination.standby]
+          : [])
       ])
     )
     .digest('hex')
@@ -606,6 +625,8 @@ const close = async (
       holidayRest: row.holidayRest,
       suppressedBreak: row.suppressedBreak,
       suppressedRest: row.suppressedRest,
+      onCall: row.onCall,
+      standby: row.standby,
       night: row.night,
       lateness: row.lateness,
       compensation: row.compensation,

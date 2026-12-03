@@ -40,4 +40,4 @@ Depois, em **Espelho de Ponto**, escolha o período e clique em **Baixar AEJ**. 
 
 ## Relatório da Contabilidade
 
-Em **Relatório da Contabilidade**, escolha o período (o mesmo do Relatório de Horas) para ver, por funcionário, as horas extras a pagar por adicional, as faltas descontadas, os descansos semanais perdidos, as horas noturnas, o intervalo suprimido e o desconto da rescisão. Clique em **Baixar planilha** para enviar o relatório à contabilidade em `.xlsx`, ou em **Imprimir**. Enquanto o período não for fechado no Relatório de Horas, os valores podem mudar.
+Em **Relatório da Contabilidade**, escolha o período (o mesmo do Relatório de Horas) para ver, por funcionário, as horas extras a pagar por adicional, as faltas descontadas, os descansos semanais perdidos, as horas noturnas, o intervalo suprimido, o sobreaviso, a prontidão e o desconto da rescisão. Clique em **Baixar planilha** para enviar o relatório à contabilidade em `.xlsx`, ou em **Imprimir**. Enquanto o período não for fechado no Relatório de Horas, os valores podem mudar.

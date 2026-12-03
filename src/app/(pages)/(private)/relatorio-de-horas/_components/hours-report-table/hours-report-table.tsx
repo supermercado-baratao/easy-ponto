@@ -156,6 +156,25 @@ const getAfterBalanceColumns = (
         }
       ]
     : []),
+  // CLT art. 244, §§ 2º and 3º: the hours are shown in full, and the payroll applies the fraction (#168)
+  ...(rows.some(({ onCall }) => onCall !== 0)
+    ? [
+        {
+          key: 'on-call',
+          label: 'Sobreaviso (1/3)',
+          getMinutes: (row: THoursBankRow) => row.onCall
+        }
+      ]
+    : []),
+  ...(rows.some(({ standby }) => standby !== 0)
+    ? [
+        {
+          key: 'standby',
+          label: 'Prontidão (2/3)',
+          getMinutes: (row: THoursBankRow) => row.standby
+        }
+      ]
+    : []),
   // CLT art. 73: the night premium is always paid, outside the balance (#140)
   ...getNightPercentages(rows).map((percentage) => ({
     key: `night-${percentage}`,

@@ -80,6 +80,9 @@ export type THoursBankRow = TBankLedger & {
   suppressedBreak: number
   // CLT art. 66 and TST, Súmula 110: paid like the suppressed break, so it also stays outside the balance (#159)
   suppressedRest: number
+  // CLT art. 244, §§ 2º and 3º: the payroll pays 1/3 and 2/3 of the hour, so they stay outside the balance (#168)
+  onCall: number
+  standby: number
   // CLT art. 73: the premium is always paid, so the night hours stay outside the balance (#140)
   night: TMinutesByPercentage
   lateness: number

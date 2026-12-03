@@ -66,6 +66,16 @@ export const getValueColumns = ({
     getValue: ({ suppressedRest }) => formatMinutes(suppressedRest)
   },
   {
+    key: 'on-call',
+    label: 'Sobreaviso (1/3)',
+    getValue: ({ onCall }) => formatMinutes(onCall)
+  },
+  {
+    key: 'standby',
+    label: 'Prontidão (2/3)',
+    getValue: ({ standby }) => formatMinutes(standby)
+  },
+  {
     key: 'termination-discount',
     label: 'Desconto na rescisão',
     getValue: ({ terminationDiscount }) => formatMinutes(terminationDiscount)

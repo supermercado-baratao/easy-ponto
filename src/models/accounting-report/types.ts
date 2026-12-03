@@ -11,6 +11,8 @@ export type TAccountingValues = Pick<
   | 'night'
   | 'suppressedBreak'
   | 'suppressedRest'
+  | 'onCall'
+  | 'standby'
 > & {
   // The negative balance discounted at the termination (#142)
   terminationDiscount: number
