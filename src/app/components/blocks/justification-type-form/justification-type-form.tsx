@@ -14,7 +14,9 @@ import { Button } from '@/app/components/ui/shadcn/button'
 import { showActionError } from '@/app/utils/action-error'
 import {
   EFFECT_LABELS,
-  JUSTIFICATION_EFFECTS
+  JUSTIFICATION_EFFECTS,
+  VACATION_EFFECT_LABELS,
+  VACATION_EFFECTS
 } from '@/models/justification-type/utils'
 
 import { save } from './actions'
@@ -27,6 +29,11 @@ import type {
 const EFFECT_OPTIONS = JUSTIFICATION_EFFECTS.map((effect) => ({
   value: effect,
   label: EFFECT_LABELS[effect]
+}))
+
+const VACATION_EFFECT_OPTIONS = VACATION_EFFECTS.map((vacationEffect) => ({
+  value: vacationEffect,
+  label: VACATION_EFFECT_LABELS[vacationEffect]
 }))
 
 export const JustificationTypeForm = ({
@@ -99,6 +106,16 @@ export const JustificationTypeForm = ({
           options={EFFECT_OPTIONS}
           defaultValue={values.effect}
           error={state.errors?.effect}
+        />
+        <Select
+          id={`${id}-vacation-effect`}
+          name="vacationEffect"
+          label="Efeito nas férias"
+          placeholder="Selecione o efeito nas férias"
+          description="O funcionário perde as férias do período aquisitivo com mais de 30 dias seguidos de licença remunerada ou de paralisação da empresa, ou com mais de 180 dias de benefício do INSS, mesmo descontínuos (CLT, art. 133)."
+          options={VACATION_EFFECT_OPTIONS}
+          defaultValue={values.vacationEffect ?? 'none'}
+          error={state.errors?.vacationEffect}
         />
       </form>
       {renderFooter(

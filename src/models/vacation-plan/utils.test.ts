@@ -1,12 +1,15 @@
 import { describe, expect, test } from 'vitest'
 
+import type { TVacationEffect } from '@/models/justification-type/utils'
+
+import type { TAcquisitionLoss, TAcquisitionPeriod, TLeave } from './types'
 import {
   countDaysPaidInDouble,
   findAcquisitionPeriodByStart,
   findAcquisitionPeriods,
   findBlockedStart,
   findSplitError,
-  getAcquisitionPeriod,
+  getAcquisitionPeriods,
   getEntitledDays,
   getSoldDays,
   getVacationLength,
@@ -14,33 +17,157 @@ import {
   type TBlockedStart
 } from './utils'
 
-describe('getAcquisitionPeriod', () => {
+describe('getAcquisitionPeriods', () => {
   test('Counts each acquisition period and its concession period from the admission', () => {
-    expect(getAcquisitionPeriod('2024-03-10', 0)).toEqual({
-      start: '2024-03-10',
-      end: '2025-03-09',
-      concessionStart: '2025-03-10',
-      concessionEnd: '2026-03-09'
-    })
-    expect(getAcquisitionPeriod('2024-03-10', 2)).toEqual({
-      start: '2026-03-10',
-      end: '2027-03-09',
-      concessionStart: '2027-03-10',
-      concessionEnd: '2028-03-09'
-    })
+    expect(getAcquisitionPeriods('2024-03-10', [], '2025-03-10')).toEqual([
+      {
+        start: '2024-03-10',
+        end: '2025-03-09',
+        concessionStart: '2025-03-10',
+        concessionEnd: '2026-03-09',
+        loss: null
+      },
+      {
+        start: '2025-03-10',
+        end: '2026-03-09',
+        concessionStart: '2026-03-10',
+        concessionEnd: '2027-03-09',
+        loss: null
+      }
+    ])
   })
 
   test('Moves an admission on February 29 to February 28 in a common year', () => {
-    expect(getAcquisitionPeriod('2024-02-29', 0)).toMatchObject({
-      start: '2024-02-29',
-      end: '2025-02-27',
-      concessionStart: '2025-02-28'
-    })
+    expect(getAcquisitionPeriods('2024-02-29', [], '2024-12-31')).toMatchObject(
+      [
+        {
+          start: '2024-02-29',
+          end: '2025-02-27',
+          concessionStart: '2025-02-28'
+        }
+      ]
+    )
   })
 })
 
-const findStarts = (initialDate: string, finalDate: string): string[] =>
-  findAcquisitionPeriods('2024-03-10', { initialDate, finalDate }).map(
+const ADMISSION_DATE = '2024-01-01'
+
+const leave = (
+  vacationEffect: TVacationEffect,
+  startDate: string,
+  endDate: string
+): TLeave => ({ vacationEffect, startDate, endDate })
+
+const findPeriods = (...leaves: TLeave[]): TAcquisitionPeriod[] =>
+  getAcquisitionPeriods(ADMISSION_DATE, leaves, '2025-12-31')
+
+const findLosses = (...leaves: TLeave[]): (TAcquisitionLoss | null)[] =>
+  findPeriods(...leaves).map(({ loss }) => loss)
+
+describe('getAcquisitionPeriods with a leave', () => {
+  test.each(['paid-leave', 'company-shutdown'] as const)(
+    'Loses the period after more than 30 uninterrupted days of %s',
+    (effect) => {
+      expect(findLosses(leave(effect, '2024-03-01', '2024-03-30'))).toEqual([
+        null,
+        null
+      ])
+      expect(
+        findPeriods(leave(effect, '2024-03-01', '2024-03-31'))
+      ).toMatchObject([
+        {
+          start: '2024-01-01',
+          end: '2024-03-31',
+          loss: {
+            effect,
+            days: 31,
+            date: '2024-03-31',
+            restart: '2024-04-01'
+          }
+        },
+        { start: '2024-04-01', end: '2025-03-31', loss: null },
+        { start: '2025-04-01', end: '2026-03-31', loss: null }
+      ])
+      expect(
+        findLosses(
+          leave(effect, '2024-03-01', '2024-03-20'),
+          leave(effect, '2024-05-01', '2024-05-20')
+        )
+      ).toEqual([null, null])
+    }
+  )
+
+  test('Loses the period after more than 180 days of the INSS benefit, even interrupted', () => {
+    // 100 days
+    const first = leave('inss-benefit', '2024-01-11', '2024-04-19')
+    expect(
+      findLosses(first, leave('inss-benefit', '2024-06-01', '2024-08-19'))
+    ).toEqual([null, null])
+    expect(
+      findLosses(first, leave('inss-benefit', '2024-06-01', '2024-08-31'))[0]
+    ).toEqual({
+      effect: 'inss-benefit',
+      days: 192,
+      date: '2024-08-20',
+      restart: '2024-09-01'
+    })
+  })
+
+  test('Counts only the days inside each acquisition period', () => {
+    expect(
+      findLosses(leave('inss-benefit', '2024-09-01', '2025-04-30'))
+    ).toEqual([null, null])
+  })
+
+  test('Never adds the days of different effects', () => {
+    expect(
+      findLosses(
+        leave('paid-leave', '2024-03-01', '2024-03-20'),
+        leave('company-shutdown', '2024-03-21', '2024-04-09'),
+        leave('none', '2024-05-01', '2024-09-30')
+      )
+    ).toEqual([null, null])
+  })
+
+  test('Restarts only after the leaves that follow the one that lost the period', () => {
+    expect(
+      findLosses(
+        leave('paid-leave', '2024-12-01', '2024-12-20'),
+        leave('paid-leave', '2024-12-21', '2025-01-10'),
+        leave('none', '2025-01-11', '2025-02-09')
+      )
+    ).toEqual([
+      {
+        effect: 'paid-leave',
+        days: 31,
+        date: '2024-12-31',
+        restart: '2025-02-10'
+      },
+      null
+    ])
+  })
+
+  test('Loses the restarted period too', () => {
+    expect(
+      findPeriods(
+        leave('paid-leave', '2024-03-01', '2024-04-30'),
+        leave('paid-leave', '2024-07-01', '2024-08-31')
+      ).map(({ start, loss }) => [start, loss?.restart])
+    ).toEqual([
+      ['2024-01-01', '2024-05-01'],
+      ['2024-05-01', '2024-09-01'],
+      ['2024-09-01', undefined],
+      ['2025-09-01', undefined]
+    ])
+  })
+})
+
+const findStarts = (
+  initialDate: string,
+  finalDate: string,
+  leaves: TLeave[] = []
+): string[] =>
+  findAcquisitionPeriods('2024-03-10', leaves, { initialDate, finalDate }).map(
     ({ start }) => start
   )
 
@@ -53,15 +180,34 @@ describe('findAcquisitionPeriods', () => {
     expect(findStarts('2026-03-10', '2026-03-10')).toEqual(['2025-03-10'])
     expect(findStarts('2024-01-01', '2024-12-31')).toEqual([])
   })
+
+  test('Lists a lost period from the year of the loss', () => {
+    const leaves = [leave('paid-leave', '2024-06-01', '2024-07-31')]
+    expect(findStarts('2024-01-01', '2024-12-31', leaves)).toEqual([
+      '2024-03-10'
+    ])
+    expect(findStarts('2026-01-01', '2026-12-31', leaves)).toEqual([
+      '2024-03-10',
+      '2024-08-01',
+      '2025-08-01'
+    ])
+    expect(findStarts('2027-01-01', '2027-06-30', leaves)).toEqual([
+      '2025-08-01'
+    ])
+  })
 })
 
+const findEnd = (start: string, leaves: TLeave[] = []): string | undefined =>
+  findAcquisitionPeriodByStart('2024-03-10', leaves, start)?.end
+
 describe('findAcquisitionPeriodByStart', () => {
-  test('Finds only the periods that start on an anniversary of the admission', () => {
-    expect(findAcquisitionPeriodByStart('2024-03-10', '2026-03-10')?.end).toBe(
-      '2027-03-09'
-    )
-    expect(findAcquisitionPeriodByStart('2024-03-10', '2026-03-11')).toBeNull()
-    expect(findAcquisitionPeriodByStart('2024-03-10', '2023-03-10')).toBeNull()
+  test('Finds only the periods that start on an anniversary of the admission or on a restart', () => {
+    const leaves = [leave('paid-leave', '2024-06-01', '2024-07-31')]
+    expect(findEnd('2026-03-10')).toBe('2027-03-09')
+    expect(findEnd('2026-03-11')).toBeUndefined()
+    expect(findEnd('2023-03-10')).toBeUndefined()
+    expect(findEnd('2024-08-01', leaves)).toBe('2025-07-31')
+    expect(findEnd('2025-03-10', leaves)).toBeUndefined()
   })
 })
 

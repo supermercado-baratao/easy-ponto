@@ -26,6 +26,7 @@ test.describe('Justifications', () => {
       'Abono',
       'Atestado médico',
       'Ausência legal',
+      'Benefício do INSS',
       'Compensação',
       'Férias',
       'Licença'
@@ -38,7 +39,7 @@ test.describe('Justifications', () => {
       await page.getByRole('button', { name: 'Cadastrar tipo' }).click()
       const sheet = page.getByRole('dialog', { name: 'Cadastrar tipo' })
       await sheet.getByLabel('Nome').fill(name)
-      await sheet.getByRole('combobox', { name: 'Efeito' }).click()
+      await sheet.getByRole('combobox', { name: 'Efeito', exact: true }).click()
       await page.getByRole('option', { name: effect }).click()
       await sheet.getByRole('button', { name: 'Salvar' }).click()
       await expect(sheet).toBeHidden()
@@ -47,7 +48,9 @@ test.describe('Justifications', () => {
     await page.getByRole('button', { name: 'Cadastrar tipo' }).click()
     const createSheet = page.getByRole('dialog', { name: 'Cadastrar tipo' })
     await createSheet.getByLabel('Nome').fill('FOLGA')
-    await createSheet.getByRole('combobox', { name: 'Efeito' }).click()
+    await createSheet
+      .getByRole('combobox', { name: 'Efeito', exact: true })
+      .click()
     await page.getByRole('option', { name: 'Abona' }).click()
     await createSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(
@@ -64,6 +67,8 @@ test.describe('Justifications', () => {
     await editSheet
       .getByLabel('Descrição')
       .fill('Horas na Justiça como testemunha.')
+    await editSheet.getByRole('combobox', { name: 'Efeito nas férias' }).click()
+    await page.getByRole('option', { name: 'Licença remunerada' }).click()
     await editSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(editSheet).toBeHidden()
     await expect(
@@ -71,6 +76,7 @@ test.describe('Justifications', () => {
     ).toHaveText([
       'Declaração de horasHoras na Justiça como testemunha.',
       'Abona',
+      'Licença remunerada',
       ''
     ])
 
@@ -83,7 +89,7 @@ test.describe('Justifications', () => {
     await expect(
       page.getByText('Tipo de justificativa removido com sucesso!')
     ).toBeVisible()
-    await expect(table.locator('tbody tr')).toHaveCount(7)
+    await expect(table.locator('tbody tr')).toHaveCount(8)
   })
 
   test('Justifies, edits and removes the absence of a day', async ({

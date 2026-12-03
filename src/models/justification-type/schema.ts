@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { JUSTIFICATION_EFFECTS } from './utils'
+import { JUSTIFICATION_EFFECTS, VACATION_EFFECTS } from './utils'
 
 const dataSchema = z.object({
   companyId: z.uuidv4(),
@@ -10,7 +10,10 @@ const dataSchema = z.object({
     .trim()
     .nullish()
     .transform((value) => (value?.length ? value : null)),
-  effect: z.enum(JUSTIFICATION_EFFECTS, { error: 'Selecione o efeito' })
+  effect: z.enum(JUSTIFICATION_EFFECTS, { error: 'Selecione o efeito' }),
+  vacationEffect: z
+    .enum(VACATION_EFFECTS, { error: 'Selecione o efeito nas férias' })
+    .default('none')
 })
 
 export const createSchema = dataSchema

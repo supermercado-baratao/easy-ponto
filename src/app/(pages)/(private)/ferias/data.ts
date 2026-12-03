@@ -30,10 +30,11 @@ export const getVacationsPageData = async (searchParameters: {
     rows,
     months: groupByMonth(
       year,
-      rows.flatMap(({ user, acquisitions }) =>
-        (acquisitions ?? []).flatMap(({ vacations }) =>
-          vacations.map((vacation) => ({ user, vacation }))
-        )
+      rows.flatMap(({ user, acquisitions, unmatchedVacations }) =>
+        [
+          ...(acquisitions ?? []).flatMap(({ vacations }) => vacations),
+          ...unmatchedVacations
+        ].map((vacation) => ({ user, vacation }))
       )
     ),
     types: await justificationTypeModel.findManyByCompanyId(companyId),

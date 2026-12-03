@@ -1,0 +1,1 @@
+ALTER TABLE "justification_types" ADD COLUMN "vacation_effect" text DEFAULT 'none' NOT NULL;

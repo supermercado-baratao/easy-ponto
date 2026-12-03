@@ -18,6 +18,7 @@ import { justificationModel } from '@/models/justification/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { isInactiveUser } from '@/models/user/utils'
 import { holidayRepository } from '@/repositories/holiday-repository'
+import { justificationRepository } from '@/repositories/justification-repository'
 import { userRepository } from '@/repositories/user-repository'
 import { vacationPlanRepository } from '@/repositories/vacation-plan-repository'
 
@@ -31,6 +32,7 @@ import {
 } from './schema'
 import type {
   TAcquisitionPeriod,
+  TLeave,
   TVacationAcquisition,
   TVacationDeadline,
   TVacationPeriodCreateData,
@@ -101,10 +103,34 @@ const assertNotRegistered = (period: VacationPeriod): void => {
   }
 }
 
-const findAcquisitionPeriod = (
+// A registered vacation is a whole-day justification too, but never a leave
+const loadLeaves = async (
+  userIds: string[]
+): Promise<Map<string, TLeave[]>> => {
+  const [justifications, vacations] = await Promise.all([
+    justificationRepository.findWholeDaysByUserIds(userIds),
+    vacationPlanRepository.findPeriodsByUserIds(userIds)
+  ])
+  const vacationIds = new Set(
+    vacations.map(({ justificationId }) => justificationId)
+  )
+  return Map.groupBy(
+    justifications
+      .filter(({ id }) => !vacationIds.has(id))
+      .map(({ userId, startDate, endDate, type }) => ({
+        userId,
+        startDate,
+        endDate,
+        vacationEffect: type.vacationEffect
+      })),
+    ({ userId }) => userId
+  )
+}
+
+const findAcquisitionPeriod = async (
   user: User,
   acquisitionStart: string
-): TAcquisitionPeriod => {
+): Promise<TAcquisitionPeriod> => {
   const admissionDate = getAdmissionDate(user)
   if (!admissionDate) {
     throw new ValidationError({
@@ -114,12 +140,17 @@ const findAcquisitionPeriod = (
       cause: `User ${user.id} has no admission date`
     })
   }
-  const period = findAcquisitionPeriodByStart(admissionDate, acquisitionStart)
+  const leaves = await loadLeaves([user.id])
+  const period = findAcquisitionPeriodByStart(
+    admissionDate,
+    leaves.get(user.id) ?? [],
+    acquisitionStart
+  )
   if (!period) {
     throw new NotFoundError({
       message: 'O período aquisitivo não foi encontrado.',
       action:
-        'Atualize a página: a data de admissão do funcionário pode ter mudado.',
+        'Atualize a página: a data de admissão ou os afastamentos do funcionário podem ter mudado.',
       cause: `${acquisitionStart} is not an acquisition period of user ${user.id}`
     })
   }
@@ -186,7 +217,9 @@ const summarizeAcquisitions = async (
   return new Map(
     entries.map(({ user, period }) => {
       const key = `${user.id}:${period.start}`
-      const entitledDays = getEntitledDays(absences.get(key) ?? 0)
+      const entitledDays = period.loss
+        ? 0
+        : getEntitledDays(absences.get(key) ?? 0)
       const sold = sales.some(
         (sale) =>
           sale.userId === user.id && sale.acquisitionStart === period.start
@@ -232,9 +265,11 @@ const findManyByYear = async (
     initialDate: `${year}-01-01`,
     finalDate: `${year}-12-31`
   }
-  const vacations = await vacationPlanRepository.findPeriodsByUserIds(
-    users.map(({ id }) => id)
-  )
+  const userIds = users.map(({ id }) => id)
+  const [vacations, leaves] = await Promise.all([
+    vacationPlanRepository.findPeriodsByUserIds(userIds),
+    loadLeaves(userIds)
+  ])
   const takenInYear = (user: User): TVacationPeriodWithJustification[] =>
     vacations.filter(
       (vacation) =>
@@ -249,10 +284,16 @@ const findManyByYear = async (
   const entries = users.flatMap((user) => {
     const admissionDate = getAdmissionDate(user)
     if (!admissionDate) return []
-    const periods = findAcquisitionPeriods(admissionDate, yearPeriod)
+    const userLeaves = leaves.get(user.id) ?? []
+    const periods = findAcquisitionPeriods(
+      admissionDate,
+      userLeaves,
+      yearPeriod
+    )
     for (const { acquisitionStart } of takenInYear(user)) {
       const period = findAcquisitionPeriodByStart(
         admissionDate,
+        userLeaves,
         acquisitionStart
       )
       if (period && periods.every(({ start }) => start !== period.start))
@@ -274,7 +315,11 @@ const findManyByYear = async (
             .map(({ period }) =>
               acquisitions.get(`${user.id}:${period.start}`)!
             )
-        : null
+        : null,
+      unmatchedVacations: takenInYear(user).filter(
+        ({ acquisitionStart }) =>
+          !acquisitions.has(`${user.id}:${acquisitionStart}`)
+      )
     }))
 }
 
@@ -287,12 +332,13 @@ const findDeadlines = async (
     .add(VACATION_DEADLINE_WARNING_DAYS, 'day')
     .format(DATE_FORMAT)
   const users = await userRepository.findManyByCompanyId(id)
+  const leaves = await loadLeaves(users.map((user) => user.id))
   const entries = users
     .filter((user) => !isInactiveUser(user))
     .flatMap((user) => {
       const admissionDate = getAdmissionDate(user)
       if (!admissionDate) return []
-      return findAcquisitionPeriods(admissionDate, {
+      return findAcquisitionPeriods(admissionDate, leaves.get(user.id) ?? [], {
         initialDate: date,
         finalDate: date
       })
@@ -334,7 +380,7 @@ const validatePeriod = async ({
   endDate: string
   id?: string
 }): Promise<void> => {
-  const period = findAcquisitionPeriod(user, acquisitionStart)
+  const period = await findAcquisitionPeriod(user, acquisitionStart)
   if (startDate < period.concessionStart) {
     throwFieldError(
       'startDate',
@@ -451,7 +497,7 @@ const setSale = async (data: TVacationSaleSetData): Promise<void> => {
   const { companyId, userId, acquisitionStart, sold } =
     setSaleSchema.parse(data)
   const user = await findUser(userId, companyId)
-  const period = findAcquisitionPeriod(user, acquisitionStart)
+  const period = await findAcquisitionPeriod(user, acquisitionStart)
   if (sold) {
     const acquisitions = await summarizeAcquisitions(companyId, [
       { user, period }
@@ -485,6 +531,18 @@ const registerJustification = async (
       message: 'Essas férias já foram registradas.',
       action: 'Atualize a página para ver a justificativa das férias.',
       cause: `VacationPeriod ${id} is already registered`
+    })
+  }
+
+  const acquisition = await findAcquisitionPeriod(
+    await findUser(period.userId, companyId),
+    period.acquisitionStart
+  )
+  if (acquisition.loss) {
+    throw new ValidationError({
+      message: 'O funcionário perdeu as férias desse período aquisitivo.',
+      action: 'Remova essas férias e planeje as do novo período.',
+      cause: `VacationPeriod ${id} belongs to a lost acquisition period`
     })
   }
 

@@ -389,6 +389,103 @@ describe('Vacation Plan Model', () => {
     expect(await vacationPlanModel.findDeadlines(companyId)).toEqual([])
   })
 
+  test('Loses the acquisition period by a leave and keeps the vacations left without one', async () => {
+    const types = await justificationTypeModel.findManyByCompanyId(companyId)
+    const benefit = types.find(
+      ({ vacationEffect }) => vacationEffect === 'inss-benefit'
+    )!
+    const planned = await createBrunoVacation('2027-03-01', '2027-03-24')
+    const next = await vacationPlanModel.create({
+      companyId,
+      userId: bruno.id,
+      acquisitionStart: '2027-01-05',
+      startDate: '2028-03-06',
+      endDate: '2028-03-29'
+    })
+    const justification = await justificationModel.create({
+      companyId,
+      userId: bruno.id,
+      typeId: benefit.id,
+      startDate: '2026-03-01',
+      endDate: '2026-09-30',
+      startTime: '',
+      endTime: '',
+      note: ''
+    })
+
+    const [lost, restarted] = (await findAcquisitions(bruno))!
+    expect(lost).toMatchObject({
+      start: '2026-01-05',
+      end: '2026-09-30',
+      entitledDays: 0,
+      loss: { effect: 'inss-benefit', days: 214, restart: '2026-10-01' },
+      vacations: [{ id: planned.id }]
+    })
+    expect(restarted).toMatchObject({ start: '2026-10-01', loss: null })
+
+    const rows = await vacationPlanModel.findManyByYear({
+      companyId,
+      year: 2028
+    })
+    expect(
+      rows
+        .find(({ user }) => user.id === bruno.id)
+        ?.unmatchedVacations.map(({ id }) => id)
+    ).toEqual([next.id])
+
+    await expect(
+      createBrunoVacation('2027-05-03', '2027-05-16')
+    ).rejects.toMatchObject({
+      issues: [{ message: 'O período aquisitivo não dá direito a férias' }]
+    })
+    await expect(
+      vacationPlanModel.registerJustification({
+        companyId,
+        id: planned.id,
+        typeId,
+        note: ''
+      })
+    ).rejects.toMatchObject({
+      cause: `VacationPeriod ${planned.id} belongs to a lost acquisition period`
+    })
+
+    await vacationPlanModel.remove({ companyId, id: planned.id })
+    await vacationPlanModel.remove({ companyId, id: next.id })
+    await justificationModel.remove({ id: justification.id, companyId })
+  })
+
+  test('Never counts a registered vacation as a leave', async () => {
+    const { id: leaveTypeId } = await justificationTypeModel.create({
+      companyId,
+      name: 'Licença remunerada',
+      effect: 'excuse',
+      vacationEffect: 'paid-leave'
+    })
+    const vacation = await createBrunoVacation('2027-03-01', '2027-03-24')
+    await justificationModel.create({
+      companyId,
+      userId: bruno.id,
+      typeId: leaveTypeId,
+      startDate: '2027-03-25',
+      endDate: '2027-04-13',
+      startTime: '',
+      endTime: '',
+      note: ''
+    })
+    const justification = await vacationPlanModel.registerJustification({
+      companyId,
+      id: vacation.id,
+      typeId: leaveTypeId,
+      note: ''
+    })
+
+    const acquisitions = await findAcquisitions(bruno, 2028)
+    expect(acquisitions?.every(({ loss }) => loss === null)).toBe(true)
+
+    await justificationModel.remove({ id: justification.id, companyId })
+    await vacationPlanModel.remove({ companyId, id: vacation.id })
+  })
+
   test('Rejects an employee or a vacation of another company', async () => {
     await expect(
       vacationPlanModel.create({

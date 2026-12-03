@@ -14,7 +14,9 @@ import type {
   TVacationPeriodWithJustification,
   User
 } from '@/infra/database/types'
+import { getVacationEffectLabel } from '@/models/justification-type/utils'
 import type {
+  TAcquisitionLoss,
   TVacationAcquisition,
   TVacationPlanRow
 } from '@/models/vacation-plan/types'
@@ -38,6 +40,110 @@ const getVacationDates = ({
   endDate
 }: Pick<TVacationPeriodWithJustification, 'startDate' | 'endDate'>) =>
   `${formatDate(startDate)} a ${formatDate(endDate)}`
+
+// The rows of an employee may go with the removed vacation, and Base UI focuses the first control inside the
+// target, so the focus moves to a column header, which always stays and has none
+const EMPLOYEE_HEADER_ID = 'vacation-plans-employee'
+
+// The vacation has no period to follow, so it can only be removed, and a registered one first loses its
+// justification
+const VacationWithoutPeriod = ({
+  user,
+  vacation,
+  reason,
+  canEdit
+}: {
+  user: User
+  reason: string
+  vacation: TVacationPeriodWithJustification
+  canEdit: boolean
+}) => {
+  const dates = getVacationDates(vacation)
+
+  return (
+    <li className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span>
+        {dates} ({formatDays(getVacationLength(vacation))})
+      </span>
+      <span className="text-muted-foreground">
+        {vacation.justification
+          ? `Registradas (${vacation.justification.type.name})`
+          : 'Planejadas'}
+      </span>
+      <span className="text-destructive">{reason}</span>
+      {canEdit && vacation.justification && (
+        <span className="text-muted-foreground">
+          Para remover estas férias, remova antes a justificativa em Registros
+          de Ponto
+        </span>
+      )}
+      {canEdit && !vacation.justification && (
+        <RemovePeriodButton
+          id={vacation.id}
+          label={`de ${user.name} de ${dates}`}
+          focusAfterRemoveId={EMPLOYEE_HEADER_ID}
+        />
+      )}
+    </li>
+  )
+}
+
+const VacationsWithoutPeriod = ({
+  user,
+  vacations,
+  reason,
+  canEdit
+}: {
+  user: User
+  reason: string
+  vacations: TVacationPeriodWithJustification[]
+  canEdit: boolean
+}) => (
+  <ul className="flex flex-col gap-1">
+    {vacations.map((vacation) => (
+      <VacationWithoutPeriod
+        key={vacation.id}
+        user={user}
+        vacation={vacation}
+        reason={reason}
+        canEdit={canEdit}
+      />
+    ))}
+  </ul>
+)
+
+const LostAcquisitionCells = ({
+  user,
+  acquisition,
+  loss,
+  canEdit
+}: {
+  user: User
+  acquisition: TVacationAcquisition
+  loss: TAcquisitionLoss
+  canEdit: boolean
+}) => (
+  <>
+    <TableCell>{getAcquisitionLabel(acquisition)}</TableCell>
+    <TableCell colSpan={canEdit ? 6 : 5} className="whitespace-normal">
+      <span className="block">
+        <span className="text-destructive">Férias perdidas</span>
+        {`: ${getVacationEffectLabel(loss.effect)} por ${formatDays(loss.days)} nos 12 meses do período (CLT, art. 133)`}
+      </span>
+      <span className="block text-muted-foreground">
+        {`Novo período aquisitivo a partir de ${formatDate(loss.restart)}`}
+      </span>
+      {acquisition.vacations.length > 0 && (
+        <VacationsWithoutPeriod
+          user={user}
+          vacations={acquisition.vacations}
+          reason="Período sem direito a férias"
+          canEdit={canEdit}
+        />
+      )}
+    </TableCell>
+  </>
+)
 
 const Vacation = ({
   user,
@@ -188,7 +294,7 @@ const AcquisitionCells = ({
 
 const UserRows = ({
   year,
-  row: { user, acquisitions },
+  row: { user, acquisitions, unmatchedVacations },
   types,
   canEdit
 }: {
@@ -204,43 +310,77 @@ const UserRows = ({
   )
   const columns = canEdit ? 7 : 6
 
+  const unmatchedRow = unmatchedVacations.length > 0 && (
+    <TableRow>
+      {nameCell}
+      <TableCell colSpan={columns}>
+        <VacationsWithoutPeriod
+          user={user}
+          vacations={unmatchedVacations}
+          reason="Sem período aquisitivo"
+          canEdit={canEdit}
+        />
+      </TableCell>
+    </TableRow>
+  )
+
   if (!acquisitions || acquisitions.length === 0) {
     return (
-      <TableRow>
-        {nameCell}
-        <TableCell colSpan={columns} className="text-muted-foreground">
-          {acquisitions ? (
-            `Sem período concessivo em ${year}`
-          ) : (
-            <span className="flex flex-wrap items-center gap-2">
-              Sem data de admissão
-              {canEdit && (
-                <Link
-                  href={`/funcionarios?${new URLSearchParams({ nome: user.name }).toString()}`}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                  aria-label={`Informar a data de admissão de ${user.name} em Funcionários`}
-                >
-                  Informar em Funcionários
-                </Link>
-              )}
-            </span>
-          )}
-        </TableCell>
-      </TableRow>
+      <>
+        <TableRow>
+          {nameCell}
+          <TableCell colSpan={columns} className="text-muted-foreground">
+            {acquisitions ? (
+              `Sem período concessivo em ${year}`
+            ) : (
+              <span className="flex flex-wrap items-center gap-2">
+                Sem data de admissão
+                {canEdit && (
+                  <Link
+                    href={`/funcionarios?${new URLSearchParams({ nome: user.name }).toString()}`}
+                    className={buttonVariants({
+                      variant: 'outline',
+                      size: 'sm'
+                    })}
+                    aria-label={`Informar a data de admissão de ${user.name} em Funcionários`}
+                  >
+                    Informar em Funcionários
+                  </Link>
+                )}
+              </span>
+            )}
+          </TableCell>
+        </TableRow>
+        {unmatchedRow}
+      </>
     )
   }
 
-  return acquisitions.map((acquisition) => (
-    <TableRow key={acquisition.start}>
-      {nameCell}
-      <AcquisitionCells
-        user={user}
-        acquisition={acquisition}
-        types={types}
-        canEdit={canEdit}
-      />
-    </TableRow>
-  ))
+  return (
+    <>
+      {acquisitions.map((acquisition) => (
+        <TableRow key={acquisition.start}>
+          {nameCell}
+          {acquisition.loss ? (
+            <LostAcquisitionCells
+              user={user}
+              acquisition={acquisition}
+              loss={acquisition.loss}
+              canEdit={canEdit}
+            />
+          ) : (
+            <AcquisitionCells
+              user={user}
+              acquisition={acquisition}
+              types={types}
+              canEdit={canEdit}
+            />
+          )}
+        </TableRow>
+      ))}
+      {unmatchedRow}
+    </>
+  )
 }
 
 export const VacationPlansTable = ({
@@ -257,7 +397,9 @@ export const VacationPlansTable = ({
   <Table aria-label={`Planejamento das férias de ${year}`}>
     <TableHeader>
       <TableRow>
-        <TableHead>Funcionário</TableHead>
+        <TableHead id={EMPLOYEE_HEADER_ID} tabIndex={-1}>
+          Funcionário
+        </TableHead>
         <TableHead>Período aquisitivo</TableHead>
         <TableHead>Prazo das férias</TableHead>
         <TableHead>Faltas</TableHead>
