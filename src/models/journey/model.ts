@@ -17,12 +17,14 @@ import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { getSurroundingPeriod, groupByDay } from '@/models/punch-record/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { isUntracked } from '@/models/user/utils'
+import { exceptionAbsenceRepository } from '@/repositories/exception-absence-repository'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { ungrantedBreakRepository } from '@/repositories/ungranted-break-repository'
 
 import type {
+  TEmploymentUser,
   TJourneyCalculateDaysParams,
   TJourneyCalculationRules,
   TJourneyDay,
@@ -54,6 +56,14 @@ const withDaysBefore = ({
   finalDate
 })
 
+// The links may outlast the contract, and a day out of it is never worked by the schedule (#167)
+const isUnderContract = (
+  { admissionDate, dismissalDate }: TEmploymentUser,
+  date: string
+): boolean =>
+  (!admissionDate || dayjs(admissionDate).format(DATE_FORMAT) <= date) &&
+  (!dismissalDate || date <= dismissalDate)
+
 const calculateDays = ({
   days,
   shiftDays,
@@ -62,6 +72,7 @@ const calculateDays = ({
   rules,
   regimeVersions,
   ungrantedBreakDates = [],
+  exceptionAbsenceDates = [],
   user,
   today = wallClockNow().format(DATE_FORMAT)
 }: TJourneyCalculateDaysParams): TJourneyDay[] => {
@@ -88,6 +99,10 @@ const calculateDays = ({
         ...getPreviousRest(calculated, day.date),
         untracked: !!user && isUntracked(user),
         breakUngranted: ungrantedBreakDates.includes(day.date),
+        exceptionRecords:
+          !!regime?.exceptionBasis &&
+          (!user || isUnderContract(user, day.date)),
+        exceptionAbsence: exceptionAbsenceDates.includes(day.date),
         overContract: overContract.get(day.date),
         // CLT art. 58-A, § 3º: the part-time overtime is paid with at least 50% more
         unbandedPercentage:
@@ -125,7 +140,8 @@ const findUserDays = async ({
     holidays,
     rules,
     regimeVersions,
-    ungrantedBreaks
+    ungrantedBreaks,
+    exceptionAbsences
   ] = await Promise.all([
     shiftAssignmentModel.findUserDays({
       companyId,
@@ -142,6 +158,10 @@ const findUserDays = async ({
     ungrantedBreakRepository.findManyInPeriodByUserIds({
       userIds: [user.id],
       ...calculatedPeriod
+    }),
+    exceptionAbsenceRepository.findManyInPeriodByUserIds({
+      userIds: [user.id],
+      ...calculatedPeriod
     })
   ])
   const days = calculateDays({
@@ -155,6 +175,7 @@ const findUserDays = async ({
     rules,
     regimeVersions,
     ungrantedBreakDates: ungrantedBreaks.map(({ date }) => date),
+    exceptionAbsenceDates: exceptionAbsences.map(({ date }) => date),
     user
   }).filter(({ date }) => date >= initialDate)
   return {
@@ -187,30 +208,38 @@ const findCompanyDays = async ({
   if (users.length === 0) return []
 
   const surroundingPeriod = getSurroundingPeriod(withDaysBefore(period))
-  const [punchRecords, shiftDays, justifications, holidays, ungrantedBreaks] =
-    await Promise.all([
-      punchRecordRepository.findMany({
-        companyId,
-        initialDate: dayjs(surroundingPeriod.initialDate)
-          .startOf('day')
-          .toDate(),
-        finalDate: dayjs(surroundingPeriod.finalDate).endOf('day').toDate(),
-        pisList: users.map(({ pis }) => pis)
-      }),
-      shiftAssignmentModel.findCompanyDays({
-        companyId,
-        ...surroundingPeriod
-      }),
-      justificationRepository.findManyInPeriodByUserIds({
-        userIds: users.map(({ id }) => id),
-        ...withDaysBefore(period)
-      }),
-      holidayRepository.findManyByCompanyId(companyId),
-      ungrantedBreakRepository.findManyInPeriodByUserIds({
-        userIds: users.map(({ id }) => id),
-        ...withDaysBefore(period)
-      })
-    ])
+  const [
+    punchRecords,
+    shiftDays,
+    justifications,
+    holidays,
+    ungrantedBreaks,
+    exceptionAbsences
+  ] = await Promise.all([
+    punchRecordRepository.findMany({
+      companyId,
+      initialDate: dayjs(surroundingPeriod.initialDate).startOf('day').toDate(),
+      finalDate: dayjs(surroundingPeriod.finalDate).endOf('day').toDate(),
+      pisList: users.map(({ pis }) => pis)
+    }),
+    shiftAssignmentModel.findCompanyDays({
+      companyId,
+      ...surroundingPeriod
+    }),
+    justificationRepository.findManyInPeriodByUserIds({
+      userIds: users.map(({ id }) => id),
+      ...withDaysBefore(period)
+    }),
+    holidayRepository.findManyByCompanyId(companyId),
+    ungrantedBreakRepository.findManyInPeriodByUserIds({
+      userIds: users.map(({ id }) => id),
+      ...withDaysBefore(period)
+    }),
+    exceptionAbsenceRepository.findManyInPeriodByUserIds({
+      userIds: users.map(({ id }) => id),
+      ...withDaysBefore(period)
+    })
+  ])
 
   return users.map((user) => {
     const userShiftDays =
@@ -234,6 +263,9 @@ const findCompanyDays = async ({
         rules,
         regimeVersions,
         ungrantedBreakDates: ungrantedBreaks
+          .filter(({ userId }) => userId === user.id)
+          .map(({ date }) => date),
+        exceptionAbsenceDates: exceptionAbsences
           .filter(({ userId }) => userId === user.id)
           .map(({ date }) => date),
         user

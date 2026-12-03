@@ -42,6 +42,8 @@ export type ShiftPatternVersionDay =
 export type ShiftAdjustment = typeof schema.shiftAdjustments.$inferSelect
 
 export type UngrantedBreak = typeof schema.ungrantedBreaks.$inferSelect
+
+export type ExceptionAbsence = typeof schema.exceptionAbsences.$inferSelect
 export type ShiftAssignment = typeof schema.shiftAssignments.$inferSelect
 export type User = typeof schema.users.$inferSelect
 export type UserGroup = typeof schema.userGroups.$inferSelect

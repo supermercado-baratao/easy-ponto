@@ -4,6 +4,7 @@ import { dayjs } from '@/infra/dayjs'
 import type { TCycleDayTimes } from '@/models/shift-pattern/utils'
 
 import {
+  findExceptionStart,
   findRegimeLimitBreaks,
   findSundayRestBreaks,
   findWeeklyRestBreaks,
@@ -32,6 +33,25 @@ describe('selectRegimeVersionInEffect', () => {
     ['1980-01-01', 'forty-four']
   ])('Picks on %s the version %s', (date, id) => {
     expect(selectRegimeVersionInEffect(VERSIONS, date)?.id).toBe(id)
+  })
+})
+
+describe('findExceptionStart', () => {
+  const versions = [
+    { startDate: '2028-01-01', exceptionBasis: 'collective' },
+    { startDate: '2027-01-01', exceptionBasis: 'collective' },
+    { startDate: '2026-01-01', exceptionBasis: null }
+  ]
+
+  test.each([
+    ['2026-05-10', '2027-01-01'],
+    ['2027-05-10', '2027-05-10']
+  ])('From %s on, the records by exception start on %s', (date, expected) => {
+    expect(findExceptionStart(versions, date)).toBe(expected)
+  })
+
+  test('Finds no date when no version from then on has them', () => {
+    expect(findExceptionStart(versions.slice(2), '2026-05-10')).toBeNull()
   })
 })
 

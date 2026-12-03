@@ -10,6 +10,7 @@ import type {
 import type {
   TAbsenceFallback,
   TAbsenceRegime,
+  TExceptionRegime,
   THolidayRegime,
   THolidayTreatment,
   TNightRegime
@@ -81,6 +82,10 @@ export type TJourneyCalculationRules = {
   overtimeBands: Pick<OvertimeBand, 'dayKind' | 'upTo' | 'percentage'>[]
 }
 
+// The records by exception (CLT art. 74, § 4º, #167) on a day of the schedule without punches: worked by the
+// schedule, not known yet (today) or with the absence the editor registered
+export type TJourneyException = 'schedule' | 'pending' | 'absence'
+
 export type TJourneyDayKind =
   | 'workday'
   | 'day-off'
@@ -101,6 +106,7 @@ export type TJourney = {
   preAssignedBreaks: TBreak[]
   // The pre-assigned breaks the editor marked as not granted, which count as worked (#180)
   ungrantedBreaks: TBreak[]
+  exception: TJourneyException | null
   hasOddPunches: boolean
   expected: number
   worked: number
@@ -157,6 +163,9 @@ export type TJourneyDayInput = {
   weeklyRest: boolean
   untracked: boolean
   breakUngranted?: boolean
+  // The records by exception are in effect on the day and the employee is under contract
+  exceptionRecords?: boolean
+  exceptionAbsence?: boolean
   // The minutes of the day's schedule past the weekly hours of a part-time contract, which are overtime
   // even though the schedule has them (CLT art. 58-A, § 3º)
   overContract?: number
@@ -167,12 +176,17 @@ export type TJourneyDayInput = {
 
 export type TJourneyDay = TPunchRecordDay & { journey: TJourney }
 
-// A mark without a record is a pre-assigned one
-export type TDayMark = { datetime: Date; record: PunchRecord | null }
+// A mark without a record is a pre-assigned one or, by the schedule, of a day of the records by exception
+export type TDayMark = {
+  datetime: Date
+  record: PunchRecord | null
+  bySchedule: boolean
+}
 
 export type TJourneyRegimeVersion = TAbsenceRegime &
   THolidayRegime &
   TNightRegime &
+  TExceptionRegime &
   Pick<JourneyRegimeVersion, 'startDate'>
 
 export type TJourneyCalculateDaysParams = {
@@ -183,7 +197,8 @@ export type TJourneyCalculateDaysParams = {
   rules: TJourneyCalculationRules
   regimeVersions: TJourneyRegimeVersion[]
   ungrantedBreakDates?: string[]
-  user?: TContractUser
+  exceptionAbsenceDates?: string[]
+  user?: TContractUser & TEmploymentUser
   today?: string
 }
 
@@ -192,7 +207,11 @@ export type TContractUser = Pick<
   'contractType' | 'contractVariant' | 'contractWeeklyMinutes' | 'birthDate'
 >
 
-export type TJourneyUser = Pick<User, 'id' | 'pis'> & TContractUser
+export type TEmploymentUser = Pick<User, 'admissionDate' | 'dismissalDate'>
+
+export type TJourneyUser = Pick<User, 'id' | 'pis'> &
+  TContractUser &
+  TEmploymentUser
 
 export type TJourneyFindUserDaysParams = TPunchRecordPeriod & {
   companyId: string

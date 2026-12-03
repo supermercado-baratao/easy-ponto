@@ -52,8 +52,9 @@ const getDocumentType = (document: string): string =>
 
 type TMark = {
   datetime: Date
-  // A pre-assigned mark has no record
+  // A pre-assigned mark and the one of a day worked by the schedule have no record
   record: PunchRecord | null
+  bySchedule: boolean
   type: 'E' | 'S' | 'D'
   sequence: number
 }
@@ -73,6 +74,7 @@ const toMarks = (day: TTimeSheetEmployee['days'][number]): TMark[] => {
     marks.push({
       datetime: record.datetime,
       record,
+      bySchedule: false,
       type: 'D',
       sequence: Math.floor(activeBefore / 2) + 1
     })
@@ -80,8 +82,11 @@ const toMarks = (day: TTimeSheetEmployee['days'][number]): TMark[] => {
   return marks.toSorted((a, b) => a.datetime.getTime() - b.datetime.getTime())
 }
 
-const getMarkSource = ({ record }: TMark): 'O' | 'I' | 'P' => {
-  if (!record) return 'P'
+const getMarkSource = ({
+  record,
+  bySchedule
+}: TMark): 'O' | 'I' | 'P' | 'X' => {
+  if (!record) return bySchedule ? 'X' : 'P'
   return isIncluded(record) ? 'I' : 'O'
 }
 

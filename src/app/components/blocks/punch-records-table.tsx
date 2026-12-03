@@ -52,10 +52,13 @@ const isNextDay = ({ datetime }: TDayMark, date: string): boolean =>
 
 const PRE_ASSIGNED_LABEL = 'Intervalo pré-assinalado'
 
+const BY_SCHEDULE_LABEL = 'Cumprido pela escala, sem batida'
+
 const PunchRecordCell = ({ mark, date }: { mark?: TDayMark; date: string }) => {
   if (!mark) return <TableCell />
 
-  const { datetime, record } = mark
+  const { datetime, record, bySchedule } = mark
+  const unpunchedLabel = bySchedule ? BY_SCHEDULE_LABEL : PRE_ASSIGNED_LABEL
   return (
     <TableCell
       className={cn(
@@ -72,10 +75,10 @@ const PunchRecordCell = ({ mark, date }: { mark?: TDayMark; date: string }) => {
       )}
       {!record && (
         <>
-          <span aria-hidden="true" title={PRE_ASSIGNED_LABEL}>
-            †
+          <span aria-hidden="true" title={unpunchedLabel}>
+            {bySchedule ? '‡' : '†'}
           </span>
-          <span className="sr-only">{` (${PRE_ASSIGNED_LABEL.toLowerCase()})`}</span>
+          <span className="sr-only">{` (${unpunchedLabel.toLowerCase()})`}</span>
         </>
       )}
       {record && isIncluded(record) && (
@@ -285,6 +288,9 @@ export const PunchRecordsTable = ({
   const hasPreAssignedBreaks = days.some(
     ({ journey }) => journey.preAssignedBreaks.length > 0
   )
+  const hasScheduleDays = days.some(
+    ({ journey }) => journey.exception === 'schedule'
+  )
   const hasManualRecords = days.some(({ punchRecords }) =>
     punchRecords.some((record) => isIncluded(record))
   )
@@ -321,12 +327,14 @@ export const PunchRecordsTable = ({
     >
       {(hasManualRecords ||
         hasPreAssignedBreaks ||
+        hasScheduleDays ||
         hasNextDayRecords ||
         hasOddPunchDays) && (
         <TableCaption className="text-left">
           <ul className="flex flex-col gap-1">
             {hasManualRecords && <li>* Batida incluída manualmente</li>}
             {hasPreAssignedBreaks && <li>{`† ${PRE_ASSIGNED_LABEL}`}</li>}
+            {hasScheduleDays && <li>{`‡ ${BY_SCHEDULE_LABEL}`}</li>}
             {hasNextDayRecords && (
               <li>
                 <sup>+1</sup> Batida do dia seguinte

@@ -45,7 +45,8 @@ const day = (
     punchRecords = [],
     disregardedRecords = [],
     scheduleKind = 'work',
-    preAssignedBreaks = []
+    preAssignedBreaks = [],
+    exception = null
   }: {
     kind?: TJourney['kind']
     absence?: number
@@ -53,13 +54,20 @@ const day = (
     disregardedRecords?: PunchRecord[]
     scheduleKind?: TResolvedDay['kind']
     preAssignedBreaks?: TJourney['preAssignedBreaks']
+    exception?: TJourney['exception']
   } = {}
 ): TTimeSheetDay =>
   ({
     date,
     punchRecords,
     disregardedRecords,
-    journey: { kind, absence, preAssignedBreaks } as TJourney,
+    journey: {
+      kind,
+      absence,
+      preAssignedBreaks,
+      exception,
+      pairs: exception === 'schedule' ? WORKDAY_PAIRS : []
+    } as TJourney,
     schedule: schedule(date, scheduleKind),
     justifications: []
   }) as TTimeSheetDay
@@ -224,6 +232,36 @@ describe('buildAej', () => {
       '05|1|2026-11-02T12:00:00-0300||S|001|P||',
       '05|1|2026-11-02T13:00:00-0300||E|002|P||',
       '05|1|2026-11-02T17:20:00-0300|1|S|002|O||'
+    ])
+  })
+
+  test('Writes the schedule of a day worked by exception with its own source', () => {
+    const lines = build({
+      serialNumber: null,
+      sheet: {
+        company: {
+          name: 'Supermercado Teste',
+          documentType: 'cnpj',
+          document: '11222333000181',
+          cei: null
+        },
+        period: { initialDate: '2026-11-02', finalDate: '2026-11-02' },
+        nightWork: null,
+        employees: [
+          {
+            ...EMPLOYEE,
+            days: [day('2026-11-02', { exception: 'schedule' })],
+            bankMovements: []
+          }
+        ]
+      }
+    })
+
+    expect(lines.filter((line) => /^0[57]\|/.test(line))).toEqual([
+      '05|1|2026-11-02T08:00:00-0300||E|001|X|08001200-13001720|',
+      '05|1|2026-11-02T12:00:00-0300||S|001|X||',
+      '05|1|2026-11-02T13:00:00-0300||E|002|X||',
+      '05|1|2026-11-02T17:20:00-0300||S|002|X||'
     ])
   })
 

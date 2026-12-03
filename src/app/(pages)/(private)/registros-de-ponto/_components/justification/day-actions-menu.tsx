@@ -25,10 +25,11 @@ import { dayjs } from '@/infra/dayjs'
 import type { TRestBalance } from '@/models/absence/utils'
 
 import { AbsenceRestDialog } from '../absence-rest/absence-rest-dialog'
+import { ExceptionAbsenceMenuItem } from '../exception-absence/exception-absence-menu-item'
 import { PunchRecordsSheet } from '../punch-record/punch-records-sheet'
 import type { TPunchReasonOption } from '../punch-record/types'
 import { UngrantedBreakMenuItem } from '../ungranted-break/ungranted-break-menu-item'
-import type { TBreakAction } from '../utils'
+import type { TBreakAction, TExceptionAction } from '../utils'
 import { useJustificationActions } from './justification-provider'
 import { getDayActionsId } from './utils'
 
@@ -40,6 +41,7 @@ export const DayActionsMenu = ({
   punchRecords,
   punchReasons,
   breakAction,
+  exceptionAction,
   restBalance
 }: {
   userId: string
@@ -51,6 +53,8 @@ export const DayActionsMenu = ({
   punchReasons: TPunchReasonOption[]
   // Only a day with a pre-assigned break gets an action
   breakAction: TBreakAction | null
+  // Only a day without punches under the records by exception gets an action
+  exceptionAction: TExceptionAction | null
   // Only an absence a day off may replace, in a month with one still to come, gets the balance, so the menu
   // offers the swap only then
   restBalance: TRestBalance | null
@@ -95,6 +99,14 @@ export const DayActionsMenu = ({
               userId={userId}
               date={date}
               action={breakAction}
+              startTransition={startTransition}
+            />
+          )}
+          {exceptionAction && (
+            <ExceptionAbsenceMenuItem
+              userId={userId}
+              date={date}
+              action={exceptionAction}
               startTransition={startTransition}
             />
           )}

@@ -15,6 +15,7 @@ Uma batida esquecida ou errada é tratada em **Registros de Ponto**, no menu do 
 - **Desconsiderar:** uma batida do relógio que não deve contar (duplicada ou de outra pessoa) é desconsiderada, com o motivo. Ela sai da jornada, mas continua no espelho e no AEJ, e pode ser restaurada.
 - Uma batida incluída pode ser editada ou removida. Uma batida do relógio nunca é alterada nem removida.
 - **Intervalo pré-assinalado:** quando a versão da escala tem essa opção e o funcionário bate só a entrada e a saída, o espelho mostra os horários do intervalo com `P`, e o AEJ, com a fonte `P`. Eles não são batidas. Se o intervalo real foi diferente, inclua as batidas dele, que valem no lugar do pré-assinalado. Se não houve intervalo nenhum, use "Marcar intervalo como não concedido" no menu do dia de **Registros de Ponto**: o espelho mostra "Intervalo não concedido" nas ocorrências, e o intervalo sai do AEJ.
+- **Registro por exceção:** quando o regime de jornada tem essa opção, o dia de trabalho sem batida vale como cumprido pela escala. O espelho mostra os horários da escala com `X` e "Cumprido pela escala" nas ocorrências, e o AEJ, com a fonte `X`. Se o funcionário faltou, use "Registrar falta" no menu do dia de **Registros de Ponto**. Nas férias e nos afastamentos, cadastre a justificativa.
 
 As batidas de um período fechado no Relatório de Horas não podem ser tratadas: reabra o período antes.
 

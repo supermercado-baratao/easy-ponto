@@ -23,6 +23,15 @@ export const getBreakAction = ({
   return preAssignedBreaks.length > 0 ? 'mark' : null
 }
 
+export type TExceptionAction = 'create' | 'remove'
+
+export const getExceptionAction = ({
+  exception
+}: TJourney): TExceptionAction | null => {
+  if (!exception) return null
+  return exception === 'absence' ? 'remove' : 'create'
+}
+
 export const getRestBalanceOfDay = (
   balances: TRestBalance[],
   date: string,

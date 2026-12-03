@@ -8,6 +8,7 @@ import { getPunchRecordTime } from '@/app/utils/punch-record'
 import type { PunchRecord } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
+import type { TDayMark } from '@/models/journey/types'
 import { getDayMarks, isCalculated, sumOvertime } from '@/models/journey/utils'
 import { isIncluded } from '@/models/punch-record/utils'
 import type { TShiftPair } from '@/models/shift-assignment/utils'
@@ -81,6 +82,7 @@ const getDayNotes = ({ journey, justifications }: TTimeSheetDay): string =>
       ? `Extra ${minutesToTime(sumOvertime(journey.overtime))}`
       : null,
     journey.ungrantedBreaks.length > 0 ? 'Intervalo não concedido' : null,
+    journey.exception === 'schedule' ? 'Cumprido pela escala' : null,
     ...justifications.map((justification) =>
       getJustificationShortLabel(justification)
     )
@@ -112,12 +114,17 @@ const getDevicePunches = ({
     .map((record) => formatRecord(record, date))
     .join(' ')
 
+const getMarkCode = ({ record, bySchedule }: TDayMark): 'I' | 'P' | 'X' => {
+  if (record) return 'I'
+  return bySchedule ? 'X' : 'P'
+}
+
 const getTreatedPunches = (day: TTimeSheetDay): string => {
   const { date, disregardedRecords } = day
   return [
     ...getDayMarks(day)
       .filter(({ record }) => !record || isIncluded(record))
-      .map((mark) => `${mark.record ? 'I' : 'P'} ${formatRecord(mark, date)}`),
+      .map((mark) => `${getMarkCode(mark)} ${formatRecord(mark, date)}`),
     ...disregardedRecords.map((record) => `D ${formatRecord(record, date)}`)
   ].join(' ')
 }
@@ -287,6 +294,8 @@ const EmployeePage = ({
         <Text>
           I: marcação incluída. D: marcação desconsiderada, que não conta na
           jornada. P: intervalo pré-assinalado na escala (CLT, art. 74, § 2º).
+          X: horário da escala num dia sem batida, pelo registro de ponto por
+          exceção (CLT, art. 74, § 4º).
         </Text>
       </View>
 
