@@ -169,6 +169,8 @@ export const HolidayForm = ({
         <div className="grid gap-3">
           <Label className="font-normal">
             <Checkbox
+              // React resets the form after the action, so the box mounts again with the typed value
+              key={values.optional}
               name="optional"
               value="true"
               uncheckedValue="false"

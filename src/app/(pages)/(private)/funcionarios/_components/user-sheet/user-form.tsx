@@ -9,6 +9,7 @@ import { Button } from '@/app/components/ui/shadcn/button'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
+import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
 import {
   CONTRACT_TYPE_LABELS,
@@ -99,6 +100,7 @@ export const UserForm = ({
     setReturnedContractType(values.contractType)
     setContractType(values.contractType)
   }
+  const resetKey = useResetKey(state)
   const contractVariants = getContractVariants(contractType)
   const [dismissalDate, setDismissalDate] = useState(values.dismissalDate)
   // A dismissal without a date keeps no reason, so the reason field waits for the date
@@ -265,6 +267,8 @@ export const UserForm = ({
         />
         <Label className="-mt-1 font-normal">
           <Checkbox
+            // React resets the form after the action, so the box mounts again with the typed value
+            key={values.payrollPositionActive}
             name="payrollPositionActive"
             value="true"
             uncheckedValue="false"
@@ -297,8 +301,13 @@ export const UserForm = ({
         <JobFunctionsField
           jobFunctions={otherFunctions}
           defaultValue={values.jobFunctions ?? []}
+          resetKey={resetKey}
         />
-        <GroupsField groups={groups} defaultValue={values.groupIds ?? []} />
+        <GroupsField
+          groups={groups}
+          defaultValue={values.groupIds ?? []}
+          resetKey={resetKey}
+        />
       </form>
       <SheetFooter className="flex-row justify-end">
         <SheetClose render={<Button variant="outline" />}>Cancelar</SheetClose>

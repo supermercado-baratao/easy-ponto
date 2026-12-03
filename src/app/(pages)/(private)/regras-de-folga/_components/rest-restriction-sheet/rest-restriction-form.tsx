@@ -15,6 +15,7 @@ import {
 } from '@/app/components/ui/shadcn/field'
 import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
+import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
 import { REST_RESTRICTION_KIND_LABELS } from '@/app/utils/rest-restriction'
 import { LEVEL_LABELS } from '@/app/utils/rest-rule'
@@ -73,6 +74,7 @@ export const RestRestrictionForm = ({
   const [kind, setKind] = useState(values.kind ?? null)
   const [userIds, setUserIds] = useState(values.userIds ?? [])
   const [weekdays, setWeekdays] = useState(values.weekdays ?? [])
+  const resetKey = useResetKey(state)
   const id = useId()
   const formId = `${id}-form`
   const formReference = useRef<HTMLFormElement>(null)
@@ -175,6 +177,7 @@ export const RestRestrictionForm = ({
                   {users.map((user) => (
                     <Label key={user.id} className="font-normal">
                       <Checkbox
+                        key={resetKey}
                         checked={userIds.includes(user.id)}
                         onCheckedChange={(checked) =>
                           setUserIds((current) =>
@@ -253,6 +256,7 @@ export const RestRestrictionForm = ({
                 {WEEKDAYS.map(({ weekday }) => (
                   <Label key={weekday} className="font-normal">
                     <Checkbox
+                      key={resetKey}
                       checked={weekdays.includes(String(weekday))}
                       onCheckedChange={(checked) =>
                         setWeekdays((current) =>

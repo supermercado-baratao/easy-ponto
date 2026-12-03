@@ -15,6 +15,7 @@ import {
 } from '@/app/components/ui/shadcn/field'
 import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
+import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
 import { DISMISSAL_REASON_LABELS } from '@/app/utils/dismissal'
 import { getOvertimeLabel } from '@/app/utils/overtime'
@@ -149,6 +150,7 @@ export const RegimeVersionForm = ({
   const initialState: TRegimeVersionFormState = {}
   const [state, formAction, pending] = useActionState(save, initialState)
   const values = state.values ?? defaultValues
+  const resetKey = useResetKey(state)
   const id = useId()
   const formId = `${id}-form`
   const formReference = useRef<HTMLFormElement>(null)
@@ -429,6 +431,7 @@ export const RegimeVersionForm = ({
                     {destination === 'mixed' && (
                       <Label className="h-9 font-normal">
                         <Checkbox
+                          key={resetKey}
                           checked={paidPercentages.includes(percentage)}
                           onCheckedChange={(checked) =>
                             setPaidPercentages((current) =>
@@ -603,6 +606,7 @@ export const RegimeVersionForm = ({
             {DISMISSAL_REASONS.map((reason) => (
               <Label key={reason} className="font-normal">
                 <Checkbox
+                  key={resetKey}
                   checked={discountedReasons.includes(reason)}
                   onCheckedChange={(checked) =>
                     setDiscountedReasons((current) =>
@@ -634,6 +638,7 @@ export const RegimeVersionForm = ({
           <input type="hidden" name="nightWork" value={String(nightWork)} />
           <Label className="font-normal">
             <Checkbox
+              key={resetKey}
               checked={nightWork}
               onCheckedChange={setNightWork}
               aria-describedby={`${id}-night-work-description`}
@@ -688,6 +693,7 @@ export const RegimeVersionForm = ({
             />
             <Label className="font-normal">
               <Checkbox
+                key={resetKey}
                 checked={nightReducedHour}
                 onCheckedChange={setNightReducedHour}
               />
@@ -701,6 +707,7 @@ export const RegimeVersionForm = ({
               />
               <Label className="font-normal">
                 <Checkbox
+                  key={resetKey}
                   checked={nightExtension}
                   onCheckedChange={setNightExtension}
                   aria-describedby={`${id}-night-extension-description`}

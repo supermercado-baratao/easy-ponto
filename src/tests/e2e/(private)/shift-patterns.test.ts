@@ -60,6 +60,10 @@ test.describe('Shift patterns', () => {
     await expect(
       versionSheet.getByText('Já existe uma versão com essa data')
     ).toBeVisible()
+    await preAssignedBreak.click()
+    await expect(preAssignedBreak).not.toBeChecked()
+    await preAssignedBreak.click()
+    await expect(preAssignedBreak).toBeChecked()
     await expect(versionSheet.getByLabel('Dias do ciclo')).toHaveValue('7')
     await expect(versionSheet.getByLabel('Dia 6 – Saída 2')).toHaveValue(
       '16:20'

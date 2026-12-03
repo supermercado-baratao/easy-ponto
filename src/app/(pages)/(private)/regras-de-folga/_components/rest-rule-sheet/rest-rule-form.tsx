@@ -15,6 +15,7 @@ import {
 } from '@/app/components/ui/shadcn/field'
 import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
+import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
 import {
   CONSTRAINT_LABELS,
@@ -133,6 +134,7 @@ export const RestRuleForm = ({
   const errors = (state.errors ?? {}) as TErrors
   const [patternIds, setPatternIds] = useState(values.shiftPatternIds ?? [])
   const [weekdays, setWeekdays] = useState(values.blockedWeekdays ?? [])
+  const resetKey = useResetKey(state)
   const id = useId()
   const formId = `${id}-form`
   const formReference = useRef<HTMLFormElement>(null)
@@ -216,6 +218,7 @@ export const RestRuleForm = ({
                 return (
                   <Label key={pattern.id} className="font-normal">
                     <Checkbox
+                      key={resetKey}
                       disabled={!!otherRule}
                       checked={patternIds.includes(pattern.id)}
                       onCheckedChange={(checked) =>
@@ -335,6 +338,7 @@ export const RestRuleForm = ({
                           {WEEKDAYS.map(({ weekday }) => (
                             <Label key={weekday} className="font-normal">
                               <Checkbox
+                                key={resetKey}
                                 checked={weekdays.includes(String(weekday))}
                                 onCheckedChange={(checked) =>
                                   setWeekdays((current) =>

@@ -5,7 +5,7 @@ import { deviceUsers } from '@/tests/_mocks/device-users'
 const { name } = deviceUsers.at(-1)!
 
 test.describe('Users', () => {
-  test('Asks for the limit of the contract and keeps it with the birth date', async ({
+  test('Asks for the limit of the contract and keeps it with the birth date and the inactive payroll position', async ({
     page
   }) => {
     const { name: partTimeName } = deviceUsers.at(-2)!
@@ -18,7 +18,11 @@ test.describe('Users', () => {
     const sheet = page.getByRole('dialog', { name: 'Editar funcionário' })
     const variant = sheet.getByRole('combobox', { name: 'Limite do contrato' })
     const weeklyHours = sheet.getByLabel('Horas semanais do contrato')
+    const payrollPositionActive = sheet.getByRole('checkbox', {
+      name: 'Exerce o cargo na folha'
+    })
     await expect(variant).toBeHidden()
+    await expect(payrollPositionActive).toBeChecked()
 
     await sheet.getByRole('combobox', { name: 'Tipo de contrato' }).click()
     await page.getByRole('option', { name: 'Tempo parcial' }).click()
@@ -27,10 +31,12 @@ test.describe('Users', () => {
       .getByRole('option', { name: 'Até 26h semanais, com até 6h extras' })
       .click()
     await sheet.getByLabel('Data de nascimento').fill('1998-04-10')
+    await payrollPositionActive.click()
     await weeklyHours.fill('28:00')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(sheet.getByText('Informe no máximo 26:00')).toBeVisible()
     await expect(variant).toContainText('Até 26h semanais')
+    await expect(payrollPositionActive).not.toBeChecked()
 
     await weeklyHours.fill('25:00')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
@@ -42,6 +48,8 @@ test.describe('Users', () => {
     await expect(sheet.getByLabel('Data de nascimento')).toHaveValue(
       '1998-04-10'
     )
+    await expect(payrollPositionActive).not.toBeChecked()
+    await payrollPositionActive.click()
     await sheet.getByRole('combobox', { name: 'Tipo de contrato' }).click()
     await page.getByRole('option', { name: 'Integral' }).click()
     await sheet.getByRole('button', { name: 'Salvar' }).click()

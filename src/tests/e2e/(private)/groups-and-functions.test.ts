@@ -54,6 +54,18 @@ test.describe('Groups and functions', () => {
       .getByRole('checkbox', { name: 'Operador de caixa (nível 2)' })
       .click()
     await sheet.getByRole('checkbox', { name: 'Reposição › Cereais' }).click()
+    // An error resets the form, and the next submit must still send the checked boxes
+    await pick(page, sheet, 'Tipo de contrato', 'Tempo parcial')
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(
+      sheet.getByRole('combobox', { name: 'Limite do contrato' })
+    ).toHaveAttribute('aria-invalid', 'true')
+    const section = sheet.getByRole('checkbox', { name: 'Reposição › Cereais' })
+    await section.click()
+    await expect(section).not.toBeChecked()
+    await section.click()
+    await expect(section).toBeChecked()
+    await pick(page, sheet, 'Tipo de contrato', 'Integral')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(sheet).toBeHidden()
 

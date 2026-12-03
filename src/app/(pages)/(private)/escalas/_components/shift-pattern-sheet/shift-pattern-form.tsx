@@ -10,6 +10,7 @@ import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
+import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
 import { TIME_FIELD_LABELS } from '@/app/utils/time-field'
 import { TIME_FIELDS } from '@/constants/time'
@@ -86,6 +87,7 @@ export const ShiftPatternForm = ({
     },
     initialState
   )
+  const resetKey = useResetKey(state)
   const id = useId()
   const formId = `${id}-form`
   const formReference = useRef<HTMLFormElement>(null)
@@ -155,6 +157,7 @@ export const ShiftPatternForm = ({
           />
           <Label className="font-normal">
             <Checkbox
+              key={resetKey}
               checked={monthlyCompensation}
               onCheckedChange={setMonthlyCompensation}
               aria-describedby={`${id}-monthly-compensation-description`}
@@ -179,6 +182,7 @@ export const ShiftPatternForm = ({
             />
             <Label className="font-normal">
               <Checkbox
+                key={resetKey}
                 checked={compensatedHolidays}
                 onCheckedChange={setCompensatedHolidays}
                 aria-describedby={`${id}-compensated-holidays-description`}
@@ -237,6 +241,7 @@ export const ShiftPatternForm = ({
           />
           <Label className="font-normal">
             <Checkbox
+              key={resetKey}
               checked={preAssignedBreak}
               onCheckedChange={setPreAssignedBreak}
               aria-describedby={`${id}-pre-assigned-break-description`}

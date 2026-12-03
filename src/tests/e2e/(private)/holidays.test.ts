@@ -85,6 +85,17 @@ test.describe('Holidays', () => {
     await createSheet
       .getByRole('checkbox', { name: 'Ponto facultativo' })
       .check()
+    await createSheet.getByLabel('Primeiro ano').fill('2027')
+    await createSheet.getByLabel('Último ano').fill('2026')
+    await createSheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(
+      createSheet.getByText('O último ano não pode ser antes do primeiro')
+    ).toBeVisible()
+    await expect(
+      createSheet.getByRole('checkbox', { name: 'Ponto facultativo' })
+    ).toBeChecked()
+    await createSheet.getByLabel('Primeiro ano').fill('')
+    await createSheet.getByLabel('Último ano').fill('')
     await createSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(createSheet).toBeHidden()
     await expect(
