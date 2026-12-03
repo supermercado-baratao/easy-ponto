@@ -16,13 +16,17 @@ import { getGroupLabel, sortGroupsByPath } from '@/models/user-group/utils'
 const toggle = (list: string[], id: string, checked: boolean): string[] =>
   checked ? [...list, id] : list.filter((item) => item !== id)
 
-// Controlled, since the refresh after a save hands new defaults to the same checkboxes
+// Controlled, since the refresh after a save hands new defaults to the same checkboxes. The hidden
+// inputs send the choice, since React resets the form after the action, which takes the input of a
+// checkbox back to the value it mounted with while the box keeps showing the current one (#186)
 export const GroupsField = ({
   groups,
-  defaultValue
+  defaultValue,
+  resetKey
 }: {
   groups: UserGroup[]
   defaultValue: string[]
+  resetKey: number
 }) => {
   const [checkedIds, setCheckedIds] = useState(defaultValue)
 
@@ -33,9 +37,11 @@ export const GroupsField = ({
         <div className="flex flex-col gap-3">
           {sortGroupsByPath(groups).map((group) => (
             <Label key={group.id} className="font-normal">
+              {checkedIds.includes(group.id) && (
+                <input type="hidden" name="groupIds[]" value={group.id} />
+              )}
               <Checkbox
-                name="groupIds[]"
-                value={group.id}
+                key={resetKey}
                 checked={checkedIds.includes(group.id)}
                 onCheckedChange={(checked) =>
                   setCheckedIds((current) => toggle(current, group.id, checked))
@@ -54,10 +60,12 @@ export const GroupsField = ({
 
 export const JobFunctionsField = ({
   jobFunctions,
-  defaultValue
+  defaultValue,
+  resetKey
 }: {
   jobFunctions: JobFunction[]
   defaultValue: TUserJobFunctionLink[]
+  resetKey: number
 }) => {
   const descriptionId = useId()
   const [assignedIds, setAssignedIds] = useState(() =>
@@ -81,15 +89,29 @@ export const JobFunctionsField = ({
         <div className="flex flex-col gap-3">
           {jobFunctions.map((jobFunction) => {
             const isAssigned = assignedIds.includes(jobFunction.id)
+            const isActive = !inactiveIds.includes(jobFunction.id)
             return (
               <div
                 key={jobFunction.id}
                 className="flex items-center justify-between gap-4"
               >
-                <Label className="font-normal">
-                  <Checkbox
+                {isAssigned && (
+                  <input
+                    type="hidden"
                     name="jobFunctionIds[]"
                     value={jobFunction.id}
+                  />
+                )}
+                {isAssigned && isActive && (
+                  <input
+                    type="hidden"
+                    name="activeJobFunctionIds[]"
+                    value={jobFunction.id}
+                  />
+                )}
+                <Label className="font-normal">
+                  <Checkbox
+                    key={resetKey}
                     checked={isAssigned}
                     onCheckedChange={(checked) =>
                       setAssignedIds((current) =>
@@ -106,10 +128,9 @@ export const JobFunctionsField = ({
                 </Label>
                 <Label className="font-normal">
                   <Checkbox
-                    name="activeJobFunctionIds[]"
-                    value={jobFunction.id}
+                    key={resetKey}
                     disabled={!isAssigned}
-                    checked={!inactiveIds.includes(jobFunction.id)}
+                    checked={isActive}
                     onCheckedChange={(checked) =>
                       setInactiveIds((current) =>
                         toggle(current, jobFunction.id, !checked)

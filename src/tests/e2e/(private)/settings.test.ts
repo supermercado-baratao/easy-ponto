@@ -162,7 +162,8 @@ test.describe('Settings', () => {
         name: 'Pagamento dos adicionais escolhidos, o resto no banco'
       })
       .click()
-    await sheet.getByRole('checkbox', { name: 'Pagar a extra 100%' }).check()
+    const paid = sheet.getByRole('checkbox', { name: 'Pagar a extra 100%' })
+    await paid.click()
     await sheet.getByRole('textbox', { name: 'Extra 50%' }).fill('0,5')
     await sheet
       .getByRole('combobox', { name: 'Base do banco de horas' })
@@ -187,9 +188,11 @@ test.describe('Settings', () => {
     await expect(sheet.getByRole('textbox', { name: 'Extra 50%' })).toHaveValue(
       '0,5'
     )
-    await expect(
-      sheet.getByRole('checkbox', { name: 'Pagar a extra 100%' })
-    ).toBeChecked()
+    await expect(paid).toBeChecked()
+    await paid.click()
+    await expect(paid).not.toBeChecked()
+    await paid.click()
+    await expect(paid).toBeChecked()
     await expect(sheet.getByLabel('Meses')).toHaveValue('6')
     await expect(
       sheet.getByRole('combobox', { name: 'Base do banco de horas' })

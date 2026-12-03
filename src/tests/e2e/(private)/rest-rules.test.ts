@@ -75,7 +75,8 @@ test.describe('Rest rules', () => {
       name: 'Cadastrar regra de folga'
     })
     await sheet.getByLabel('Nome').fill('Folga entre os dias 10 e 25')
-    await sheet.getByRole('checkbox', { name: PATTERN_NAME }).check()
+    const pattern = sheet.getByRole('checkbox', { name: PATTERN_NAME })
+    await pattern.click()
     await sheet.getByLabel('Primeiro dia').fill('10')
     await sheet.getByLabel('Último dia').fill('5')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
@@ -85,6 +86,10 @@ test.describe('Rest rules', () => {
     await expect(sheet.getByLabel('Nome')).toHaveValue(
       'Folga entre os dias 10 e 25'
     )
+    await pattern.click()
+    await expect(pattern).not.toBeChecked()
+    await pattern.click()
+    await expect(pattern).toBeChecked()
 
     await sheet.getByLabel('Último dia').fill('25')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
@@ -129,11 +134,19 @@ test.describe('Rest rules', () => {
     })
     await restrictionSheet.getByRole('combobox', { name: 'Tipo' }).click()
     await page.getByRole('option', { name: 'Dias proibidos' }).click()
-    await restrictionSheet
-      .getByRole('combobox', { name: 'Funcionário' })
-      .click()
+    const thursday = restrictionSheet.getByRole('checkbox', { name: 'Quinta' })
+    const restrictedUser = restrictionSheet.getByRole('combobox', {
+      name: 'Funcionário'
+    })
+    await thursday.click()
+    await restrictionSheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(restrictedUser).toHaveAttribute('aria-invalid', 'true')
+    await thursday.click()
+    await expect(thursday).not.toBeChecked()
+    await thursday.click()
+    await expect(thursday).toBeChecked()
+    await restrictedUser.click()
     await page.getByRole('option', { name: employee.name }).click()
-    await restrictionSheet.getByRole('checkbox', { name: 'Quinta' }).check()
     await restrictionSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(restrictionSheet).toBeHidden()
     const restrictionLabel = `${employee.name} não pode folgar: quinta`
