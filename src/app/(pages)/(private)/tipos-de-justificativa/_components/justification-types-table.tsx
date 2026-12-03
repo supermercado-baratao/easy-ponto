@@ -7,7 +7,10 @@ import {
   TableRow
 } from '@/app/components/ui/shadcn/table'
 import type { JustificationType } from '@/infra/database/types'
-import { getEffectLabel } from '@/models/justification-type/utils'
+import {
+  getEffectLabel,
+  getVacationEffectLabel
+} from '@/models/justification-type/utils'
 
 import { JustificationTypeSheet } from './justification-type-sheet/justification-type-sheet'
 import { RemoveJustificationTypeButton } from './remove-justification-type-button/remove-justification-type-button'
@@ -24,6 +27,7 @@ export const JustificationTypesTable = ({
       <TableRow>
         <TableHead>Nome</TableHead>
         <TableHead>Efeito</TableHead>
+        <TableHead>Efeito nas férias</TableHead>
         {canEdit && (
           <TableHead>
             <span className="sr-only">Ações</span>
@@ -43,6 +47,7 @@ export const JustificationTypesTable = ({
             )}
           </TableHead>
           <TableCell>{getEffectLabel(type.effect)}</TableCell>
+          <TableCell>{getVacationEffectLabel(type.vacationEffect)}</TableCell>
           {canEdit && (
             <TableCell>
               <div className="flex justify-end gap-1">
@@ -52,7 +57,8 @@ export const JustificationTypesTable = ({
                     id: type.id,
                     name: type.name,
                     description: type.description ?? '',
-                    effect: type.effect
+                    effect: type.effect,
+                    vacationEffect: type.vacationEffect
                   }}
                 />
                 <RemoveJustificationTypeButton type={type} />

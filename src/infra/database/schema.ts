@@ -647,6 +647,7 @@ export const justificationTypes = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     effect: text('effect').notNull(),
+    vacationEffect: text('vacation_effect').notNull().default('none'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },

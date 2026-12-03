@@ -1,7 +1,13 @@
 import type { VacationPeriod } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 
-import type { TAcquisitionPeriod, TVacationMonth } from './types'
+import type {
+  TAcquisitionLoss,
+  TAcquisitionPeriod,
+  TLeave,
+  TVacationLossEffect,
+  TVacationMonth
+} from './types'
 
 export const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const
 
@@ -25,46 +31,165 @@ const VACATION_DAYS_BY_ABSENCES = [
   { maxAbsences: 32, days: 12 }
 ] as const
 
-export const getAcquisitionPeriod = (
-  admissionDate: string,
-  index: number
+export const getVacationLength = ({
+  startDate,
+  endDate
+}: Pick<VacationPeriod, 'startDate' | 'endDate'>): number =>
+  dayjs(endDate).diff(dayjs(startDate), 'day') + 1
+
+// CLT art. 133, II to IV: only the INSS benefit says "embora descontínuos", so the other leaves count each
+// uninterrupted one, and 6 months are 180 days (#165)
+const LOSS_LIMITS: Record<
+  TVacationLossEffect,
+  { maxDays: number; continuous: boolean }
+> = {
+  'paid-leave': { maxDays: 30, continuous: true },
+  'company-shutdown': { maxDays: 30, continuous: true },
+  'inss-benefit': { maxDays: 180, continuous: false }
+}
+
+const LOSS_EFFECTS = Object.keys(LOSS_LIMITS) as TVacationLossEffect[]
+
+type TDateRange = Pick<VacationPeriod, 'startDate' | 'endDate'>
+
+const addDays = (date: string, days: number): string =>
+  dayjs(date).add(days, 'day').format(DATE_FORMAT)
+
+const mergeAdjoining = (ranges: TDateRange[]): TDateRange[] => {
+  const merged: TDateRange[] = []
+  const sorted = ranges.toSorted((a, b) =>
+    a.startDate.localeCompare(b.startDate)
+  )
+  for (const { startDate, endDate } of sorted) {
+    const last = merged.at(-1)
+    if (!last || startDate > addDays(last.endDate, 1)) {
+      merged.push({ startDate, endDate })
+    } else if (endDate > last.endDate) {
+      last.endDate = endDate
+    }
+  }
+  return merged
+}
+
+const clipToPeriod = (
+  { startDate, endDate }: TDateRange,
+  { start, end }: Pick<TAcquisitionPeriod, 'start' | 'end'>
+): TDateRange => {
+  const [, clippedStart] = [start, startDate].toSorted((a, b) =>
+    a.localeCompare(b)
+  )
+  const [clippedEnd] = [end, endDate].toSorted((a, b) => a.localeCompare(b))
+  return { startDate: clippedStart, endDate: clippedEnd }
+}
+
+const findEffectLoss = (
+  period: Pick<TAcquisitionPeriod, 'start' | 'end'>,
+  leaves: TLeave[],
+  effect: TVacationLossEffect
+): Omit<TAcquisitionLoss, 'restart'> | null => {
+  const { maxDays, continuous } = LOSS_LIMITS[effect]
+  const effectLeaves = mergeAdjoining(
+    leaves.filter(({ vacationEffect }) => vacationEffect === effect)
+  )
+    .map((leave) => clipToPeriod(leave, period))
+    .filter(({ startDate, endDate }) => startDate <= endDate)
+  let days = 0
+  for (const leave of effectLeaves) {
+    const previousDays = continuous ? 0 : days
+    days = previousDays + getVacationLength(leave)
+    if (days > maxDays) {
+      return {
+        effect,
+        days,
+        date: addDays(leave.startDate, maxDays - previousDays)
+      }
+    }
+  }
+  return null
+}
+
+const findLoss = (
+  period: Pick<TAcquisitionPeriod, 'start' | 'end'>,
+  leaves: TLeave[]
+): TAcquisitionLoss | null => {
+  const [loss] = LOSS_EFFECTS.map((effect) =>
+    findEffectLoss(period, leaves, effect)
+  )
+    .filter((item) => item !== null)
+    .toSorted((a, b) => a.date.localeCompare(b.date))
+  if (!loss) return null
+  // Another leave right after this one still isn't the return to service
+  const absence = mergeAdjoining(leaves).find(
+    ({ startDate, endDate }) => startDate <= loss.date && loss.date <= endDate
+  )!
+  return { ...loss, restart: addDays(absence.endDate, 1) }
+}
+
+const getAcquisitionPeriod = (
+  firstStart: string,
+  index: number,
+  leaves: TLeave[]
 ): TAcquisitionPeriod => {
-  const admission = dayjs(admissionDate)
-  const start = admission.add(index, 'year')
-  const concessionStart = admission.add(index + 1, 'year')
+  const first = dayjs(firstStart)
+  const start = first.add(index, 'year').format(DATE_FORMAT)
+  const concessionStart = first.add(index + 1, 'year').format(DATE_FORMAT)
+  const end = addDays(concessionStart, -1)
+  const loss = findLoss({ start, end }, leaves)
   return {
-    start: start.format(DATE_FORMAT),
-    end: concessionStart.subtract(1, 'day').format(DATE_FORMAT),
-    concessionStart: concessionStart.format(DATE_FORMAT),
-    concessionEnd: admission
+    start,
+    end: loss ? addDays(loss.restart, -1) : end,
+    concessionStart,
+    concessionEnd: first
       .add(index + 2, 'year')
       .subtract(1, 'day')
-      .format(DATE_FORMAT)
+      .format(DATE_FORMAT),
+    loss
   }
 }
 
-// The acquisition periods whose concession period (CLT art. 134) reaches the given period
-export const findAcquisitionPeriods = (
+// Every acquisition period started by the date, each lost one restarting the count on the return to service
+export const getAcquisitionPeriods = (
   admissionDate: string,
-  { initialDate, finalDate }: { initialDate: string; finalDate: string }
+  leaves: TLeave[],
+  date: string
 ): TAcquisitionPeriod[] => {
   const periods: TAcquisitionPeriod[] = []
-  for (let index = 0; ; index++) {
-    const period = getAcquisitionPeriod(admissionDate, index)
-    if (period.concessionStart > finalDate) return periods
-    if (period.concessionEnd >= initialDate) periods.push(period)
+  let firstStart = admissionDate
+  let index = 0
+  for (;;) {
+    const period = getAcquisitionPeriod(firstStart, index, leaves)
+    if (period.start > date) return periods
+    periods.push(period)
+    if (period.loss) {
+      firstStart = period.loss.restart
+      index = 0
+    } else {
+      index++
+    }
   }
 }
+
+// The acquisition periods whose concession period (CLT art. 134) reaches the given period. A lost one has no
+// concession period, so it shows from the loss to the end of the one it would have
+export const findAcquisitionPeriods = (
+  admissionDate: string,
+  leaves: TLeave[],
+  { initialDate, finalDate }: { initialDate: string; finalDate: string }
+): TAcquisitionPeriod[] =>
+  getAcquisitionPeriods(admissionDate, leaves, finalDate).filter(
+    ({ concessionStart, concessionEnd, loss }) =>
+      (loss?.date ?? concessionStart) <= finalDate &&
+      concessionEnd >= initialDate
+  )
 
 export const findAcquisitionPeriodByStart = (
   admissionDate: string,
+  leaves: TLeave[],
   start: string
-): TAcquisitionPeriod | null => {
-  const index = dayjs(start).diff(dayjs(admissionDate), 'year')
-  if (index < 0) return null
-  const period = getAcquisitionPeriod(admissionDate, index)
-  return period.start === start ? period : null
-}
+): TAcquisitionPeriod | null =>
+  getAcquisitionPeriods(admissionDate, leaves, start).find(
+    (period) => period.start === start
+  ) ?? null
 
 export const getEntitledDays = (absences: number): number =>
   VACATION_DAYS_BY_ABSENCES.find(({ maxAbsences }) => absences <= maxAbsences)
@@ -73,12 +198,6 @@ export const getEntitledDays = (absences: number): number =>
 // CLT art. 143: the abono pecuniário is a third of the days
 export const getSoldDays = (entitledDays: number): number =>
   Math.floor(entitledDays / 3)
-
-export const getVacationLength = ({
-  startDate,
-  endDate
-}: Pick<VacationPeriod, 'startDate' | 'endDate'>): number =>
-  dayjs(endDate).diff(dayjs(startDate), 'day') + 1
 
 // CLT art. 137: the days taken after the concession period are paid in double
 export const countDaysPaidInDouble = (

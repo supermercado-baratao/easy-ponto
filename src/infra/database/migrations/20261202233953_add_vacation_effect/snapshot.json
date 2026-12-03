@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "33d44152-abd5-470c-9649-eddd12277053",
+  "prevIds": [
+    "2ce7f9b1-b097-4d2a-8e17-052af6a4daee"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "justification_types",
+        "vacation_effect"
+      ],
+      "writes": [
+        "s|col|public.justification_types.vacation_effect",
+        "n|col|public.justification_types.vacation_effect",
+        "e|col|public.justification_types.vacation_effect"
+      ],
+      "reads": [
+        "n|tbl|public.justification_types",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "justification_types",
+        "name": "vacation_effect",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'none'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

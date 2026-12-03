@@ -2,7 +2,10 @@ import { expect, type Page, test } from '@playwright/test'
 
 import type { User } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import { justificationModel } from '@/models/justification/model'
+import { justificationTypeModel } from '@/models/justification-type/model'
 import { userModel } from '@/models/user/model'
+import { vacationPlanModel } from '@/models/vacation-plan/model'
 import orchestrator from '@/tests/orchestrator'
 
 // Acquisition period from 2032-03-01 to 2033-02-28, in the future, so no absence reduces the days
@@ -11,17 +14,38 @@ const ACQUISITION = 'de 01/03/2032 a 28/02/2033'
 
 let first: User
 let second: User
+let onLeave: User
 
 test.beforeAll(async () => {
   const companyId = await orchestrator.findMockedCompanyId()
   const users = await userModel.findManyByCompanyId(companyId)
-  ;[first, second] = users.slice(20, 22)
+  ;[first, second, onLeave] = users.slice(20, 23)
   await userModel.updateMany(
-    [first, second].map(({ id }) => ({
+    [first, second, onLeave].map(({ id }) => ({
       id,
       admissionDate: dayjs(ADMISSION_DATE).toDate()
     }))
   )
+  await vacationPlanModel.create({
+    companyId,
+    userId: onLeave.id,
+    acquisitionStart: ADMISSION_DATE,
+    startDate: '2033-10-17',
+    endDate: '2033-11-15'
+  })
+  const types = await justificationTypeModel.findManyByCompanyId(companyId)
+  await justificationModel.create({
+    companyId,
+    userId: onLeave.id,
+    typeId: types.find(
+      ({ vacationEffect }) => vacationEffect === 'inss-benefit'
+    )!.id,
+    startDate: '2032-04-01',
+    endDate: '2032-10-31',
+    startTime: '',
+    endTime: '',
+    note: ''
+  })
 })
 
 const planVacation = async (
@@ -114,5 +138,37 @@ test.describe('Vacations', () => {
         .getByRole('row', { name: first.name })
         .filter({ hasText: '01/03/2033 a 28/02/2034' })
     ).toBeVisible()
+  })
+
+  test('Shows the lost acquisition period and removes the vacation planned in it', async ({
+    page
+  }) => {
+    await page.goto('/ferias?ano=2033')
+    const table = page.getByRole('table', {
+      name: 'Planejamento das férias de 2033'
+    })
+    const lostRow = table
+      .getByRole('row', { name: onLeave.name })
+      .filter({ hasText: 'Férias perdidas' })
+    await expect(lostRow).toContainText(
+      'Férias perdidas: Benefício do INSS por 214 dias nos 12 meses do período'
+    )
+    await expect(lostRow).toContainText(
+      'Novo período aquisitivo a partir de 01/11/2032'
+    )
+
+    await lostRow
+      .getByRole('button', {
+        name: `Remover as férias de ${onLeave.name} de 17/10/2033 a 15/11/2033`
+      })
+      .click()
+    await page
+      .getByRole('alertdialog', { name: 'Remover férias?' })
+      .getByRole('button', { name: 'Remover' })
+      .click()
+    await expect(lostRow).not.toContainText('17/10/2033')
+    await expect(
+      table.getByRole('columnheader', { name: 'Funcionário' })
+    ).toBeFocused()
   })
 })

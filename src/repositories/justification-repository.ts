@@ -50,6 +50,15 @@ export const justificationRepository = {
       orderBy: { startDate: 'asc' }
     }),
 
+  findWholeDaysByUserIds: async (
+    userIds: string[]
+  ): Promise<TJustificationWithType[]> =>
+    await database.query.justifications.findMany({
+      where: { userId: { in: userIds }, startTime: { isNull: true } },
+      with: { type: true },
+      orderBy: { startDate: 'asc' }
+    }),
+
   existsByTypeId: async (typeId: string): Promise<boolean> =>
     (await database.query.justifications.findFirst({
       where: { typeId },
