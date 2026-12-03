@@ -631,6 +631,31 @@ export const exceptionAbsences = pgTable(
   ]
 )
 
+// The time at the disposal of the company outside the journey (CLT art. 244, §§ 2º and 3º, #168): the on-call
+// time at home (sobreaviso) and the standby time at the company (prontidão)
+export const standbyPeriods = pgTable(
+  'standby_periods',
+  {
+    id: id(),
+    type: text('type').notNull(),
+    startsAt: datetime('starts_at').notNull(),
+    endsAt: datetime('ends_at').notNull(),
+    // CLT art. 244, § 4º: without it, the standby time has a meal hour that doesn't count
+    mealFacility: boolean('meal_facility').notNull().default(true),
+    note: text('note'),
+    userId: text('user_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    index('standby_periods_user_id_idx').on(table.userId),
+    foreignKey({
+      name: 'standby_periods_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
 export const holidays = pgTable(
   'holidays',
   {
@@ -868,6 +893,8 @@ export const hoursBankBalances = pgTable(
     holidayRest: integer('holiday_rest').notNull().default(0),
     suppressedBreak: integer('suppressed_break').notNull().default(0),
     suppressedRest: integer('suppressed_rest').notNull().default(0),
+    onCall: integer('on_call').notNull().default(0),
+    standby: integer('standby').notNull().default(0),
     // The night hours by the percentage of the regime in effect, since a period may cross two versions
     night: jsonb('night')
       .$type<{ percentage: number; minutes: number }[]>()
@@ -914,6 +941,8 @@ export const hoursBankTerminations = pgTable(
     holidayRest: integer('holiday_rest').notNull(),
     suppressedBreak: integer('suppressed_break').notNull(),
     suppressedRest: integer('suppressed_rest').notNull().default(0),
+    onCall: integer('on_call').notNull().default(0),
+    standby: integer('standby').notNull().default(0),
     night: jsonb('night')
       .$type<{ percentage: number; minutes: number }[]>()
       .notNull(),

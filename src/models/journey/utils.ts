@@ -37,7 +37,7 @@ import type {
 // The overtime of a company without bands yet (#105) is kept apart instead of guessing a percentage
 export const UNBANDED_PERCENTAGE = 0
 
-type TInterval = { start: number; end: number }
+export type TInterval = { start: number; end: number }
 
 export const buildPairs = (
   punchRecords: PunchRecord[],
@@ -108,7 +108,7 @@ export const getDayMarks = ({
     }))
   ].toSorted((a, b) => a.datetime.getTime() - b.datetime.getTime())
 
-const sumIntervals = (intervals: TInterval[]): number =>
+export const sumIntervals = (intervals: TInterval[]): number =>
   intervals.reduce((total, { start, end }) => total + end - start, 0)
 
 const isInterval = (interval: {
@@ -116,12 +116,12 @@ const isInterval = (interval: {
   end: number | null
 }): interval is TInterval => interval.start !== null && interval.end !== null
 
-const getWorkedIntervals = (pairs: TJourneyPair[]): TInterval[] =>
+export const getWorkedIntervals = (pairs: TJourneyPair[]): TInterval[] =>
   pairs
     .map(({ entry, exit }) => ({ start: entry, end: exit }))
     .filter(isInterval)
 
-const toIntervals = (pairs: TShiftPair[]): TInterval[] =>
+export const toIntervals = (pairs: TShiftPair[]): TInterval[] =>
   pairs.map(({ entry, exit }) => ({ start: entry, end: exit }))
 
 const getOverlap = (first: TInterval, second: TInterval): number =>
@@ -144,7 +144,7 @@ const getCoveredMinutes = (
   return total
 }
 
-const subtractIntervals = (
+export const subtractIntervals = (
   intervals: TInterval[],
   removed: TInterval[]
 ): TInterval[] => {

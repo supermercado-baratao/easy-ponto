@@ -21,6 +21,8 @@ export const toAccountingRow = (
   night: row.night,
   suppressedBreak: row.suppressedBreak,
   suppressedRest: row.suppressedRest,
+  onCall: row.onCall,
+  standby: row.standby,
   terminationDiscount: row.termination?.discount ?? 0,
   dismissalDate: row.termination?.date ?? null,
   dismissalReason: row.termination?.dismissalReason ?? null
@@ -39,6 +41,8 @@ export const sumAccountingRows = (
   night: mergeByPercentage(...rows.map(({ night }) => night)),
   suppressedBreak: rows.reduce((total, row) => total + row.suppressedBreak, 0),
   suppressedRest: rows.reduce((total, row) => total + row.suppressedRest, 0),
+  onCall: rows.reduce((total, row) => total + row.onCall, 0),
+  standby: rows.reduce((total, row) => total + row.standby, 0),
   terminationDiscount: rows.reduce(
     (total, row) => total + row.terminationDiscount,
     0
