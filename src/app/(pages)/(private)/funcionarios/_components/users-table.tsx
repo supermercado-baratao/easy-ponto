@@ -22,12 +22,14 @@ import type {
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import { getUserFunctions } from '@/models/job-function/utils'
+import type { TRecordRetention } from '@/models/record-retention/types'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
 import { isInEffect } from '@/models/shift-assignment/utils'
 import type { TUserWithOrganization } from '@/models/user/types'
 import { isUntracked } from '@/models/user/utils'
 import { getGroupLabel } from '@/models/user-group/utils'
 
+import { DiscardRecordsButton } from './discard-records-button/discard-records-button'
 import { EmploymentsSheet } from './employments-sheet/employments-sheet'
 import { NursingBreaksSheet } from './nursing-breaks-sheet/nursing-breaks-sheet'
 import { ResetPasswordButton } from './reset-password-button/reset-password-button'
@@ -45,6 +47,7 @@ export const UsersTable = ({
   restBreaks,
   nursingBreakPeriods,
   employments,
+  retentions,
   today,
   canEdit
 }: {
@@ -56,6 +59,7 @@ export const UsersTable = ({
   restBreaks: Record<string, TAssignmentRestBreak[]>
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]
+  retentions: Record<string, TRecordRetention>
   today: string
   canEdit: boolean
 }) => {
@@ -144,6 +148,13 @@ export const UsersTable = ({
                     ` · ${getDismissalReasonLabel(user.dismissalReason)}`}
                 </span>
               )}
+              {retentions[user.id]?.retentionEndDate && (
+                <span className="block text-muted-foreground">
+                  {retentions[user.id].discardable
+                    ? 'Prazo de guarda encerrado'
+                    : `Registros guardados até ${dayjs(retentions[user.id].retentionEndDate).format('DD/MM/YYYY')}`}
+                </span>
+              )}
             </TableCell>
             {canEdit && (
               <TableCell>
@@ -174,6 +185,13 @@ export const UsersTable = ({
                       employments={employments.filter(
                         ({ userId }) => userId === user.id
                       )}
+                    />
+                  )}
+                  {retentions[user.id]?.discardable && (
+                    <DiscardRecordsButton
+                      id={user.id}
+                      name={user.name}
+                      retentionEndDate={retentions[user.id].retentionEndDate!}
                     />
                   )}
                   {user.authUserId && (

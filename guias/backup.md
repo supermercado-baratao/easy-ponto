@@ -5,7 +5,7 @@ Tudo o que o app guarda fica no banco Postgres: a empresa, os funcionários, as 
 Faça um backup antes de cada [atualização](./atualizacao.md) e com frequência (todo dia, de preferência), e guarde uma cópia fora do servidor (num HD externo ou num serviço de nuvem). Se o servidor quebrar, é essa cópia que salva os dados de ponto.
 
 > [!WARNING]
-> O backup tem os dados pessoais dos funcionários (LGPD). Guarde as cópias num lugar com acesso restrito e nunca as compartilhe.
+> O backup tem os dados pessoais dos funcionários (LGPD). Guarde as cópias num lugar com acesso restrito e nunca as compartilhe. Os dados de um ex-funcionário descartado no app continuam nos backups feitos antes do descarte (veja [Guarda e descarte dos registros de ponto](./guarda-dos-registros.md)).
 
 Os comandos são rodados na pasta `easy-ponto` da [instalação](./instalacao.md).
 

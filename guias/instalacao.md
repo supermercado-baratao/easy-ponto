@@ -68,3 +68,4 @@ Para parar o app, use `docker compose stop`. Para iniciá-lo de novo, `docker co
 
 - [Atualização](./atualizacao.md): como instalar uma versão nova.
 - [Backup e restauração](./backup.md): como guardar uma cópia do banco.
+- [Guarda e descarte dos registros de ponto](./guarda-dos-registros.md): por quanto tempo os registros são guardados e como descartar os dados de um ex-funcionário.

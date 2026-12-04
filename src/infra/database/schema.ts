@@ -1524,3 +1524,31 @@ export const signingCertificates = pgTable(
     }).onDelete('cascade')
   ]
 )
+
+// The AFD of the device keeps the punches of a discarded employee, so the synchronization skips the ones
+// up to `until_nsr` instead of saving them again as a former employee (#170). Only the PIS stays, which
+// the AFD identifies them by
+export const recordDiscards = pgTable(
+  'record_discards',
+  {
+    id: id(),
+    pis: text('pis').notNull(),
+    untilNsr: integer('until_nsr'),
+    companyId: text('company_id').notNull(),
+    discardedById: text('discarded_by_id'),
+    ...timestamps()
+  },
+  (table) => [
+    unique('record_discards_company_id_pis_key').on(table.companyId, table.pis),
+    foreignKey({
+      name: 'record_discards_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'record_discards_discarded_by_id_fkey',
+      columns: [table.discardedById],
+      foreignColumns: [authUsers.id]
+    }).onDelete('set null')
+  ]
+)

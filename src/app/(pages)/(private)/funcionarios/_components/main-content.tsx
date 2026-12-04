@@ -15,6 +15,7 @@ import type {
   UserEmployment,
   UserGroup
 } from '@/infra/database/types'
+import type { TRecordRetention } from '@/models/record-retention/types'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
 import type { TUserWithOrganization } from '@/models/user/types'
 
@@ -32,6 +33,7 @@ export const MainContent = ({
   restBreaks,
   nursingBreakPeriods,
   employments,
+  retentions,
   today,
   canEdit
 }: {
@@ -46,6 +48,7 @@ export const MainContent = ({
   restBreaks: Record<string, TAssignmentRestBreak[]>
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]
+  retentions: Record<string, TRecordRetention>
   today: string
   canEdit: boolean
 }) => (
@@ -71,6 +74,7 @@ export const MainContent = ({
               restBreaks={restBreaks}
               nursingBreakPeriods={nursingBreakPeriods}
               employments={employments}
+              retentions={retentions}
               today={today}
               canEdit={canEdit}
             />

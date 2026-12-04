@@ -26,6 +26,7 @@ export type PendingItemDismissal =
 export type PunchRecord = typeof schema.punchRecords.$inferSelect
 export type PunchReason = typeof schema.punchReasons.$inferSelect
 export type PunchReasonMapping = typeof schema.punchReasonMappings.$inferSelect
+export type RecordDiscard = typeof schema.recordDiscards.$inferSelect
 export type RestRestriction = typeof schema.restRestrictions.$inferSelect
 export type RestRestrictionUser =
   typeof schema.restRestrictionUsers.$inferSelect

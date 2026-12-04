@@ -40,6 +40,7 @@ import { punchReasonModel } from '@/models/punch-reason/model'
 import type { TPunchTreatment } from '@/models/punch-reason/utils'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { createIncludedSchema } from '@/models/punch-record/schema'
+import { recordRetentionModel } from '@/models/record-retention/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { timeCardReportModel } from '@/models/time-card-report/model'
@@ -52,6 +53,7 @@ import { synchronizationRepository } from '@/repositories/synchronization-reposi
 import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 
 import {
+  filterDiscardedRecords,
   getFormerUsersToCreate,
   mapParsedAfdToPunchRecordCreateMany,
   parseAfd,
@@ -195,7 +197,10 @@ const synchronizeAfd = async ({
       serialNumber
     })
   }
-  const parsedAfd = parseAfd(afd)
+  const parsedAfd = filterDiscardedRecords(
+    parseAfd(afd),
+    await recordRetentionModel.findDiscardsByCompanyId(companyId)
+  )
   const formerUsers = getFormerUsersToCreate({
     records: parsedAfd,
     employeeRecords: parseAfdEmployeeRecords(afd),
