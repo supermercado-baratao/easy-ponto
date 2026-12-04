@@ -1,4 +1,10 @@
-import type { JobFunction, User, UserGroup } from '@/infra/database/types'
+import type {
+  JobFunction,
+  User,
+  UserEmployment,
+  UserGroup
+} from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
 import {
   findFunctionByName,
   getActiveFunctionIds,
@@ -188,3 +194,76 @@ export const filterUsersByOrganization = <
         getActiveFunctionIds(user, jobFunctions).has(jobFunctionId))
   )
 }
+
+export type TEmploymentDates = Pick<
+  UserEmployment,
+  'admissionDate' | 'dismissalDate'
+>
+
+export type TEmploymentPeriod = Pick<
+  UserEmployment,
+  'admissionDate' | 'dismissalDate' | 'dismissalReason'
+>
+
+// CLT art. 133, I: a readmission within 60 days of leaving continues the acquisition period of the vacation
+export const READMISSION_DAYS = 60
+
+const DATE_FORMAT = 'YYYY-MM-DD'
+
+export const formatAdmissionDate = ({
+  admissionDate
+}: Pick<User, 'admissionDate'>): string | null =>
+  admissionDate ? dayjs(admissionDate).format(DATE_FORMAT) : null
+
+export const isWithinReadmissionDays = (
+  dismissalDate: string,
+  admissionDate: string
+): boolean =>
+  admissionDate <=
+  dayjs(dismissalDate).add(READMISSION_DAYS, 'day').format(DATE_FORMAT)
+
+export const getPreviousDismissalDate = (
+  employments: Pick<UserEmployment, 'dismissalDate'>[]
+): string | null =>
+  employments
+    .map(({ dismissalDate }) => dismissalDate)
+    .toSorted((a, b) => a.localeCompare(b))
+    .at(-1) ?? null
+
+export type TContract = {
+  // The employee as they were in the contract
+  user: User
+  // The admission of a contract after another one, which its hours bank starts on (#182)
+  start: string | null
+}
+
+// The employee's contracts, the oldest first: the previous ones and the current one
+export const getContracts = (
+  user: User,
+  employments: TEmploymentPeriod[]
+): TContract[] => {
+  const previous = employments
+    .toSorted((a, b) => a.dismissalDate.localeCompare(b.dismissalDate))
+    .map((employment) => ({
+      ...user,
+      status: 'dismissed',
+      admissionDate: employment.admissionDate
+        ? dayjs(employment.admissionDate).toDate()
+        : null,
+      dismissalDate: employment.dismissalDate,
+      dismissalReason: employment.dismissalReason
+    }))
+  return [...previous, user].map((contract, index) => ({
+    user: contract,
+    start: index === 0 ? null : formatAdmissionDate(contract)
+  }))
+}
+
+// The contract a termination closed: the first one still in effect on its date
+export const findTerminationContract = (
+  contracts: TContract[],
+  endDate: string
+): TContract =>
+  contracts.find(
+    ({ user }) => user.dismissalDate === null || user.dismissalDate >= endDate
+  ) ?? contracts.at(-1)!

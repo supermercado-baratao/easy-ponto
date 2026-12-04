@@ -528,3 +528,144 @@ describe('Vacation Plan Model', () => {
     expect(await vacationPlanModel.findDeadlines(companyId)).toEqual([])
   })
 })
+
+describe('Vacation Plan Readmission', () => {
+  let readmissionCompanyId: string
+  // Dismissed on 2025-08-31 and readmitted 44 days later
+  let diego: User
+  // Dismissed on 2025-08-31 and readmitted 75 days later
+  let elisa: User
+
+  const readmit = async (
+    user: User,
+    admissionDate: string,
+    readmissionDate: string
+  ): Promise<void> => {
+    await userModel.update({
+      id: user.id,
+      companyId: readmissionCompanyId,
+      status: 'dismissed',
+      admissionDate,
+      dismissalDate: '2025-08-31',
+      dismissalReason: 'resignation'
+    })
+    await userModel.readmit({
+      id: user.id,
+      companyId: readmissionCompanyId,
+      admissionDate: readmissionDate
+    })
+  }
+
+  const findUserAcquisitions = async (
+    user: User
+  ): Promise<TVacationAcquisition[]> => {
+    const rows = await vacationPlanModel.findManyByYear({
+      companyId: readmissionCompanyId,
+      year: 2026
+    })
+    return rows.find((row) => row.user.id === user.id)!.acquisitions!
+  }
+
+  beforeAll(async () => {
+    const company = await createCompany(4, 6)
+    readmissionCompanyId = company.id
+    ;[diego, elisa] = company.users
+    await readmit(diego, '2025-01-01', '2025-10-15')
+    await readmit(elisa, '2024-03-01', '2025-11-15')
+  })
+
+  test('Continues the acquisition period when the readmission comes within 60 days', async () => {
+    expect(await findUserAcquisitions(diego)).toMatchObject([
+      {
+        start: '2025-01-01',
+        end: '2026-02-13',
+        concessionEnd: '2027-02-13',
+        settledOn: null,
+        readmission: {
+          dismissalDate: '2025-08-31',
+          admissionDate: '2025-10-15',
+          continued: true
+        },
+        remainingDays: 30
+      }
+    ])
+  })
+
+  test('Leaves the periods of the previous contract to the termination when the readmission comes after 60 days', async () => {
+    const acquisitions = await findUserAcquisitions(elisa)
+    expect(
+      acquisitions.map(
+        ({ start, end, settledOn, readmission, remainingDays }) => ({
+          start,
+          end,
+          settledOn,
+          continued: readmission?.continued ?? null,
+          remainingDays
+        })
+      )
+    ).toEqual([
+      {
+        start: '2024-03-01',
+        end: '2025-02-28',
+        settledOn: '2025-08-31',
+        continued: null,
+        remainingDays: 0
+      },
+      {
+        start: '2025-03-01',
+        end: '2025-08-31',
+        settledOn: '2025-08-31',
+        continued: false,
+        remainingDays: 0
+      },
+      {
+        start: '2025-11-15',
+        end: '2026-11-14',
+        settledOn: null,
+        continued: null,
+        remainingDays: 30
+      }
+    ])
+
+    await expectFieldError(
+      vacationPlanModel.create({
+        companyId: readmissionCompanyId,
+        userId: elisa.id,
+        acquisitionStart: '2024-03-01',
+        startDate: '2027-03-01',
+        endDate: '2027-03-30'
+      }),
+      'startDate',
+      'O período aquisitivo foi quitado na rescisão de 31/08/2025'
+    )
+  })
+
+  test('Keeps a vacation after the dismissal from belonging to no contract', async () => {
+    await vacationPlanModel.create({
+      companyId: readmissionCompanyId,
+      userId: elisa.id,
+      acquisitionStart: '2025-11-15',
+      startDate: '2027-03-01',
+      endDate: '2027-03-30'
+    })
+
+    await expect(
+      userModel.undoReadmission({
+        id: elisa.id,
+        companyId: readmissionCompanyId
+      })
+    ).rejects.toMatchObject({ name: 'ReadmissionVacationError' })
+    await expectFieldError(
+      userModel.update({
+        id: elisa.id,
+        companyId: readmissionCompanyId,
+        status: 'dismissed',
+        admissionDate: '2025-11-15',
+        dismissalDate: '2027-01-10',
+        dismissalReason: 'resignation'
+      }),
+      'dismissalDate',
+      'O funcionário tem férias planejadas depois do desligamento: remova-as em Férias'
+    )
+  })
+})

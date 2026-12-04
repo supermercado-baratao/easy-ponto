@@ -411,6 +411,35 @@ export const users = pgTable(
   ]
 )
 
+// The contracts before the current one, which stays in `users`: a readmission keeps the previous one, since its
+// termination was paid and a readmission within 60 days continues its acquisition period (CLT art. 133, I, #182)
+export const userEmployments = pgTable(
+  'user_employments',
+  {
+    id: id(),
+    admissionDate: dateOnly('admission_date'),
+    dismissalDate: dateOnly('dismissal_date').notNull(),
+    dismissalReason: text('dismissal_reason'),
+    userId: text('user_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('user_employments_user_id_dismissal_date_key').on(
+      table.userId,
+      table.dismissalDate
+    ),
+    check(
+      'user_employments_dates_check',
+      sql`${table.admissionDate} is null or ${table.admissionDate} <= ${table.dismissalDate}`
+    ),
+    foreignKey({
+      name: 'user_employments_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
 export const punchRecords = pgTable(
   'punch_records',
   {
@@ -932,15 +961,17 @@ export const hoursBankBalances = pgTable(
       .notNull()
       .default([]),
     balance: integer('balance').notNull(),
+    // The end of the termination this balance copies, so a period holding a readmission keeps the termination of
+    // the previous contract apart from the balance of the new one (#182)
+    terminationEndDate: dateOnly('termination_end_date'),
     closingId: text('closing_id').notNull(),
     userId: text('user_id').notNull(),
     ...timestamps()
   },
   (table) => [
-    unique('hours_bank_balances_closing_id_user_id_key').on(
-      table.closingId,
-      table.userId
-    ),
+    unique('hours_bank_balances_closing_user_termination_key')
+      .on(table.closingId, table.userId, table.terminationEndDate)
+      .nullsNotDistinct(),
     index('hours_bank_balances_closing_id_idx_67d1d3e9').on(table.closingId),
     index('hours_bank_balances_user_id_idx_6c952402').on(table.userId),
     foreignKey({
@@ -1001,7 +1032,11 @@ export const hoursBankTerminations = pgTable(
     ...timestamps()
   },
   (table) => [
-    unique('hours_bank_terminations_user_id_key').on(table.userId),
+    // One per contract, since a readmitted employee keeps the termination of the previous one (#182)
+    unique('hours_bank_terminations_user_id_end_date_key').on(
+      table.userId,
+      table.endDate
+    ),
     index('hours_bank_terminations_company_id_idx').on(table.companyId),
     foreignKey({
       name: 'hours_bank_terminations_user_id_fkey',

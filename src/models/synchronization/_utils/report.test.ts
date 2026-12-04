@@ -115,6 +115,34 @@ describe('getUsersToUpdate', () => {
       { id: '2', department: 'Açougue', cpf: '39053344705' }
     ])
   })
+
+  test('Keeps the admission of a readmitted employee when the report has one of a previous contract', () => {
+    const reportUsers: TReportUser[] = [
+      {
+        name: 'Maria Teste',
+        cpf: '52998224725',
+        admissionDate: new Date('2024-01-10T00:00:00.000Z')
+      },
+      {
+        name: 'João Teste',
+        admissionDate: new Date('2025-03-01T00:00:00.000Z')
+      }
+    ]
+
+    expect(
+      getUsersToUpdate(
+        matchUsers([maria, joao], reportUsers),
+        reportUsers,
+        new Map([
+          ['1', '2025-02-28'],
+          ['2', '2025-02-28']
+        ])
+      )
+    ).toEqual([
+      { id: '1' },
+      { id: '2', admissionDate: new Date('2025-03-01T00:00:00.000Z') }
+    ])
+  })
 })
 
 describe('collectMotives', () => {

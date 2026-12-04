@@ -16,13 +16,12 @@ import {
   CONTRACT_VARIANT_LABELS,
   UNTRACKED_REASON_LABELS
 } from '@/app/utils/contract-type'
-import { DISMISSAL_REASON_LABELS } from '@/app/utils/dismissal'
+import { DISMISSAL_REASON_OPTIONS } from '@/app/utils/dismissal'
 import { STATUS_LABELS } from '@/app/utils/user-status'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 import { findPayrollFunction } from '@/models/job-function/utils'
 import {
   CONTRACT_TYPES,
-  DISMISSAL_REASONS,
   getContractVariants,
   UNTRACKED_REASONS,
   USER_SEXES,
@@ -37,11 +36,6 @@ import { SEX_LABELS } from './utils'
 const STATUS_OPTIONS = USER_STATUSES.map((status) => ({
   value: status,
   label: STATUS_LABELS[status]
-}))
-
-const DISMISSAL_REASON_OPTIONS = DISMISSAL_REASONS.map((reason) => ({
-  value: reason,
-  label: DISMISSAL_REASON_LABELS[reason]
 }))
 
 const CONTRACT_TYPE_OPTIONS = CONTRACT_TYPES.map((contractType) => ({

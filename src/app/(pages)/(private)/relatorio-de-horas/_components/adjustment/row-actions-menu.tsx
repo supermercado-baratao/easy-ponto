@@ -26,42 +26,54 @@ import type { HoursBankAdjustment, User } from '@/infra/database/types'
 
 import { recalculateTermination } from '../termination/actions'
 import { TerminationButton } from '../termination/termination-button'
-import { getRowActionsId } from '../utils'
+import { formatDate } from '../utils'
 import { useAdjustmentActions } from './adjustment-provider'
 import { getAdjustmentLabel, getAdjustmentShortLabel } from './utils'
 
 export const RowActionsMenu = ({
+  id,
   user,
   adjustments,
-  terminated
+  terminationDate,
+  sharedRow
 }: {
+  id: string
   user: Pick<User, 'id' | 'name'>
   adjustments: HoursBankAdjustment[]
-  terminated: boolean
+  terminationDate: string | null
+  // Whether the employee has another row in the period, the new contract of a readmission (#182)
+  sharedRow: boolean
 }) => {
   const { openForm, openRemoval } = useAdjustmentActions()
+  const name =
+    sharedRow && terminationDate
+      ? `${user.name} (rescisão em ${formatDate(terminationDate)})`
+      : user.name
   const [recalculating, setRecalculating] = useState(false)
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          id={getRowActionsId(user.id)}
+          id={id}
           render={
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Ações de ${user.name}`}
+              aria-label={`Ações de ${name}`}
             />
           }
         >
           <Ellipsis aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
-          <DropdownMenuItem onClick={() => openForm({ user })}>
-            Adicionar ajuste
-          </DropdownMenuItem>
-          {terminated && (
+          {/* The adjustments after the termination belong to the new contract, in its own row */}
+          {!(sharedRow && terminationDate) && (
+            <DropdownMenuItem onClick={() => openForm({ user, triggerId: id })}>
+              Adicionar ajuste
+            </DropdownMenuItem>
+          )}
+          {terminationDate && (
             <DropdownMenuItem onClick={() => setRecalculating(true)}>
               Recalcular a rescisão
             </DropdownMenuItem>
@@ -76,13 +88,17 @@ export const RowActionsMenu = ({
                     {getAdjustmentLabel(adjustment)}
                   </DropdownMenuLabel>
                   <DropdownMenuItem
-                    onClick={() => openForm({ user, adjustment })}
+                    onClick={() =>
+                      openForm({ user, adjustment, triggerId: id })
+                    }
                   >
                     Editar ajuste de {label}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     variant="destructive"
-                    onClick={() => openRemoval({ user, adjustment })}
+                    onClick={() =>
+                      openRemoval({ user, adjustment, triggerId: id })
+                    }
                   >
                     Remover ajuste de {label}
                   </DropdownMenuItem>
@@ -92,21 +108,22 @@ export const RowActionsMenu = ({
           })}
         </DropdownMenuContent>
       </DropdownMenu>
-      {terminated && (
+      {terminationDate && (
         <AlertDialog open={recalculating} onOpenChange={setRecalculating}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Recalcular a rescisão?</AlertDialogTitle>
               <AlertDialogDescription>
-                {`O saldo salvo da rescisão de ${user.name} será substituído pelo cálculo com os dados atuais. Se a rescisão já foi paga, mantenha o saldo salvo.`}
+                {`O saldo salvo da rescisão de ${name} será substituído pelo cálculo com os dados atuais. Se a rescisão já foi paga, mantenha o saldo salvo.`}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
               <TerminationButton
                 userId={user.id}
+                date={terminationDate}
                 label="Recalcular"
-                accessibleLabel={`Recalcular a rescisão de ${user.name}`}
+                accessibleLabel={`Recalcular a rescisão de ${name}`}
                 successMessage="Rescisão recalculada com sucesso!"
                 action={recalculateTermination}
                 variant="default"

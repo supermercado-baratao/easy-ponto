@@ -1,10 +1,12 @@
 import type { VacationPeriod } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import { isWithinReadmissionDays } from '@/models/user/utils'
 
 import type {
   TAcquisitionLoss,
   TAcquisitionPeriod,
   TLeave,
+  TReadmission,
   TVacationHistory,
   TVacationLossEffect,
   TVacationMonth
@@ -149,10 +151,12 @@ const getAcquisitionPeriod = (
   firstStart: string,
   index: number,
   leaves: TLeave[],
-  restarts: string[]
-): TAcquisitionPeriod => {
+  restarts: string[],
+  // The start of a period that continued after a readmission, whose end moved with the days between the contracts
+  continuedStart?: string
+): Omit<TAcquisitionPeriod, 'settledOn' | 'readmission'> => {
   const first = dayjs(firstStart)
-  const start = first.add(index, 'year').format(DATE_FORMAT)
+  const start = continuedStart ?? first.add(index, 'year').format(DATE_FORMAT)
   const concessionStart = first.add(index + 1, 'year').format(DATE_FORMAT)
   const concessionEnd = first
     .add(index + 2, 'year')
@@ -196,38 +200,133 @@ const getAcquisitionPeriod = (
   }
 }
 
-// Every acquisition period started by the date. A lost one restarts the count on the return to service, and a
-// collective vacation in the first year of the contract, on its first day
-export const getAcquisitionPeriods = (
-  admissionDate: string,
-  { leaves, restarts }: TVacationHistory,
-  date: string
-): TAcquisitionPeriod[] => {
-  const firstYearRestarts = restarts.filter((restart) =>
-    isInFirstYear(admissionDate, restart)
-  )
-  const periods: TAcquisitionPeriod[] = []
-  let firstStart = admissionDate
-  let index = 0
-  for (;;) {
-    const period = getAcquisitionPeriod(
-      firstStart,
-      index,
-      leaves,
-      firstYearRestarts
-    )
-    if (period.start > date) return periods
-    periods.push(period)
-    if (period.loss) {
-      firstStart = period.loss.restart
-      index = 0
-    } else if (period.twelfths === null) {
-      index++
-    } else {
-      firstStart = period.concessionStart
-      index = 0
+// The count of the periods: the start of the first one, the index of the next one and, after a readmission that
+// continued the period in progress, its start and the readmission
+type TChain = {
+  firstStart: string
+  admissionDate: string
+  index: number
+  continuedStart: string | null
+  readmission: TReadmission | null
+}
+
+type TContractEnd = { dismissalDate: string; nextAdmission: string }
+
+const startChain = (admissionDate: string): TChain => ({
+  firstStart: admissionDate,
+  admissionDate,
+  index: 0,
+  continuedStart: null,
+  readmission: null
+})
+
+const advanceChain = (chain: TChain, period: TAcquisitionPeriod): TChain => {
+  const next = { ...chain, continuedStart: null, readmission: null }
+  if (period.loss) return { ...next, firstStart: period.loss.restart, index: 0 }
+  if (period.twelfths === null) return { ...next, index: chain.index + 1 }
+  return { ...next, firstStart: period.concessionStart, index: 0 }
+}
+
+// The period in progress at the dismissal continues with its end moved by the days between the contracts, or the
+// termination pays it and the new contract starts another count
+const endContract = (
+  chain: TChain,
+  period: TAcquisitionPeriod,
+  { dismissalDate, nextAdmission }: TContractEnd,
+  periods: TAcquisitionPeriod[]
+): TChain | null => {
+  const readmission = {
+    dismissalDate,
+    admissionDate: nextAdmission,
+    continued: isWithinReadmissionDays(dismissalDate, nextAdmission)
+  }
+  const inProgress = period.start <= dismissalDate
+  if (readmission.continued) {
+    const gap = dayjs(nextAdmission).diff(dayjs(dismissalDate), 'day') - 1
+    return {
+      ...chain,
+      firstStart: addDays(chain.firstStart, gap),
+      continuedStart: inProgress ? period.start : null,
+      readmission: inProgress ? readmission : null
     }
   }
+  if (inProgress) {
+    periods.push({
+      ...period,
+      end: dismissalDate,
+      settledOn: dismissalDate,
+      readmission
+    })
+  }
+  return null
+}
+
+// The periods of a contract up to the date, or up to its dismissal when another contract follows it. Returns the
+// count the next contract continues, null when it starts its own and `done` when the date was reached
+const walkContract = (
+  initialChain: TChain,
+  {
+    leaves,
+    restarts,
+    date
+  }: Pick<TVacationHistory, 'leaves' | 'restarts'> & { date: string },
+  end: TContractEnd | null,
+  periods: TAcquisitionPeriod[]
+): TChain | null | 'done' => {
+  const firstYearRestarts = restarts.filter((restart) =>
+    isInFirstYear(initialChain.admissionDate, restart)
+  )
+  let chain = initialChain
+  for (;;) {
+    const period: TAcquisitionPeriod = {
+      ...getAcquisitionPeriod(
+        chain.firstStart,
+        chain.index,
+        leaves,
+        firstYearRestarts,
+        chain.continuedStart ?? undefined
+      ),
+      settledOn: null,
+      readmission: chain.readmission
+    }
+    if (period.start > date) return 'done'
+    if (end && !period.loss && period.end > end.dismissalDate)
+      return endContract(chain, period, end, periods)
+    periods.push(end ? { ...period, settledOn: end.dismissalDate } : period)
+    chain = advanceChain(chain, period)
+  }
+}
+
+// Every acquisition period started by the date. A lost one restarts the count on the return to service, and a
+// collective vacation in the first year of the contract, on its first day. A dismissal ends the contract's periods,
+// which its termination pays, unless the readmission comes within 60 days: the period in progress then continues,
+// with its end moved by the days between the contracts (CLT art. 133, I, #182)
+export const getAcquisitionPeriods = (
+  admissionDate: string,
+  { leaves, restarts, employments = [] }: TVacationHistory,
+  date: string
+): TAcquisitionPeriod[] => {
+  const contracts = [
+    ...employments
+      .filter(({ dismissalDate }) => dismissalDate < admissionDate)
+      .toSorted((a, b) => a.dismissalDate.localeCompare(b.dismissalDate)),
+    { admissionDate, dismissalDate: null }
+  ]
+  const periods: TAcquisitionPeriod[] = []
+  let chain: TChain | null = null
+  for (const [position, contract] of contracts.entries()) {
+    chain ??= contract.admissionDate ? startChain(contract.admissionDate) : null
+    if (!chain) continue
+    const nextAdmission = contracts[position + 1]?.admissionDate
+    const end =
+      nextAdmission && contract.dismissalDate
+        ? { dismissalDate: contract.dismissalDate, nextAdmission }
+        : null
+    const next = walkContract(chain, { leaves, restarts, date }, end, periods)
+    if (next === 'done') return periods
+    chain = next
+  }
+  return periods
 }
 
 // The acquisition periods whose concession period (CLT art. 134) reaches the given period. A lost one has no

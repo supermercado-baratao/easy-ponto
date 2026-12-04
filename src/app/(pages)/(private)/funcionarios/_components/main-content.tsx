@@ -12,6 +12,7 @@ import type {
   NursingBreakPeriod,
   ShiftAssignment,
   TShiftPatternWithVersions,
+  UserEmployment,
   UserGroup
 } from '@/infra/database/types'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
@@ -30,6 +31,7 @@ export const MainContent = ({
   assignments,
   restBreaks,
   nursingBreakPeriods,
+  employments,
   today,
   canEdit
 }: {
@@ -43,6 +45,7 @@ export const MainContent = ({
   assignments: ShiftAssignment[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
   nursingBreakPeriods: NursingBreakPeriod[]
+  employments: UserEmployment[]
   today: string
   canEdit: boolean
 }) => (
@@ -67,6 +70,7 @@ export const MainContent = ({
               assignments={assignments}
               restBreaks={restBreaks}
               nursingBreakPeriods={nursingBreakPeriods}
+              employments={employments}
               today={today}
               canEdit={canEdit}
             />

@@ -165,3 +165,48 @@ export const updateSchema = z
   }))
 
 export const findManyByCompanyIdSchema = z.uuidv4()
+
+const requiredDateSchema = z.iso.date({ error: 'Informe uma data válida' })
+
+const optionalDateSchema = z
+  .union([requiredDateSchema, z.literal('')])
+  .optional()
+  .transform((value) => (value === '' || value === undefined ? null : value))
+
+const dismissalReasonSchema = z
+  .union([z.enum(DISMISSAL_REASONS), z.literal('')], {
+    error: 'Selecione o motivo do desligamento'
+  })
+  .optional()
+  .transform((reason) =>
+    reason === '' || reason === undefined ? null : reason
+  )
+
+export const readmitSchema = z.object({
+  id: z.uuidv4(),
+  companyId: z.uuidv4(),
+  admissionDate: requiredDateSchema
+})
+
+export const undoReadmissionSchema = z.object({
+  id: z.uuidv4(),
+  companyId: z.uuidv4()
+})
+
+export const updateEmploymentSchema = z
+  .object({
+    id: z.uuidv4(),
+    userId: z.uuidv4(),
+    companyId: z.uuidv4(),
+    admissionDate: optionalDateSchema,
+    dismissalDate: requiredDateSchema,
+    dismissalReason: dismissalReasonSchema
+  })
+  .refine(
+    ({ admissionDate, dismissalDate }) =>
+      admissionDate === null || admissionDate <= dismissalDate,
+    {
+      path: ['dismissalDate'],
+      message: 'A data do desligamento deve ser depois da admissão'
+    }
+  )

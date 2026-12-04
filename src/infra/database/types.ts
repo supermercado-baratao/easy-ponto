@@ -48,6 +48,7 @@ export type ShiftAssignment = typeof schema.shiftAssignments.$inferSelect
 export type NursingBreakPeriod = typeof schema.nursingBreakPeriods.$inferSelect
 export type StandbyPeriod = typeof schema.standbyPeriods.$inferSelect
 export type User = typeof schema.users.$inferSelect
+export type UserEmployment = typeof schema.userEmployments.$inferSelect
 export type UserGroup = typeof schema.userGroups.$inferSelect
 export type UserGroupMember = typeof schema.userGroupMembers.$inferSelect
 export type UserJobFunction = typeof schema.userJobFunctions.$inferSelect

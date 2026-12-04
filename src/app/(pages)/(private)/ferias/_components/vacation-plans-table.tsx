@@ -157,6 +157,61 @@ const LostAcquisitionCells = ({
   </>
 )
 
+// The termination paid the period, so its vacations are only listed (#182)
+const SettledAcquisitionCells = ({
+  user,
+  acquisition,
+  settledOn,
+  canEdit
+}: {
+  user: User
+  acquisition: TVacationAcquisition
+  settledOn: string
+  canEdit: boolean
+}) => (
+  <>
+    <TableCell>{getAcquisitionLabel(acquisition)}</TableCell>
+    <TableCell colSpan={canEdit ? 6 : 5} className="whitespace-normal">
+      <span className="block">{`Quitado na rescisão de ${formatDate(settledOn)}`}</span>
+      {acquisition.readmission && !acquisition.readmission.continued && (
+        <span className="block text-muted-foreground">
+          {`Readmissão em ${formatDate(acquisition.readmission.admissionDate)}, mais de 60 dias depois da saída: o novo vínculo começa outro período aquisitivo (CLT, art. 133, I)`}
+        </span>
+      )}
+      {acquisition.vacations.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {acquisition.vacations.map((vacation) => (
+            <li
+              key={vacation.id}
+              className="flex flex-wrap items-center gap-x-2 gap-y-1"
+            >
+              <span>
+                {getVacationDates(vacation)} (
+                {formatDays(getVacationLength(vacation))})
+              </span>
+              <span className="text-muted-foreground">
+                {vacation.justification
+                  ? `Registradas (${vacation.justification.type.name})`
+                  : 'Planejadas'}
+              </span>
+              {vacation.collectiveVacationId && <CollectiveLabel />}
+              {canEdit &&
+                !vacation.collectiveVacationId &&
+                !vacation.justification && (
+                  <RemovePeriodButton
+                    id={vacation.id}
+                    label={`de ${user.name} de ${getVacationDates(vacation)}`}
+                    focusAfterRemoveId={EMPLOYEE_HEADER_ID}
+                  />
+                )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </TableCell>
+  </>
+)
+
 const Vacation = ({
   user,
   acquisition,
@@ -252,6 +307,11 @@ const AcquisitionCells = ({
         {acquisition.twelfths !== null && (
           <span className="block text-xs text-muted-foreground">
             {`${acquisition.twelfths}/12, encerrado pelas férias coletivas`}
+          </span>
+        )}
+        {acquisition.readmission?.continued && (
+          <span className="block text-xs text-muted-foreground">
+            {`Continua após a readmissão em ${formatDate(acquisition.readmission.admissionDate)}, até 60 dias depois da saída (CLT, art. 133, I)`}
           </span>
         )}
       </TableCell>
@@ -382,14 +442,23 @@ const UserRows = ({
       {acquisitions.map((acquisition) => (
         <TableRow key={acquisition.start}>
           {nameCell}
-          {acquisition.loss ? (
+          {acquisition.loss && (
             <LostAcquisitionCells
               user={user}
               acquisition={acquisition}
               loss={acquisition.loss}
               canEdit={canEdit}
             />
-          ) : (
+          )}
+          {!acquisition.loss && acquisition.settledOn && (
+            <SettledAcquisitionCells
+              user={user}
+              acquisition={acquisition}
+              settledOn={acquisition.settledOn}
+              canEdit={canEdit}
+            />
+          )}
+          {!acquisition.loss && !acquisition.settledOn && (
             <AcquisitionCells
               user={user}
               acquisition={acquisition}

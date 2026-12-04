@@ -1,19 +1,79 @@
 import { z } from 'zod'
 
-import type { TInputData, TUserInputData, User } from '@/infra/database/types'
+import type {
+  TInputData,
+  TUserInputData,
+  User,
+  UserEmployment
+} from '@/infra/database/types'
+import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
 import { hoursBankModel } from '@/models/hours-bank/model'
+import { isInClosedPeriod } from '@/models/hours-bank/utils'
 import { JobFunctionNotFoundError } from '@/models/job-function/errors'
 import { findPayrollFunction } from '@/models/job-function/utils'
 import { UserGroupNotFoundError } from '@/models/user-group/errors'
+import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import { hoursBankTerminationRepository } from '@/repositories/hours-bank-termination-repository'
 import { jobFunctionRepository } from '@/repositories/job-function-repository'
+import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 import { userGroupRepository } from '@/repositories/user-group-repository'
 import { userRepository } from '@/repositories/user-repository'
+import { vacationPlanRepository } from '@/repositories/vacation-plan-repository'
 
-import { findManyByCompanyIdSchema, updateSchema } from './schema'
-import type { TUsersWithOrganization, TUserUpdateData } from './types'
-import { isUntracked } from './utils'
+import {
+  ReadmissionClosedError,
+  ReadmissionDismissedError,
+  ReadmissionVacationError,
+  UserEmploymentNotFoundError,
+  UserNotDismissedError
+} from './errors'
+import {
+  findManyByCompanyIdSchema,
+  readmitSchema,
+  undoReadmissionSchema,
+  updateEmploymentSchema,
+  updateSchema
+} from './schema'
+import type {
+  TUserEmploymentUpdateData,
+  TUserReadmitData,
+  TUsersWithOrganization,
+  TUserUndoReadmissionParams,
+  TUserUpdateData
+} from './types'
+import {
+  formatAdmissionDate,
+  getContracts,
+  getPreviousDismissalDate,
+  isUntracked
+} from './utils'
+
+const DATE_FORMAT = 'YYYY-MM-DD'
+
+const today = (): string => wallClockNow().format(DATE_FORMAT)
+
+const formatDate = (date: string): string => dayjs(date).format('DD/MM/YYYY')
+
+const throwFieldError = (
+  path: string,
+  message: string,
+  input: string | null
+): never => {
+  throw new z.ZodError([{ code: 'custom', path: [path], message, input }])
+}
+
+// A vacation after the dismissal would belong to no contract, so it must be removed first (#182)
+const hasVacationsBetween = async (
+  userId: string,
+  { after, before }: { after: string; before: string | null }
+): Promise<boolean> => {
+  const vacations = await vacationPlanRepository.findPeriodsByUserIds([userId])
+  return vacations.some(
+    ({ startDate, endDate }) =>
+      endDate > after && (before === null || startDate < before)
+  )
+}
 
 const groupByUserId = <T extends { userId: string }>(
   rows: T[]
@@ -85,12 +145,14 @@ const throwUserNotFound = (id: string, companyId: string): never => {
 // has no hours bank, so they have no termination
 const resolveTermination = async ({
   saved,
+  employments,
   status,
   dismissalDate,
   dismissalReason,
   untracked
 }: {
   saved: User
+  employments: UserEmployment[]
   status: string
   dismissalDate: string | null
   dismissalReason: string | null
@@ -135,8 +197,26 @@ const resolveTermination = async ({
       }
     ])
   }
-  const savedTermination =
-    await hoursBankTerminationRepository.findUniqueByUserId(saved.id)
+  if (
+    date !== null &&
+    !keepsDismissal &&
+    (await hasVacationsBetween(saved.id, { after: date, before: null }))
+  ) {
+    throwFieldError(
+      'dismissalDate',
+      'O funcionário tem férias planejadas depois do desligamento: remova-as em Férias',
+      dismissalDate
+    )
+  }
+  // The terminations of the previous contracts were paid with them, so only the current one changes (#182)
+  const previousDismissalDate = getPreviousDismissalDate(employments)
+  const terminations = await hoursBankTerminationRepository.findManyByUserId(
+    saved.id
+  )
+  const savedTermination = terminations.find(
+    ({ endDate }) =>
+      previousDismissalDate === null || endDate > previousDismissalDate
+  )
   if (untracked) {
     if (savedTermination)
       await hoursBankModel.assertTerminationOpen(savedTermination)
@@ -171,7 +251,10 @@ const resolveTermination = async ({
     dismissalReason: reason,
     termination: await hoursBankModel.prepareTermination({
       companyId: saved.companyId,
-      user: { ...saved, dismissalReason: reason },
+      contract: getContracts(
+        { ...saved, dismissalReason: reason },
+        employments
+      ).at(-1)!,
       dismissalDate: date
     })
   }
@@ -204,6 +287,19 @@ const update = async (data: TUserUpdateData): Promise<User> => {
     )
   }
   const payrollFunction = findPayrollFunction(jobFunctions, validData.position)
+  const employments = await userEmploymentRepository.findManyByUserId(saved.id)
+  const previousDismissalDate = getPreviousDismissalDate(employments)
+  const admissionDate = formatAdmissionDate(validData)
+  if (
+    previousDismissalDate !== null &&
+    (admissionDate === null || admissionDate <= previousDismissalDate)
+  ) {
+    throwFieldError(
+      'admissionDate',
+      `A admissão deve ser depois do desligamento anterior (${formatDate(previousDismissalDate)})`,
+      admissionDate
+    )
+  }
   const termination = await resolveTermination({
     saved: {
       ...saved,
@@ -213,6 +309,7 @@ const update = async (data: TUserUpdateData): Promise<User> => {
       contractWeeklyMinutes: validData.contractWeeklyMinutes,
       birthDate: validData.birthDate
     },
+    employments,
     status: validData.status,
     dismissalDate: validData.dismissalDate,
     dismissalReason: validData.dismissalReason,
@@ -221,6 +318,7 @@ const update = async (data: TUserUpdateData): Promise<User> => {
   const user = await userRepository.update({
     ...validData,
     ...termination,
+    previousDismissalDate,
     // The payroll position already stands for its function, with its own active flag
     jobFunctions: validData.jobFunctions.filter(
       ({ jobFunctionId }) => jobFunctionId !== payrollFunction?.id
@@ -229,8 +327,215 @@ const update = async (data: TUserUpdateData): Promise<User> => {
   return user ?? throwUserNotFound(validData.id, validData.companyId)
 }
 
+const findOwnedUser = async (id: string, companyId: string): Promise<User> => {
+  const user = await userRepository.findUniqueById(id)
+  return user?.companyId === companyId ? user : throwUserNotFound(id, companyId)
+}
+
+const findEmployments = async (params: {
+  userIds: string[]
+}): Promise<UserEmployment[]> =>
+  await userEmploymentRepository.findManyByUserIds(params.userIds)
+
+// The current contract becomes a previous one, with its termination, and the new one starts with the bank at zero
+const readmit = async (data: TUserReadmitData): Promise<User> => {
+  const { id, companyId, admissionDate } = readmitSchema.parse(data)
+  const user = await findOwnedUser(id, companyId)
+  if (user.status !== 'dismissed' || user.dismissalDate === null) {
+    throw new UserNotDismissedError(`User ${id} is not dismissed with a date`)
+  }
+  const lastClosing = await hoursBankClosingRepository.findLast(companyId)
+  if (admissionDate <= user.dismissalDate) {
+    throwFieldError(
+      'admissionDate',
+      `A readmissão deve ser depois do desligamento (${formatDate(user.dismissalDate)})`,
+      admissionDate
+    )
+  }
+  if (admissionDate > today()) {
+    throwFieldError(
+      'admissionDate',
+      'A data da readmissão não pode ser depois de hoje',
+      admissionDate
+    )
+  }
+  if (isInClosedPeriod(admissionDate, lastClosing)) {
+    throwFieldError(
+      'admissionDate',
+      `A data está num período fechado do banco de horas (até ${formatDate(lastClosing!.endDate)})`,
+      admissionDate
+    )
+  }
+  const readmitted = await userEmploymentRepository.readmit({
+    user,
+    employment: {
+      admissionDate: formatAdmissionDate(user),
+      dismissalDate: user.dismissalDate,
+      dismissalReason: user.dismissalReason
+    },
+    admissionDate: dayjs(admissionDate).toDate()
+  })
+  return readmitted ?? throwUserNotFound(id, companyId)
+}
+
+// Only the last readmission is undone, while the current contract has no dismissal or closed period of its own
+const undoReadmission = async (
+  params: TUserUndoReadmissionParams
+): Promise<User> => {
+  const { id, companyId } = undoReadmissionSchema.parse(params)
+  const user = await findOwnedUser(id, companyId)
+  const employments = await userEmploymentRepository.findManyByUserId(user.id)
+  const employment = employments.at(-1)
+  if (!employment) {
+    throw new UserEmploymentNotFoundError(`User ${id} has no readmission`)
+  }
+  if (user.status === 'dismissed') {
+    throw new ReadmissionDismissedError(
+      `User ${id} was dismissed after the readmission`
+    )
+  }
+  const lastClosing = await hoursBankClosingRepository.findLast(companyId)
+  const admissionDate = formatAdmissionDate(user)
+  if (
+    lastClosing &&
+    admissionDate !== null &&
+    lastClosing.endDate >= admissionDate
+  ) {
+    throw new ReadmissionClosedError(
+      `The closing ${lastClosing.id} holds the readmission of user ${id}`
+    )
+  }
+  if (
+    await hasVacationsBetween(user.id, {
+      after: employment.dismissalDate,
+      before: null
+    })
+  ) {
+    throw new ReadmissionVacationError(
+      `User ${id} has vacations after ${employment.dismissalDate}`
+    )
+  }
+  const restored = await userEmploymentRepository.undoReadmission({
+    user,
+    employment
+  })
+  return restored ?? throwUserNotFound(id, companyId)
+}
+
+// A previous contract keeps its termination, recalculated while it is open (#182)
+const updateEmployment = async (
+  data: TUserEmploymentUpdateData
+): Promise<UserEmployment> => {
+  const { id, userId, companyId, ...validData } =
+    updateEmploymentSchema.parse(data)
+  const user = await findOwnedUser(userId, companyId)
+  const employments = await userEmploymentRepository.findManyByUserId(userId)
+  const index = employments.findIndex((employment) => employment.id === id)
+  if (index === -1) {
+    throw new UserEmploymentNotFoundError(
+      `UserEmployment ${id} not found for user ${userId}`
+    )
+  }
+  const saved = employments[index]
+  const previous = employments[index - 1]
+  const nextAdmission =
+    employments[index + 1]?.admissionDate ?? formatAdmissionDate(user)
+  if (
+    previous &&
+    (validData.admissionDate === null ||
+      validData.admissionDate <= previous.dismissalDate)
+  ) {
+    throwFieldError(
+      'admissionDate',
+      `A admissão deve ser depois do desligamento anterior (${formatDate(previous.dismissalDate)})`,
+      validData.admissionDate
+    )
+  }
+  if (nextAdmission !== null && validData.dismissalDate >= nextAdmission) {
+    throwFieldError(
+      'dismissalDate',
+      `O desligamento deve ser antes da readmissão (${formatDate(nextAdmission)})`,
+      validData.dismissalDate
+    )
+  }
+  const changesDismissal =
+    validData.dismissalDate !== saved.dismissalDate ||
+    validData.dismissalReason !== saved.dismissalReason
+  if (
+    validData.dismissalReason === null &&
+    (validData.dismissalDate !== saved.dismissalDate ||
+      saved.dismissalReason !== null)
+  ) {
+    throwFieldError(
+      'dismissalReason',
+      'Selecione o motivo do desligamento',
+      validData.dismissalReason
+    )
+  }
+  if (
+    validData.dismissalDate < saved.dismissalDate &&
+    (await hasVacationsBetween(userId, {
+      after: validData.dismissalDate,
+      before: nextAdmission
+    }))
+  ) {
+    throwFieldError(
+      'dismissalDate',
+      'O funcionário tem férias planejadas depois do desligamento: remova-as em Férias',
+      validData.dismissalDate
+    )
+  }
+
+  const terminations =
+    await hoursBankTerminationRepository.findManyByUserId(userId)
+  const savedTermination = terminations.find(
+    ({ endDate }) => endDate === saved.dismissalDate
+  )
+  const savedOpen =
+    !savedTermination ||
+    !isInClosedPeriod(
+      savedTermination.endDate,
+      await hoursBankClosingRepository.findLast(companyId)
+    )
+  if (changesDismissal && savedTermination) {
+    await hoursBankModel.assertTerminationOpen(savedTermination)
+  }
+  const contract = getContracts(
+    user,
+    employments.with(index, { ...saved, ...validData })
+  )[index]
+  const getTermination = async (): Promise<
+    | Awaited<ReturnType<typeof hoursBankModel.prepareTermination>>
+    | null
+    | undefined
+  > => {
+    if (isUntracked(user)) return savedTermination ? null : undefined
+    if (!changesDismissal && (!savedTermination || !savedOpen)) return undefined
+    return await hoursBankModel.prepareTermination({
+      companyId,
+      contract,
+      dismissalDate: validData.dismissalDate
+    })
+  }
+  const employment = await userEmploymentRepository.update({
+    saved,
+    data: validData,
+    termination: await getTermination()
+  })
+  if (!employment) {
+    throw new UserEmploymentNotFoundError(
+      `UserEmployment ${id} not found for user ${userId}`
+    )
+  }
+  return employment
+}
+
 export const userModel = {
   createMany,
+  findEmployments,
+  readmit,
+  undoReadmission,
+  updateEmployment,
   findByAuthUserId,
   findManyByCompanyId,
   findManyWithOrganization,

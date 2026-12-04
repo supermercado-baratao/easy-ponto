@@ -11,6 +11,7 @@ import type { TTerminationState } from './types'
 
 export const TerminationButton = ({
   userId,
+  date,
   label,
   accessibleLabel,
   successMessage,
@@ -19,6 +20,7 @@ export const TerminationButton = ({
   onSuccess
 }: {
   userId: string
+  date: string
   label: string
   accessibleLabel: string
   successMessage: string
@@ -50,6 +52,7 @@ export const TerminationButton = ({
   return (
     <form action={formAction}>
       <input type="hidden" name="userId" value={userId} />
+      <input type="hidden" name="date" value={date} />
       <Button
         type="submit"
         size="sm"

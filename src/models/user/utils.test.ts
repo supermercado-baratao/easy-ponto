@@ -1,9 +1,15 @@
 import { describe, expect, test } from 'vitest'
 
+import type { User } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
+
 import {
   filterUsers,
   filterUsersByOrganization,
+  findTerminationContract,
+  getContracts,
   getPositions,
+  isWithinReadmissionDays,
   resolveOrganizationFilters
 } from './utils'
 
@@ -193,5 +199,58 @@ describe('resolveOrganizationFilters', () => {
       group: null,
       jobFunction: null
     })
+  })
+})
+
+describe('isWithinReadmissionDays', () => {
+  test('Accepts a readmission up to the 60th day after the dismissal', () => {
+    expect(isWithinReadmissionDays('2024-01-31', '2024-03-31')).toBe(true)
+    expect(isWithinReadmissionDays('2024-01-31', '2024-04-01')).toBe(false)
+  })
+})
+
+describe('getContracts', () => {
+  const user = {
+    id: 'user',
+    status: 'registered',
+    admissionDate: dayjs('2024-05-01').toDate(),
+    dismissalDate: null,
+    dismissalReason: null
+  } as User
+  const contracts = getContracts(user, [
+    {
+      admissionDate: '2023-06-01',
+      dismissalDate: '2024-03-31',
+      dismissalReason: 'resignation'
+    },
+    {
+      admissionDate: '2022-01-10',
+      dismissalDate: '2023-02-28',
+      dismissalReason: 'without-cause'
+    }
+  ])
+
+  test('Lists the previous contracts by their dismissal and the current one last, each starting the bank after the first', () => {
+    expect(
+      contracts.map(({ user, start }) => [
+        user.status,
+        user.dismissalDate,
+        user.dismissalReason,
+        start
+      ])
+    ).toEqual([
+      ['dismissed', '2023-02-28', 'without-cause', null],
+      ['dismissed', '2024-03-31', 'resignation', '2023-06-01'],
+      ['registered', null, null, '2024-05-01']
+    ])
+  })
+
+  test('Finds the contract a termination closed', () => {
+    expect(
+      findTerminationContract(contracts, '2024-03-31').user.dismissalDate
+    ).toBe('2024-03-31')
+    expect(
+      findTerminationContract(contracts, '2024-08-15').user.dismissalDate
+    ).toBeNull()
   })
 })
