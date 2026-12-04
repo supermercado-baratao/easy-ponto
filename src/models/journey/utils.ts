@@ -14,11 +14,17 @@ import {
 import type { TDayKind } from '@/models/journey-rules/utils'
 import { NURSING_BREAK_MINUTES } from '@/models/nursing-break-period/utils'
 import { getMinutesFromDate } from '@/models/punch-record/utils'
-import type { TBreak, TShiftPair } from '@/models/shift-assignment/utils'
+import {
+  getBreaks,
+  type TBreak,
+  type TShiftPair
+} from '@/models/shift-assignment/utils'
 import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
 
 import type {
   TAlertLimits,
+  TDayBreak,
+  TDayBreakKind,
   TDayMark,
   TJourney,
   TJourneyCalculationRules,
@@ -31,6 +37,7 @@ import type {
   TLegalAlertLimits,
   TMinutesByPercentage,
   TOvertime,
+  TPunchAlert,
   TScheduleAlert,
   TScheduleDaySummary
 } from './types'
@@ -687,6 +694,61 @@ export const findLegalAlerts = ({
   }
 }
 
+const isSameBreak = (first: TInterval, second: TInterval): boolean =>
+  first.start === second.start && first.end === second.end
+
+const getBreakKind = (
+  gap: TInterval,
+  {
+    preAssignedBreaks,
+    nursingBreaks
+  }: Pick<TJourney, 'preAssignedBreaks' | 'nursingBreaks'>
+): TDayBreakKind => {
+  if (preAssignedBreaks.some((item) => isSameBreak(item, gap))) {
+    return 'pre-assigned'
+  }
+  return nursingBreaks.some((item) => getOverlap(item, gap) > 0)
+    ? 'nursing'
+    : 'punched'
+}
+
+export const getDayBreaks = (
+  journey: Pick<TJourney, 'pairs' | 'preAssignedBreaks' | 'nursingBreaks'>
+): TDayBreak[] =>
+  journey.pairs
+    .slice(1)
+    .map(({ entry }, index) => ({
+      start: journey.pairs[index].exit,
+      end: entry
+    }))
+    .filter(
+      (gap): gap is TInterval => gap.start !== null && gap.start < gap.end
+    )
+    .map((gap) => ({ ...gap, kind: getBreakKind(gap, journey) }))
+
+// The law only asks for the length of the break (CLT art. 71), so a break taken at another time only warns
+// the company, which plans who covers whom (#192)
+export const hasOffScheduleBreak = ({
+  breaks,
+  scheduledBreaks,
+  maxBreakShift
+}: {
+  breaks: TDayBreak[]
+  scheduledBreaks: TBreak[]
+  maxBreakShift: number
+}): boolean => {
+  const punched = breaks.filter(({ kind }) => kind === 'punched')
+  return (
+    punched.length > 0 &&
+    scheduledBreaks.some(
+      (scheduled) =>
+        Math.min(
+          ...punched.map(({ start }) => Math.abs(start - scheduled.start))
+        ) > maxBreakShift
+    )
+  )
+}
+
 export const getLastExit = (pairs: { exit: number | null }[]): number | null =>
   pairs.at(-1)?.exit ?? null
 
@@ -747,7 +809,22 @@ export const calculateDay = (input: TJourneyDayInput): TJourney => {
     overtime: journey.kind === 'workday' ? sumOvertime(journey.overtime) : 0,
     limits: input.rules.journeyRules
   })
-  return { ...journey, alerts, suppressedBreak, suppressedRest }
+  const offScheduleBreak =
+    !journey.hasOddPunches &&
+    input.shiftDay?.kind === 'work' &&
+    hasOffScheduleBreak({
+      breaks: getDayBreaks(journey),
+      scheduledBreaks: getBreaks(input.shiftDay.pairs),
+      maxBreakShift: input.rules.journeyRules.maxBreakShift
+    })
+  return {
+    ...journey,
+    alerts: offScheduleBreak
+      ? [...alerts, 'off-schedule-break' satisfies TPunchAlert]
+      : alerts,
+    suppressedBreak,
+    suppressedRest
+  }
 }
 
 export const isSalaryAbsence = ({

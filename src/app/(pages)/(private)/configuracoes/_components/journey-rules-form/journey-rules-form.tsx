@@ -19,6 +19,7 @@ import { minutesToTime } from '@/infra/time'
 import {
   LEGAL_DAILY_TOLERANCE,
   LEGAL_PUNCH_TOLERANCE,
+  MAX_BREAK_SHIFT,
   MAX_TOLERANCE,
   MIN_BREAK_LIMIT
 } from '@/models/journey-rules/utils'
@@ -34,7 +35,8 @@ const toFormValues = (rules: JourneyRules): TJourneyRulesFormValues => ({
   maxContinuousWork: minutesToTime(rules.maxContinuousWork),
   minBreak: minutesToTime(rules.minBreak),
   minRestBetweenJourneys: minutesToTime(rules.minRestBetweenJourneys),
-  maxDailyOvertime: minutesToTime(rules.maxDailyOvertime)
+  maxDailyOvertime: minutesToTime(rules.maxDailyOvertime),
+  maxBreakShift: String(rules.maxBreakShift)
 })
 
 const isAbove = (value: string | undefined, limit: number): boolean =>
@@ -161,6 +163,17 @@ export const JourneyRulesForm = ({
             description="A página Expedientes avisa quando um turno passa disso (em horas e minutos, por exemplo 02:00)."
             defaultValue={values.maxContinuousWork}
             error={state.errors?.maxContinuousWork}
+          />
+          <FormField
+            name="maxBreakShift"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_BREAK_SHIFT}
+            label="Intervalo fora do horário (minutos)"
+            description="Registros de Ponto e Intervalos avisam quando o intervalo batido começa mais longe que isso do intervalo da escala. É só um aviso, já que a CLT pede a duração do intervalo, não o horário."
+            defaultValue={values.maxBreakShift}
+            error={state.errors?.maxBreakShift}
           />
           <FormField
             name="minBreak"

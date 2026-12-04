@@ -21,6 +21,7 @@ import type {
 import {
   buildPairs,
   calculateDay,
+  getDayBreaks,
   getLostRestWeeks,
   getOvertimePercentages,
   getPreviousRest,
@@ -1131,7 +1132,7 @@ describe('calculateDay with the pre-assigned break', () => {
 
   test('Follows the punched break over the pre-assigned one', () => {
     expect(
-      calculatePunches(['07:00', '12:00', '12:30', '17:00'])
+      calculatePunches(['07:00', '11:00', '11:30', '17:00'])
     ).toMatchObject({
       preAssignedBreaks: [],
       worked: 570,
@@ -1327,6 +1328,120 @@ describe('calculateDay with the nursing breaks', () => {
 
   test('Discounts the whole schedule of an absence', () => {
     expect(calculateNursing([])).toMatchObject({ nursing: 0, absence: 480 })
+  })
+})
+
+const calculateBreak = (
+  times: string[],
+  input: Partial<TJourneyDayInput> = {}
+): TJourney => calculate({ punchRecords: punches(MONDAY, ...times), ...input })
+
+describe('calculateDay with the break off the schedule', () => {
+  test('Warns of a break that starts past the limit from the one of the schedule', () => {
+    expect(calculateBreak(['07:00', '12:00', '14:00', '17:00']).alerts).toEqual(
+      ['off-schedule-break']
+    )
+    expect(calculateBreak(['07:00', '10:44', '12:44', '17:00']).alerts).toEqual(
+      ['off-schedule-break']
+    )
+  })
+
+  test('Accepts a break that starts within the limit', () => {
+    expect(calculateBreak(['07:00', '11:15', '13:15', '17:00']).alerts).toEqual(
+      []
+    )
+    expect(
+      calculateBreak(['07:00', '11:15', '13:15', '17:00'], {
+        rules: {
+          ...RULES,
+          journeyRules: { ...RULES.journeyRules, maxBreakShift: 10 }
+        }
+      }).alerts
+    ).toEqual(['off-schedule-break'])
+  })
+
+  test('Compares each break of the schedule with the closest one punched', () => {
+    expect(
+      calculateBreak(['07:00', '09:00', '09:15', '11:00', '13:00', '17:00'])
+        .alerts
+    ).toEqual([])
+  })
+
+  test('Leaves to the legal alerts a day without a punched break', () => {
+    expect(calculateBreak(['07:00', '17:00']).alerts).toEqual([
+      'short-meal-break'
+    ])
+  })
+
+  test('Skips a day with odd punches, a day off and the day in progress', () => {
+    expect(calculateBreak(['07:00', '12:00', '14:00']).alerts).toEqual([])
+    expect(
+      calculateBreak(['07:00', '12:00', '14:00', '17:00'], {
+        date: SUNDAY,
+        shiftDay: DAY_OFF,
+        punchRecords: punches(SUNDAY, '07:00', '12:00', '14:00', '17:00')
+      }).alerts
+    ).toEqual([])
+    expect(
+      calculateBreak(['07:00', '12:00', '14:00', '17:00'], { today: MONDAY })
+        .alerts
+    ).toEqual([])
+  })
+
+  test('Leaves out the pre-assigned and the nursing breaks', () => {
+    expect(
+      calculateBreak(['07:00', '17:00'], {
+        shiftDay: {
+          ...WORKDAY,
+          preAssignedBreaks: [
+            { start: timeToMinutes('11:00'), end: timeToMinutes('13:00') }
+          ]
+        }
+      }).alerts
+    ).toEqual([])
+    expect(
+      calculateBreak(['07:00', '09:00', '09:30', '11:00', '13:00', '17:00'], {
+        shiftDay: {
+          ...WORKDAY,
+          pairs: pairs('07:00', '09:00', '09:30', '17:00')
+        },
+        nursingBreakTimes: [timeToMinutes('11:00')]
+      }).alerts
+    ).toEqual([])
+  })
+})
+
+describe('getDayBreaks', () => {
+  test('Tells the punched, the pre-assigned and the nursing breaks apart', () => {
+    expect(
+      getDayBreaks({
+        pairs: [
+          { entry: 420, exit: 540 },
+          { entry: 570, exit: 660 },
+          { entry: 780, exit: 900 },
+          { entry: 915, exit: 1020 }
+        ],
+        preAssignedBreaks: [{ start: 660, end: 780 }],
+        nursingBreaks: [{ start: 540, end: 570 }]
+      })
+    ).toEqual([
+      { start: 540, end: 570, kind: 'nursing' },
+      { start: 660, end: 780, kind: 'pre-assigned' },
+      { start: 900, end: 915, kind: 'punched' }
+    ])
+  })
+
+  test('Has no break after an open pair', () => {
+    expect(
+      getDayBreaks({
+        pairs: [
+          { entry: 420, exit: null },
+          { entry: 780, exit: 1020 }
+        ],
+        preAssignedBreaks: [],
+        nursingBreaks: []
+      })
+    ).toEqual([])
   })
 })
 

@@ -1,0 +1,1 @@
+ALTER TABLE "journey_rules" ADD COLUMN "max_break_shift" integer DEFAULT 15 NOT NULL;

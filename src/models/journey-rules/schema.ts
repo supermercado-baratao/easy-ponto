@@ -5,6 +5,7 @@ import { timeSchema, timeToMinutes } from '@/infra/time'
 import {
   DAY_KINDS,
   getOvertimeBandFieldName,
+  MAX_BREAK_SHIFT,
   MAX_OVERTIME_PERCENTAGE,
   MAX_TOLERANCE,
   MIN_BREAK_LIMIT,
@@ -38,7 +39,12 @@ export const journeyRulesSchema = z
       message: `Informe pelo menos ${MIN_BREAK_LIMIT} minutos`
     }),
     minRestBetweenJourneys: durationSchema,
-    maxDailyOvertime: durationSchema
+    maxDailyOvertime: durationSchema,
+    maxBreakShift: z.coerce
+      .number({ error: 'Informe os minutos' })
+      .int('Informe um número inteiro de minutos')
+      .min(1, 'Informe pelo menos 1 minuto')
+      .max(MAX_BREAK_SHIFT, `Informe no máximo ${MAX_BREAK_SHIFT} minutos`)
   })
   .refine(
     ({ punchTolerance, dailyTolerance }) =>

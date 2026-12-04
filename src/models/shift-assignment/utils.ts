@@ -150,7 +150,7 @@ const getUsualMinutes = (
 const sortPairs = (pairs: TShiftPair[]): TShiftPair[] =>
   pairs.toSorted((a, b) => a.entry - b.entry)
 
-const getBreaks = (pairs: TShiftPair[]): TBreak[] =>
+export const getBreaks = (pairs: TShiftPair[]): TBreak[] =>
   pairs
     .slice(1)
     .map(({ entry }, index) => ({ start: pairs[index].exit, end: entry }))

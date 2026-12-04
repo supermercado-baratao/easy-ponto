@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "366c2f48-7690-4cd9-89ba-7a179f252324",
+  "prevIds": [
+    "cd663e82-df20-4ace-b51e-713129010d9e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_rules",
+        "max_break_shift"
+      ],
+      "writes": [
+        "s|col|public.journey_rules.max_break_shift",
+        "n|col|public.journey_rules.max_break_shift",
+        "e|col|public.journey_rules.max_break_shift"
+      ],
+      "reads": [
+        "n|tbl|public.journey_rules",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_rules",
+        "name": "max_break_shift",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "15",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

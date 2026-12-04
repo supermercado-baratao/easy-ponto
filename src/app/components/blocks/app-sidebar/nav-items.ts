@@ -83,6 +83,11 @@ export const navItems: TNavItem[] = [
             icon: ChartGantt
           },
           {
+            title: 'Intervalos',
+            path: '/intervalos',
+            icon: Hourglass
+          },
+          {
             title: 'Calendário',
             path: '/calendario',
             icon: Calendar
@@ -131,11 +136,6 @@ export const navItems: TNavItem[] = [
             title: 'Expedientes',
             path: '/expedientes',
             icon: Clock12
-          },
-          {
-            title: 'Intervalos',
-            path: '/intervalos',
-            icon: Hourglass
           },
           {
             title: 'Feriados',

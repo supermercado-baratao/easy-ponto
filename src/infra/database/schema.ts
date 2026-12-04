@@ -94,6 +94,7 @@ export const journeyRules = pgTable(
       .notNull()
       .default(660),
     maxDailyOvertime: integer('max_daily_overtime').notNull().default(120),
+    maxBreakShift: integer('max_break_shift').notNull().default(15),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
