@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { getPlaceholderName } from '@/models/user/utils'
 
 import {
+  filterDiscardedRecords,
   getFormerUsersToCreate,
   mapParsedAfdToPunchRecordCreateMany,
   parseAfd,
@@ -168,5 +169,33 @@ describe('getFormerUsersToCreate', () => {
     })
 
     expect(users).toEqual([])
+  })
+})
+
+describe('filterDiscardedRecords', () => {
+  const records = parseAfd(
+    [
+      createLine({ nsr: 10, pis: '012345678901' }),
+      createLine({ nsr: 20, pis: '012345678901' }),
+      createLine({ nsr: 15, pis: '098765432109' })
+    ].join('\n')
+  )
+
+  test('Skips the punches of a discarded PIS up to the NSR of the discard', () => {
+    expect(
+      filterDiscardedRecords(records, [{ pis: '012345678901', untilNsr: 15 }])
+        .map(({ nsr }) => nsr)
+        .toSorted((a, b) => a - b)
+    ).toEqual([15, 20])
+  })
+
+  test('Keeps every punch of a PIS that was not discarded', () => {
+    expect(filterDiscardedRecords(records, [])).toHaveLength(3)
+  })
+
+  test('Keeps every punch of a PIS discarded before the company had any', () => {
+    expect(
+      filterDiscardedRecords(records, [{ pis: '012345678901', untilNsr: null }])
+    ).toHaveLength(3)
   })
 })

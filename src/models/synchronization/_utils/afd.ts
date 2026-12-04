@@ -1,4 +1,8 @@
-import type { TUserInputData, User } from '@/infra/database/types'
+import type {
+  RecordDiscard,
+  TUserInputData,
+  User
+} from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { TPunchRecordCreateManyExistentsInAfdData } from '@/models/punch-record/types'
 import { getPlaceholderName } from '@/models/user/utils'
@@ -31,6 +35,23 @@ export const mapParsedAfdToPunchRecordCreateMany = (
     registrationType: record.registrationType,
     hexadecimalCheckDigit: record.hexadecimalCheckDigit
   }))
+
+// The AFD of the device keeps the punches of a discarded employee, so they would come back as a former
+// employee. A punch after the discard belongs to a readmission with the same PIS, so it is saved (#170)
+export const filterDiscardedRecords = <
+  T extends Pick<TParsedAfdRecord, 'pis' | 'nsr'>
+>(
+  records: T[],
+  discards: Pick<RecordDiscard, 'pis' | 'untilNsr'>[]
+): T[] => {
+  const untilNsrByPis = new Map<string, number>()
+  for (const { pis, untilNsr } of discards) {
+    if (untilNsr !== null) untilNsrByPis.set(pis, untilNsr)
+  }
+  return records.filter(
+    ({ pis, nsr }) => !untilNsrByPis.has(pis) || nsr > untilNsrByPis.get(pis)!
+  )
+}
 
 export const parseAfd = (afd: string): TParsedAfdRecord[] => {
   const lines = afd.split('\n')

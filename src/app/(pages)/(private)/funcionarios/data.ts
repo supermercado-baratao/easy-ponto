@@ -15,6 +15,8 @@ import type {
 } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
 import { nursingBreakPeriodModel } from '@/models/nursing-break-period/model'
+import { recordRetentionModel } from '@/models/record-retention/model'
+import type { TRecordRetention } from '@/models/record-retention/types'
 import { restRestrictionModel } from '@/models/rest-restriction/model'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
@@ -40,6 +42,7 @@ type TUsersPageData = {
   restBreaks: Record<string, TAssignmentRestBreak[]>
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]
+  retentions: Record<string, TRecordRetention>
   today: string
   canEdit: boolean
 }
@@ -64,11 +67,13 @@ export const getUsersPageData = async (searchParameters: {
       canEdit ? restRestrictionModel.findAssignmentBreaks(companyId) : {}
     ])
   const userIds = allUsers.map(({ id }) => id)
-  const [assignments, nursingBreakPeriods, employments] = await Promise.all([
-    shiftAssignmentModel.findManyByUserIds(userIds),
-    canEdit ? nursingBreakPeriodModel.findManyByUserIds(userIds) : [],
-    canEdit ? userModel.findEmployments({ userIds }) : []
-  ])
+  const [assignments, nursingBreakPeriods, employments, retentions] =
+    await Promise.all([
+      shiftAssignmentModel.findManyByUserIds(userIds),
+      canEdit ? nursingBreakPeriodModel.findManyByUserIds(userIds) : [],
+      canEdit ? userModel.findEmployments({ userIds }) : [],
+      recordRetentionModel.findRetentions(companyId)
+    ])
   const name = searchParameters.name?.trim() ?? ''
   const position = searchParameters.position?.trim() || null
   const status = getStatusFromParameter(searchParameters.status)
@@ -129,6 +134,7 @@ export const getUsersPageData = async (searchParameters: {
     restBreaks,
     nursingBreakPeriods,
     employments,
+    retentions,
     today: wallClockNow().format('YYYY-MM-DD'),
     canEdit
   }

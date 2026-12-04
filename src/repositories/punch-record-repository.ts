@@ -108,6 +108,20 @@ export const punchRecordRepository = {
       )
       .groupBy(punchRecords.pis),
 
+  // The disregarded punches are records too, so they count for how long the records are kept (#170)
+  findDatetimeRangesByCompanyId: async (
+    companyId: string
+  ): Promise<{ pis: string; first: Date | null; last: Date | null }[]> =>
+    await database
+      .select({
+        pis: punchRecords.pis,
+        first: min(punchRecords.datetime),
+        last: max(punchRecords.datetime)
+      })
+      .from(punchRecords)
+      .where(eq(punchRecords.companyId, companyId))
+      .groupBy(punchRecords.pis),
+
   findFirstDatetime: async ({
     companyId,
     pis

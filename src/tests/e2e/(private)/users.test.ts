@@ -109,7 +109,7 @@ test.describe('Users', () => {
       '03/02/2025',
       'Sem controle de jornada · Cargo de gestão (art. 62, II)',
       '—',
-      'DesligadoEm 31/08/2026 · Pedido de demissão',
+      /^DesligadoEm 31\/08\/2026 · Pedido de demissãoRegistros guardados até \d{2}\/\d{2}\/2031$/,
       ''
     ])
     await table.getByRole('button', { name: `Editar ${name}` }).click()
