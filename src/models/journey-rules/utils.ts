@@ -20,13 +20,16 @@ export const DEFAULT_JOURNEY_RULES = {
   maxContinuousWork: 360,
   minBreak: 60,
   minRestBetweenJourneys: 660,
-  maxDailyOvertime: 120
+  maxDailyOvertime: 120,
+  maxBreakShift: 15
 } as const satisfies Omit<
   JourneyRules,
   'id' | 'companyId' | 'createdAt' | 'updatedAt'
 >
 
 export const MAX_TOLERANCE = 60
+
+export const MAX_BREAK_SHIFT = 240
 
 // CLT art. 611-A, III: a collective agreement may reduce the break of a journey over 6 hours to 30 minutes
 export const MIN_BREAK_LIMIT = 30

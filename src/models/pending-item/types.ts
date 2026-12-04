@@ -15,7 +15,7 @@ import type { TScheduleContractBreak } from '@/models/contract-limit/utils'
 import type {
   TAlertLimits,
   TContractUser,
-  TLegalAlert,
+  TPunchAlert,
   TScheduleAlert
 } from '@/models/journey/types'
 import type {
@@ -61,7 +61,7 @@ export type TPendingItem = { key: string } & (
       type: 'punch-alert'
       user: TPendingItemUser & Pick<User, 'pis'>
       date: string
-      alert: TLegalAlert
+      alert: TPunchAlert
     }
   | {
       type: 'unmoved-rest'
@@ -171,7 +171,7 @@ export type TPendingItemContext = {
     endDate: string
   }[]
   // The alerts of the punches of the active employees, in the days of PUNCH_ALERT_DAYS
-  punchAlerts: { userId: string; date: string; alerts: TLegalAlert[] }[]
+  punchAlerts: { userId: string; date: string; alerts: TPunchAlert[] }[]
   isHoliday: (date: string) => boolean
   getHolidayName: (date: string) => string | null
 }

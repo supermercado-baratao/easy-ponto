@@ -1,4 +1,8 @@
-import type { TAlertLimits, TScheduleAlert } from '@/models/journey/types'
+import type {
+  TAlertLimits,
+  TPunchAlert,
+  TScheduleAlert
+} from '@/models/journey/types'
 import { WEEKLY_REST } from '@/models/journey/utils'
 
 const formatHours = (minutes: number): string => {
@@ -9,14 +13,15 @@ const formatHours = (minutes: number): string => {
 }
 
 export const getAlertLabel = (
-  alert: TScheduleAlert,
+  alert: TScheduleAlert | TPunchAlert,
   {
     maxLunch,
     maxDailyJourney,
     maxContinuousWork,
     minBreak,
     minRestBetweenJourneys,
-    maxDailyOvertime
+    maxDailyOvertime,
+    maxBreakShift
   }: TAlertLimits
 ): string => {
   switch (alert) {
@@ -43,6 +48,9 @@ export const getAlertLabel = (
     }
     case 'long-overtime': {
       return `Mais de ${formatHours(maxDailyOvertime)} extras no dia`
+    }
+    case 'off-schedule-break': {
+      return `Intervalo fora do horário da escala (mais de ${formatHours(maxBreakShift)})`
     }
     case 'contract-daily-limit': {
       return 'Acima do limite diário do contrato'

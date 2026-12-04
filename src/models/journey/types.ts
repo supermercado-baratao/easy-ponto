@@ -54,6 +54,10 @@ export type TLegalAlert =
   | 'long-overtime'
   | TContractAlert
 
+// The punch alerts that only warn the company, outside the law: a break taken far from the one of the
+// schedule (#192)
+export type TPunchAlert = TLegalAlert | 'off-schedule-break'
+
 export type TScheduleAlert =
   'long-lunch' | 'long-journey' | 'long-continuous-work' | TLegalAlert
 
@@ -71,14 +75,14 @@ export type TLegalAlertLimits = Pick<
 
 export type TAlertLimits = Pick<
   JourneyRules,
-  'maxLunch' | 'maxDailyJourney' | 'maxContinuousWork'
+  'maxLunch' | 'maxDailyJourney' | 'maxContinuousWork' | 'maxBreakShift'
 > &
   TLegalAlertLimits
 
 export type TJourneyCalculationRules = {
   journeyRules: Pick<
     JourneyRules,
-    'punchTolerance' | 'dailyTolerance' | 'maxContinuousWork'
+    'punchTolerance' | 'dailyTolerance' | 'maxContinuousWork' | 'maxBreakShift'
   > &
     TLegalAlertLimits
   overtimeBands: Pick<OvertimeBand, 'dayKind' | 'upTo' | 'percentage'>[]
@@ -126,7 +130,7 @@ export type TJourney = {
   // Set on a holiday with punches, so the hours bank knows the hours to pay and the day off to credit
   holidayTreatment: THolidayTreatment | null
   holidayRest: number
-  alerts: TLegalAlert[]
+  alerts: TPunchAlert[]
   // CLT art. 71, § 4º: the break not granted is paid for the suppressed time only, with 50% more
   suppressedBreak: number
   // The time missing from the rest between journeys (CLT art. 66) or from the 35 hours around the weekly rest
@@ -191,6 +195,11 @@ export type TNursingBreakPeriod = Pick<
 export type TJourneyDay = TPunchRecordDay & { journey: TJourney }
 
 // A mark without a record is a pre-assigned one or, by the schedule, of a day of the records by exception
+// A break of the day: punched, pre-assigned (counted without punches) or a nursing one
+export type TDayBreakKind = 'punched' | 'pre-assigned' | 'nursing'
+
+export type TDayBreak = TBreak & { kind: TDayBreakKind }
+
 export type TDayMark = {
   datetime: Date
   record: PunchRecord | null

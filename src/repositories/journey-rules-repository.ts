@@ -37,6 +37,7 @@ export const journeyRulesRepository = {
           minBreak: data.minBreak,
           minRestBetweenJourneys: data.minRestBetweenJourneys,
           maxDailyOvertime: data.maxDailyOvertime,
+          maxBreakShift: data.maxBreakShift,
           updatedAt: new Date()
         }
       })

@@ -96,7 +96,8 @@ describe('Journey Model', () => {
         maxContinuousWork: '06:00',
         minBreak: '01:00',
         minRestBetweenJourneys: '11:00',
-        maxDailyOvertime: '02:00'
+        maxDailyOvertime: '02:00',
+        maxBreakShift: '15'
       })
       await punchRecordModel.createManyNonExistentInAfd(
         [

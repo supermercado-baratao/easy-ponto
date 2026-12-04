@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { journeyRulesSchema, overtimeBandsSchema } from './schema'
 import {
+  MAX_BREAK_SHIFT,
   MAX_OVERTIME_PERCENTAGE,
   MAX_TOLERANCE,
   MIN_OVERTIME_PERCENTAGE
@@ -18,7 +19,8 @@ const RULES = {
   maxContinuousWork: '06:00',
   minBreak: '01:00',
   minRestBetweenJourneys: '11:00',
-  maxDailyOvertime: '02:00'
+  maxDailyOvertime: '02:00',
+  maxBreakShift: '15'
 }
 
 const BANDS = {
@@ -51,7 +53,8 @@ describe('journeyRulesSchema', () => {
       maxContinuousWork: 360,
       minBreak: 60,
       minRestBetweenJourneys: 660,
-      maxDailyOvertime: 120
+      maxDailyOvertime: 120,
+      maxBreakShift: 15
     })
   })
 
@@ -81,7 +84,9 @@ describe('journeyRulesSchema', () => {
     ['minBreak', '00:29'],
     ['minBreak', '02:01'],
     ['minRestBetweenJourneys', '00:00'],
-    ['maxDailyOvertime', '']
+    ['maxDailyOvertime', ''],
+    ['maxBreakShift', '0'],
+    ['maxBreakShift', String(MAX_BREAK_SHIFT + 1)]
   ])('Refuses %s %j', (field, value) => {
     const result = journeyRulesSchema.safeParse({ ...RULES, [field]: value })
     expect(result.error?.issues.map(({ path }) => path.join('.'))).toEqual([
