@@ -19,6 +19,7 @@ import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { isInactiveUser } from '@/models/user/utils'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
+import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 import { userRepository } from '@/repositories/user-repository'
 import { vacationPlanRepository } from '@/repositories/vacation-plan-repository'
 
@@ -125,11 +126,13 @@ const loadHistories = async (
   userIds: string[],
   ignoredCollectiveVacationId?: string
 ): Promise<Map<string, TVacationHistory>> => {
-  const [justifications, vacations, collectiveUsers] = await Promise.all([
-    justificationRepository.findWholeDaysByUserIds(userIds),
-    vacationPlanRepository.findPeriodsByUserIds(userIds),
-    vacationPlanRepository.findCollectiveUsersByUserIds(userIds)
-  ])
+  const [justifications, vacations, collectiveUsers, employments] =
+    await Promise.all([
+      justificationRepository.findWholeDaysByUserIds(userIds),
+      vacationPlanRepository.findPeriodsByUserIds(userIds),
+      vacationPlanRepository.findCollectiveUsersByUserIds(userIds),
+      userEmploymentRepository.findManyByUserIds(userIds)
+    ])
   const vacationIds = new Set([
     ...vacations.map(({ justificationId }) => justificationId),
     ...collectiveUsers
@@ -162,7 +165,13 @@ const loadHistories = async (
               item.restarts &&
               item.collectiveVacationId !== ignoredCollectiveVacationId
           )
-          .map(({ collectiveVacation }) => collectiveVacation.startDate)
+          .map(({ collectiveVacation }) => collectiveVacation.startDate),
+        employments: employments
+          .filter((employment) => employment.userId === userId)
+          .map(({ admissionDate, dismissalDate }) => ({
+            admissionDate,
+            dismissalDate
+          }))
       }
     ])
   )
@@ -218,10 +227,25 @@ const countAbsences = async (
     .map(({ period }) => period.end)
     .toSorted((a, b) => a.localeCompare(b))
     .at(-1)!
-  const [rules, regimeVersions] = await Promise.all([
+  const [rules, regimeVersions, employments] = await Promise.all([
     journeyRulesModel.findByCompanyId(companyId),
-    journeyRegimeModel.findManyByCompanyId(companyId)
+    journeyRegimeModel.findManyByCompanyId(companyId),
+    userEmploymentRepository.findManyByUserIds(users.map(({ id }) => id))
   ])
+  // The days between two contracts of a period that continued are no absence (#182)
+  const isBetweenContracts = (user: User, date: string): boolean => {
+    const userEmployments = employments.filter(
+      ({ userId }) => userId === user.id
+    )
+    return userEmployments.some(
+      ({ dismissalDate }, position) =>
+        dismissalDate < date &&
+        date <
+          (userEmployments[position + 1]?.admissionDate ??
+            getAdmissionDate(user) ??
+            date)
+    )
+  }
   const companyDays = await journeyModel.findCompanyDays({
     companyId,
     users,
@@ -238,7 +262,10 @@ const countAbsences = async (
       `${user.id}:${period.start}`,
       (days ?? []).filter(
         ({ date, journey }) =>
-          date >= period.start && date <= period.end && isSalaryAbsence(journey)
+          date >= period.start &&
+          date <= period.end &&
+          isSalaryAbsence(journey) &&
+          !isBetweenContracts(user, date)
       ).length
     )
   }
@@ -291,7 +318,8 @@ const summarizeAcquisitions = async (
           soldDays,
           vacationDays,
           plannedDays,
-          remainingDays: vacationDays - plannedDays,
+          // The termination paid the days left, so none is left to plan
+          remainingDays: period.settledOn ? 0 : vacationDays - plannedDays,
           vacations: acquisitionVacations
         }
       ]
@@ -455,7 +483,8 @@ const findConcessionAcquisitions = async ({
         initialDate: startDate,
         finalDate: startDate
       }).filter(
-        ({ concessionStart, loss }) => !loss && concessionStart <= startDate
+        ({ concessionStart, loss, settledOn }) =>
+          !loss && !settledOn && concessionStart <= startDate
       )
     }
   })
@@ -517,6 +546,13 @@ const validatePeriod = async ({
   id?: string
 }): Promise<void> => {
   const period = await findAcquisitionPeriod(user, acquisitionStart)
+  if (period.settledOn) {
+    throwFieldError(
+      'startDate',
+      `O período aquisitivo foi quitado na rescisão de ${formatDate(period.settledOn)}`,
+      startDate
+    )
+  }
   if (startDate < period.concessionStart) {
     throwFieldError(
       'startDate',
@@ -636,6 +672,13 @@ const setSale = async (data: TVacationSaleSetData): Promise<void> => {
     setSaleSchema.parse(data)
   const user = await findUser(userId, companyId)
   const period = await findAcquisitionPeriod(user, acquisitionStart)
+  if (period.settledOn) {
+    throw new ValidationError({
+      message: `O período aquisitivo foi quitado na rescisão de ${formatDate(period.settledOn)}.`,
+      action: 'Venda 1/3 das férias de um período do vínculo atual.',
+      cause: `The acquisition period of user ${userId} from ${acquisitionStart} was settled`
+    })
+  }
   if (sold) {
     const acquisitions = await summarizeAcquisitions(companyId, [
       { user, period }

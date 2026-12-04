@@ -17,13 +17,14 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { getSurroundingPeriod, groupByDay } from '@/models/punch-record/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
-import { isUntracked } from '@/models/user/utils'
+import { isUntracked, type TEmploymentDates } from '@/models/user/utils'
 import { exceptionAbsenceRepository } from '@/repositories/exception-absence-repository'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
 import { nursingBreakPeriodRepository } from '@/repositories/nursing-break-period-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { ungrantedBreakRepository } from '@/repositories/ungranted-break-repository'
+import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 
 import type {
   TEmploymentUser,
@@ -58,13 +59,20 @@ const withDaysBefore = ({
   finalDate
 })
 
-// The links may outlast the contract, and a day out of it is never worked by the schedule (#167)
+// The links may outlast the contract, and a day out of it is never worked by the schedule (#167), the days
+// between two contracts included (#182)
 const isUnderContract = (
   { admissionDate, dismissalDate }: TEmploymentUser,
+  employments: TEmploymentDates[],
   date: string
 ): boolean =>
-  (!admissionDate || dayjs(admissionDate).format(DATE_FORMAT) <= date) &&
-  (!dismissalDate || date <= dismissalDate)
+  employments.some(
+    (employment) =>
+      (!employment.admissionDate || employment.admissionDate <= date) &&
+      date <= employment.dismissalDate
+  ) ||
+  ((!admissionDate || dayjs(admissionDate).format(DATE_FORMAT) <= date) &&
+    (!dismissalDate || date <= dismissalDate))
 
 const calculateDays = ({
   days,
@@ -77,6 +85,7 @@ const calculateDays = ({
   nursingBreakPeriods = [],
   exceptionAbsenceDates = [],
   user,
+  employments = [],
   today = wallClockNow().format(DATE_FORMAT)
 }: TJourneyCalculateDaysParams): TJourneyDay[] => {
   const calculated: TJourneyDay[] = []
@@ -105,7 +114,7 @@ const calculateDays = ({
         nursingBreakTimes: getNursingBreakTimes(nursingBreakPeriods, day.date),
         exceptionRecords:
           !!regime?.exceptionBasis &&
-          (!user || isUnderContract(user, day.date)),
+          (!user || isUnderContract(user, employments, day.date)),
         exceptionAbsence: exceptionAbsenceDates.includes(day.date),
         overContract: overContract.get(day.date),
         // CLT art. 58-A, § 3º: the part-time overtime is paid with at least 50% more
@@ -146,7 +155,8 @@ const findUserDays = async ({
     regimeVersions,
     ungrantedBreaks,
     exceptionAbsences,
-    nursingBreakPeriods
+    nursingBreakPeriods,
+    employments
   ] = await Promise.all([
     shiftAssignmentModel.findUserDays({
       companyId,
@@ -171,7 +181,8 @@ const findUserDays = async ({
     nursingBreakPeriodRepository.findManyInPeriodByUserIds({
       userIds: [user.id],
       ...calculatedPeriod
-    })
+    }),
+    userEmploymentRepository.findManyByUserId(user.id)
   ])
   const days = calculateDays({
     days: await punchRecordModel.findManyByDay(
@@ -186,7 +197,8 @@ const findUserDays = async ({
     ungrantedBreakDates: ungrantedBreaks.map(({ date }) => date),
     nursingBreakPeriods,
     exceptionAbsenceDates: exceptionAbsences.map(({ date }) => date),
-    user
+    user,
+    employments
   }).filter(({ date }) => date >= initialDate)
   return {
     days,
@@ -225,7 +237,8 @@ const findCompanyDays = async ({
     holidays,
     ungrantedBreaks,
     exceptionAbsences,
-    nursingBreakPeriods
+    nursingBreakPeriods,
+    employments
   ] = await Promise.all([
     punchRecordRepository.findMany({
       companyId,
@@ -253,7 +266,8 @@ const findCompanyDays = async ({
     nursingBreakPeriodRepository.findManyInPeriodByUserIds({
       userIds: users.map(({ id }) => id),
       ...withDaysBefore(period)
-    })
+    }),
+    userEmploymentRepository.findManyByUserIds(users.map(({ id }) => id))
   ])
 
   return users.map((user) => {
@@ -286,7 +300,8 @@ const findCompanyDays = async ({
         exceptionAbsenceDates: exceptionAbsences
           .filter(({ userId }) => userId === user.id)
           .map(({ date }) => date),
-        user
+        user,
+        employments: employments.filter(({ userId }) => userId === user.id)
       }).filter(({ date }) => date >= period.initialDate)
     }
   })

@@ -37,7 +37,9 @@ describe('getAcquisitionPeriods', () => {
         concessionStart: '2025-03-10',
         concessionEnd: '2026-03-09',
         loss: null,
-        twelfths: null
+        twelfths: null,
+        settledOn: null,
+        readmission: null
       },
       {
         start: '2025-03-10',
@@ -45,7 +47,9 @@ describe('getAcquisitionPeriods', () => {
         concessionStart: '2026-03-10',
         concessionEnd: '2027-03-09',
         loss: null,
-        twelfths: null
+        twelfths: null,
+        settledOn: null,
+        readmission: null
       }
     ])
   })
@@ -190,7 +194,9 @@ describe('getAcquisitionPeriods with a collective vacation', () => {
         concessionStart: '2024-06-17',
         concessionEnd: '2025-06-16',
         loss: null,
-        twelfths: 6
+        twelfths: 6,
+        settledOn: null,
+        readmission: null
       },
       {
         start: '2024-06-17',
@@ -198,7 +204,9 @@ describe('getAcquisitionPeriods with a collective vacation', () => {
         concessionStart: '2025-06-17',
         concessionEnd: '2026-06-16',
         loss: null,
-        twelfths: null
+        twelfths: null,
+        settledOn: null,
+        readmission: null
       },
       expect.objectContaining({ start: '2025-06-17', twelfths: null })
     ])
@@ -488,5 +496,135 @@ describe('groupByMonth', () => {
     expect(months[0].users).toEqual([ana, bruno])
     expect(months[1].users).toEqual([ana, bruno])
     expect(months[2].users).toEqual([])
+  })
+})
+
+const findWithEmployments = (
+  admissionDate: string,
+  employments: NonNullable<TVacationHistory['employments']>
+): TAcquisitionPeriod[] =>
+  getAcquisitionPeriods(
+    admissionDate,
+    { leaves: [], restarts: [], employments },
+    '2025-12-31'
+  )
+
+// Dismissed on 2023-08-31, so the 60th day after it is 2023-10-30
+const findAfterAugustDismissal = (
+  admissionDate: string
+): TAcquisitionPeriod[] =>
+  findWithEmployments(admissionDate, [
+    { admissionDate: '2023-01-01', dismissalDate: '2023-08-31' }
+  ]).slice(0, 2)
+
+describe('getAcquisitionPeriods with a readmission', () => {
+  test('Continues the period in progress when the readmission comes within 60 days, moved by the days between the contracts', () => {
+    expect(
+      findWithEmployments('2023-10-15', [
+        { admissionDate: '2023-01-01', dismissalDate: '2023-08-31' }
+      ]).slice(0, 2)
+    ).toEqual([
+      {
+        start: '2023-01-01',
+        end: '2024-02-13',
+        concessionStart: '2024-02-14',
+        concessionEnd: '2025-02-13',
+        loss: null,
+        twelfths: null,
+        settledOn: null,
+        readmission: {
+          dismissalDate: '2023-08-31',
+          admissionDate: '2023-10-15',
+          continued: true
+        }
+      },
+      {
+        start: '2024-02-14',
+        end: '2025-02-13',
+        concessionStart: '2025-02-14',
+        concessionEnd: '2026-02-13',
+        loss: null,
+        twelfths: null,
+        settledOn: null,
+        readmission: null
+      }
+    ])
+  })
+
+  test('Continues on the 60th day after the dismissal and restarts on the next one', () => {
+    expect(findAfterAugustDismissal('2023-10-30')).toMatchObject([
+      {
+        start: '2023-01-01',
+        settledOn: null,
+        readmission: { continued: true }
+      },
+      { start: '2024-03-01' }
+    ])
+    expect(findAfterAugustDismissal('2023-10-31')).toMatchObject([
+      {
+        start: '2023-01-01',
+        end: '2023-08-31',
+        settledOn: '2023-08-31',
+        readmission: { continued: false }
+      },
+      { start: '2023-10-31', end: '2024-10-30', settledOn: null }
+    ])
+  })
+
+  test('Leaves the periods completed by the dismissal to the termination', () => {
+    expect(
+      findWithEmployments('2023-02-01', [
+        { admissionDate: '2022-01-01', dismissalDate: '2023-01-31' }
+      ]).map(({ start, end, settledOn, readmission }) => [
+        start,
+        end,
+        settledOn,
+        readmission?.continued ?? null
+      ])
+    ).toEqual([
+      ['2022-01-01', '2022-12-31', '2023-01-31', null],
+      ['2023-01-01', '2023-12-31', null, true],
+      ['2024-01-01', '2024-12-31', null, null],
+      ['2025-01-01', '2025-12-31', null, null]
+    ])
+  })
+
+  test('Starts a new period on a readmission when the dismissal ended the previous period', () => {
+    expect(
+      findWithEmployments('2023-02-10', [
+        { admissionDate: '2022-01-01', dismissalDate: '2022-12-31' }
+      ]).map(({ start, settledOn, readmission }) => [
+        start,
+        settledOn,
+        readmission
+      ])
+    ).toEqual([
+      ['2022-01-01', '2022-12-31', null],
+      ['2023-02-10', null, null],
+      ['2024-02-10', null, null],
+      ['2025-02-10', null, null]
+    ])
+  })
+
+  test('Follows each readmission of the employee', () => {
+    expect(
+      findWithEmployments('2024-06-01', [
+        { admissionDate: '2023-01-01', dismissalDate: '2023-03-31' },
+        { admissionDate: '2023-04-10', dismissalDate: '2024-02-29' }
+      ]).map(({ start, end, settledOn }) => [start, end, settledOn])
+    ).toEqual([
+      ['2023-01-01', '2024-01-09', '2024-02-29'],
+      ['2024-01-10', '2024-02-29', '2024-02-29'],
+      ['2024-06-01', '2025-05-31', null],
+      ['2025-06-01', '2026-05-31', null]
+    ])
+  })
+
+  test('Counts from the next contract when a previous one has no admission date', () => {
+    expect(
+      findWithEmployments('2023-09-01', [
+        { admissionDate: null, dismissalDate: '2023-08-15' }
+      ])[0]
+    ).toMatchObject({ start: '2023-09-01', readmission: null })
   })
 })

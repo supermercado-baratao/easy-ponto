@@ -10,6 +10,7 @@ import type {
   NursingBreakPeriod,
   ShiftAssignment,
   TShiftPatternWithVersions,
+  UserEmployment,
   UserGroup
 } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
@@ -38,6 +39,7 @@ type TUsersPageData = {
   assignments: ShiftAssignment[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
   nursingBreakPeriods: NursingBreakPeriod[]
+  employments: UserEmployment[]
   today: string
   canEdit: boolean
 }
@@ -62,9 +64,10 @@ export const getUsersPageData = async (searchParameters: {
       canEdit ? restRestrictionModel.findAssignmentBreaks(companyId) : {}
     ])
   const userIds = allUsers.map(({ id }) => id)
-  const [assignments, nursingBreakPeriods] = await Promise.all([
+  const [assignments, nursingBreakPeriods, employments] = await Promise.all([
     shiftAssignmentModel.findManyByUserIds(userIds),
-    canEdit ? nursingBreakPeriodModel.findManyByUserIds(userIds) : []
+    canEdit ? nursingBreakPeriodModel.findManyByUserIds(userIds) : [],
+    canEdit ? userModel.findEmployments({ userIds }) : []
   ])
   const name = searchParameters.name?.trim() ?? ''
   const position = searchParameters.position?.trim() || null
@@ -125,6 +128,7 @@ export const getUsersPageData = async (searchParameters: {
     ),
     restBreaks,
     nursingBreakPeriods,
+    employments,
     today: wallClockNow().format('YYYY-MM-DD'),
     canEdit
   }

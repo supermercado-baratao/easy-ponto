@@ -1,6 +1,6 @@
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
-import type { THoursBankOrder } from '@/models/hours-bank/types'
+import type { THoursBankOrder, THoursBankRow } from '@/models/hours-bank/types'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 export const ORDER_PARAM: Record<THoursBankOrder, string> = {
@@ -30,8 +30,49 @@ export const formatPeriod = ({
 }: TPunchRecordPeriod): string =>
   `${formatDate(initialDate)} a ${formatDate(finalDate)}`
 
-export const getRowActionsId = (userId: string): string =>
-  `row-actions-${userId}`
+// A readmitted employee may have the termination of the previous contract in the same period (#182)
+export const getRowActionsId = (
+  userId: string,
+  terminationDate?: string
+): string =>
+  terminationDate
+    ? `row-actions-${userId}-${terminationDate}`
+    : `row-actions-${userId}`
+
+export const hasSharedRow = (
+  row: THoursBankRow,
+  rows: THoursBankRow[]
+): boolean => rows.some((other) => other !== row && other.userId === row.userId)
+
+export const getRowKey = ({ userId, termination }: THoursBankRow): string =>
+  termination ? `${userId}:${termination.date}` : userId
+
+// The adjustments of each contract of the employee: up to the termination of a previous one, and after it in the
+// next one
+export const filterRowAdjustments = <
+  T extends { userId: string; date: string }
+>(
+  adjustments: T[],
+  row: THoursBankRow,
+  rows: THoursBankRow[]
+): T[] => {
+  const after = rows
+    .filter(
+      (other) =>
+        other.userId === row.userId &&
+        other.termination &&
+        (!row.termination || other.termination.date < row.termination.date)
+    )
+    .map(({ termination }) => termination!.date)
+    .toSorted((a, b) => a.localeCompare(b))
+    .at(-1)
+  return adjustments.filter(
+    ({ userId, date }) =>
+      userId === row.userId &&
+      (!after || date > after) &&
+      (!row.termination || date <= row.termination.date)
+  )
+}
 
 export const getPunchRecordsHref = ({
   pis,

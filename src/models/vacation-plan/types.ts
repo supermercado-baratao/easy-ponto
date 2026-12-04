@@ -7,6 +7,7 @@ import type {
   VacationPeriod
 } from '@/infra/database/types'
 import type { TVacationEffect } from '@/models/justification-type/utils'
+import type { TEmploymentDates } from '@/models/user/utils'
 
 import {
   createSchema,
@@ -57,6 +58,17 @@ export type TAcquisitionPeriod = {
   // The twelfths of a period cut short by a collective vacation, whose first day starts the next one
   // (CLT art. 140, #166)
   twelfths: number | null
+  // The dismissal whose termination paid the period: the ones completed by it, and the one in progress when the
+  // readmission came after 60 days (CLT art. 133, I, #182)
+  settledOn: string | null
+  // The readmission that continued the period in progress at the dismissal, or ended it
+  readmission: TReadmission | null
+}
+
+export type TReadmission = {
+  dismissalDate: string
+  admissionDate: string
+  continued: boolean
 }
 
 // What changes the acquisition periods counted from the admission date
@@ -64,6 +76,8 @@ export type TVacationHistory = {
   leaves: TLeave[]
   // The first days of the collective vacations that start a new acquisition period
   restarts: string[]
+  // The contracts before the current one, the oldest first (#182)
+  employments?: TEmploymentDates[]
 }
 
 export type TVacationAcquisition = TAcquisitionPeriod & {

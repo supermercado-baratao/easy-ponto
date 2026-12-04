@@ -62,7 +62,9 @@ export const closeSchema = periodSchema.refine(
 
 export const terminationSchema = z.object({
   companyId: z.uuidv4(),
-  userId: z.uuidv4()
+  userId: z.uuidv4(),
+  // A readmitted employee keeps the termination of each contract, so the date says which one (#182)
+  date: z.iso.date()
 })
 
 export const reopenSchema = z.object({

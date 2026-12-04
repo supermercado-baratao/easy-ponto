@@ -18,7 +18,15 @@ import { getPercentageMinutes, sumOvertime } from '@/models/journey/utils'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 import { RowActionsMenu } from '../adjustment/row-actions-menu'
-import { formatDate, formatSignedMinutes, getPunchRecordsHref } from '../utils'
+import {
+  filterRowAdjustments,
+  formatDate,
+  formatSignedMinutes,
+  getPunchRecordsHref,
+  getRowActionsId,
+  getRowKey,
+  hasSharedRow
+} from '../utils'
 
 type TTotalColumn = {
   key: string
@@ -245,7 +253,7 @@ export const HoursReportTable = ({
       </TableHeader>
       <TableBody>
         {rows.map((row) => (
-          <TableRow key={row.userId}>
+          <TableRow key={getRowKey(row)}>
             <TableCell>
               <Link
                 href={getPunchRecordsHref({ pis: row.pis, ...period })}
@@ -290,11 +298,16 @@ export const HoursReportTable = ({
               <TableCell>
                 <div className="flex justify-end">
                   <RowActionsMenu
-                    user={{ id: row.userId, name: row.name }}
-                    adjustments={adjustments.filter(
-                      ({ userId }) => userId === row.userId
+                    id={getRowActionsId(
+                      row.userId,
+                      hasSharedRow(row, rows)
+                        ? row.termination?.date
+                        : undefined
                     )}
-                    terminated={row.termination !== null}
+                    user={{ id: row.userId, name: row.name }}
+                    adjustments={filterRowAdjustments(adjustments, row, rows)}
+                    terminationDate={row.termination?.date ?? null}
+                    sharedRow={hasSharedRow(row, rows)}
                   />
                 </div>
               </TableCell>

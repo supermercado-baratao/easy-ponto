@@ -51,6 +51,7 @@ export const userRepository = {
     groupIds,
     jobFunctions,
     termination,
+    previousDismissalDate,
     ...data
   }: Pick<
     User,
@@ -75,6 +76,8 @@ export const userRepository = {
     jobFunctions: Pick<UserJobFunction, 'jobFunctionId' | 'active'>[]
     // `null` removes the saved termination and `undefined` leaves it as it is
     termination?: THoursBankTerminationSaveData | null
+    // The dismissal of the previous contract, whose termination stays (#182)
+    previousDismissalDate: string | null
   }): Promise<User | null> =>
     await database.transaction(async (tx) => {
       const [user = null] = await tx
@@ -88,9 +91,13 @@ export const userRepository = {
         { userId: id, links: jobFunctions },
         tx
       )
-      if (termination === null) {
-        await hoursBankTerminationRepository.removeByUserId(id, tx)
-      } else if (termination) {
+      if (termination !== undefined) {
+        await hoursBankTerminationRepository.removeAfter(
+          { userId: id, date: previousDismissalDate },
+          tx
+        )
+      }
+      if (termination) {
         await hoursBankTerminationRepository.save(termination, tx)
       }
       return user

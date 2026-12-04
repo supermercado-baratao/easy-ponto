@@ -23,7 +23,10 @@ import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
-import type { TUserUpdateData } from '@/models/user/types'
+import type {
+  TUserEmploymentUpdateData,
+  TUserUpdateData
+} from '@/models/user/types'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import { hoursBankTerminationRepository } from '@/repositories/hours-bank-termination-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
@@ -54,6 +57,7 @@ const createSeptemberClosing = async (
     initial: false,
     balances: balances.map(({ userId, overtime }) => ({
       userId,
+      terminationEndDate: null,
       previousBalance: 0,
       absence: 0,
       salaryAbsence: 0,
@@ -950,8 +954,8 @@ describe('Hours Bank Termination', () => {
 
     await update({ status: 'dismissed', contractType: 'full-time' })
     expect(
-      await hoursBankTerminationRepository.findUniqueByUserId(reverted.id)
-    ).not.toBeNull()
+      await hoursBankTerminationRepository.findManyByUserId(reverted.id)
+    ).toHaveLength(1)
 
     const user = await update({
       status: 'dismissed',
@@ -964,8 +968,8 @@ describe('Hours Bank Termination', () => {
       dismissalReason: 'resignation'
     })
     expect(
-      await hoursBankTerminationRepository.findUniqueByUserId(reverted.id)
-    ).toBeNull()
+      await hoursBankTerminationRepository.findManyByUserId(reverted.id)
+    ).toEqual([])
     expect(await findOctoberRow(reverted.id)).toBeUndefined()
 
     await update({ status: 'registered', contractType: 'untracked' })
@@ -1011,7 +1015,8 @@ describe('Hours Bank Termination', () => {
 
     await hoursBankModel.keepTermination({
       companyId: terminationCompanyId,
-      userId: negative.id
+      userId: negative.id,
+      date: DISMISSAL_DATE
     })
     expect(await findOctoberRow(negative.id)).toMatchObject({
       termination: { discount: 0, outdated: false }
@@ -1019,7 +1024,8 @@ describe('Hours Bank Termination', () => {
 
     await hoursBankModel.recalculateTermination({
       companyId: terminationCompanyId,
-      userId: negative.id
+      userId: negative.id,
+      date: DISMISSAL_DATE
     })
     expect(await findOctoberRow(negative.id)).toMatchObject({
       termination: {
@@ -1084,7 +1090,268 @@ describe('Hours Bank Termination', () => {
     await expect(
       hoursBankModel.recalculateTermination({
         companyId: terminationCompanyId,
-        userId: positive.id
+        userId: positive.id,
+        date: DISMISSAL_DATE
+      })
+    ).rejects.toMatchObject({ name: 'HoursBankTerminationClosedError' })
+  })
+})
+
+describe('Hours Bank Readmission', () => {
+  const OCTOBER = { initialDate: '2026-10-01', finalDate: '2026-10-31' }
+  const DISMISSAL_DATE = '2026-10-06'
+  const READMISSION_DATE = '2026-10-19'
+  let readmissionCompanyId: string
+  let readmitted: User
+  let undone: User
+
+  const dismiss = async (
+    user: User,
+    dismissalDate: string,
+    admissionDate = '2026-01-05'
+  ) =>
+    await userModel.update({
+      id: user.id,
+      companyId: readmissionCompanyId,
+      status: 'dismissed',
+      admissionDate,
+      dismissalDate,
+      dismissalReason: 'without-cause'
+    })
+
+  const readmit = async (user: User, admissionDate: string) =>
+    await userModel.readmit({
+      id: user.id,
+      companyId: readmissionCompanyId,
+      admissionDate
+    })
+
+  const findRows = async (
+    userId: string,
+    period: { initialDate: string; finalDate: string } = OCTOBER
+  ) => {
+    const { rows } = await hoursBankModel.generate({
+      companyId: readmissionCompanyId,
+      ...period
+    })
+    return rows.filter((row) => row.userId === userId)
+  }
+
+  beforeAll(async () => {
+    readmissionCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(9, 11), readmissionCompanyId)
+    )
+    ;[readmitted, undone] =
+      await userModel.findManyByCompanyId(readmissionCompanyId)
+    await orchestrator.createOvertimeBands(readmissionCompanyId)
+    await orchestrator.enableHoursBank(readmissionCompanyId)
+    for (const user of [readmitted, undone]) {
+      await orchestrator.assignShift({
+        companyId: readmissionCompanyId,
+        userId: user.id,
+        startDate: '2026-01-05',
+        days: [['07:00', '11:00'], [], [], [], [], [], []]
+      })
+    }
+    await createSeptemberClosing(readmissionCompanyId, [
+      { userId: readmitted.id, overtime: [{ percentage: 60, minutes: 120 }] },
+      { userId: undone.id, overtime: [] }
+    ])
+
+    companyId = readmissionCompanyId
+    await punch(readmitted.pis, '2026-10-05', '07:00', '13:00')
+    await punch(readmitted.pis, '2026-10-19', '07:00', '12:00')
+    await punch(readmitted.pis, '2026-10-26', '07:00', '11:00')
+    await punch(undone.pis, '2026-10-05', '07:00', '11:00')
+  })
+
+  test('Readmits only a dismissed employee, after the dismissal and until today', async () => {
+    await expect(readmit(readmitted, READMISSION_DATE)).rejects.toMatchObject({
+      name: 'UserNotDismissedError'
+    })
+
+    await dismiss(readmitted, DISMISSAL_DATE)
+    for (const admissionDate of [DISMISSAL_DATE, '2099-01-01']) {
+      await expect(readmit(readmitted, admissionDate)).rejects.toMatchObject({
+        name: z.ZodError.name,
+        issues: [expect.objectContaining({ path: ['admissionDate'] })]
+      })
+    }
+  })
+
+  test('Keeps the termination of the previous contract and starts the new one from zero on the readmission', async () => {
+    const user = await readmit(readmitted, READMISSION_DATE)
+    expect(user).toMatchObject({
+      status: 'registered',
+      dismissalDate: null,
+      dismissalReason: null
+    })
+    expect(
+      await userModel.findEmployments({ userIds: [readmitted.id] })
+    ).toEqual([
+      expect.objectContaining({
+        admissionDate: '2026-01-05',
+        dismissalDate: DISMISSAL_DATE,
+        dismissalReason: 'without-cause'
+      })
+    ])
+
+    const rows = await findRows(readmitted.id)
+    const [termination, current] = rows.toSorted(
+      (a, b) => Number(!a.termination) - Number(!b.termination)
+    )
+    expect(termination).toMatchObject({
+      previousBalance: 120,
+      termination: { date: DISMISSAL_DATE, finalBalance: 240 }
+    })
+    // The Monday between the contracts is no absence of either one
+    expect(current).toMatchObject({
+      previousBalance: 0,
+      absence: 0,
+      overtime: [{ percentage: 50, minutes: 60 }],
+      termination: null
+    })
+  })
+
+  test('Refuses an admission before the previous dismissal', async () => {
+    await expect(
+      userModel.update({
+        id: readmitted.id,
+        companyId: readmissionCompanyId,
+        status: 'registered',
+        admissionDate: '2026-10-01'
+      })
+    ).rejects.toMatchObject({
+      issues: [expect.objectContaining({ path: ['admissionDate'] })]
+    })
+  })
+
+  test('Undoes the last readmission while the new contract has no dismissal or closing', async () => {
+    await dismiss(undone, DISMISSAL_DATE)
+    await readmit(undone, '2026-10-13')
+    await dismiss(undone, '2026-10-20', '2026-10-13')
+    await expect(
+      userModel.undoReadmission({
+        id: undone.id,
+        companyId: readmissionCompanyId
+      })
+    ).rejects.toMatchObject({ name: 'ReadmissionDismissedError' })
+    expect(
+      await hoursBankTerminationRepository.findManyByUserId(undone.id)
+    ).toHaveLength(2)
+
+    await userModel.update({
+      id: undone.id,
+      companyId: readmissionCompanyId,
+      status: 'registered',
+      admissionDate: '2026-10-13'
+    })
+    expect(
+      await hoursBankTerminationRepository.findManyByUserId(undone.id)
+    ).toMatchObject([{ endDate: DISMISSAL_DATE }])
+
+    const user = await userModel.undoReadmission({
+      id: undone.id,
+      companyId: readmissionCompanyId
+    })
+    expect(user).toMatchObject({
+      status: 'dismissed',
+      dismissalDate: DISMISSAL_DATE,
+      dismissalReason: 'without-cause'
+    })
+    expect(await userModel.findEmployments({ userIds: [undone.id] })).toEqual(
+      []
+    )
+    expect(await findRows(undone.id)).toMatchObject([
+      { termination: { date: DISMISSAL_DATE } }
+    ])
+  })
+
+  test('Recalculates the termination of a previous contract while its period is open', async () => {
+    const [employment] = await userModel.findEmployments({
+      userIds: [readmitted.id]
+    })
+    const update = async (
+      dismissalReason: TUserEmploymentUpdateData['dismissalReason']
+    ) =>
+      await userModel.updateEmployment({
+        id: employment.id,
+        userId: readmitted.id,
+        companyId: readmissionCompanyId,
+        admissionDate: '2026-01-05',
+        dismissalDate: DISMISSAL_DATE,
+        dismissalReason
+      })
+
+    await expect(
+      userModel.updateEmployment({
+        id: employment.id,
+        userId: readmitted.id,
+        companyId: readmissionCompanyId,
+        admissionDate: '2026-01-05',
+        dismissalDate: READMISSION_DATE,
+        dismissalReason: 'resignation'
+      })
+    ).rejects.toMatchObject({
+      issues: [expect.objectContaining({ path: ['dismissalDate'] })]
+    })
+
+    expect(await update('resignation')).toMatchObject({
+      dismissalReason: 'resignation'
+    })
+    expect(
+      await hoursBankTerminationRepository.findManyByUserId(readmitted.id)
+    ).toMatchObject([
+      { endDate: DISMISSAL_DATE, dismissalReason: 'resignation' }
+    ])
+  })
+
+  test('Closes the termination and the new contract apart, and the next periods follow the new one', async () => {
+    const openRows = await findRows(readmitted.id)
+    const open = openRows.find(({ termination }) => !termination)!
+    await hoursBankModel.close({
+      companyId: readmissionCompanyId,
+      ...OCTOBER
+    })
+
+    const closed = await findRows(readmitted.id)
+    expect(closed).toHaveLength(2)
+    expect(
+      closed.map(({ balance, termination }) => ({
+        balance,
+        date: termination?.date ?? null
+      }))
+    ).toEqual(
+      expect.arrayContaining([
+        { balance: 0, date: DISMISSAL_DATE },
+        { balance: open.balance, date: null }
+      ])
+    )
+    expect(
+      await findRows(readmitted.id, {
+        initialDate: '2026-11-01',
+        finalDate: '2026-11-07'
+      })
+    ).toMatchObject([{ previousBalance: open.balance, termination: null }])
+
+    await expect(
+      userModel.undoReadmission({
+        id: readmitted.id,
+        companyId: readmissionCompanyId
+      })
+    ).rejects.toMatchObject({ name: 'ReadmissionClosedError' })
+    const [employment] = await userModel.findEmployments({
+      userIds: [readmitted.id]
+    })
+    await expect(
+      userModel.updateEmployment({
+        id: employment.id,
+        userId: readmitted.id,
+        companyId: readmissionCompanyId,
+        admissionDate: '2026-01-05',
+        dismissalDate: DISMISSAL_DATE,
+        dismissalReason: 'with-cause'
       })
     ).rejects.toMatchObject({ name: 'HoursBankTerminationClosedError' })
   })

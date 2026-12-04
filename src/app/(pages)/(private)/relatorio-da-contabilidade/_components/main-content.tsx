@@ -116,7 +116,7 @@ export const MainContent = ({ report }: { report: TAccountingReport }) => {
             </TableHeader>
             <TableBody>
               {report.rows.map((row) => (
-                <TableRow key={row.userId}>
+                <TableRow key={`${row.userId}:${row.dismissalDate ?? ''}`}>
                   <TableCell>{row.name}</TableCell>
                   <TableCell className={cn(NUMBER_CELL, 'whitespace-nowrap')}>
                     {row.cpf ? formatCpf(row.cpf) : ''}

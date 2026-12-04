@@ -28,7 +28,13 @@ import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { resolvePeriod } from '@/models/punch-record/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { standbyPeriodModel } from '@/models/standby-period/model'
-import { isUntracked, type TDismissalReason } from '@/models/user/utils'
+import {
+  findTerminationContract,
+  getContracts,
+  isUntracked,
+  type TContract,
+  type TDismissalReason
+} from '@/models/user/utils'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import {
@@ -36,6 +42,7 @@ import {
   type THoursBankTerminationSaveData
 } from '@/repositories/hours-bank-termination-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
+import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 import { userRepository } from '@/repositories/user-repository'
 
 import {
@@ -108,11 +115,7 @@ const toSavedRows = (
   closing.balances.map(({ user, ...balance }) => {
     const termination = terminations.find(
       ({ userId, endDate }) =>
-        userId === user.id &&
-        isInPeriod(endDate, {
-          initialDate: closing.startDate,
-          finalDate: closing.endDate
-        })
+        userId === user.id && endDate === balance.terminationEndDate
     )
     return {
       userId: user.id,
@@ -175,53 +178,90 @@ const toTerminationRow = (
   termination: toRowTermination(termination, outdated)
 })
 
+// The bank of a contract after another one starts on its admission, so the days of the previous contract and the
+// ones between them are left out (#182)
+const getContractPeriod = (
+  { start }: Pick<TContract, 'start'>,
+  period: TPunchRecordPeriod
+): TPunchRecordPeriod => ({
+  initialDate: start && start > period.initialDate ? start : period.initialDate,
+  finalDate: period.finalDate
+})
+
 const calculateRows = async ({
   companyId,
-  users,
+  contracts,
   period,
   adjustments,
   rules,
   regimeVersions
 }: {
   companyId: string
-  users: User[]
+  contracts: TContract[]
   period: TPunchRecordPeriod
   adjustments: HoursBankAdjustment[]
   rules: TJourneyCalculationRules
   regimeVersions: JourneyRegimeVersion[]
 }): Promise<THoursBankRow[]> => {
-  if (users.length === 0) return []
+  if (contracts.length === 0) return []
 
-  const [previousClosing, companyDays, standbyTotals] = await Promise.all([
+  const byPeriod = Map.groupBy(
+    contracts,
+    (contract) => getContractPeriod(contract, period).initialDate
+  )
+  const [previousClosing, calculations] = await Promise.all([
     hoursBankClosingRepository.findLastEndedBefore({
       companyId,
       date: period.initialDate
     }),
-    journeyModel.findCompanyDays({
-      companyId,
-      users,
-      period,
-      rules,
-      regimeVersions
-    }),
-    standbyPeriodModel.findTotals({
-      companyId,
-      users,
-      period,
-      rules,
-      regimeVersions
-    })
+    Promise.all(
+      byPeriod.entries().map(async ([initialDate, group]) => {
+        const users = group.map(({ user }) => user)
+        const groupPeriod = { initialDate, finalDate: period.finalDate }
+        const [companyDays, standbyTotals] = await Promise.all([
+          journeyModel.findCompanyDays({
+            companyId,
+            users,
+            period: groupPeriod,
+            rules,
+            regimeVersions
+          }),
+          standbyPeriodModel.findTotals({
+            companyId,
+            users,
+            period: groupPeriod,
+            rules,
+            regimeVersions
+          })
+        ])
+        return { companyDays, standbyTotals }
+      })
+    )
   ])
+  const companyDays = calculations.flatMap(({ companyDays }) => companyDays)
+  const standbyTotals = new Map(
+    calculations.flatMap(({ standbyTotals }) => [...standbyTotals])
+  )
 
-  return users.map((user) => {
+  return contracts.map((contract) => {
+    const { user } = contract
+    const contractPeriod = getContractPeriod(contract, period)
     const days =
       companyDays.find(({ userId }) => userId === user.id)?.days ?? []
     const userAdjustments = adjustments.filter(
-      ({ userId }) => userId === user.id
+      ({ userId, date }) =>
+        userId === user.id && date >= contractPeriod.initialDate
     )
-    const previous = previousClosing?.balances.find(
-      ({ userId }) => userId === user.id
-    )
+    // A balance closed before the contract started belongs to the previous one, which its termination settled
+    const previous =
+      previousClosing &&
+      contract.start &&
+      previousClosing.endDate < contract.start
+        ? undefined
+        : previousClosing?.balances.find(
+            ({ userId, terminationEndDate }) =>
+              userId === user.id && terminationEndDate === null
+          )
     const previousBalance = previous?.balance ?? 0
     const ledger = runBankLedger({
       previousBalance,
@@ -277,11 +317,11 @@ const findFirstExceptionDates = async ({
 
 const findTerminationStart = async ({
   companyId,
-  user,
+  contract: { user, start },
   dismissalDate
 }: {
   companyId: string
-  user: User
+  contract: TContract
   dismissalDate: string
 }): Promise<string> => {
   const lastClosing = await hoursBankClosingRepository.findLastEndedBefore({
@@ -289,7 +329,10 @@ const findTerminationStart = async ({
     date: dismissalDate
   })
   const nextStartDate = getNextStartDate(lastClosing)
-  if (nextStartDate) return nextStartDate
+  if (nextStartDate)
+    return start && start > nextStartDate ? start : nextStartDate
+  // A contract after another one starts on its admission, since the punches before it are of the previous one
+  if (start) return start
   // Without a closing the bank starts with the employee's punches, since the days before the device
   // data would count as absences
   const firstPunch = await punchRecordRepository.findFirstDatetime({
@@ -305,15 +348,20 @@ const findTerminationStart = async ({
 
 const calculateTermination = async ({
   companyId,
-  user,
+  contract,
   dismissalDate
 }: {
   companyId: string
-  user: User
+  contract: TContract
   dismissalDate: string
 }): Promise<THoursBankTerminationSaveData> => {
+  const { user } = contract
   const period = {
-    initialDate: await findTerminationStart({ companyId, user, dismissalDate }),
+    initialDate: await findTerminationStart({
+      companyId,
+      contract,
+      dismissalDate
+    }),
     finalDate: dismissalDate
   }
   const [adjustments, rules, regimeVersions] = await Promise.all([
@@ -326,7 +374,7 @@ const calculateTermination = async ({
   ])
   const [row] = await calculateRows({
     companyId,
-    users: [user],
+    contracts: [contract],
     period,
     adjustments,
     rules,
@@ -414,42 +462,70 @@ const getTerminationHash = (
     )
     .digest('hex')
 
+type TContractTermination = {
+  contract: TContract
+  termination: HoursBankTermination
+}
+
+const loadContracts = async (
+  users: User[]
+): Promise<Map<string, TContract[]>> => {
+  const employments = Map.groupBy(
+    await userEmploymentRepository.findManyByUserIds(users.map(({ id }) => id)),
+    ({ userId }) => userId
+  )
+  return new Map(
+    users.map((user) => [
+      user.id,
+      getContracts(user, employments.get(user.id) ?? [])
+    ])
+  )
+}
+
+const toContractTerminations = (
+  terminations: HoursBankTermination[],
+  contracts: Map<string, TContract[]>
+): TContractTermination[] =>
+  terminations
+    .filter(({ userId }) => contracts.has(userId))
+    .map((termination) => ({
+      contract: findTerminationContract(
+        contracts.get(termination.userId)!,
+        termination.endDate
+      ),
+      termination
+    }))
+
 // A termination in a closed period is part of the closing, so only the open ones are recalculated
 const findTerminationStatuses = async ({
   companyId,
-  users,
   terminations,
   lastClosing
 }: {
   companyId: string
-  users: User[]
-  terminations: HoursBankTermination[]
+  terminations: TContractTermination[]
   lastClosing: Pick<HoursBankClosing, 'endDate'> | null
 }): Promise<THoursBankTerminationStatus[]> =>
   await Promise.all(
     terminations
-      .filter(({ endDate }) => !isInClosedPeriod(endDate, lastClosing))
-      .flatMap((termination) => {
-        const user = users.find(({ id }) => id === termination.userId)
-        if (!user) return []
-        return [
-          (async (): Promise<THoursBankTerminationStatus> => {
-            const hash = getTerminationHash(
-              await calculateTermination({
-                companyId,
-                user,
-                dismissalDate: termination.endDate
-              })
-            )
-            return {
-              user,
-              termination,
-              outdated:
-                hash !== getTerminationHash(termination) &&
-                hash !== termination.keptHash
-            }
-          })()
-        ]
+      .filter(
+        ({ termination }) => !isInClosedPeriod(termination.endDate, lastClosing)
+      )
+      .map(async ({ contract, termination }) => {
+        const hash = getTerminationHash(
+          await calculateTermination({
+            companyId,
+            contract,
+            dismissalDate: termination.endDate
+          })
+        )
+        return {
+          user: contract.user,
+          termination,
+          outdated:
+            hash !== getTerminationHash(termination) &&
+            hash !== termination.keptHash
+        }
       })
   )
 
@@ -462,28 +538,39 @@ const buildRows = async ({
   regimeVersions,
   terminations,
   lastClosing
-}: Parameters<typeof calculateRows>[0] & {
+}: Omit<Parameters<typeof calculateRows>[0], 'contracts'> & {
+  users: User[]
   terminations: HoursBankTermination[]
   lastClosing: HoursBankClosing | null
 }): Promise<THoursBankRow[]> => {
-  const findTermination = (userId: string): HoursBankTermination | undefined =>
-    terminations.find((termination) => termination.userId === userId)
-  // The bank of a dismissed employee ends with the termination, so the later periods leave them out, and an
-  // employee outside the journey control (CLT art. 62) has no bank
-  const activeUsers = users.filter(
-    (user) =>
-      !isUntracked(user) &&
-      (findTermination(user.id)?.endDate ?? period.initialDate) >=
-        period.initialDate
+  // An employee outside the journey control (CLT art. 62) has no bank
+  const trackedUsers = users.filter((user) => !isUntracked(user))
+  const contracts = await loadContracts(trackedUsers)
+  const contractTerminations = toContractTerminations(terminations, contracts)
+  const currentContracts = trackedUsers.map((user) =>
+    contracts.get(user.id)!.at(-1)!
   )
-  const terminatedUsers = activeUsers.filter(({ id }) => {
-    const termination = findTermination(id)
-    return termination !== undefined && isInPeriod(termination.endDate, period)
-  })
+  const findTermination = (
+    contract: TContract
+  ): HoursBankTermination | undefined =>
+    contractTerminations.find((item) => item.contract === contract)?.termination
+  // The bank of a dismissed employee ends with the termination, so the later periods leave them out, and the bank
+  // of a readmitted employee starts on the readmission, so the earlier periods leave the new contract out
+  const activeContracts = currentContracts.filter(
+    (contract) =>
+      (findTermination(contract)?.endDate ?? period.initialDate) >=
+        period.initialDate &&
+      (contract.start ?? period.finalDate) <= period.finalDate
+  )
+  const periodTerminations = contractTerminations.filter(({ termination }) =>
+    isInPeriod(termination.endDate, period)
+  )
   const [rows, statuses] = await Promise.all([
     calculateRows({
       companyId,
-      users: activeUsers.filter((user) => !terminatedUsers.includes(user)),
+      contracts: activeContracts.filter((contract) =>
+        periodTerminations.every((item) => item.contract !== contract)
+      ),
       period,
       adjustments,
       rules,
@@ -491,22 +578,22 @@ const buildRows = async ({
     }),
     findTerminationStatuses({
       companyId,
-      users: terminatedUsers,
-      terminations: terminations.filter(({ userId }) =>
-        terminatedUsers.some(({ id }) => id === userId)
-      ),
+      terminations: periodTerminations,
       lastClosing
     })
   ])
   return [
     ...rows,
-    ...terminatedUsers.map((user) => {
-      const termination = findTermination(user.id) as HoursBankTermination
-      const outdated = statuses.some(
-        (status) => status.user.id === user.id && status.outdated
+    ...periodTerminations.map(({ contract, termination }) =>
+      toTerminationRow(
+        contract.user,
+        termination,
+        statuses.some(
+          (status) =>
+            status.termination.id === termination.id && status.outdated
+        )
       )
-      return toTerminationRow(user, termination, outdated)
-    })
+    )
   ]
 }
 
@@ -617,6 +704,7 @@ const close = async (
     initial: false,
     balances: rows.map((row) => ({
       userId: row.userId,
+      terminationEndDate: row.termination?.date ?? null,
       previousBalance: row.previousBalance,
       absence: row.absence,
       salaryAbsence: row.salaryAbsence,
@@ -773,11 +861,11 @@ const removeAdjustment = async (
 
 const assertTerminationDate = async ({
   companyId,
-  user,
+  contract: { user },
   dismissalDate
 }: {
   companyId: string
-  user: User
+  contract: TContract
   dismissalDate: string
 }): Promise<void> => {
   const lastClosing = await hoursBankClosingRepository.findLast(companyId)
@@ -815,7 +903,7 @@ const assertTerminationOpen = async (
 // Only calculates: `userModel.update` saves the termination with the dismissal in one transaction
 const prepareTermination = async (params: {
   companyId: string
-  user: User
+  contract: TContract
   dismissalDate: string
 }): Promise<THoursBankTerminationSaveData> => {
   await assertTerminationDate(params)
@@ -824,19 +912,27 @@ const prepareTermination = async (params: {
 
 const findTermination = async ({
   companyId,
-  userId
-}: THoursBankTerminationParams): Promise<{
-  user: User
-  termination: HoursBankTermination
-}> => {
-  const [user, termination] = await Promise.all([
+  userId,
+  date
+}: THoursBankTerminationParams): Promise<TContractTermination> => {
+  const [user, terminations, employments] = await Promise.all([
     userRepository.findUniqueById(userId),
-    hoursBankTerminationRepository.findUniqueByUserId(userId)
+    hoursBankTerminationRepository.findManyByUserId(userId),
+    userEmploymentRepository.findManyByUserId(userId)
   ])
-  if (termination && user?.companyId === companyId) return { user, termination }
+  const termination = terminations.find(({ endDate }) => endDate === date)
+  if (termination && user?.companyId === companyId) {
+    return {
+      contract: findTerminationContract(
+        getContracts(user, employments),
+        termination.endDate
+      ),
+      termination
+    }
+  }
   throw new NotFoundError({
     message: 'A rescisão do funcionário não foi encontrada.',
-    cause: `HoursBankTermination of user ${userId} not found in company ${companyId}`
+    cause: `HoursBankTermination of user ${userId} on ${date} not found in company ${companyId}`
   })
 }
 
@@ -850,8 +946,10 @@ const findOutdatedTerminations = async (
   ])
   const statuses = await findTerminationStatuses({
     companyId,
-    users,
-    terminations,
+    terminations: toContractTerminations(
+      terminations,
+      await loadContracts(users)
+    ),
     lastClosing
   })
   return statuses.filter(({ outdated }) => outdated)
@@ -860,13 +958,13 @@ const findOutdatedTerminations = async (
 const recalculateTermination = async (
   params: THoursBankTerminationParams
 ): Promise<HoursBankTermination> => {
-  const { companyId, userId } = terminationSchema.parse(params)
-  const { user, termination } = await findTermination({ companyId, userId })
+  const validParams = terminationSchema.parse(params)
+  const { contract, termination } = await findTermination(validParams)
   await assertTerminationOpen(termination)
   return await hoursBankTerminationRepository.save(
     await calculateTermination({
-      companyId,
-      user,
+      companyId: validParams.companyId,
+      contract,
       dismissalDate: termination.endDate
     })
   )
@@ -875,16 +973,16 @@ const recalculateTermination = async (
 const keepTermination = async (
   params: THoursBankTerminationParams
 ): Promise<HoursBankTermination> => {
-  const { companyId, userId } = terminationSchema.parse(params)
-  const { user, termination } = await findTermination({ companyId, userId })
+  const validParams = terminationSchema.parse(params)
+  const { contract, termination } = await findTermination(validParams)
   await assertTerminationOpen(termination)
   const kept = await hoursBankTerminationRepository.updateKeptHash({
     id: termination.id,
-    companyId,
+    companyId: validParams.companyId,
     keptHash: getTerminationHash(
       await calculateTermination({
-        companyId,
-        user,
+        companyId: validParams.companyId,
+        contract,
         dismissalDate: termination.endDate
       })
     )

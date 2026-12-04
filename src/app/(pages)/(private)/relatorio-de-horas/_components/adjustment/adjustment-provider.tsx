@@ -32,7 +32,6 @@ import {
 import { showActionError } from '@/app/utils/action-error'
 import type { HoursBankAdjustment, User } from '@/infra/database/types'
 
-import { getRowActionsId } from '../utils'
 import { removeAdjustment } from './actions'
 import { AdjustmentForm } from './adjustment-form'
 import type { TRemoveAdjustmentState } from './types'
@@ -41,6 +40,8 @@ import { getAdjustmentFormValues, getAdjustmentLabel } from './utils'
 type TTarget = {
   user: Pick<User, 'id' | 'name'>
   adjustment?: HoursBankAdjustment
+  // A readmitted employee may have two rows in the period, so the focus goes back to the menu that opened it
+  triggerId: string
 }
 
 type TAdjustmentActions = {
@@ -62,7 +63,7 @@ export const useAdjustmentActions = (): TAdjustmentActions => {
 
 const getRowActionsTrigger = (target: TTarget | null): HTMLElement | null =>
   target &&
-  document.querySelector<HTMLElement>(`#${getRowActionsId(target.user.id)}`)
+  document.querySelector<HTMLElement>(`[id="${CSS.escape(target.triggerId)}"]`)
 
 const RemoveAdjustmentDialog = ({
   open,

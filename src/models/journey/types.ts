@@ -25,6 +25,7 @@ import type {
   TResolvedDay,
   TShiftPair
 } from '@/models/shift-assignment/utils'
+import type { TEmploymentDates } from '@/models/user/utils'
 
 export type TJourneyPair = {
   entry: number
@@ -213,6 +214,8 @@ export type TJourneyCalculateDaysParams = {
   nursingBreakPeriods?: TNursingBreakPeriod[]
   exceptionAbsenceDates?: string[]
   user?: TContractUser & TEmploymentUser
+  // The employee's previous contracts (#182)
+  employments?: TEmploymentDates[]
   today?: string
 }
 

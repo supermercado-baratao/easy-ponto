@@ -18,6 +18,7 @@ import type {
   TTimeCardReportFormat
 } from '@/models/time-card-report/types'
 import { TIME_CARD_REPORT_FORMAT_LABELS } from '@/models/time-card-report/utils'
+import { formatAdmissionDate } from '@/models/user/utils'
 
 import type { TMotiveResolutions, TReportMotive } from '../types'
 
@@ -71,17 +72,30 @@ export const matchUsers = (
 }
 
 // An empty field of the report keeps the saved value, and the CPF only fills a missing one, since the
-// device's is the employee's account
+// device's is the employee's account. A readmitted employee keeps the admission of the current contract when the
+// report has one of a previous contract (#182)
 export const getUsersToUpdate = (
   matches: TUserMatches,
-  reportUsers: TReportUser[]
+  reportUsers: TReportUser[],
+  previousDismissals = new Map<string, string>()
 ): (Partial<TInputData<User>> & { id: string })[] => {
   const usersToUpdate: (Partial<TInputData<User>> & { id: string })[] = []
   for (const { name, cpf, ...fields } of reportUsers) {
     const user = matches.get(name)
     if (!user) continue
+    const previousDismissal = previousDismissals.get(user.id)
+    const admissionDate = formatAdmissionDate({
+      admissionDate: fields.admissionDate ?? null
+    })
+    const keepsAdmission =
+      !!previousDismissal &&
+      !!admissionDate &&
+      admissionDate <= previousDismissal
     const changes = Object.fromEntries(
-      Object.entries(fields).filter(([, value]) => value !== null)
+      Object.entries(fields).filter(
+        ([key, value]) =>
+          value !== null && !(keepsAdmission && key === 'admissionDate')
+      )
     ) as Partial<TInputData<User>>
     usersToUpdate.push({
       ...changes,

@@ -49,6 +49,7 @@ import { justificationCodeMappingRepository } from '@/repositories/justification
 import { justificationRepository } from '@/repositories/justification-repository'
 import { punchReasonMappingRepository } from '@/repositories/punch-reason-mapping-repository'
 import { synchronizationRepository } from '@/repositories/synchronization-repository'
+import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 
 import {
   getFormerUsersToCreate,
@@ -511,6 +512,12 @@ const importFile = async ({
     legacyReason: getImportedPunchReason(format)
   })
 
+  const employments = await userEmploymentRepository.findManyByUserIds(
+    matchedUsers.map(({ id }) => id)
+  )
+  const previousDismissals = new Map(
+    employments.map(({ userId, dismissalDate }) => [userId, dismissalDate])
+  )
   const updatedCompany = await synchronizationRepository.importFile({
     company:
       company.registration === report.company.registration
@@ -521,7 +528,7 @@ const importFile = async ({
               registration: report.company.registration
             })
           ),
-    users: getUsersToUpdate(matches, report.users),
+    users: getUsersToUpdate(matches, report.users, previousDismissals),
     punchRecords: punchRecordPlan.create.map((record) => {
       const {
         companyId,

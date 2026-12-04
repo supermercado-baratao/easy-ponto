@@ -1,0 +1,398 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "a1823205-5b02-49e2-967b-dab9787dc802",
+  "prevIds": [
+    "e2533734-e8ce-461d-873e-9f79925ff109"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "user_employments"
+      ],
+      "writes": [
+        "s|tbl|public.user_employments",
+        "n|tbl|public.user_employments",
+        "e|tbl|public.user_employments",
+        "n|rel|public.user_employments",
+        "n|type|public.user_employments",
+        "n|rel|public.user_employments_pkey",
+        "n|rel|public.user_employments_user_id_dismissal_date_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "hours_bank_balances"
+      ],
+      "writes": [
+        "s|uq|public.hours_bank_balances.hours_bank_balances_closing_id_user_id_key",
+        "n|uq|public.hours_bank_balances.hours_bank_balances_closing_id_user_id_key",
+        "e|uq|public.hours_bank_balances.hours_bank_balances_closing_id_user_id_key",
+        "n|con|public.hours_bank_balances.hours_bank_balances_closing_id_user_id_key",
+        "n|rel|public.hours_bank_balances_closing_id_user_id_key"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public",
+        "e|col|public.hours_bank_balances.closing_id",
+        "e|col|public.hours_bank_balances.user_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.hours_bank_balances.closing_id.user_id"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "hours_bank_terminations"
+      ],
+      "writes": [
+        "s|uq|public.hours_bank_terminations.hours_bank_terminations_user_id_key",
+        "n|uq|public.hours_bank_terminations.hours_bank_terminations_user_id_key",
+        "e|uq|public.hours_bank_terminations.hours_bank_terminations_user_id_key",
+        "n|con|public.hours_bank_terminations.hours_bank_terminations_user_id_key",
+        "n|rel|public.hours_bank_terminations_user_id_key"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_terminations",
+        "n|sch|public",
+        "e|col|public.hours_bank_terminations.user_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.hours_bank_terminations.user_id"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "termination_end_date"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.termination_end_date",
+        "n|col|public.hours_bank_balances.termination_end_date",
+        "e|col|public.hours_bank_balances.termination_end_date"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "hours_bank_balances"
+      ],
+      "writes": [
+        "s|uq|public.hours_bank_balances.hours_bank_balances_closing_user_termination_key",
+        "n|uq|public.hours_bank_balances.hours_bank_balances_closing_user_termination_key",
+        "e|uq|public.hours_bank_balances.hours_bank_balances_closing_user_termination_key",
+        "n|con|public.hours_bank_balances.hours_bank_balances_closing_user_termination_key",
+        "n|rel|public.hours_bank_balances_closing_user_termination_key"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public",
+        "n|col|public.hours_bank_balances.closing_id",
+        "n|col|public.hours_bank_balances.user_id",
+        "n|col|public.hours_bank_balances.termination_end_date"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "hours_bank_terminations"
+      ],
+      "writes": [
+        "s|uq|public.hours_bank_terminations.hours_bank_terminations_user_id_end_date_key",
+        "n|uq|public.hours_bank_terminations.hours_bank_terminations_user_id_end_date_key",
+        "e|uq|public.hours_bank_terminations.hours_bank_terminations_user_id_end_date_key",
+        "n|con|public.hours_bank_terminations.hours_bank_terminations_user_id_end_date_key",
+        "n|rel|public.hours_bank_terminations_user_id_end_date_key"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_terminations",
+        "n|sch|public",
+        "n|col|public.hours_bank_terminations.user_id",
+        "n|col|public.hours_bank_terminations.end_date"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "user_employments"
+      ],
+      "writes": [
+        "s|fk|public.user_employments.user_employments_user_id_fkey",
+        "n|fk|public.user_employments.user_employments_user_id_fkey",
+        "e|fk|public.user_employments.user_employments_user_id_fkey",
+        "n|con|public.user_employments.user_employments_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.user_employments",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.user_employments.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "user_employments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "termination_end_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_employments",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_employments",
+        "name": "admission_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_employments",
+        "name": "dismissal_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_employments",
+        "name": "dismissal_reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_employments",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_employments",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_employments",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_employments",
+        "name": "user_employments_user_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_employments",
+        "name": "user_employments_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "hours_bank_balances_closing_user_termination_key",
+        "nameExplicit": true,
+        "columns": [
+          "closing_id",
+          "user_id",
+          "termination_end_date"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_terminations",
+        "name": "hours_bank_terminations_user_id_end_date_key",
+        "nameExplicit": true,
+        "columns": [
+          "user_id",
+          "end_date"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_employments",
+        "name": "user_employments_user_id_dismissal_date_key",
+        "nameExplicit": true,
+        "columns": [
+          "user_id",
+          "dismissal_date"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_employments",
+        "name": "user_employments_dates_check",
+        "value": "\"admission_date\" is null or \"admission_date\" <= \"dismissal_date\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"hours_bank_balances\",\"hours_bank_balances_closing_id_user_id_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"hours_bank_terminations\",\"hours_bank_terminations_user_id_key\"]"
+    }
+  ]
+}

@@ -16,6 +16,7 @@ import type {
   NursingBreakPeriod,
   ShiftAssignment,
   TShiftPatternWithVersions,
+  UserEmployment,
   UserGroup
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
@@ -27,6 +28,7 @@ import type { TUserWithOrganization } from '@/models/user/types'
 import { isUntracked } from '@/models/user/utils'
 import { getGroupLabel } from '@/models/user-group/utils'
 
+import { EmploymentsSheet } from './employments-sheet/employments-sheet'
 import { NursingBreaksSheet } from './nursing-breaks-sheet/nursing-breaks-sheet'
 import { ResetPasswordButton } from './reset-password-button/reset-password-button'
 import { ShiftAssignmentsSheet } from './shift-assignments-sheet/shift-assignments-sheet'
@@ -42,6 +44,7 @@ export const UsersTable = ({
   assignments,
   restBreaks,
   nursingBreakPeriods,
+  employments,
   today,
   canEdit
 }: {
@@ -52,6 +55,7 @@ export const UsersTable = ({
   assignments: ShiftAssignment[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
   nursingBreakPeriods: NursingBreakPeriod[]
+  employments: UserEmployment[]
   today: string
   canEdit: boolean
 }) => {
@@ -161,6 +165,15 @@ export const UsersTable = ({
                         .toSorted((a, b) =>
                           b.startDate.localeCompare(a.startDate)
                         )}
+                    />
+                  )}
+                  {(user.dismissalDate ||
+                    employments.some(({ userId }) => userId === user.id)) && (
+                    <EmploymentsSheet
+                      user={user}
+                      employments={employments.filter(
+                        ({ userId }) => userId === user.id
+                      )}
                     />
                   )}
                   {user.authUserId && (

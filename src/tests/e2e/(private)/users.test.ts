@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test'
 
+import type { User } from '@/infra/database/types'
+import { dayjs, wallClockNow } from '@/infra/dayjs'
+import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import orchestrator from '@/tests/orchestrator'
 
 const { name } = deviceUsers.at(-1)!
 
@@ -140,5 +144,101 @@ test.describe('Users', () => {
     await expect(
       page.getByText('Nenhum funcionário encontrado com esses filtros')
     ).toBeVisible()
+  })
+})
+
+const today = wallClockNow()
+const yesterday = today.subtract(1, 'day')
+
+let user: User
+
+test.describe('Employments', () => {
+  test.beforeAll(async () => {
+    const companyId = await orchestrator.findMockedCompanyId()
+    const users = await userModel.findManyByCompanyId(companyId)
+    user = users[14]
+    // Saved without the termination, which the hours bank tests cover, so a start of the bank in another test
+    // can't close the dismissal date
+    await userModel.updateMany([
+      {
+        id: user.id,
+        status: 'dismissed',
+        admissionDate: dayjs('2025-02-03').toDate(),
+        dismissalDate: yesterday.format('YYYY-MM-DD'),
+        dismissalReason: 'resignation'
+      }
+    ])
+  })
+
+  // The other tests list every mocked employee as active
+  test.afterAll(async () => {
+    await userModel.updateMany([
+      {
+        id: user.id,
+        status: user.status,
+        admissionDate: user.admissionDate,
+        dismissalDate: user.dismissalDate,
+        dismissalReason: user.dismissalReason
+      }
+    ])
+  })
+
+  test('Readmits a dismissed employee, edits the previous contract and undoes the readmission', async ({
+    page
+  }) => {
+    await page.goto(
+      `/funcionarios?${new URLSearchParams({ situacao: 'todos', nome: user.name })}`
+    )
+    await page
+      .getByRole('table', { name: 'Funcionários' })
+      .getByRole('button', { name: `Vínculos de ${user.name}` })
+      .click()
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.getByText('Nenhum vínculo anterior')).toBeVisible()
+
+    await sheet.getByRole('button', { name: 'Readmitir' }).click()
+    const readmission = sheet.getByLabel('Data da readmissão')
+    await expect(readmission).toBeFocused()
+    await readmission.fill(yesterday.format('YYYY-MM-DD'))
+    await sheet.getByRole('button', { name: 'Readmitir' }).click()
+    await expect(
+      sheet.getByText(
+        `A readmissão deve ser depois do desligamento (${yesterday.format('DD/MM/YYYY')})`
+      )
+    ).toBeVisible()
+
+    await readmission.fill(today.format('YYYY-MM-DD'))
+    await sheet.getByRole('button', { name: 'Readmitir' }).click()
+    await expect(
+      page.getByText('Funcionário readmitido com sucesso!')
+    ).toBeVisible()
+    await expect(
+      sheet.getByText(`Admissão em ${today.format('DD/MM/YYYY')}`)
+    ).toBeVisible()
+    const previous = `de 03/02/2025 a ${yesterday.format('DD/MM/YYYY')}`
+    await expect(sheet.getByText('Pedido de demissão')).toBeVisible()
+
+    await sheet
+      .getByRole('button', { name: `Editar o vínculo ${previous}` })
+      .click()
+    await sheet.getByLabel('Data da admissão').fill('2025-02-10')
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(
+      page.getByText('Vínculo anterior salvo com sucesso!')
+    ).toBeVisible()
+    await expect(
+      sheet.getByText(`De 10/02/2025 a ${yesterday.format('DD/MM/YYYY')}`)
+    ).toBeVisible()
+
+    await sheet.getByRole('button', { name: 'Desfazer a readmissão' }).click()
+    await page
+      .getByRole('alertdialog', { name: 'Desfazer a readmissão?' })
+      .getByRole('button', { name: 'Desfazer' })
+      .click()
+    await expect(
+      page.getByText('Readmissão desfeita com sucesso!')
+    ).toBeVisible()
+    await expect(sheet.getByText('Nenhum vínculo anterior')).toBeVisible()
+    await expect(sheet.getByRole('button', { name: 'Readmitir' })).toBeVisible()
   })
 })
