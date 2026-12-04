@@ -14,6 +14,7 @@ export const DAY_MARKS = {
   movedRest: { code: 'FM', label: 'Nova folga' },
   workedRest: { code: 'FT', label: 'Folga da escala trabalhada' },
   holiday: { code: 'Fer', label: 'Feriado' },
+  compensatedHoliday: { code: 'FC', label: 'Feriado compensado' },
   optionalHoliday: { code: 'PF', label: 'Ponto facultativo' },
   unassigned: { code: 'SE', label: 'Sem escala' }
 } as const
@@ -38,10 +39,15 @@ const getScheduleMark = (day: TCalendarYearDay): TDayMark | null => {
 
 export const getDayMark = (day: TCalendarYearDay): TDayMark | null => {
   if (day.holidayName) {
+    // Covering a holiday only changes the load of a workday, so a day off of the 12x36 keeps the holiday mark
+    const { code, label } =
+      day.compensatedHoliday && day.kind === 'work'
+        ? DAY_MARKS.compensatedHoliday
+        : DAY_MARKS.holiday
     return {
-      code: DAY_MARKS.holiday.code,
+      code,
       label: [
-        `Feriado, ${day.holidayName}`,
+        `${label}, ${day.holidayName}`,
         day.restMovedTo && `folga movida para ${formatDate(day.restMovedTo)}`,
         day.restMovedFrom && `folga movida de ${formatDate(day.restMovedFrom)}`
       ]

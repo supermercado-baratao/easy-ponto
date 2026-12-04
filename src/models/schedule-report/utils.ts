@@ -201,6 +201,12 @@ const getGroupUserIds = (
   )
 }
 
+// The pay of a 12x36 covers its holidays, so the journey keeps their load (#160, #193)
+const isHolidayWithoutLoad = (
+  { date, compensatedHolidays }: TResolvedDay,
+  isHoliday: (date: string) => boolean
+): boolean => isHoliday(date) && !compensatedHolidays
+
 const summarizeEmployee = (
   { user, baseDays, days }: TEmployeeDays,
   {
@@ -218,7 +224,7 @@ const summarizeEmployee = (
   // A holiday has no load, as in the journey, so moving a rest off a holiday costs the load of the day it moves to
   const sumLoad = (list: TResolvedDay[]): number =>
     list
-      .filter(({ date }) => !isHoliday(date))
+      .filter((day) => !isHolidayWithoutLoad(day, isHoliday))
       .reduce((total, day) => total + getLoad(day), 0)
   return {
     userId: user.id,
@@ -267,31 +273,40 @@ const summarizeWeekdayRests = (
   })
 
 // The half of each hour stands for it, so a shift ending at 16:00 doesn't count in 16h; a shift past
-// midnight counts in the day it reaches
+// midnight counts in the day it reaches. A holiday only enters the average when a 12x36 that covers it
+// works on it, since everyone else is off (#193)
 const countPresence = (
   employees: TEmployeeDays[],
   dates: string[],
   isHoliday: (date: string) => boolean
 ): Map<string, number[]> => {
-  const counted = new Set(dates.filter((date) => !isHoliday(date)))
+  const workdays = employees.flatMap(({ days }) =>
+    days.filter(
+      (day) => day.kind === 'work' && !isHolidayWithoutLoad(day, isHoliday)
+    )
+  )
+  const workedHolidays = new Set(
+    workdays.filter(({ date }) => isHoliday(date)).map(({ date }) => date)
+  )
+  const counted = new Set(
+    dates.filter((date) => !isHoliday(date) || workedHolidays.has(date))
+  )
   const presence = new Map<string, number[]>(
     [...counted].map((date) => [date, Array.from({ length: 24 }, () => 0)])
   )
-  for (const { days } of employees) {
-    for (const day of days) {
-      if (day.kind !== 'work' || !counted.has(day.date)) continue
-      const next = dayjs(day.date).add(1, 'day').format(DATE_FORMAT)
-      for (let hour = 0; hour < 48; hour++) {
-        const minute = hour * 60 + 30
-        if (
-          day.pairs.every(
-            ({ entry, exit }) => !(entry <= minute && minute < exit)
-          )
+  for (const day of workdays) {
+    if (!counted.has(day.date)) continue
+    const next = dayjs(day.date).add(1, 'day').format(DATE_FORMAT)
+    for (let hour = 0; hour < 48; hour++) {
+      const minute = hour * 60 + 30
+      if (
+        day.pairs.every(
+          ({ entry, exit }) => !(entry <= minute && minute < exit)
         )
-          continue
-        const hours = presence.get(minute < MINUTES_IN_DAY ? day.date : next)
-        if (hours) hours[hour % 24] += 1
-      }
+      )
+        continue
+      const hours = presence.get(minute < MINUTES_IN_DAY ? day.date : next)
+      if (hours) hours[hour % 24] += 1
     }
   }
   return presence

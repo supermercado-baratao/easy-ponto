@@ -65,7 +65,7 @@ const FullReport = ({
       <ReportSection
         id="presence"
         title="Presença por horário"
-        description="Média de pessoas trabalhando em cada hora, por dia da semana, fora dos feriados."
+        description="Média de pessoas trabalhando em cada hora, por dia da semana, fora dos feriados, a não ser os compensados por uma 12x36, que contam só quem trabalha neles."
       >
         <div className="flex flex-col gap-6">
           {report.presence.map(({ groupId, name, rows }) => (
