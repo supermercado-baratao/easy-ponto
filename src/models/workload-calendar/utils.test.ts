@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import type { ShiftAdjustment } from '@/infra/database/types'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 
+import type { TCalendarDay } from './types'
 import {
   buildCalendarDays,
   buildCalendarWeeks,
@@ -39,6 +40,12 @@ const dayOff = (date: string, adjusted = false): TResolvedDay => ({
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
+})
+
+const coveredBy12x36 = (day: TResolvedDay): TResolvedDay => ({
+  ...day,
+  monthlyCompensation: true,
+  compensatedHolidays: true
 })
 
 const adjustment = (date: string): ShiftAdjustment => ({
@@ -99,6 +106,38 @@ describe('buildCalendarDays', () => {
       pairs: MORNING,
       workload: 0,
       holidayName: 'Feriado da cidade'
+    })
+  })
+
+  test('Keeps the load of a holiday the 12x36 of the day covers', () => {
+    const holidays = [
+      { dateInYear: '2035-08-15', name: 'Feriado da cidade', optional: false }
+    ]
+    const build = (compensatedHolidays: boolean): TCalendarDay[] =>
+      buildCalendarDays({
+        days: [
+          { ...workday('2035-08-14'), compensatedHolidays },
+          { ...workday('2035-08-15'), compensatedHolidays }
+        ],
+        holidays,
+        adjustments: []
+      })
+
+    const covered = build(true)
+    expect(covered[1]).toMatchObject({
+      workload: 444,
+      holidayName: 'Feriado da cidade',
+      compensatedHoliday: true
+    })
+    expect(covered[0].compensatedHoliday).toBe(false)
+    expect(summarizeCalendarDays(covered)).toMatchObject({
+      workdays: 1,
+      holidays: 1,
+      workload: 2 * 444
+    })
+    expect(build(false)[1]).toMatchObject({
+      workload: 0,
+      compensatedHoliday: false
     })
   })
 
@@ -243,6 +282,25 @@ describe('buildYearMonth', () => {
     ],
     moves: overrides.moves ?? [],
     upToDate: overrides.upToDate ?? true
+  })
+
+  test('Counts the load of a holiday the 12x36 covers in the scheduled and the planned load', () => {
+    const baseDays = [coveredBy12x36(workday('2035-08-15'))]
+    const days = [coveredBy12x36(dayOff('2035-08-15', true))]
+    const month = buildYearMonth({
+      plan: plan({ baseDays, days }),
+      userId: USER_ID,
+      holidays: [
+        { dateInYear: '2035-08-15', name: 'Feriado da cidade', optional: false }
+      ]
+    })
+
+    expect(month).toMatchObject({
+      holidays: 1,
+      scheduledWorkload: 444,
+      plannedWorkload: 0,
+      balance: -444
+    })
   })
 
   test('Counts the planned days and the load before and after the rests move', () => {

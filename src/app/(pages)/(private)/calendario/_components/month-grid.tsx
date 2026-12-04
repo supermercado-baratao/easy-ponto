@@ -34,10 +34,13 @@ const KIND_LABELS: Record<TCalendarDay['kind'], string> = {
 const formatPair = ({ entry, exit }: TCalendarDay['pairs'][number]): string =>
   `${formatCycleTime(entry)}–${formatCycleTime(exit)}`
 
+const isHolidayWithoutLoad = (day: TCalendarDay): boolean =>
+  !!day.holidayName && !day.compensatedHoliday
+
 const getDaySchedule = (day: TCalendarDay): string => {
   if (day.kind !== 'work') return KIND_LABELS[day.kind]
   const pairs = day.pairs.map((pair) => formatPair(pair)).join(', ')
-  return day.holidayName
+  return isHolidayWithoutLoad(day)
     ? pairs
     : `${pairs}, carga ${minutesToTime(day.workload)}`
 }
@@ -46,6 +49,7 @@ const getDayLabel = (day: TCalendarDay): string =>
   [
     `${day.day}:`,
     day.holidayName && `${day.holidayName},`,
+    day.compensatedHoliday && 'feriado compensado,',
     day.optionalHolidayName && `${day.optionalHolidayName}, ponto facultativo,`,
     getDaySchedule(day),
     day.adjusted && '(ajustado)'
@@ -58,9 +62,17 @@ const CalendarDay = ({ day }: { day: TCalendarDay }) => (
     <span className="text-xs text-muted-foreground tabular-nums">
       {day.day}
     </span>
-    {day.holidayName && (
-      <span className="text-sm font-medium">{day.holidayName}</span>
-    )}
+    {day.holidayName &&
+      (day.compensatedHoliday ? (
+        <span className="flex flex-col">
+          <span className="text-sm font-medium">{day.holidayName}</span>
+          <span className="text-xs text-muted-foreground">
+            Feriado compensado
+          </span>
+        </span>
+      ) : (
+        <span className="text-sm font-medium">{day.holidayName}</span>
+      ))}
     {day.optionalHolidayName && (
       <span className="flex flex-col">
         <span className="text-sm font-medium">{day.optionalHolidayName}</span>
@@ -70,7 +82,7 @@ const CalendarDay = ({ day }: { day: TCalendarDay }) => (
     {day.kind === 'work' ? (
       <span
         className={
-          day.holidayName
+          isHolidayWithoutLoad(day)
             ? 'flex flex-col text-xs text-muted-foreground'
             : 'flex flex-col text-sm'
         }
@@ -83,7 +95,7 @@ const CalendarDay = ({ day }: { day: TCalendarDay }) => (
             {formatPair({ entry, exit })}
           </span>
         ))}
-        {!day.holidayName && (
+        {!isHolidayWithoutLoad(day) && (
           <span className="font-mono font-medium tabular-nums">
             {minutesToTime(day.workload)}
           </span>

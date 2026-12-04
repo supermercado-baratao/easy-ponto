@@ -24,11 +24,13 @@ const FINAL_DATE = '2027-03-07'
 const createDays = ({
   off = [],
   adjusted = [],
-  pairs = DAY
+  pairs = DAY,
+  compensatedHolidays = false
 }: {
   off?: string[]
   adjusted?: string[]
   pairs?: TShiftPair[]
+  compensatedHolidays?: boolean
 } = {}): TResolvedDay[] =>
   Array.from({ length: 7 }, (_, index) => {
     const date = dayjs(INITIAL_DATE).add(index, 'day').format('YYYY-MM-DD')
@@ -40,8 +42,8 @@ const createDays = ({
       adjusted: adjusted.includes(date),
       usualMinutes: 0,
       preAssignedBreaks: [],
-      monthlyCompensation: false,
-      compensatedHolidays: false
+      monthlyCompensation: compensatedHolidays,
+      compensatedHolidays
     }
   })
 
@@ -128,6 +130,39 @@ const build = ({
     isHoliday: (date) => holidays.includes(date),
     limit
   })
+
+const getPresenceAtEight = (
+  users: TReportMonthInput['users']
+): Record<number, number> => {
+  const [{ rows }] = build({
+    holidays: ['2027-03-03'],
+    months: [createMonth({ users })]
+  }).presence
+  return Object.fromEntries(
+    rows.map(({ weekday, values }) => [weekday, values[0]])
+  )
+}
+
+const getHolidayBalance = (compensatedHolidays: boolean): number =>
+  build({
+    users: [createUser('a')],
+    holidays: ['2027-03-03'],
+    months: [
+      createMonth({
+        users: [
+          {
+            userId: 'a',
+            baseDays: createDays({ compensatedHolidays }),
+            days: createDays({
+              off: ['2027-03-03'],
+              adjusted: ['2027-03-03'],
+              compensatedHolidays
+            })
+          }
+        ]
+      })
+    ]
+  }).employees[0].balance
 
 describe('getReportMonths', () => {
   test('Lists every month of the period, across the turn of the year', () => {
@@ -235,6 +270,23 @@ describe('buildScheduleReport', () => {
     expect(wednesday.values[23]).toBe(1)
   })
 
+  test('Counts a holiday in the presence only with the employees whose 12x36 covers it', () => {
+    const covered = createDays({ compensatedHolidays: true })
+    const days = createDays()
+    expect(
+      getPresenceAtEight([
+        { userId: 'a', baseDays: covered, days: covered },
+        { userId: 'b', baseDays: days, days }
+      ])
+    ).toMatchObject({ 2: 2, 3: 1 })
+    expect(
+      getPresenceAtEight([
+        { userId: 'a', baseDays: days, days },
+        { userId: 'b', baseDays: days, days }
+      ])
+    ).toMatchObject({ 2: 2, 3: 0 })
+  })
+
   test('Shows only the hours from the first to the last one worked', () => {
     const days = createDays()
     const report = build({
@@ -313,6 +365,11 @@ describe('buildScheduleReport', () => {
     expect(report.attentionPoints).toEqual([
       { kind: 'single-member-group', groupName: 'Loja › Padaria' }
     ])
+  })
+
+  test('Counts the load of a holiday in the balance only when the 12x36 covers it', () => {
+    expect(getHolidayBalance(true)).toBe(-480)
+    expect(getHolidayBalance(false)).toBe(0)
   })
 
   test("Counts each employee's moved days off and the hours they change", () => {
