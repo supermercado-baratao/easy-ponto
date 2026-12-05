@@ -79,7 +79,8 @@ const createConflict = (
   })
 
 const createAssignment = (
-  days: TCycleDayTimes[]
+  days: TCycleDayTimes[],
+  compensatedHolidays = false
 ): TRestUserDays['assignments'][number] => ({
   id: 'assignment',
   shiftPatternId: 'pattern',
@@ -87,8 +88,8 @@ const createAssignment = (
   endDate: null,
   cycleStartDay: 1,
   shiftPattern: {
-    monthlyCompensation: false,
-    compensatedHolidays: false,
+    monthlyCompensation: compensatedHolidays,
+    compensatedHolidays,
     versions: [
       {
         id: 'version',
@@ -127,13 +128,15 @@ const createRule = (rule: Partial<TRestRuleInput> = {}): TRestRuleInput => ({
 const createUser = ({
   days = SIX_BY_ONE,
   finalDate = '2027-03-31',
-  adjustments = []
+  adjustments = [],
+  compensatedHolidays = false
 }: {
   days?: TCycleDayTimes[]
   finalDate?: string
   adjustments?: TShiftAdjustmentInput[]
+  compensatedHolidays?: boolean
 } = {}): TRestUserDays => {
-  const assignment = createAssignment(days)
+  const assignment = createAssignment(days, compensatedHolidays)
   return {
     userId: 'user',
     assignments: [assignment],
@@ -274,6 +277,18 @@ describe('findRestMoves', () => {
         { date: outsideWindow, reason: 'outside-window', target: '2027-03-24' }
       ])
     })
+
+    test('Treats a holiday the 12x36 pay covers as a day of the schedule', () => {
+      expect(
+        findMoves({
+          rule: createRule({ holidayRest: 'never' }),
+          user: createUser({ compensatedHolidays: true }),
+          holidays: [insideWindow, outsideWindow]
+        }).map(({ date, reason, target }) => ({ date, reason, target }))
+      ).toEqual([
+        { date: outsideWindow, reason: 'outside-window', target: '2027-03-24' }
+      ])
+    })
   })
 
   describe('Constraints', () => {
@@ -323,6 +338,19 @@ describe('findRestMoves', () => {
       expect(findMoves({ rule, holidays: ['2027-03-24'] }).at(-1)?.target).toBe(
         '2027-03-22'
       )
+    })
+
+    test('Accepts a holiday the 12x36 pay covers when the constraint is required', () => {
+      const rule = createRule({
+        constraints: [
+          { constraint: 'no-holiday', level: 'required', position: null }
+        ]
+      })
+      const user = createUser({ compensatedHolidays: true })
+
+      expect(
+        findMoves({ rule, user, holidays: ['2027-03-24'] }).at(-1)?.target
+      ).toBe('2027-03-24')
     })
 
     test('Prefers a day with the load of the day worked in place of the day off', () => {
@@ -612,6 +640,13 @@ describe('toRuleAdjustments', () => {
   })
 })
 
+const findUnmovedDates = (compensatedHolidays: boolean): string[] =>
+  findUnmovedRests({
+    rules: [createRule({ holidayRest: 'never' })],
+    users: [createUser({ compensatedHolidays })],
+    isHoliday: (date) => date === '2027-03-14'
+  }).map(({ date }) => date)
+
 describe('findUnmovedRests', () => {
   test('Lists the days off to move that have no adjustment yet', () => {
     const user = createUser({
@@ -634,6 +669,11 @@ describe('findUnmovedRests', () => {
     ).toEqual([
       { userId: 'user', date: '2027-03-07', ruleName: 'Folga na janela' }
     ])
+  })
+
+  test('Leaves out a day off on a holiday the 12x36 pay covers', () => {
+    expect(findUnmovedDates(false)).toContain('2027-03-14')
+    expect(findUnmovedDates(true)).not.toContain('2027-03-14')
   })
 })
 
