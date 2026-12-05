@@ -148,6 +148,16 @@ const findRuleOfDay = (
   return null
 }
 
+// CLT, art. 59-A, parágrafo único: the pay of a 12x36 covers the holidays, so the day is one of the
+// schedule like any other (#194)
+const isUncoveredHoliday = (
+  {
+    date,
+    compensatedHolidays
+  }: Pick<TResolvedDay, 'date' | 'compensatedHolidays'>,
+  isHoliday: (date: string) => boolean
+): boolean => !compensatedHolidays && isHoliday(date)
+
 export const getRestMoveReason = (
   day: TResolvedDay,
   rule: Pick<TRestRuleInput, 'windowStartDay' | 'windowEndDay' | 'holidayRest'>,
@@ -208,7 +218,7 @@ const meetsConstraint = (
       return !rule.blockedWeekdays.includes(dayjs(candidate.date).day())
     }
     case 'no-holiday': {
-      return !isHoliday(candidate.date)
+      return !isUncoveredHoliday(candidate, isHoliday)
     }
     case 'same-load': {
       return expectedLoad === null || getLoad(candidate.pairs) === expectedLoad
@@ -351,7 +361,11 @@ export const findRestMoves = ({
     const match = findRuleOfDay(rules, user.assignments, day.date)
     if (!match) continue
     const { rule, assignment } = match
-    const reason = getRestMoveReason(day, rule, isHoliday(day.date))
+    const reason = getRestMoveReason(
+      day,
+      rule,
+      isUncoveredHoliday(day, isHoliday)
+    )
     if (!reason) continue
     const result = findTarget({
       userId: user.userId,
@@ -555,7 +569,8 @@ export const findUnmovedRests = ({
       }))
       .filter(
         ({ day, match }) =>
-          match && getRestMoveReason(day, match.rule, isHoliday(day.date))
+          match &&
+          getRestMoveReason(day, match.rule, isUncoveredHoliday(day, isHoliday))
       )
       .map(({ day, match }) => ({
         userId,
