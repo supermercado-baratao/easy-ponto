@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 
 import type { User, VacationPeriod } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import { companyModel } from '@/models/company/model'
 import { holidayModel } from '@/models/holiday/model'
@@ -226,6 +227,44 @@ describe('Vacation Plan Model', () => {
       'startDate',
       'As férias não podem começar nos 2 dias antes de um feriado'
     )
+  })
+
+  // CLT art. 134, § 3º speaks of the holiday, not of the schedule, so a 12x36 that covers it still blocks the
+  // start (#195)
+  test('Rejects a vacation that starts in the 2 days before a holiday the 12x36 covers or not', async () => {
+    await holidayModel.create({
+      companyId,
+      date: '2027-06-10',
+      name: 'Feriado estadual',
+      scope: 'state',
+      recurrence: 'once'
+    })
+    const twelveByThirtySix = [['07:00', '19:00'], []]
+    for (const [startDate, compensatedHolidays] of [
+      ['2027-02-01', true],
+      ['2027-06-01', false]
+    ] as const) {
+      await orchestrator.assignShift({
+        companyId,
+        userId: ana.id,
+        startDate,
+        endDate: dayjs(startDate).add(11, 'day').format('YYYY-MM-DD'),
+        days: twelveByThirtySix,
+        compensatedHolidays
+      })
+      const vacationStart = dayjs(startDate).add(8, 'day')
+      await expectFieldError(
+        vacationPlanModel.create({
+          companyId,
+          userId: ana.id,
+          acquisitionStart: '2026-02-01',
+          startDate: vacationStart.format('YYYY-MM-DD'),
+          endDate: vacationStart.add(13, 'day').format('YYYY-MM-DD')
+        }),
+        'startDate',
+        'As férias não podem começar nos 2 dias antes de um feriado'
+      )
+    }
   })
 
   test('Splits the vacation into periods of at least 14 and 5 days', async () => {
