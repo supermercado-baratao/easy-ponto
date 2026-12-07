@@ -1,21 +1,23 @@
 import type { DeviceCredentials } from '@/infra/database/types'
+import { deviceSessionModel } from '@/models/device-session/model'
 
-import { createControlIdAdapter } from './adapters/control-id/adapter'
-import { DeviceNotConfiguredError, UnsupportedDeviceModelError } from './errors'
-import type { TDeviceAdapter, TDeviceModel } from './types'
-
-const ADAPTERS: Record<
-  TDeviceModel,
-  (credentials: DeviceCredentials) => TDeviceAdapter
-> = {
-  'control-id-idclass': createControlIdAdapter
-}
+import { createDeviceAdapter } from './adapters'
+import { DeviceNotConfiguredError } from './errors'
+import type { TDeviceAdapter } from './types'
 
 const connect = (credentials: DeviceCredentials | null): TDeviceAdapter => {
   if (!credentials) throw new DeviceNotConfiguredError()
-  const createAdapter = ADAPTERS[credentials.model as TDeviceModel]
-  if (!createAdapter) throw new UnsupportedDeviceModelError(credentials.model)
-  return createAdapter(credentials)
+  return createDeviceAdapter(credentials, {
+    load: async () => {
+      const session = await deviceSessionModel.findUniqueByDeviceCredentialsId(
+        credentials.id
+      )
+      return session?.token ?? null
+    },
+    save: async (token) => {
+      await deviceSessionModel.upsert(token, credentials.id)
+    }
+  })
 }
 
 export const deviceModel = {

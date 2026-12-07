@@ -37,6 +37,7 @@ const createContext = (
 ): TPendingItemContext => ({
   today: TODAY,
   company: { deviceCredentialsId: 'device', cpfCnpj: '12345678000190' },
+  synchronization: null,
   overtimeBands: [
     { dayKind: 'workday' },
     { dayKind: 'day-off' },
@@ -167,6 +168,33 @@ describe('detectPendingItems', () => {
         step: 'overtime-bands'
       }
     ])
+  })
+
+  test('Warns of a device without a successful synchronization for longer than the limit', () => {
+    const now = new Date('2026-12-01T18:00:00Z')
+    const lastSucceededAt = new Date('2026-12-01T11:00:00Z')
+
+    expect(
+      detectPendingItems(
+        createContext({
+          synchronization: { lastSucceededAt, since: lastSucceededAt, now }
+        })
+      )
+    ).toEqual([
+      {
+        key: 'overdue-synchronization',
+        type: 'overdue-synchronization',
+        lastSucceededAt
+      }
+    ])
+    const recent = createContext({
+      synchronization: {
+        lastSucceededAt: new Date('2026-12-01T13:00:00Z'),
+        since: lastSucceededAt,
+        now
+      }
+    })
+    expect(detectPendingItems(recent)).toEqual([])
   })
 
   test('Lists the employees without a schedule in effect today', () => {

@@ -8,4 +8,7 @@ playwright-report
 .playwright-mcp
 .env*.local
 .env
+
+# agent bundle
+/dist
 playwright/.auth

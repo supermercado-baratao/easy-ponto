@@ -1,0 +1,21 @@
+FROM node:24-slim AS base
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+# The corepack bundled with Node may predate the pnpm version pinned in packageManager
+RUN npm install --global corepack@latest && corepack enable
+WORKDIR /app
+
+FROM base AS build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store HUSKY=0 pnpm install --frozen-lockfile
+COPY tsconfig.json ./
+COPY src ./src
+RUN pnpm agent:build
+
+# The bundle holds every dependency, so the image has neither node_modules nor any code of the database
+FROM node:24-slim AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build --chown=node:node /app/dist/agent/main.cjs ./main.cjs
+USER node
+CMD ["node", "main.cjs"]

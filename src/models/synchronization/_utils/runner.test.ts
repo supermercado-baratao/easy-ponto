@@ -1,0 +1,129 @@
+import { describe, expect, test, vi } from 'vitest'
+
+import { ValidationError } from '@/infra/errors'
+import type { TDeviceAdapter } from '@/models/device/types'
+import type {
+  TSynchronizationClient,
+  TSynchronizationStart
+} from '@/models/synchronization/types'
+
+import { getRecordLines, runSynchronization, splitIntoBatches } from './runner'
+
+const createLine = (nsr: number): string =>
+  `${nsr.toString().padStart(9, '0')}301102025072701234567890168a`
+
+const CONNECTION = {
+  model: 'control-id-idclass',
+  ip: '192.168.0.10',
+  login: 'admin',
+  password: 'secret'
+}
+
+const createClient = (
+  from: TSynchronizationStart['from']
+): TSynchronizationClient & { batches: string[] } => {
+  const batches: string[] = []
+  return {
+    batches,
+    start: vi.fn(async () => ({ id: 'run', connection: CONNECTION, from })),
+    sendDevice: vi.fn(async () => {}),
+    sendRecords: vi.fn(async (_id: string, afd: string) => {
+      batches.push(afd)
+    }),
+    finish: vi.fn(async () => {}),
+    fail: vi.fn(async () => {})
+  }
+}
+
+const createDevice = (afd: string): TDeviceAdapter => ({
+  loadUsers: async () => [],
+  loadCompany: async () => ({
+    name: 'Empresa',
+    address: '',
+    cpf: '',
+    tipoDoc: 1,
+    cpfCnpj: '',
+    cei: ''
+  }),
+  loadSerialNumber: async () => '00000000000000042',
+  loadAfd: vi.fn(async () => afd)
+})
+
+describe('getRecordLines', () => {
+  test('Keeps the NSR records without the carriage return', () => {
+    const afd = [
+      `${createLine(1)}\r`,
+      `000000000123${'0'.repeat(20)}\r`,
+      `999999999${'0'.repeat(20)}\r`,
+      ''
+    ].join('\n')
+
+    expect(getRecordLines(afd)).toEqual([createLine(1)])
+  })
+})
+
+describe('splitIntoBatches', () => {
+  test('Starts each batch after the first with the last record of the previous one', () => {
+    expect(splitIntoBatches(['1', '2', '3', '4', '5'], 2)).toEqual([
+      ['1', '2'],
+      ['2', '3', '4'],
+      ['4', '5']
+    ])
+  })
+
+  test('Returns no batch for no record', () => {
+    expect(splitIntoBatches([], 2)).toEqual([])
+  })
+})
+
+describe('runSynchronization', () => {
+  test('Reads the AFD from the marker and sends the device data before the records', async () => {
+    const client = createClient({ nsr: 41 })
+    const device = createDevice([createLine(41), createLine(42)].join('\r\n'))
+
+    await runSynchronization(client, () => device)
+
+    expect(device.loadAfd).toHaveBeenCalledWith({ initialNsr: 41 })
+    expect(client.sendDevice).toHaveBeenCalledBefore(
+      vi.mocked(client.sendRecords)
+    )
+    expect(client.batches).toEqual([`${createLine(41)}\n${createLine(42)}`])
+    expect(client.finish).toHaveBeenCalledWith('run')
+  })
+
+  test('Reads the AFD from the start date on the first synchronization', async () => {
+    const client = createClient({ date: '2026-04-30' })
+    const device = createDevice('')
+
+    await runSynchronization(client, () => device)
+
+    expect(device.loadAfd).toHaveBeenCalledWith({
+      initialDate: { day: 30, month: 4, year: 2026 }
+    })
+    expect(client.batches).toEqual([])
+  })
+
+  test('Sends an empty batch when the device returns nothing after a marker, so the app refuses it', async () => {
+    const client = createClient({ nsr: 41 })
+
+    await runSynchronization(client, () => createDevice(''))
+
+    expect(client.batches).toEqual([''])
+  })
+
+  test('Saves the message of a known error as the failure and throws it', async () => {
+    const client = createClient({ nsr: 41 })
+    const error = new ValidationError({ message: 'Falhou', action: 'Tente' })
+    const device = createDevice('')
+    device.loadUsers = async (): Promise<never> => {
+      throw error
+    }
+
+    await expect(runSynchronization(client, () => device)).rejects.toBe(error)
+    expect(client.fail).toHaveBeenCalledWith('run', {
+      message: 'Falhou',
+      action: 'Tente'
+    })
+    expect(client.finish).not.toHaveBeenCalled()
+  })
+})

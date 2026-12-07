@@ -20,10 +20,12 @@ import {
   RecordRetentionActiveError
 } from '@/models/record-retention/errors'
 import { recordRetentionModel } from '@/models/record-retention/model'
-import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
-import { mockDeviceAdapter } from '@/tests/_utils/device-adapter'
+import {
+  startSynchronization,
+  synchronizeDevice
+} from '@/tests/_utils/synchronization'
 import orchestrator from '@/tests/orchestrator'
 
 const [deviceUser] = deviceUsers
@@ -32,7 +34,7 @@ const FORMER_PIS = '000000000002'
 
 const populate = async () => {
   const company = await companyModel.create(orchestrator.createCompanyData())
-  const credentials = await deviceCredentialsModel.upsert({
+  await deviceCredentialsModel.upsert({
     model: DEFAULT_DEVICE_MODEL,
     companyId: company.id,
     ip: faker.internet.ipv4(),
@@ -46,7 +48,8 @@ const populate = async () => {
     email: faker.internet.email(),
     password: faker.internet.password()
   })
-  return { company, credentials, editorId }
+  await startSynchronization(company.id)
+  return { company, editorId }
 }
 
 type TData = Awaited<ReturnType<typeof populate>>
@@ -57,18 +60,13 @@ const createPunchLine = (nsr: number, pis: string, date: string): string =>
 
 const synchronizeAfd = async (
   lines: string[],
-  { company, credentials }: TData,
+  { company }: TData,
   users = [deviceUser]
 ): Promise<void> => {
-  mockDeviceAdapter({
-    loadUsers: async () => users,
-    loadAfd: async () => lines.join('\n'),
-    loadSerialNumber: async () => '00000000000000042'
-  })
-  await synchronizationModel.synchronizeAfd({
+  await synchronizeDevice({
     companyId: company.id,
-    credentials,
-    params: {}
+    users,
+    afd: lines.join('\n')
   })
 }
 

@@ -1,24 +1,21 @@
 import type { AxiosInstance } from 'axios'
 
-import type { DeviceCredentials } from '@/infra/database/types'
-import { deviceSessionModel } from '@/models/device-session/model'
+import type {
+  TDeviceConnection,
+  TDeviceSessionStore
+} from '@/models/device/types'
 
 import { controlIdApi } from './api'
 
 export const getSession = async (
   api: AxiosInstance,
-  credentials: DeviceCredentials
+  credentials: TDeviceConnection,
+  store: TDeviceSessionStore
 ): Promise<string> => {
-  const deviceSession =
-    await deviceSessionModel.findUniqueByDeviceCredentialsId(credentials.id)
-  if (
-    deviceSession &&
-    (await controlIdApi.sessionIsValid(api, deviceSession.token))
-  ) {
-    return deviceSession.token
-  }
+  const token = await store.load()
+  if (token && (await controlIdApi.sessionIsValid(api, token))) return token
 
   const session = await controlIdApi.login(api, credentials)
-  await deviceSessionModel.upsert(session, credentials.id)
+  await store.save(session)
   return session
 }

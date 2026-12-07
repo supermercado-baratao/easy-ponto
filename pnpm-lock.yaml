@@ -293,6 +293,9 @@ importers:
       drizzle-kit:
         specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(drizzle-orm@1.0.0-rc.5(@cloudflare/workers-types@5.20261027.1)(@effect/sql-d1@4.0.3(effect@4.0.3))(@effect/sql-sqlite-do@4.0.3(effect@4.0.3))(@electric-sql/pglite@0.3.15)(@libsql/client@0.17.4)(@types/pg@8.23.1)(arktype@2.2.9)(effect@4.0.3)(mysql2@3.24.4(@types/node@24.19.2))(pg@8.23.1)(valibot@1.2.0(typescript@6.0.3))(zod@4.6.7))
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       eslint:
         specifier: 10.13.0
         version: 10.13.0(jiti@2.7.0)

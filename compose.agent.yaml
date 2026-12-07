@@ -1,0 +1,6 @@
+# The synchronization agent, which runs at the store next to the time clock (see guias/agente-de-sincronizacao.md)
+services:
+  agent:
+    image: ghcr.io/supermercado-baratao/easy-ponto-agent:latest
+    env_file: .env
+    restart: unless-stopped

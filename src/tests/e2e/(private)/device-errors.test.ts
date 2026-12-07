@@ -5,6 +5,7 @@ import { OWNER_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { synchronizationModel } from '@/models/synchronization/model'
 import { SIGNED_OUT_STORAGE_STATE } from '@/tests/_utils/e2e-auth'
 import orchestrator from '@/tests/orchestrator'
 
@@ -28,6 +29,10 @@ test.beforeAll(async () => {
     ip: '127.0.0.1',
     login: faker.internet.username(),
     password: faker.internet.password()
+  })
+  await synchronizationModel.saveStartDate({
+    companyId,
+    syncStartDate: '2026-01-01'
   })
   // A company without them isn't configured, and /registros-de-ponto would send the editor to /configuracoes
   await orchestrator.createOvertimeBands(companyId)
@@ -53,5 +58,13 @@ test.describe('Device errors', () => {
     await expect(
       page.getByText(/Confira se o relógio de ponto está ligado/)
     ).toBeVisible()
+
+    // The failure stays in the history, so the page shows it to whoever opens it
+    await page.reload()
+    await expect(
+      page.getByRole('status').filter({
+        hasText: 'A sincronização com o relógio falhou'
+      })
+    ).toContainText('O relógio de ponto não foi encontrado na rede.')
   })
 })

@@ -63,19 +63,23 @@ export const punchRecordRepository = {
   },
 
   createManySkippingSavedNsrs: async (
-    data: TPunchRecordInsert[]
-  ): Promise<void> => {
-    await database.transaction(async (tx) => {
+    data: TPunchRecordInsert[],
+    transaction?: TTransaction
+  ): Promise<number> =>
+    await runInTransaction(transaction, async (tx) => {
+      let created = 0
       for (const batch of toBatches(data)) {
-        await tx
+        const rows = await tx
           .insert(punchRecords)
           .values(batch)
           .onConflictDoNothing({
             target: [punchRecords.companyId, punchRecords.nsr]
           })
+          .returning({ id: punchRecords.id })
+        created += rows.length
       }
-    })
-  },
+      return created
+    }),
 
   findManyByPisList: async ({
     companyIds,

@@ -70,22 +70,30 @@ const createCompanyData = () => ({
   registration: faker.string.numeric(12)
 })
 
+// The whole AFD of the device, as the company sees it in development
+const REAL_DATA_START_DATE = '2000-01-01'
+
 const populateDatabaseWithRealData = async () => {
   const { company } = await accountModel.setup({
     ...MOCKED_ADMIN,
     passwordConfirmation: MOCKED_ADMIN.password
   })
-  const credentials = await deviceCredentialsModel.upsert({
+  await deviceCredentialsModel.upsert({
     model: DEFAULT_DEVICE_MODEL,
     companyId: company.id,
     ip: process.env.DEVICE_IP!,
     login: process.env.DEVICE_LOGIN!,
     password: process.env.DEVICE_PASSWORD!
   })
-  await synchronizationModel.synchronizeCompany({
+  await synchronizationModel.saveStartDate({
     companyId: company.id,
-    credentials
+    syncStartDate: REAL_DATA_START_DATE
   })
+  await synchronizationModel.synchronize({
+    companyId: company.id,
+    origin: 'manual'
+  })
+  await synchronizationModel.synchronizeCompany({ companyId: company.id })
 }
 
 // Any percentages: the mocked company only needs them to count as configured

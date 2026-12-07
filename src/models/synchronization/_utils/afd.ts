@@ -36,6 +36,19 @@ export const mapParsedAfdToPunchRecordCreateMany = (
     hexadecimalCheckDigit: record.hexadecimalCheckDigit
   }))
 
+// The device answers a date with the day before it too, and the company reads nothing before its start (#196)
+export const filterBeforeDate = <T extends Pick<TParsedAfdRecord, 'date'>>(
+  records: T[],
+  startDate: string | null
+): T[] => {
+  if (!startDate) return records
+  const start = startDate.replaceAll('-', '')
+  return records.filter(
+    ({ date }) =>
+      `${date.slice(4, 8)}${date.slice(2, 4)}${date.slice(0, 2)}` >= start
+  )
+}
+
 // The AFD of the device keeps the punches of a discarded employee, so they would come back as a former
 // employee. A punch after the discard belongs to a readmission with the same PIS, so it is saved (#170)
 export const filterDiscardedRecords = <
@@ -53,11 +66,16 @@ export const filterDiscardedRecords = <
   )
 }
 
+const removeCarriageReturn = (line: string): string =>
+  line.endsWith('\r') ? line.slice(0, -1) : line
+
+const PUNCH_RECORD_LENGTH = 38
+
 export const parseAfd = (afd: string): TParsedAfdRecord[] => {
-  const lines = afd.split('\n')
+  const lines = afd.split('\n').map((line) => removeCarriageReturn(line))
   const records: TParsedAfdRecord[] = lines
     .map((line) => {
-      if (line.length !== 39) {
+      if (line.length !== PUNCH_RECORD_LENGTH) {
         return
       }
       return {
@@ -72,9 +90,6 @@ export const parseAfd = (afd: string): TParsedAfdRecord[] => {
     .filter((line) => line !== undefined)
   return records
 }
-
-const removeCarriageReturn = (line: string): string =>
-  line.endsWith('\r') ? line.slice(0, -1) : line
 
 export const parseAfdEmployeeRecords = (
   afd: string
