@@ -21,3 +21,56 @@ export const importFileSchema = z.object({
 export const companySynchronizationSchema = z.object({
   fields: z.array(z.enum(DEVICE_COMPANY_FIELDS)).min(1)
 })
+
+const deviceUserSchema = z.object({
+  name: z.string(),
+  pis: z.string().regex(/^\d{12}$/),
+  cpf: z.string().nullable(),
+  code: z.string(),
+  registration: z.string(),
+  rfid: z.string(),
+  bars: z.string(),
+  password: z.string(),
+  templatesCount: z.number().int().nonnegative()
+})
+
+export const synchronizationReferenceSchema = z.object({
+  id: z.uuidv4(),
+  companyId: z.uuidv4()
+})
+
+const deviceCompanySchema = z.object({
+  name: z.string(),
+  address: z.string(),
+  cpf: z.string(),
+  tipoDoc: z.number().int(),
+  cpfCnpj: z.string(),
+  cei: z.string()
+})
+
+const deviceSchema = z.object({
+  serialNumber: z.string().min(1),
+  company: deviceCompanySchema,
+  users: z.array(deviceUserSchema)
+})
+
+export const receiveDeviceSchema = synchronizationReferenceSchema.extend({
+  device: deviceSchema
+})
+
+export const receiveRecordsSchema = synchronizationReferenceSchema.extend({
+  afd: z.string()
+})
+
+// The text comes from the agent and is shown in the history, so it is bounded
+export const failSchema = synchronizationReferenceSchema.extend({
+  failure: z.object({
+    message: z.string().trim().min(1).max(500),
+    action: z.string().trim().max(500)
+  })
+})
+
+export const saveStartDateSchema = z.object({
+  companyId: z.uuidv4(),
+  syncStartDate: z.iso.date({ error: 'Informe uma data válida' })
+})

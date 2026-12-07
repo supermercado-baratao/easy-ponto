@@ -24,15 +24,12 @@ export const importFile = async (
   state: TImportFileState,
   formData: FormData
 ): Promise<TImportFileState> => {
-  const {
-    company: { deviceCredentials, ...company }
-  } = await requireEditor()
+  const { company } = await requireEditor()
   try {
     const result = await synchronizationModel.importFile({
       file: formData.get('file') as File,
       format: formData.get('format') as TTimeCardReportFormat,
       company,
-      credentials: deviceCredentials,
       resolutions: parseCodeResolutions(formData.get(RESOLUTIONS_FIELD)),
       motiveResolutions: parseMotiveResolutions(
         formData.get(MOTIVE_RESOLUTIONS_FIELD)

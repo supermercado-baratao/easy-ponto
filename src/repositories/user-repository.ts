@@ -21,8 +21,13 @@ import { jobFunctionRepository } from './job-function-repository'
 import { userGroupRepository } from './user-group-repository'
 
 export const userRepository = {
-  createMany: async (data: TUserInputData[]): Promise<void> => {
-    await database.insert(users).values(data)
+  createMany: async (
+    data: TUserInputData[],
+    transaction?: TTransaction
+  ): Promise<void> => {
+    await runInTransaction(transaction, async (tx) => {
+      await tx.insert(users).values(data)
+    })
   },
 
   findManyByCompanyId: async (companyId: string): Promise<User[]> =>

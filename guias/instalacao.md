@@ -55,7 +55,9 @@ Abra `http://<IP do servidor>:3003/entrar`. Na primeira vez, o app mostra a conf
 
 ## 5. Configure o relógio de ponto
 
-Em `Configurações`, cadastre o IP, o login e a senha do relógio de ponto e clique em `Sincronizar`, no quadro da empresa, para trazer os dados dela do relógio. Para o endereço do relógio e o do servidor não mudarem, reserve um IP fixo para os dois no roteador.
+Em `Configurações`, cadastre o IP, o login e a senha do relógio de ponto. Para o endereço do relógio e o do servidor não mudarem, reserve um IP fixo para os dois no roteador.
+
+As batidas chegam pelo agente de sincronização, que lê o relógio a cada 2 horas: siga o guia do [agente de sincronização](./agente-de-sincronizacao.md) para escolher a data de início, gerar o token e instalar o agente. Depois da primeira sincronização, clique em `Sincronizar`, no quadro da empresa, para trazer os dados dela do relógio.
 
 Ao sincronizar os registros de ponto, cada funcionário com um CPF válido cadastrado no relógio ganha uma conta. Ele entra pela aba CPF da página de entrada com a senha padrão: os cinco primeiros dígitos do CPF seguidos do último nome, em minúsculas e sem acentos. No primeiro acesso, o app pede uma senha nova. Se ele esquecer a senha, redefina-a em `Funcionários`.
 
@@ -66,6 +68,7 @@ Para parar o app, use `docker compose stop`. Para iniciá-lo de novo, `docker co
 
 ## Próximos passos
 
+- [Agente de sincronização](./agente-de-sincronizacao.md): como o relógio envia as batidas para o Easy Ponto.
 - [Atualização](./atualizacao.md): como instalar uma versão nova.
 - [Backup e restauração](./backup.md): como guardar uma cópia do banco.
 - [Guarda e descarte dos registros de ponto](./guarda-dos-registros.md): por quanto tempo os registros são guardados e como descartar os dados de um ex-funcionário.

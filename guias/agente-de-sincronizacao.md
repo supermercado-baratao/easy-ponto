@@ -1,0 +1,70 @@
+# Agente de sincronização
+
+O agente de sincronização é um programa pequeno que roda na loja, na mesma rede do relógio de ponto. A cada 2 horas, ele lê do relógio os funcionários, os dados da empresa e as batidas novas e os envia para o Easy Ponto. Ele não tem tela nem banco de dados: guarda só o endereço do Easy Ponto e o token da empresa, que só serve para enviar os dados do relógio dessa empresa.
+
+## O que você precisa
+
+- Um computador Linux ligado o tempo todo, na mesma rede do relógio de ponto, com o [Docker Engine](https://docs.docker.com/engine/install/) instalado.
+- Internet, para o agente falar com o Easy Ponto.
+- O relógio de ponto cadastrado em `Configurações` (IP, login e senha). O agente busca essas credenciais no Easy Ponto a cada sincronização, então trocar a senha do relógio no app basta.
+
+Os comandos são digitados no terminal desse computador. Se o seu usuário não estiver no grupo `docker`, coloque `sudo` antes de cada comando `docker`.
+
+## 1. Escolha a data de início
+
+Em `Configurações`, no quadro "Sincronização com o relógio", informe em "Sincronizar a partir de" o primeiro dia cujas batidas devem entrar no Easy Ponto e clique em `Salvar data`. As batidas anteriores a essa data ficam de fora. Sem a data, a sincronização não começa.
+
+Depois da primeira sincronização, o Easy Ponto continua do último registro recebido (o NSR), sem pular nenhum: se o relógio devolver uma sequência com um buraco ou um registro diferente do recebido antes, a sincronização inteira é recusada e nada é salvo.
+
+## 2. Gere o token
+
+No mesmo quadro, clique em `Gerar token` e confirme. O token aparece uma única vez: copie-o antes de fechar a janela. Se ele se perder, gere outro: o anterior deixa de funcionar na hora.
+
+> [!WARNING]
+> Quem tem o token envia dados de ponto para a sua empresa. Guarde-o só no `.env` do agente e nunca o publique.
+
+## 3. Instale o agente
+
+Crie uma pasta, baixe o `compose.agent.yaml` e o modelo das variáveis de ambiente:
+
+```bash
+mkdir easy-ponto-agente
+cd easy-ponto-agente
+curl -fsSL -o compose.yaml https://raw.githubusercontent.com/supermercado-baratao/easy-ponto/main/compose.agent.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/supermercado-baratao/easy-ponto/main/.env.agent.example
+```
+
+Abra o `.env` e preencha:
+
+- `EASY_PONTO_URL`: o endereço do Easy Ponto, o mesmo que você abre no navegador.
+- `EASY_PONTO_TOKEN`: o token do passo anterior.
+
+Deixe o arquivo legível só pelo seu usuário e inicie o agente:
+
+```bash
+chmod 600 .env
+docker compose up -d
+```
+
+O agente sincroniza assim que inicia e depois a cada 2 horas, e volta sozinho quando o computador é reiniciado.
+
+## 4. Confira
+
+Em `Configurações`, o histórico do quadro "Sincronização com o relógio" mostra cada sincronização, com a situação, os NSRs lidos e as batidas salvas. Em `Registros de ponto`, a página mostra quando foi a última sincronização e avisa quando ela falhou. Se nenhuma sincronização der certo por 6 horas, a falta aparece em `Pendências`.
+
+O agente também escreve no log o que fez:
+
+```bash
+docker compose logs -f
+```
+
+## Atualização
+
+Para instalar uma versão nova do agente, de dentro da pasta:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Para parar o agente, use `docker compose stop`.

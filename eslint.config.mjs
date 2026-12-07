@@ -19,7 +19,16 @@ const FORBIDDEN_IMPORTS = {
   'src/models/**': ['app', 'entry', DATABASE_CLIENT],
   'src/repositories/**': ['app', 'entry', 'models'],
   'src/infra/**': ['app', 'entry', 'models', 'repositories'],
-  'src/constants/**': ['app', 'entry', 'models', 'repositories', 'infra']
+  'src/constants/**': ['app', 'entry', 'models', 'repositories', 'infra'],
+  // The agent runs at the store without the database: only the device adapters and the steps it shares
+  // with the server (#196)
+  'src/agent/**': [
+    'app',
+    'entry',
+    'repositories',
+    DATABASE_CLIENT,
+    'models/(?!device/(?:adapters|types)$|synchronization/(?:_utils/runner|types|utils)$)[^/]+'
+  ]
 }
 
 const eslintConfig = defineConfig([
@@ -139,6 +148,7 @@ const eslintConfig = defineConfig([
   globalIgnores([
     '.next/**',
     'out/**',
+    'dist/**',
     'build/**',
     'next-env.d.ts',
     '.claude/**',

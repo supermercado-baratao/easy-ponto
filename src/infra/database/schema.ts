@@ -45,6 +45,20 @@ export const devicesCredentials = pgTable('devices_credentials', {
   // The manufacturing number of the REP, read from the device on each synchronization, which the AEJ
   // names (Portaria 671, Anexo VI, record 02)
   serialNumber: text('serial_number'),
+  // The first synchronization reads the AFD from this date, and the next ones from the last NSR
+  // received, of any record type, whose line is kept as a hash to check the device didn't change (#196)
+  syncStartDate: dateOnly('sync_start_date'),
+  lastNsr: integer('last_nsr'),
+  lastRecordHash: text('last_record_hash'),
+  // The server doesn't reach the device, so the company data comes with each synchronization (#196)
+  deviceCompany: jsonb('device_company').$type<{
+    name: string
+    address: string
+    cpf: string
+    tipoDoc: number
+    cpfCnpj: string
+    cei: string
+  }>(),
   ...timestamps()
 })
 
@@ -1551,5 +1565,65 @@ export const recordDiscards = pgTable(
       columns: [table.discardedById],
       foreignColumns: [authUsers.id]
     }).onDelete('set null')
+  ]
+)
+
+// The agent at the store authenticates with this token, which names the company, so only its hash is
+// saved (#196)
+export const synchronizationTokens = pgTable(
+  'synchronization_tokens',
+  {
+    id: id(),
+    tokenHash: text('token_hash').notNull(),
+    companyId: text('company_id').notNull(),
+    createdById: text('created_by_id'),
+    ...timestamps()
+  },
+  (table) => [
+    unique('synchronization_tokens_company_id_key').on(table.companyId),
+    unique('synchronization_tokens_token_hash_key').on(table.tokenHash),
+    foreignKey({
+      name: 'synchronization_tokens_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'synchronization_tokens_created_by_id_fkey',
+      columns: [table.createdById],
+      foreignColumns: [authUsers.id]
+    }).onDelete('set null')
+  ]
+)
+
+// Each run of the synchronization with the device, which a `running` row also locks: two of the same
+// company never run at the same time (#196)
+export const synchronizations = pgTable(
+  'synchronizations',
+  {
+    id: id(),
+    origin: text('origin').notNull(),
+    status: text('status').notNull().default('running'),
+    finishedAt: datetime('finished_at'),
+    firstNsr: integer('first_nsr'),
+    lastNsr: integer('last_nsr'),
+    savedRecords: integer('saved_records').notNull().default(0),
+    errorMessage: text('error_message'),
+    errorAction: text('error_action'),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    uniqueIndex('synchronizations_company_id_running_key')
+      .on(table.companyId)
+      .where(sql`${table.status} = 'running'`),
+    index('synchronizations_company_id_created_at_idx').on(
+      table.companyId,
+      table.createdAt
+    ),
+    foreignKey({
+      name: 'synchronizations_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade')
   ]
 )

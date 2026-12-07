@@ -31,6 +31,15 @@ import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
+import {
+  AfdGapError,
+  AfdMarkerChangedError,
+  DeviceCompanyMissingError,
+  DeviceSerialNumberChangedError,
+  SynchronizationNotRunningError,
+  SynchronizationRunningError,
+  SynchronizationStartDateMissingError
+} from '@/models/synchronization/errors'
 import { synchronizationModel } from '@/models/synchronization/model'
 import type {
   TCodeResolutions,
@@ -39,7 +48,6 @@ import type {
 import { userModel } from '@/models/user/model'
 import { getPlaceholderName } from '@/models/user/utils'
 import { deviceUsers } from '@/tests/_mocks/device-users'
-import { mockDeviceAdapter } from '@/tests/_utils/device-adapter'
 import {
   createDayRow,
   createEmployee,
@@ -47,11 +55,16 @@ import {
   createReportRows,
   type TRow
 } from '@/tests/_utils/secullum-report'
+import {
+  DEVICE_COMPANY,
+  SERIAL_NUMBER,
+  startSynchronization,
+  SYNC_START_DATE,
+  synchronizeDevice
+} from '@/tests/_utils/synchronization'
 import orchestrator from '@/tests/orchestrator'
 
 const [deviceUser] = deviceUsers
-
-const SERIAL_NUMBER = '00000000000000042'
 
 const findAccount = async (
   authUserId: string
@@ -88,18 +101,15 @@ const populate = async () => {
     login: faker.internet.username(),
     password: faker.internet.password()
   })
+  await startSynchronization(company.id)
   return { credentials, company }
 }
 
-const synchronize = (
-  users: TDeviceUser[],
-  { credentials, company }: Awaited<ReturnType<typeof populate>>
-) => {
-  mockDeviceAdapter({ loadUsers: async () => users })
-  return synchronizationModel.synchronizeUsers({
-    companyId: company.id,
-    credentials
-  })
+type TData = Awaited<ReturnType<typeof populate>>
+
+const synchronize = async (users: TDeviceUser[], { company }: TData) => {
+  await synchronizeDevice({ companyId: company.id, users })
+  return await userModel.findManyByCompanyId(company.id)
 }
 
 const createPunchLine = (nsr: number, pis: string): string =>
@@ -108,50 +118,52 @@ const createPunchLine = (nsr: number, pis: string): string =>
 const createEmployeeLine = (nsr: number, pis: string, name: string): string =>
   `${nsr.toString().padStart(9, '0')}5130220231555E${pis}${name.padEnd(52)}1abc12345678901c3d4\r`
 
-const synchronizeAfd = (
+const synchronizeAfd = async (
   afd: string,
-  { credentials, company }: Awaited<ReturnType<typeof populate>>
-) => {
-  mockDeviceAdapter({
-    loadUsers: async () => [deviceUser],
-    loadAfd: async () => afd,
-    loadSerialNumber: async () => SERIAL_NUMBER
-  })
-  return synchronizationModel.synchronizeAfd({
+  { company }: TData,
+  serialNumber = SERIAL_NUMBER
+) =>
+  await synchronizeDevice({
     companyId: company.id,
-    credentials,
-    params: {}
+    users: [deviceUser],
+    afd,
+    serialNumber
   })
-}
 
-const importFile = (
-  file: File,
-  { credentials, company }: Awaited<ReturnType<typeof populate>>
-) => {
-  mockDeviceAdapter({ loadUsers: async () => [deviceUser] })
-  return synchronizationModel.importFile({
+// The report matches the users of the last synchronization, so the device user is synchronized first
+const importFile = async (file: File, data: TData) => {
+  await synchronize([deviceUser], data)
+  return await synchronizationModel.importFile({
     file,
     format: 'secullum',
-    company,
-    credentials
+    company: data.company
   })
 }
 
-const importFileWithResolutions = (
+const importFileWithResolutions = async (
   file: File,
-  { credentials, company }: Awaited<ReturnType<typeof populate>>,
+  data: TData,
   resolutions?: TCodeResolutions,
   motiveResolutions?: TMotiveResolutions
 ) => {
-  mockDeviceAdapter({ loadUsers: async () => [deviceUser] })
-  return synchronizationModel.importFile({
+  await synchronize([deviceUser], data)
+  return await synchronizationModel.importFile({
     file,
     format: 'secullum',
-    company,
-    credentials,
+    company: data.company,
     resolutions,
     motiveResolutions
   })
+}
+
+const findNsrs = async (companyId: string): Promise<number[]> => {
+  const records = await punchRecordModel.findMany({ companyId })
+  return records.map(({ nsr }) => Number(nsr)).toSorted((a, b) => a - b)
+}
+
+const findMarker = async (companyId: string) => {
+  const { deviceCredentials } = await companyModel.findUniqueById(companyId)
+  return deviceCredentials?.lastNsr
 }
 
 const findJustifications = async (companyId: string) => {
@@ -264,10 +276,12 @@ describe('Synchronization Model', () => {
 
     test('Lists the fields that differ from the device without saving them', async () => {
       const populated = await populate()
-      mockDeviceAdapter({ loadCompany: async () => deviceCompany })
-      const changes = await synchronizationModel.loadCompanyChanges({
+      await synchronizeDevice({
         companyId: populated.company.id,
-        credentials: populated.credentials
+        company: deviceCompany
+      })
+      const changes = await synchronizationModel.loadCompanyChanges({
+        companyId: populated.company.id
       })
       expect(changes.map(({ field }) => field)).toEqual([
         'name',
@@ -283,10 +297,12 @@ describe('Synchronization Model', () => {
 
     test('Saves only the chosen fields and keeps the registration', async () => {
       const populated = await populate()
-      mockDeviceAdapter({ loadCompany: async () => deviceCompany })
+      await synchronizeDevice({
+        companyId: populated.company.id,
+        company: deviceCompany
+      })
       const company = await synchronizationModel.synchronizeCompany({
         companyId: populated.company.id,
-        credentials: populated.credentials,
         fields: ['name', 'address']
       })
       expect(company).toMatchObject({
@@ -302,10 +318,12 @@ describe('Synchronization Model', () => {
 
     test('Saves every field of the device when none is chosen', async () => {
       const populated = await populate()
-      mockDeviceAdapter({ loadCompany: async () => deviceCompany })
-      const company = await synchronizationModel.synchronizeCompany({
+      await synchronizeDevice({
         companyId: populated.company.id,
-        credentials: populated.credentials
+        company: deviceCompany
+      })
+      const company = await synchronizationModel.synchronizeCompany({
+        companyId: populated.company.id
       })
       expect(company).toMatchObject({
         ...deviceCompany,
@@ -313,21 +331,33 @@ describe('Synchronization Model', () => {
       })
     })
 
+    test('Refuses to compare before the device sends its data', async () => {
+      const populated = await populate()
+
+      await expect(
+        synchronizationModel.loadCompanyChanges({
+          companyId: populated.company.id
+        })
+      ).rejects.toBeInstanceOf(DeviceCompanyMissingError)
+    })
+
     test('Refuses a choice that leaves the company invalid', async () => {
       const populated = await populate()
-      mockDeviceAdapter({ loadCompany: async () => deviceCompany })
+      await synchronizeDevice({
+        companyId: populated.company.id,
+        company: deviceCompany
+      })
       // The device's CPF document type doesn't match the saved CNPJ
       await expect(
         synchronizationModel.synchronizeCompany({
           companyId: populated.company.id,
-          credentials: populated.credentials,
           fields: ['tipoDoc']
         })
       ).rejects.toBeInstanceOf(ValidationError)
     })
   })
 
-  describe('synchronizeUsers', () => {
+  describe('synchronize the users', () => {
     test('Creates the users found on the device', async () => {
       const data = await populate()
 
@@ -444,7 +474,7 @@ describe('Synchronization Model', () => {
     })
   })
 
-  describe('synchronizeAfd', () => {
+  describe('synchronize the AFD', () => {
     const formerPis = '000000000002'
     const unnamedPis = '000000000003'
     const afd = [
@@ -518,6 +548,235 @@ describe('Synchronization Model', () => {
     })
   })
 
+  describe('synchronize from the last NSR', () => {
+    const afd = [1, 2, 3].map((nsr) => createPunchLine(nsr, deviceUser.pis))
+
+    test('Reads the first synchronization from the start date and the next ones from the last NSR received', async () => {
+      const data = await populate()
+      await synchronizeAfd(afd.join('\n'), data)
+
+      await synchronizeAfd(
+        [...afd, createPunchLine(4, deviceUser.pis)].join('\n'),
+        data
+      )
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3, 4])
+      expect(await findMarker(data.company.id)).toBe(4)
+      const history = await synchronizationModel.findHistory(data.company.id)
+      expect(
+        history.map(({ status, origin, firstNsr, lastNsr, savedRecords }) => ({
+          status,
+          origin,
+          firstNsr,
+          lastNsr,
+          savedRecords
+        }))
+      ).toEqual([
+        {
+          status: 'succeeded',
+          origin: 'manual',
+          firstNsr: 3,
+          lastNsr: 4,
+          savedRecords: 1
+        },
+        {
+          status: 'succeeded',
+          origin: 'manual',
+          firstNsr: 1,
+          lastNsr: 3,
+          savedRecords: 3
+        }
+      ])
+    })
+
+    test('Saves no punch before the start date, but moves the marker past it', async () => {
+      const data = await populate()
+      await startSynchronization(data.company.id, '2025-10-02')
+
+      await synchronizeAfd(afd.join('\n'), data)
+
+      expect(await findNsrs(data.company.id)).toEqual([])
+      expect(await findMarker(data.company.id)).toBe(3)
+    })
+
+    test('Refuses a device whose record of the last NSR changed, saving nothing', async () => {
+      const data = await populate()
+      await synchronizeAfd(afd.join('\n'), data)
+      const restarted = [1, 2, 3, 4].map((nsr) =>
+        createPunchLine(nsr, '000000000009')
+      )
+
+      await expect(
+        synchronizeAfd(restarted.join('\n'), data)
+      ).rejects.toBeInstanceOf(AfdMarkerChangedError)
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3])
+      expect(await findMarker(data.company.id)).toBe(3)
+      const [last] = await synchronizationModel.findHistory(data.company.id)
+      expect(last).toMatchObject({
+        status: 'failed',
+        errorMessage:
+          'O registro de NSR 3 do relógio de ponto não é o mesmo recebido antes.'
+      })
+    })
+
+    test('Refuses a batch that skips an NSR, saving none of its punches', async () => {
+      const data = await populate()
+      await synchronizeAfd(afd.join('\n'), data)
+
+      await expect(
+        synchronizeAfd(
+          [
+            ...afd,
+            createPunchLine(4, deviceUser.pis),
+            createPunchLine(6, deviceUser.pis)
+          ].join('\n'),
+          data
+        )
+      ).rejects.toEqual(new AfdGapError({ from: 4, to: 6 }))
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3])
+      expect(await findMarker(data.company.id)).toBe(3)
+    })
+
+    test('Refuses another device by its serial number', async () => {
+      const data = await populate()
+      await synchronizeAfd(afd.join('\n'), data)
+
+      await expect(
+        synchronizeAfd(afd.join('\n'), data, '00000000000000043')
+      ).rejects.toBeInstanceOf(DeviceSerialNumberChangedError)
+
+      const company = await companyModel.findUniqueById(data.company.id)
+      expect(company.deviceCredentials?.serialNumber).toBe(SERIAL_NUMBER)
+    })
+
+    test('Saves the company data of the device for the company form', async () => {
+      const data = await populate()
+
+      await synchronizeAfd('', data)
+
+      const company = await companyModel.findUniqueById(data.company.id)
+      expect(company.deviceCredentials?.deviceCompany).toEqual(DEVICE_COMPANY)
+    })
+
+    test('Refuses to start without the start date', async () => {
+      const company = await companyModel.create(
+        orchestrator.createCompanyData()
+      )
+      await deviceCredentialsModel.upsert({
+        model: DEFAULT_DEVICE_MODEL,
+        companyId: company.id,
+        ip: faker.internet.ipv4(),
+        login: faker.internet.username(),
+        password: faker.internet.password()
+      })
+
+      await expect(
+        synchronizationModel.start({
+          companyId: company.id,
+          origin: 'automatic'
+        })
+      ).rejects.toBeInstanceOf(SynchronizationStartDateMissingError)
+    })
+
+    test('Refuses a second synchronization of the company while one runs, until it is interrupted', async () => {
+      const data = await populate()
+      const companyId = data.company.id
+      const first = await synchronizationModel.start({
+        companyId,
+        origin: 'automatic'
+      })
+
+      await expect(
+        synchronizationModel.start({ companyId, origin: 'manual' })
+      ).rejects.toBeInstanceOf(SynchronizationRunningError)
+
+      await database.execute(sql`
+        UPDATE synchronizations SET created_at = now() - interval '11 minutes'
+        WHERE id = ${first.id}
+      `)
+      const second = await synchronizationModel.start({
+        companyId,
+        origin: 'manual'
+      })
+      expect(second.from).toEqual({ date: SYNC_START_DATE })
+      const history = await synchronizationModel.findHistory(companyId)
+      expect(history.find(({ id }) => id === first.id)).toMatchObject({
+        status: 'failed',
+        errorMessage: 'A sincronização foi interrompida antes de terminar.'
+      })
+    })
+
+    test('Gives the agent the device credentials and the last NSR', async () => {
+      const data = await populate()
+      await synchronizeAfd(afd.join('\n'), data)
+
+      const { connection, from } = await synchronizationModel.start({
+        companyId: data.company.id,
+        origin: 'automatic'
+      })
+
+      expect(connection).toEqual({
+        model: data.credentials.model,
+        ip: data.credentials.ip,
+        login: data.credentials.login,
+        password: data.credentials.password
+      })
+      expect(from).toEqual({ nsr: 3 })
+    })
+
+    test('Refuses the records of a synchronization of another company', async () => {
+      const data = await populate()
+      const otherData = await populate()
+      const { id } = await synchronizationModel.start({
+        companyId: data.company.id,
+        origin: 'automatic'
+      })
+
+      await expect(
+        synchronizationModel.receiveRecords({
+          id,
+          companyId: otherData.company.id,
+          afd: afd.join('\n')
+        })
+      ).rejects.toBeInstanceOf(SynchronizationNotRunningError)
+      expect(await findNsrs(otherData.company.id)).toEqual([])
+    })
+
+    test('Saves the failure the agent reports and refuses the steps after it', async () => {
+      const data = await populate()
+      const companyId = data.company.id
+      const { id } = await synchronizationModel.start({
+        companyId,
+        origin: 'automatic'
+      })
+
+      await synchronizationModel.fail({
+        id,
+        companyId,
+        failure: {
+          message: 'O relógio de ponto não foi encontrado na rede.',
+          action: 'Confira se o relógio de ponto está ligado.'
+        }
+      })
+
+      const [last] = await synchronizationModel.findHistory(companyId)
+      expect(last).toMatchObject({
+        status: 'failed',
+        errorMessage: 'O relógio de ponto não foi encontrado na rede.',
+        errorAction: 'Confira se o relógio de ponto está ligado.'
+      })
+      await expect(
+        synchronizationModel.finish({ id, companyId })
+      ).rejects.toBeInstanceOf(SynchronizationNotRunningError)
+      expect(await synchronizationModel.findStatus(companyId)).toEqual({
+        last,
+        lastSucceededAt: null
+      })
+    })
+  })
+
   describe('importFile', () => {
     test('Saves the punches added by hand in the report as included, with the reason named like the motive', async () => {
       const data = await populate()
@@ -554,16 +813,7 @@ describe('Synchronization Model', () => {
 
     test('Matches the employee by the CPF and keeps the fields the report does not fill', async () => {
       const data = await populate()
-      mockDeviceAdapter({
-        loadUsers: async () => [{ ...deviceUser, cpf: '52998224725' }]
-      })
-      await synchronizationModel.synchronizeUsers({
-        companyId: data.company.id,
-        credentials: data.credentials
-      })
-      mockDeviceAdapter({
-        loadUsers: async () => [{ ...deviceUser, cpf: '52998224725' }]
-      })
+      await synchronize([{ ...deviceUser, cpf: '52998224725' }], data)
 
       const rows = createReportRows({
         employees: [createEmployee({ name: 'Maria do relatório' })]
@@ -571,8 +821,7 @@ describe('Synchronization Model', () => {
       await synchronizationModel.importFile({
         file: createReportFile(rows),
         format: 'secullum',
-        company: data.company,
-        credentials: data.credentials
+        company: data.company
       })
 
       const [user] = await userModel.findManyByCompanyId(data.company.id)
@@ -796,7 +1045,12 @@ describe('Synchronization Model', () => {
         })
       )
 
-      const result = await importFile(file, data)
+      // The synchronization of the AFD already saved the employee of the report
+      const result = await synchronizationModel.importFile({
+        file,
+        format: 'secullum',
+        company: data.company
+      })
 
       expect(result).toMatchObject({ status: 'imported', skippedDisregards: 1 })
       const records = await punchRecordModel.findMany({

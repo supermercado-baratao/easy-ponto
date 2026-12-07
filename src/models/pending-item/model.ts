@@ -17,6 +17,7 @@ import {
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
+import { synchronizationModel } from '@/models/synchronization/model'
 import { isInactiveUser, isUntracked } from '@/models/user/utils'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
 import { holidayRepository } from '@/repositories/holiday-repository'
@@ -130,7 +131,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     punchAlerts,
     vacationDeadlines,
     collectiveVacations,
-    outdatedTerminations
+    outdatedTerminations,
+    synchronization
   ] = await Promise.all([
     companyModel.findUniqueById(companyId),
     journeyRulesModel.findByCompanyId(companyId),
@@ -158,11 +160,17 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     loadPunchAlerts(companyId, today),
     vacationPlanModel.findDeadlines(companyId),
     collectiveVacationModel.findChecks(companyId),
-    hoursBankModel.findOutdatedTerminations(companyId)
+    hoursBankModel.findOutdatedTerminations(companyId),
+    synchronizationModel.findStatus(companyId)
   ])
   return {
     today,
     company,
+    synchronization: company.deviceCredentials && {
+      lastSucceededAt: synchronization.lastSucceededAt,
+      since: company.deviceCredentials.createdAt,
+      now: new Date()
+    },
     overtimeBands,
     users: users
       .filter((user) => !isInactiveUser(user) && !isUntracked(user))

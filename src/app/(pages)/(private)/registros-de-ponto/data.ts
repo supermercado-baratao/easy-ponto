@@ -21,11 +21,14 @@ import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
+import { synchronizationModel } from '@/models/synchronization/model'
+import type { TSynchronizationSummary } from '@/models/synchronization/types'
 import { userModel } from '@/models/user/model'
 import { isInactiveUser } from '@/models/user/utils'
 
 type TPunchRecordsPageData = {
   hasDevice: boolean
+  synchronization: TSynchronizationSummary | null
   users: User[]
   user: User | null
   period: TPunchRecordPeriod
@@ -79,11 +82,16 @@ export const getPunchRecordsPageData = async ({
         overtimePercentages: [],
         alertLimits: null
       }
-  const [justificationTypes, punchReasons] = await Promise.all([
-    justificationTypeModel.findManyByCompanyId(company.id),
-    // Only an editor treats punches
-    canEdit ? punchReasonModel.findManyByCompanyId(company.id) : []
-  ])
+  const [justificationTypes, punchReasons, synchronization] = await Promise.all(
+    [
+      justificationTypeModel.findManyByCompanyId(company.id),
+      // Only an editor treats punches
+      canEdit ? punchReasonModel.findManyByCompanyId(company.id) : [],
+      company.deviceCredentials
+        ? synchronizationModel.findStatus(company.id)
+        : null
+    ]
+  )
   // Only an editor can use a day off, so the viewer's page doesn't read the months
   const restBalances =
     canEdit && user
@@ -97,6 +105,7 @@ export const getPunchRecordsPageData = async ({
       : []
   return {
     hasDevice: !!company.deviceCredentials,
+    synchronization,
     users,
     user,
     period,

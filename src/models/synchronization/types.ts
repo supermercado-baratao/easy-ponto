@@ -1,27 +1,19 @@
 import type {
   Company,
-  DeviceCredentials,
   JustificationType,
-  PunchReason
+  PunchReason,
+  Synchronization
 } from '@/infra/database/types'
 import type { TPunchTreatment } from '@/models/punch-reason/utils'
 import type { TTimeCardReportFormat } from '@/models/time-card-report/types'
 
-import type { TAfdQuery } from '../device/types'
+import type {
+  TDeviceCompany,
+  TDeviceConnection,
+  TDeviceUser
+} from '../device/types'
 
 export type TCompanySynchronizationParams = {
-  companyId: string
-  credentials: DeviceCredentials | null
-}
-
-export type TUserSynchronizationParams = {
-  companyId: string
-  credentials: DeviceCredentials | null
-}
-
-export type TAfdSynchronizationParams = {
-  params: TAfdQuery
-  credentials: DeviceCredentials | null
   companyId: string
 }
 
@@ -59,7 +51,6 @@ export type TFileSynchronizationParams = {
   file: File
   format: TTimeCardReportFormat
   company: Company
-  credentials: DeviceCredentials | null
   resolutions?: TCodeResolutions
   motiveResolutions?: TMotiveResolutions
 }
@@ -83,3 +74,43 @@ export type TFileImportResult =
       skippedJustifications: number
       skippedDisregards: number
     }
+
+export type TAfdSequenceRecord = {
+  nsr: number
+  line: string
+}
+
+export type TSynchronizationOrigin = 'automatic' | 'manual'
+
+export type TSynchronizationStatus = 'running' | 'succeeded' | 'failed'
+
+// The first synchronization reads the AFD from the start date, and the next ones from the last NSR
+export type TSynchronizationStart = {
+  id: string
+  connection: TDeviceConnection
+  from: { nsr: number } | { date: string }
+}
+
+export type TSynchronizationDevice = {
+  serialNumber: string
+  company: TDeviceCompany
+  users: TDeviceUser[]
+}
+
+export type TSynchronizationFailure = {
+  message: string
+  action: string
+}
+
+export type TSynchronizationClient = {
+  start: () => Promise<TSynchronizationStart>
+  sendDevice: (id: string, device: TSynchronizationDevice) => Promise<void>
+  sendRecords: (id: string, afd: string) => Promise<void>
+  finish: (id: string) => Promise<void>
+  fail: (id: string, failure: TSynchronizationFailure) => Promise<void>
+}
+
+export type TSynchronizationSummary = {
+  last: Synchronization | null
+  lastSucceededAt: Date | null
+}

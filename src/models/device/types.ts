@@ -1,3 +1,5 @@
+import type { DeviceCredentials } from '@/infra/database/types'
+
 import type { DEVICE_MODELS } from './utils'
 
 export type TDeviceModel = (typeof DEVICE_MODELS)[number]
@@ -36,4 +38,17 @@ export type TDeviceAdapter = {
   loadUsers: () => Promise<TDeviceUser[]>
   loadAfd: (query: TAfdQuery) => Promise<string>
   loadSerialNumber: () => Promise<string>
+}
+
+// What an adapter needs to reach the device: the agent at the store gets only this from the app (#196)
+export type TDeviceConnection = Pick<
+  DeviceCredentials,
+  'model' | 'ip' | 'login' | 'password'
+>
+
+// The server keeps the session of the device in the database and the agent at the store in memory,
+// since the agent has no access to the database (#196)
+export type TDeviceSessionStore = {
+  load: () => Promise<string | null>
+  save: (token: string) => Promise<void>
 }

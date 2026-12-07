@@ -1,0 +1,61 @@
+import { KnownError } from '@/infra/errors'
+import { createDeviceAdapter } from '@/models/device/adapters'
+import type { TDeviceSessionStore } from '@/models/device/types'
+import { runSynchronization } from '@/models/synchronization/_utils/runner'
+import { SYNCHRONIZATION_INTERVAL_HOURS } from '@/models/synchronization/utils'
+
+import { createAppClient } from './client'
+
+const log = (message: string): void => {
+  console.log(`[${new Date().toISOString()}] ${message}`)
+}
+
+const url = process.env.EASY_PONTO_URL
+const token = process.env.EASY_PONTO_TOKEN
+if (!url || !token) {
+  throw new Error(
+    'Defina EASY_PONTO_URL e EASY_PONTO_TOKEN no arquivo .env do agente de sincronização.'
+  )
+}
+
+const client = createAppClient({ url, token })
+
+// The device session lives as long as the agent, since the agent has no database (#196)
+const state: { session: string | null; isRunning: boolean } = {
+  session: null,
+  isRunning: false
+}
+
+const sessionStore: TDeviceSessionStore = {
+  load: async () => state.session,
+  save: async (session) => {
+    state.session = session
+  }
+}
+
+const synchronize = async (): Promise<void> => {
+  if (state.isRunning) return
+  state.isRunning = true
+  log('Sincronizando com o relógio de ponto...')
+  try {
+    await runSynchronization(client, (connection) =>
+      createDeviceAdapter(connection, sessionStore)
+    )
+    log('Sincronização concluída.')
+  } catch (error) {
+    if (error instanceof KnownError) {
+      log(`A sincronização falhou: ${error.message} ${error.action}`)
+    } else {
+      log('A sincronização falhou.')
+      console.error(error)
+    }
+  } finally {
+    state.isRunning = false
+  }
+}
+
+void synchronize()
+setInterval(
+  () => void synchronize(),
+  SYNCHRONIZATION_INTERVAL_HOURS * 60 * 60 * 1000
+)

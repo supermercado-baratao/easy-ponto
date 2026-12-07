@@ -1,5 +1,9 @@
-import type { DeviceCredentials } from '@/infra/database/types'
-import type { TDeviceAdapter, TDeviceUser } from '@/models/device/types'
+import type {
+  TDeviceAdapter,
+  TDeviceConnection,
+  TDeviceSessionStore,
+  TDeviceUser
+} from '@/models/device/types'
 
 import { controlIdApi, createApiInstance } from './api'
 import {
@@ -10,12 +14,13 @@ import {
 import { getSession } from './session'
 
 export const createControlIdAdapter = (
-  credentials: DeviceCredentials
+  credentials: TDeviceConnection,
+  store: TDeviceSessionStore
 ): TDeviceAdapter => {
   const api = createApiInstance(credentials.ip)
   let session: Promise<string> | undefined
   const getAdapterSession = (): Promise<string> =>
-    (session ??= getSession(api, credentials))
+    (session ??= getSession(api, credentials, store))
 
   return {
     loadCompany: async () =>

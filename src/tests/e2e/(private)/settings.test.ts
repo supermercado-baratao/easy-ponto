@@ -50,6 +50,41 @@ test.describe('Settings', () => {
     ).toContainText('Control iD iDClass')
   })
 
+  test('Saves the start date of the synchronization', async ({ page }) => {
+    await page.goto('/configuracoes')
+    const startDate = page.getByLabel('Sincronizar a partir de')
+
+    await startDate.fill('2026-01-05')
+    await page.getByRole('button', { name: 'Salvar data' }).click()
+
+    await expect(
+      page.getByText('Data de início salva com sucesso!')
+    ).toBeVisible()
+    await page.reload()
+    await expect(page.getByLabel('Sincronizar a partir de')).toHaveValue(
+      '2026-01-05'
+    )
+  })
+
+  test('Shows the token of the synchronization agent once', async ({
+    page
+  }) => {
+    await page.goto('/configuracoes')
+
+    await page.getByRole('button', { name: 'Gerar token' }).click()
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByRole('button', { name: 'Gerar' }).click()
+
+    await expect(dialog.getByRole('textbox', { name: 'Token' })).toHaveValue(
+      /^ep_/
+    )
+    await dialog.getByRole('button', { name: 'Fechar' }).click()
+    await expect(
+      page.getByRole('button', { name: 'Gerar novo token' })
+    ).toBeVisible()
+    await expect(page.getByText(/^Gerado em /)).toBeVisible()
+  })
+
   test('Opens the file picker of the import from the keyboard', async ({
     page
   }) => {

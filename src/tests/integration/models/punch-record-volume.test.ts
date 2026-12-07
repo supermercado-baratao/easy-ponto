@@ -20,16 +20,16 @@ import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { parseAfd } from '@/models/synchronization/_utils/afd'
-import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import { parsedAfd } from '@/tests/_mocks/parsed-afd'
-import { mockDeviceAdapter } from '@/tests/_utils/device-adapter'
+import {
+  startSynchronization,
+  synchronizeDevice
+} from '@/tests/_utils/synchronization'
 import orchestrator from '@/tests/orchestrator'
 
 // A little over a year for 60 employees, with 4 punches a day from Monday to Saturday
-const SERIAL_NUMBER = '00000000000000042'
-
 const YEAR_OF_RECORDS = 80_000
 const EMPLOYEES = deviceUsers.slice(0, 37)
 
@@ -43,30 +43,39 @@ const createAfd = (total: number): string =>
 
 const populate = async () => {
   const company = await companyModel.create(orchestrator.createCompanyData())
-  const credentials = await deviceCredentialsModel.upsert({
+  await deviceCredentialsModel.upsert({
     model: DEFAULT_DEVICE_MODEL,
     companyId: company.id,
     ip: faker.internet.ipv4(),
     login: faker.internet.username(),
     password: faker.internet.password()
   })
-  return { credentials, companyId: company.id }
+  await startSynchronization(company.id)
+  return { companyId: company.id }
 }
 
 const synchronize = (
   afd: string,
-  data: Awaited<ReturnType<typeof populate>>,
+  { companyId }: Awaited<ReturnType<typeof populate>>,
   users: TDeviceUser[] = EMPLOYEES
-) => {
-  mockDeviceAdapter({
-    loadUsers: async () => users,
-    loadAfd: async () => afd,
-    loadSerialNumber: async () => SERIAL_NUMBER
-  })
-  return synchronizationModel.synchronizeAfd({
-    ...data,
-    params: {}
-  })
+) => synchronizeDevice({ companyId, users, afd })
+
+// The mock keeps only the punches and the employee records of the device, so the NSRs between them are
+// filled with records of another type (an event, type 6), as in the AFD of the device
+const fillSkippedNsrs = (afd: string): string => {
+  const lines: string[] = []
+  let lastNsr: number | null = null
+  for (const line of afd.split('\n')) {
+    const nsr = Number(line.slice(0, 9))
+    if (lastNsr !== null) {
+      for (let skipped = lastNsr + 1; skipped < nsr; skipped++) {
+        lines.push(`${skipped.toString().padStart(9, '0')}6011020250727\r`)
+      }
+    }
+    if (nsr > 0) lastNsr = nsr
+    lines.push(line)
+  }
+  return lines.join('\n')
 }
 
 const countRecords = async (): Promise<number> =>
@@ -85,7 +94,7 @@ afterEach(() => {
 })
 
 describe('Punch record volume', () => {
-  describe('synchronizeAfd', () => {
+  describe('synchronize', () => {
     test('Imports a year of records and synchronizes again', async () => {
       const data = await populate()
 
@@ -103,7 +112,7 @@ describe('Punch record volume', () => {
         'utf8'
       )
 
-      await synchronize(afd, data, deviceUsers)
+      await synchronize(fillSkippedNsrs(afd), data, deviceUsers)
 
       const records = parseAfd(afd)
       expect(await countRecords()).toBe(records.length)

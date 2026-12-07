@@ -10,12 +10,14 @@ import type {
 import type { TRestBalance } from '@/models/absence/utils'
 import type { TAlertLimits, TJourneyDay } from '@/models/journey/types'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
+import type { TSynchronizationSummary } from '@/models/synchronization/types'
 
 import { DayActionsMenu } from './justification/day-actions-menu'
 import { JustificationProvider } from './justification/justification-provider'
 import { PeriodFilter } from './period-filter/period-filter'
 import type { TPunchReasonOption } from './punch-record/types'
 import { SynchronizationButton } from './synchronization-button/synchronization-button'
+import { SynchronizationStatus } from './synchronization-status'
 import { UserHeader } from './user-header/user-header'
 import {
   getBreakAction,
@@ -25,6 +27,7 @@ import {
 
 export const MainContent = ({
   hasDevice,
+  synchronization,
   users,
   user,
   period,
@@ -38,6 +41,7 @@ export const MainContent = ({
   canEdit
 }: {
   hasDevice: boolean
+  synchronization: TSynchronizationSummary | null
   users: User[]
   user: User | null
   period: TPunchRecordPeriod
@@ -55,6 +59,12 @@ export const MainContent = ({
       {canEdit && hasDevice && <SynchronizationButton />}
     </Header>
     <_MainContent className="flex flex-col gap-6">
+      {synchronization && (
+        <SynchronizationStatus
+          synchronization={synchronization}
+          canEdit={canEdit}
+        />
+      )}
       {user ? (
         <>
           <UserHeader users={users} user={user} period={period} />

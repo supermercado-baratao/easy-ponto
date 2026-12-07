@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { getPlaceholderName } from '@/models/user/utils'
 
 import {
+  filterBeforeDate,
   filterDiscardedRecords,
   getFormerUsersToCreate,
   mapParsedAfdToPunchRecordCreateMany,
@@ -52,6 +53,10 @@ describe('parseAfd', () => {
     const afd = [header, createLine(), '', 'trailer\r'].join('\n')
 
     expect(parseAfd(afd)).toHaveLength(1)
+  })
+
+  test('Parses the lines the agent sends without the carriage return', () => {
+    expect(parseAfd(createLine().slice(0, -1))).toHaveLength(1)
   })
 
   test('Returns no records for an empty file', () => {
@@ -197,5 +202,23 @@ describe('filterDiscardedRecords', () => {
     expect(
       filterDiscardedRecords(records, [{ pis: '012345678901', untilNsr: null }])
     ).toHaveLength(3)
+  })
+})
+
+describe('filterBeforeDate', () => {
+  const records = [
+    { nsr: 1, date: '30122025' },
+    { nsr: 2, date: '31122025' },
+    { nsr: 3, date: '01012026' }
+  ]
+
+  test('Skips the punches before the start date, comparing across the years', () => {
+    expect(
+      filterBeforeDate(records, '2025-12-31').map(({ nsr }) => nsr)
+    ).toEqual([2, 3])
+  })
+
+  test('Keeps every punch without a start date', () => {
+    expect(filterBeforeDate(records, null)).toEqual(records)
   })
 })

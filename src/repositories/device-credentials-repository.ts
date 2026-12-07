@@ -12,7 +12,10 @@ export const deviceCredentialsRepository = {
   }: {
     id?: string
     companyId: string
-    data: Omit<TInputData<DeviceCredentials>, 'serialNumber'>
+    data: Pick<
+      TInputData<DeviceCredentials>,
+      'model' | 'ip' | 'login' | 'password'
+    >
   }): Promise<DeviceCredentials> =>
     await database.transaction(async (tx) => {
       const [updated] = id
@@ -43,6 +46,16 @@ export const deviceCredentialsRepository = {
     await database
       .update(devicesCredentials)
       .set({ serialNumber })
+      .where(eq(devicesCredentials.id, id))
+  },
+
+  updateSyncStartDate: async ({
+    id,
+    syncStartDate
+  }: Pick<DeviceCredentials, 'id' | 'syncStartDate'>): Promise<void> => {
+    await database
+      .update(devicesCredentials)
+      .set({ syncStartDate })
       .where(eq(devicesCredentials.id, id))
   }
 }

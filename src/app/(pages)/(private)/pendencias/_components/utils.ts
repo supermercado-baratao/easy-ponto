@@ -1,6 +1,7 @@
 import { COMPANY_SETUP_STEP_LABELS } from '@/app/utils/company-setup'
 import { getAlertLabel } from '@/app/utils/journey-alert'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
+import { formatSynchronizationTime } from '@/app/utils/synchronization'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import type { TAlertLimits } from '@/models/journey/types'
@@ -11,6 +12,7 @@ import type {
   TPendingItemType
 } from '@/models/pending-item/types'
 import { PUNCH_ALERT_DAYS } from '@/models/pending-item/utils'
+import { OVERDUE_SYNCHRONIZATION_HOURS } from '@/models/synchronization/utils'
 import {
   BLOCKED_DAYS_BEFORE_REST,
   VACATION_DEADLINE_WARNING_DAYS
@@ -23,6 +25,10 @@ export const PENDING_ITEM_GROUPS: Record<
   'company-setup': {
     title: 'Configuração da empresa',
     description: 'O que falta para o Easy Ponto calcular a jornada.'
+  },
+  'overdue-synchronization': {
+    title: 'Sincronização com o relógio',
+    description: `O relógio de ponto não sincroniza com sucesso há mais de ${OVERDUE_SYNCHRONIZATION_HOURS} horas: as batidas desse tempo ainda não chegaram. Confira o erro da última sincronização e se o agente de sincronização está ligado na loja.`
   },
   'user-without-schedule': {
     title: 'Funcionários sem escala',
@@ -113,6 +119,14 @@ export const getPendingItemLabel = (
   switch (item.type) {
     case 'company-setup': {
       return { title: COMPANY_SETUP_STEP_LABELS[item.step], description: null }
+    }
+    case 'overdue-synchronization': {
+      return {
+        title: 'Batidas desatualizadas',
+        description: item.lastSucceededAt
+          ? `Última sincronização com sucesso em ${formatSynchronizationTime(item.lastSucceededAt)}`
+          : 'Nenhuma sincronização com sucesso até agora'
+      }
     }
     case 'user-without-schedule': {
       return {
@@ -276,7 +290,8 @@ const withName = (path: string, name: string): string =>
 
 export const getResolvePath = (item: TPendingItem): string => {
   switch (item.type) {
-    case 'company-setup': {
+    case 'company-setup':
+    case 'overdue-synchronization': {
       return '/configuracoes'
     }
     case 'user-without-schedule':

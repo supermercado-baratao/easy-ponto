@@ -38,6 +38,7 @@ export type TPendingItemUser = Pick<User, 'id' | 'name'>
 
 export type TPendingItem = { key: string } & (
   | { type: 'company-setup'; step: TCompanySetupStep }
+  | { type: 'overdue-synchronization'; lastSucceededAt: Date | null }
   | { type: 'user-without-schedule'; user: TPendingItemUser }
   | {
       type: 'unnamed-user'
@@ -138,6 +139,12 @@ export type TPendingItems = {
 export type TPendingItemContext = {
   today: string
   company: Pick<Company, 'deviceCredentialsId' | 'cpfCnpj'>
+  // Only for a company with the device saved, counted from when it was saved while it never synchronized
+  synchronization: {
+    lastSucceededAt: Date | null
+    since: Date
+    now: Date
+  } | null
   overtimeBands: Pick<OvertimeBand, 'dayKind'>[]
   // The active employees under the journey control: the schedule of one outside it (CLT art. 62) is only planning
   users: TPendingItemUser[]

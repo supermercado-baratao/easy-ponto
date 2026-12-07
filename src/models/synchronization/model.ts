@@ -2,16 +2,18 @@ import { z } from 'zod'
 
 import type {
   Company,
+  DeviceCredentials,
   Justification,
   JustificationCodeMapping,
   JustificationType,
   PunchReason,
   PunchReasonMapping,
+  Synchronization,
   TCompanyWithDeviceCredentials,
   TInputData,
   User
 } from '@/infra/database/types'
-import { NotFoundError, ValidationError } from '@/infra/errors'
+import { KnownError, NotFoundError, ValidationError } from '@/infra/errors'
 import { accountModel } from '@/models/account/model'
 import { companyModel } from '@/models/company/model'
 import { updateSchema as companyUpdateSchema } from '@/models/company/schema'
@@ -23,12 +25,9 @@ import {
   DEVICE_COMPANY_FIELDS,
   diffDeviceCompany
 } from '@/models/company/utils'
+import { DeviceNotConfiguredError } from '@/models/device/errors'
 import { deviceModel } from '@/models/device/model'
-import type {
-  TDeviceAdapter,
-  TDeviceCompany,
-  TDeviceUser
-} from '@/models/device/types'
+import type { TDeviceCompany, TDeviceUser } from '@/models/device/types'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { holidayModel } from '@/models/holiday/model'
 import { findHolidayOnDate } from '@/models/holiday/utils'
@@ -39,7 +38,10 @@ import { PunchReasonNotFoundError } from '@/models/punch-reason/errors'
 import { punchReasonModel } from '@/models/punch-reason/model'
 import type { TPunchTreatment } from '@/models/punch-reason/utils'
 import { punchRecordModel } from '@/models/punch-record/model'
-import { createIncludedSchema } from '@/models/punch-record/schema'
+import {
+  createIncludedSchema,
+  createManyExistentsInAfdSchema
+} from '@/models/punch-record/schema'
 import { recordRetentionModel } from '@/models/record-retention/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
@@ -53,12 +55,14 @@ import { synchronizationRepository } from '@/repositories/synchronization-reposi
 import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 
 import {
+  filterBeforeDate,
   filterDiscardedRecords,
   getFormerUsersToCreate,
   mapParsedAfdToPunchRecordCreateMany,
   parseAfd,
   parseAfdEmployeeRecords
 } from './_utils/afd'
+import { checkSequence, hashRecord, parseSequence } from './_utils/nsr'
 import {
   collectMotives,
   getDisregardedMotive,
@@ -70,46 +74,78 @@ import {
   planPunchRecords,
   resolveMotives
 } from './_utils/report'
+import { runSynchronization } from './_utils/runner'
 import { getShiftPatternsToImport } from './_utils/shift-pattern'
 import { mapDeviceUserToUser, mapDeviceUserToUserFields } from './_utils/user'
-import { companySynchronizationSchema, importFileSchema } from './schema'
 import {
-  TAfdSynchronizationParams,
+  DeviceCompanyMissingError,
+  DeviceSerialNumberChangedError,
+  SynchronizationNotRunningError,
+  SynchronizationRunningError,
+  SynchronizationStartDateMissingError
+} from './errors'
+import {
+  companySynchronizationSchema,
+  failSchema,
+  importFileSchema,
+  receiveDeviceSchema,
+  receiveRecordsSchema,
+  saveStartDateSchema,
+  synchronizationReferenceSchema
+} from './schema'
+import type {
   TCompanySynchronizationParams,
   TFileImportResult,
   TFileSynchronizationParams,
   TMotiveResolutions,
   TReportMotive,
-  TUserSynchronizationParams
+  TSynchronizationDevice,
+  TSynchronizationFailure,
+  TSynchronizationOrigin,
+  TSynchronizationStart,
+  TSynchronizationSummary
 } from './types'
+import {
+  STALE_SYNCHRONIZATION_MINUTES,
+  SYNCHRONIZATION_HISTORY_LIMIT
+} from './utils'
 
-const loadSavedAndDeviceCompany = async ({
-  companyId,
-  credentials
-}: TCompanySynchronizationParams): Promise<
-  [TCompanyWithDeviceCredentials, TDeviceCompany]
-> =>
-  await Promise.all([
-    companyModel.findUniqueById(companyId),
-    deviceModel.connect(credentials).loadCompany()
-  ])
+const findCompany = async (
+  companyId: string
+): Promise<
+  TCompanyWithDeviceCredentials & { deviceCredentials: DeviceCredentials }
+> => {
+  const company = await companyModel.findUniqueById(companyId)
+  if (!company.deviceCredentials) throw new DeviceNotConfiguredError()
+  return { ...company, deviceCredentials: company.deviceCredentials }
+}
 
-const loadCompanyChanges = async (
-  params: TCompanySynchronizationParams
-): Promise<TCompanyChange[]> => {
-  const [company, deviceCompany] = await loadSavedAndDeviceCompany(params)
+// The server doesn't reach the device, so the company data is the one of the last synchronization (#196)
+const loadSavedAndDeviceCompany = async (
+  companyId: string
+): Promise<[TCompanyWithDeviceCredentials, TDeviceCompany]> => {
+  const company = await findCompany(companyId)
+  const { deviceCompany } = company.deviceCredentials
+  if (!deviceCompany) throw new DeviceCompanyMissingError()
+  return [company, deviceCompany]
+}
+
+const loadCompanyChanges = async ({
+  companyId
+}: TCompanySynchronizationParams): Promise<TCompanyChange[]> => {
+  const [company, deviceCompany] = await loadSavedAndDeviceCompany(companyId)
   return diffDeviceCompany(company, deviceCompany)
 }
 
 // The device has no registration, so the saved one is kept like every field the user chose to keep
 const synchronizeCompany = async ({
   fields = DEVICE_COMPANY_FIELDS,
-  ...params
+  companyId
 }: TCompanySynchronizationParams & {
   fields?: readonly TDeviceCompanyField[]
 }): Promise<Company> => {
   const input = companySynchronizationSchema.parse({ fields })
-  const [company, deviceCompany] = await loadSavedAndDeviceCompany(params)
+  const [company, deviceCompany] = await loadSavedAndDeviceCompany(companyId)
   const chosen = Object.fromEntries(
     input.fields.map((field) => [field, deviceCompany[field]])
   )
@@ -137,10 +173,9 @@ const synchronizeCompany = async ({
 }
 
 const saveDeviceUsers = async (
-  device: TDeviceAdapter,
+  deviceUsers: TDeviceUser[],
   companyId: string
-): Promise<User[]> => {
-  const deviceUsers = await device.loadUsers()
+): Promise<void> => {
   const foundUsers = await userModel.findManyByCompanyId(companyId)
 
   const deviceUsersToCreate: TDeviceUser[] = []
@@ -168,50 +203,227 @@ const saveDeviceUsers = async (
   ])
 
   await accountModel.createEmployeeAccounts(companyId)
-
-  return await userModel.findManyByCompanyId(companyId)
 }
 
-const synchronizeUsers = async ({
-  companyId,
-  credentials
-}: TUserSynchronizationParams): Promise<User[]> =>
-  await saveDeviceUsers(deviceModel.connect(credentials), companyId)
+const saveStartDate = async (input: {
+  companyId: string
+  syncStartDate: string
+}): Promise<void> => {
+  const { companyId, syncStartDate } = saveStartDateSchema.parse(input)
+  const { deviceCredentials } = await findCompany(companyId)
+  await deviceCredentialsModel.saveSyncStartDate({
+    id: deviceCredentials.id,
+    syncStartDate
+  })
+}
 
-const synchronizeAfd = async ({
-  params,
-  credentials,
-  companyId
-}: TAfdSynchronizationParams): Promise<void> => {
-  // One adapter for both calls, so they share a single session on the device
-  const device = deviceModel.connect(credentials)
-  const [users, afd, serialNumber] = await Promise.all([
-    saveDeviceUsers(device, companyId),
-    device.loadAfd(params),
-    device.loadSerialNumber()
-  ])
-  // The AEJ names the REP that recorded the punches, so the number follows the device the company uses
-  if (credentials && credentials.serialNumber !== serialNumber) {
-    await deviceCredentialsModel.saveSerialNumber({
-      id: credentials.id,
-      serialNumber
-    })
+const start = async ({
+  companyId,
+  origin
+}: {
+  companyId: string
+  origin: TSynchronizationOrigin
+}): Promise<TSynchronizationStart> => {
+  const {
+    deviceCredentials: { model, ip, login, password, syncStartDate, lastNsr }
+  } = await findCompany(companyId)
+  if (!syncStartDate) throw new SynchronizationStartDateMissingError()
+  await synchronizationRepository.interruptStale({
+    companyId,
+    startedBefore: new Date(
+      Date.now() - STALE_SYNCHRONIZATION_MINUTES * 60 * 1000
+    ),
+    errorMessage: 'A sincronização foi interrompida antes de terminar.',
+    errorAction:
+      'Nenhuma batida se perdeu: a próxima sincronização continua dela.'
+  })
+  const synchronization = await synchronizationRepository.start({
+    companyId,
+    origin
+  })
+  if (!synchronization) throw new SynchronizationRunningError()
+  return {
+    id: synchronization.id,
+    connection: { model, ip, login, password },
+    from: lastNsr === null ? { date: syncStartDate } : { nsr: lastNsr }
   }
-  const parsedAfd = filterDiscardedRecords(
-    parseAfd(afd),
-    await recordRetentionModel.findDiscardsByCompanyId(companyId)
-  )
-  const formerUsers = getFormerUsersToCreate({
-    records: parsedAfd,
-    employeeRecords: parseAfdEmployeeRecords(afd),
-    users,
+}
+
+const findRunning = async ({
+  id,
+  companyId
+}: {
+  id: string
+  companyId: string
+}): Promise<Synchronization> => {
+  const synchronization = await synchronizationRepository.findRunning({
+    id,
     companyId
   })
-  if (formerUsers.length > 0) await userModel.createMany(formerUsers)
-  const punchRecords = mapParsedAfdToPunchRecordCreateMany(parsedAfd, companyId)
-  if (punchRecords.length > 0) {
-    await punchRecordModel.createManyExistentsInAfd(punchRecords)
+  if (!synchronization) throw new SynchronizationNotRunningError(id)
+  return synchronization
+}
+
+const failWith = async (
+  { id, companyId }: { id: string; companyId: string },
+  error: unknown
+): Promise<never> => {
+  if (error instanceof KnownError) {
+    await synchronizationRepository.finish({
+      id,
+      companyId,
+      status: 'failed',
+      errorMessage: error.message,
+      errorAction: error.action
+    })
   }
+  throw error
+}
+
+// The AEJ names the REP that recorded the punches, so the number of a device never seen is saved, and a
+// different one is refused until the device swap is supported (#208)
+const receiveDevice = async (input: {
+  id: string
+  companyId: string
+  device: TSynchronizationDevice
+}): Promise<void> => {
+  const { id, companyId, device } = receiveDeviceSchema.parse(input)
+  await findRunning({ id, companyId })
+  try {
+    const { deviceCredentials } = await findCompany(companyId)
+    const saved = deviceCredentials.serialNumber
+    if (saved && saved !== device.serialNumber) {
+      throw new DeviceSerialNumberChangedError({
+        saved,
+        received: device.serialNumber
+      })
+    }
+    await synchronizationRepository.saveDeviceData({
+      deviceCredentialsId: deviceCredentials.id,
+      serialNumber: device.serialNumber,
+      deviceCompany: device.company
+    })
+    await saveDeviceUsers(device.users, companyId)
+  } catch (error) {
+    await failWith({ id, companyId }, error)
+  }
+}
+
+const receiveRecords = async (input: {
+  id: string
+  companyId: string
+  afd: string
+}): Promise<void> => {
+  const { id, companyId, afd } = receiveRecordsSchema.parse(input)
+  const synchronization = await findRunning({ id, companyId })
+  try {
+    const { deviceCredentials } = await findCompany(companyId)
+    const records = parseSequence(afd)
+    checkSequence(records, deviceCredentials)
+    const last = records.at(-1)
+    if (!last) return
+    const [users, discards] = await Promise.all([
+      userModel.findManyByCompanyId(companyId),
+      recordRetentionModel.findDiscardsByCompanyId(companyId)
+    ])
+    const parsedAfd = filterBeforeDate(
+      filterDiscardedRecords(parseAfd(afd), discards),
+      deviceCredentials.syncStartDate
+    )
+    const formerUsers = getFormerUsersToCreate({
+      records: parsedAfd,
+      employeeRecords: parseAfdEmployeeRecords(afd),
+      users,
+      companyId
+    })
+    const punchRecords = mapParsedAfdToPunchRecordCreateMany(
+      parsedAfd,
+      companyId
+    )
+    await synchronizationRepository.saveRecords({
+      synchronization: {
+        id,
+        firstNsr: synchronization.firstNsr ?? records[0].nsr,
+        lastNsr: last.nsr
+      },
+      deviceCredentialsId: deviceCredentials.id,
+      marker: { lastNsr: last.nsr, lastRecordHash: hashRecord(last.line) },
+      formerUsers,
+      punchRecords:
+        punchRecords.length > 0
+          ? createManyExistentsInAfdSchema.parse(punchRecords)
+          : []
+    })
+  } catch (error) {
+    await failWith({ id, companyId }, error)
+  }
+}
+
+const finish = async (
+  input: z.input<typeof synchronizationReferenceSchema>
+): Promise<void> => {
+  const { id, companyId } = synchronizationReferenceSchema.parse(input)
+  await findRunning({ id, companyId })
+  await synchronizationRepository.finish({
+    id,
+    companyId,
+    status: 'succeeded'
+  })
+}
+
+const fail = async (input: {
+  id: string
+  companyId: string
+  failure: TSynchronizationFailure
+}): Promise<void> => {
+  const { id, companyId, failure } = failSchema.parse(input)
+  await findRunning({ id, companyId })
+  await synchronizationRepository.finish({
+    id,
+    companyId,
+    status: 'failed',
+    errorMessage: failure.message,
+    errorAction: failure.action
+  })
+}
+
+// Where the server reaches the device (the button, until #206), it runs the steps of the agent itself
+const synchronize = async ({
+  companyId,
+  origin
+}: {
+  companyId: string
+  origin: TSynchronizationOrigin
+}): Promise<void> => {
+  const { deviceCredentials } = await findCompany(companyId)
+  await runSynchronization(
+    {
+      start: async () => await start({ companyId, origin }),
+      sendDevice: async (id, device) =>
+        await receiveDevice({ id, companyId, device }),
+      sendRecords: async (id, afd) =>
+        await receiveRecords({ id, companyId, afd }),
+      finish: async (id) => await finish({ id, companyId }),
+      fail: async (id, failure) => await fail({ id, companyId, failure })
+    },
+    () => deviceModel.connect(deviceCredentials)
+  )
+}
+
+const findHistory = async (companyId: string): Promise<Synchronization[]> =>
+  await synchronizationRepository.findManyByCompanyId({
+    companyId,
+    limit: SYNCHRONIZATION_HISTORY_LIMIT
+  })
+
+const findStatus = async (
+  companyId: string
+): Promise<TSynchronizationSummary> => {
+  const [[last = null], lastSucceeded] = await Promise.all([
+    synchronizationRepository.findManyByCompanyId({ companyId, limit: 1 }),
+    synchronizationRepository.findLastSucceeded(companyId)
+  ])
+  return { last, lastSucceededAt: lastSucceeded?.finishedAt ?? null }
 }
 
 type TResolvedCodes = {
@@ -356,7 +568,6 @@ const importFile = async ({
   file,
   format,
   company,
-  credentials,
   resolutions,
   motiveResolutions
 }: TFileSynchronizationParams): Promise<TFileImportResult> => {
@@ -366,7 +577,8 @@ const importFile = async ({
   })
   const [report, users] = await Promise.all([
     timeCardReportModel.read(format, file),
-    synchronizeUsers({ companyId: company.id, credentials })
+    // The users come from the last synchronization, since the server doesn't reach the device (#196)
+    userModel.findManyByCompanyId(company.id)
   ])
   const matches = matchUsers(users, report.users)
   const reportJustifications = report.justifications.filter(({ userName }) =>
@@ -568,7 +780,14 @@ const importFile = async ({
 export const synchronizationModel = {
   loadCompanyChanges,
   synchronizeCompany,
-  synchronizeUsers,
-  synchronizeAfd,
+  saveStartDate,
+  start,
+  receiveDevice,
+  receiveRecords,
+  finish,
+  fail,
+  synchronize,
+  findHistory,
+  findStatus,
   importFile
 }

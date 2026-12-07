@@ -10,14 +10,10 @@ import { TSynchronizationState } from './types'
 
 export const synchronize = async (): Promise<TSynchronizationState> => {
   const {
-    company: { id: companyId, deviceCredentials }
+    company: { id: companyId }
   } = await requireEditor()
   return await handleAction(async () => {
-    await synchronizationModel.synchronizeAfd({
-      companyId,
-      credentials: deviceCredentials,
-      params: {}
-    })
+    await synchronizationModel.synchronize({ companyId, origin: 'manual' })
     refresh()
     return null
   })

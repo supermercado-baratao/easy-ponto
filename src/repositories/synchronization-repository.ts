@@ -1,18 +1,23 @@
-import { eq } from 'drizzle-orm'
+import { and, desc, eq, lt, sql } from 'drizzle-orm'
 
 import { database } from '@/infra/database/client'
 import {
   companies,
+  devicesCredentials,
   justifications as justificationsTable,
-  punchRecords as punchRecordsTable
+  punchRecords as punchRecordsTable,
+  synchronizations
 } from '@/infra/database/schema'
 import type {
   Company,
+  DeviceCredentials,
   Justification,
   JustificationCodeMapping,
   PunchReasonMapping,
   PunchRecord,
+  Synchronization,
   TInputData,
+  TUserInputData,
   User
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
@@ -52,7 +57,173 @@ type TFileImportData = {
   justifications: TInputData<Justification>[]
 }
 
+type TRecordsSaveData = {
+  synchronization: Pick<Synchronization, 'id' | 'firstNsr' | 'lastNsr'>
+  deviceCredentialsId: string
+  marker: Pick<DeviceCredentials, 'lastNsr' | 'lastRecordHash'>
+  formerUsers: TUserInputData[]
+  punchRecords: Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'>[]
+}
+
+const RUNNING_STATUS = 'running'
+
 export const synchronizationRepository = {
+  // The partial unique index refuses a second running synchronization of the company, so this returns null
+  start: async ({
+    companyId,
+    origin
+  }: Pick<
+    Synchronization,
+    'companyId' | 'origin'
+  >): Promise<Synchronization | null> => {
+    const [synchronization = null] = await database
+      .insert(synchronizations)
+      .values({ companyId, origin, status: RUNNING_STATUS })
+      .onConflictDoNothing()
+      .returning()
+    return synchronization
+  },
+
+  interruptStale: async ({
+    companyId,
+    startedBefore,
+    errorMessage,
+    errorAction
+  }: {
+    companyId: string
+    startedBefore: Date
+    errorMessage: string
+    errorAction: string
+  }): Promise<void> => {
+    await database
+      .update(synchronizations)
+      .set({
+        status: 'failed',
+        finishedAt: new Date(),
+        errorMessage,
+        errorAction
+      })
+      .where(
+        and(
+          eq(synchronizations.companyId, companyId),
+          eq(synchronizations.status, RUNNING_STATUS),
+          lt(synchronizations.createdAt, startedBefore)
+        )
+      )
+  },
+
+  findRunning: async ({
+    id,
+    companyId
+  }: Pick<
+    Synchronization,
+    'id' | 'companyId'
+  >): Promise<Synchronization | null> =>
+    (await database.query.synchronizations.findFirst({
+      where: { id, companyId, status: RUNNING_STATUS }
+    })) ?? null,
+
+  finish: async ({
+    id,
+    companyId,
+    status,
+    errorMessage = null,
+    errorAction = null
+  }: Pick<Synchronization, 'id' | 'companyId' | 'status'> &
+    Partial<
+      Pick<Synchronization, 'errorMessage' | 'errorAction'>
+    >): Promise<void> => {
+    await database
+      .update(synchronizations)
+      .set({ status, finishedAt: new Date(), errorMessage, errorAction })
+      .where(
+        and(
+          eq(synchronizations.id, id),
+          eq(synchronizations.companyId, companyId),
+          eq(synchronizations.status, RUNNING_STATUS)
+        )
+      )
+  },
+
+  findManyByCompanyId: async ({
+    companyId,
+    limit
+  }: {
+    companyId: string
+    limit: number
+  }): Promise<Synchronization[]> =>
+    await database
+      .select()
+      .from(synchronizations)
+      .where(eq(synchronizations.companyId, companyId))
+      .orderBy(desc(synchronizations.createdAt))
+      .limit(limit),
+
+  findLastSucceeded: async (
+    companyId: string
+  ): Promise<Synchronization | null> => {
+    const [synchronization = null] = await database
+      .select()
+      .from(synchronizations)
+      .where(
+        and(
+          eq(synchronizations.companyId, companyId),
+          eq(synchronizations.status, 'succeeded')
+        )
+      )
+      .orderBy(desc(synchronizations.createdAt))
+      .limit(1)
+    return synchronization
+  },
+
+  saveDeviceData: async ({
+    deviceCredentialsId,
+    serialNumber,
+    deviceCompany
+  }: { deviceCredentialsId: string } & Pick<
+    DeviceCredentials,
+    'serialNumber' | 'deviceCompany'
+  >): Promise<void> => {
+    await database
+      .update(devicesCredentials)
+      .set({ serialNumber, deviceCompany })
+      .where(eq(devicesCredentials.id, deviceCredentialsId))
+  },
+
+  // The marker only moves with the punches it covers, so a failure never skips an NSR
+  saveRecords: async ({
+    synchronization,
+    deviceCredentialsId,
+    marker,
+    formerUsers,
+    punchRecords
+  }: TRecordsSaveData): Promise<void> => {
+    await database.transaction(async (tx) => {
+      if (formerUsers.length > 0) {
+        await userRepository.createMany(formerUsers, tx)
+      }
+      const saved =
+        punchRecords.length > 0
+          ? await punchRecordRepository.createManySkippingSavedNsrs(
+              punchRecords,
+              tx
+            )
+          : 0
+      await tx
+        .update(devicesCredentials)
+        .set(marker)
+        .where(eq(devicesCredentials.id, deviceCredentialsId))
+      await tx
+        .update(synchronizations)
+        .set({
+          firstNsr: synchronization.firstNsr,
+          lastNsr: synchronization.lastNsr,
+          savedRecords: sql`${synchronizations.savedRecords} + ${saved}`
+        })
+        .where(eq(synchronizations.id, synchronization.id))
+    })
+  },
+
   importFile: async ({
     company,
     users,

@@ -12,6 +12,7 @@ import type {
   JourneyRegimeVersion,
   JourneyRules,
   OvertimeBand,
+  Synchronization,
   TCompanyWithDeviceCredentials
 } from '@/infra/database/types'
 import {
@@ -19,6 +20,7 @@ import {
   isCompanyConfigured
 } from '@/models/company/utils'
 import type { TSigningCertificateSummary } from '@/models/signing-certificate/types'
+import type { TSynchronizationTokenSummary } from '@/models/synchronization-token/types'
 
 import { CompanyForm } from './company-form/form'
 import { DeviceForm } from './device-form/device-form'
@@ -27,6 +29,7 @@ import { JourneyRegimeCard } from './journey-regime/journey-regime-card'
 import { JourneyRulesForm } from './journey-rules-form/journey-rules-form'
 import { OvertimeBandsForm } from './overtime-bands-form/overtime-bands-form'
 import { SigningCertificateForm } from './signing-certificate-form/signing-certificate-form'
+import { SynchronizationCard } from './synchronization-card/synchronization-card'
 
 export const MainContent = ({
   company: { deviceCredentials, ...company },
@@ -34,6 +37,8 @@ export const MainContent = ({
   overtimeBands,
   regimeVersions,
   certificate,
+  synchronizationToken,
+  synchronizations,
   today
 }: {
   company: TCompanyWithDeviceCredentials
@@ -41,6 +46,8 @@ export const MainContent = ({
   overtimeBands: OvertimeBand[]
   regimeVersions: JourneyRegimeVersion[]
   certificate: TSigningCertificateSummary | null
+  synchronizationToken: TSynchronizationTokenSummary | null
+  synchronizations: Synchronization[]
   today: string
 }) => (
   <>
@@ -74,6 +81,14 @@ export const MainContent = ({
         }
       />
       <CompanyForm company={company} hasDevice={!!deviceCredentials} />
+      {deviceCredentials && (
+        <SynchronizationCard
+          syncStartDate={deviceCredentials.syncStartDate}
+          lastNsr={deviceCredentials.lastNsr}
+          token={synchronizationToken}
+          history={synchronizations}
+        />
+      )}
       <SigningCertificateForm certificate={certificate} />
       <JourneyRulesForm journeyRules={journeyRules} />
       <OvertimeBandsForm overtimeBands={overtimeBands} />

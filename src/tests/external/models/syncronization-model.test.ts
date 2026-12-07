@@ -9,7 +9,7 @@ import type {
   PunchRecord,
   User
 } from '@/infra/database/types'
-import { dayjs } from '@/infra/dayjs'
+import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { normalizePis } from '@/infra/normalize'
 import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
@@ -38,42 +38,23 @@ beforeAll(async () => {
 })
 
 describe('Synchronization Model', () => {
-  test('Synchronize company', async () => {
-    const data = await synchronizationModel.synchronizeCompany({
-      companyId,
-      credentials
-    })
-    const expectedData: Company = {
-      id: companyId,
-      name: expect.any(String),
-      slug: expect.any(String),
-      logo: null,
-      metadata: null,
-      deviceCredentialsId: credentials.id,
-      address: expect.any(String),
-      cpf: expect.any(String),
-      cpfCnpj: expect.any(String),
-      cei: expect.any(String),
-      tipoDoc: expect.any(Number),
-      registration: null,
-      createdAt: expect.any(Date),
-      updatedAt: expect.any(Date)
-    }
-    expect(data).toEqual(expectedData)
-  })
+  // A full week guarantees punch records on any day the test runs
+  const startDate = wallClockNow().subtract(7, 'day').format('YYYY-MM-DD')
 
-  test('Synchronize users', async () => {
-    const users = await userModel.findManyByCompanyId(companyId)
-    expect(users).toEqual([])
-    await synchronizationModel.synchronizeUsers({
-      companyId: companyId,
-      credentials
+  test('Synchronize the users and the punches from the start date', async () => {
+    expect(await userModel.findManyByCompanyId(companyId)).toEqual([])
+    expect(await punchRecordModel.findMany({ companyId })).toEqual([])
+    await synchronizationModel.saveStartDate({
+      companyId,
+      syncStartDate: startDate
     })
+
+    await synchronizationModel.synchronize({ companyId, origin: 'manual' })
 
     const usersAfterSync = await userModel.findManyByCompanyId(companyId)
     expect(usersAfterSync.length).toBeGreaterThan(0)
 
-    const expectedData: User = {
+    const expectedUser: User = {
       id: expect.any(String),
       name: expect.any(String),
       cpf: usersAfterSync[0].cpf,
@@ -103,30 +84,11 @@ describe('Synchronization Model', () => {
       createdAt: expect.any(Date),
       updatedAt: expect.any(Date)
     }
-    expect(usersAfterSync[0]).toEqual(expectedData)
+    expect(usersAfterSync[0]).toEqual(expectedUser)
     expect(
       typeof usersAfterSync[0].cpf === 'string' ||
         usersAfterSync[0].cpf === null
     ).toBe(true)
-  })
-
-  test('Synchronize AFD', async () => {
-    // A full week guarantees punch records on any day the test runs
-    const initialDate = dayjs().subtract(7, 'day')
-    const punchRecords = await punchRecordModel.findMany({ companyId })
-    expect(punchRecords).toEqual([])
-
-    await synchronizationModel.synchronizeAfd({
-      credentials,
-      companyId: companyId,
-      params: {
-        initialDate: {
-          day: initialDate.date(),
-          month: initialDate.month() + 1,
-          year: initialDate.year()
-        }
-      }
-    })
 
     const punchRecordsAfterSync = await punchRecordModel.findMany({
       companyId
@@ -158,12 +120,43 @@ describe('Synchronization Model', () => {
       expect(isPIS(data.pis)).toBeTruthy()
     }
     expect(data.datetime).toEqual(data.afdDatetime)
-    // The device API also returns records from the day before the initial date
-    const oldestAllowedDate = initialDate.subtract(1, 'day').startOf('day')
     for (const { datetime } of punchRecordsAfterSync) {
-      expect(datetime.getTime()).toBeGreaterThanOrEqual(
-        oldestAllowedDate.valueOf()
-      )
+      expect(dayjs(datetime).format('YYYY-MM-DD') >= startDate).toBe(true)
     }
+  })
+
+  test('Synchronize company', async () => {
+    const data = await synchronizationModel.synchronizeCompany({
+      companyId
+    })
+    const expectedData: Company = {
+      id: companyId,
+      name: expect.any(String),
+      slug: expect.any(String),
+      logo: null,
+      metadata: null,
+      deviceCredentialsId: credentials.id,
+      address: expect.any(String),
+      cpf: expect.any(String),
+      cpfCnpj: expect.any(String),
+      cei: expect.any(String),
+      tipoDoc: expect.any(Number),
+      registration: null,
+      createdAt: expect.any(Date),
+      updatedAt: expect.any(Date)
+    }
+    expect(data).toEqual(expectedData)
+  })
+
+  test('Synchronize again from the last NSR received', async () => {
+    const { deviceCredentials } = await companyModel.findUniqueById(companyId)
+
+    await synchronizationModel.synchronize({ companyId, origin: 'manual' })
+
+    const [last] = await synchronizationModel.findHistory(companyId)
+    expect(last).toMatchObject({
+      status: 'succeeded',
+      firstNsr: deviceCredentials?.lastNsr
+    })
   })
 })
