@@ -199,7 +199,8 @@ const assignShift = async ({
   startDate,
   endDate = '',
   days,
-  preAssignedBreak = false
+  preAssignedBreak = false,
+  compensatedHolidays
 }: {
   companyId: string
   userId: string
@@ -207,6 +208,7 @@ const assignShift = async ({
   endDate?: string
   days: string[][]
   preAssignedBreak?: boolean
+  compensatedHolidays?: boolean
 }): Promise<void> => {
   const { id: shiftPatternId } = await shiftPatternModel.create({
     companyId,
@@ -214,6 +216,10 @@ const assignShift = async ({
     startDate,
     cycleLength: String(days.length),
     ...(preAssignedBreak && { preAssignedBreak: 'true' }),
+    ...(compensatedHolidays !== undefined && {
+      monthlyCompensation: 'true',
+      compensatedHolidays: String(compensatedHolidays)
+    }),
     ...Object.fromEntries(
       days.flatMap((times, index) =>
         times.map((time, timeIndex) => [

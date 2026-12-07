@@ -728,6 +728,47 @@ describe('detectHolidayLimits', () => {
     })
     expect(detectPendingItems(context)).toEqual([])
   })
+
+  test("Leaves out the holiday a 12x36 covers and lists the one it doesn't", () => {
+    const twelveHours = [{ entry: 420, exit: 1140 }]
+    const context = createContext({
+      users: [ana],
+      shiftDays: [{ userId: 'ana', days: [day(TODAY, 'work')] }],
+      regimeVersions: [
+        { ...regimeVersion('limit', '1988-10-05', 44 * 60), holidayLimit: 480 }
+      ],
+      restDays: [
+        {
+          userId: 'ana',
+          assignments: [],
+          days: [
+            {
+              ...day('2026-12-08', 'work', twelveHours),
+              compensatedHolidays: true
+            },
+            {
+              ...day('2026-12-25', 'work', twelveHours),
+              compensatedHolidays: false
+            }
+          ]
+        }
+      ],
+      getHolidayName: (date) =>
+        ({ '2026-12-08': 'Feriado da cidade', '2026-12-25': 'Natal' })[date] ??
+        null
+    })
+    expect(detectPendingItems(context)).toEqual([
+      {
+        key: 'holiday-limit:ana:2026-12-25',
+        type: 'holiday-limit',
+        user: ana,
+        date: '2026-12-25',
+        holidayName: 'Natal',
+        minutes: 720,
+        limitMinutes: 480
+      }
+    ])
+  })
 })
 
 // Two 6x1 weeks, from Monday 30/11 to Sunday 13/12

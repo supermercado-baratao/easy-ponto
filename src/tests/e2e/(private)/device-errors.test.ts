@@ -29,6 +29,8 @@ test.beforeAll(async () => {
     login: faker.internet.username(),
     password: faker.internet.password()
   })
+  // A company without them isn't configured, and /registros-de-ponto would send the editor to /configuracoes
+  await orchestrator.createOvertimeBands(companyId)
   await orchestrator.createMember({ ...owner, companyId, role: OWNER_ROLE })
 })
 

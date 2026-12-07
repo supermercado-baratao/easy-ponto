@@ -13,7 +13,9 @@ export const detectHolidayLimits: TPendingItemDetector = ({
     .flatMap(({ userId, days }) => {
       const user = usersById.get(userId)
       if (!user) return []
-      return days.flatMap(({ date, pairs }) => {
+      return days.flatMap(({ date, pairs, compensatedHolidays }) => {
+        // CLT, art. 59-A, parágrafo único: the 12x36 treats the holiday it covers as a day of its schedule (#195)
+        if (compensatedHolidays) return []
         const holidayName = getHolidayName(date)
         const limitMinutes = selectRegimeVersionInEffect(
           regimeVersions,
