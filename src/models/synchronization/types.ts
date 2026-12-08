@@ -82,7 +82,8 @@ export type TAfdSequenceRecord = {
   line: string
 }
 
-export type TSynchronizationOrigin = 'automatic' | 'manual'
+// A file brings the AFD the agent couldn't read, so only the other origins say the agent is working (#207)
+export type TSynchronizationOrigin = 'automatic' | 'manual' | 'file'
 
 export type TSynchronizationStatus = 'running' | 'succeeded' | 'failed'
 
@@ -130,6 +131,10 @@ export type TSynchronizationClient = {
   sendRecords: (id: string, afd: string) => Promise<void>
   finish: (id: string) => Promise<void>
   fail: (id: string, failure: TSynchronizationFailure) => Promise<void>
+}
+
+export type TAfdFileImportResult = {
+  savedRecords: number
 }
 
 export type TSynchronizationSummary = {

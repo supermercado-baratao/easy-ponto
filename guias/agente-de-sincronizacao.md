@@ -69,6 +69,16 @@ O botão mostra "Sincronizando…" até a sincronização terminar e então atua
 
 O agente avisa no log quando se conecta para receber os pedidos e quando perde a conexão, e volta a se conectar sozinho. Se o Ably sair do ar, a sincronização de 2 horas continua.
 
+## 6. Importe o AFD quando o agente não alcança o relógio
+
+Se o agente não consegue ler o relógio (rede, relógio com defeito) ou uma sincronização é recusada, traga as batidas pelo AFD do relógio, em `.txt`. Em `Configurações`, no card da sincronização, clique em `Importar AFD`:
+
+1. Confira o modelo e o número de série mostrados: só o AFD do relógio da empresa pode ser importado, porque o Easy Ponto continua as sincronizações pelo número de cada registro (NSR) desse relógio. O número aparece depois da primeira sincronização do agente.
+2. Escolha o arquivo e digite o número de série para confirmar.
+3. Clique em `Importar`.
+
+As batidas que já estão no Easy Ponto não se repetem, e os funcionários que só aparecem no arquivo entram como desligados. A importação aparece no histórico como "Arquivo AFD". Ela não resolve o aviso de sincronização atrasada: confira o agente mesmo assim.
+
 ## Atualização
 
 Para instalar uma versão nova do agente, de dentro da pasta:

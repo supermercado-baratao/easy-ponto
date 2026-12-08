@@ -67,9 +67,11 @@ import {
   parseAfd,
   parseAfdEmployeeRecords
 } from './_utils/afd'
+import { isAfdRecordLine } from './_utils/afd-file'
 import {
   checkPeriodSequence,
   checkSequence,
+  findFileMarker,
   findPeriodMarker,
   hashRecord,
   parseSequence
@@ -89,8 +91,12 @@ import { runSynchronization } from './_utils/runner'
 import { getShiftPatternsToImport } from './_utils/shift-pattern'
 import { mapDeviceUserToUser, mapDeviceUserToUserFields } from './_utils/user'
 import {
+  AfdFileSerialNumberMismatchError,
+  AfdFileSerialNumberMissingError,
   DeviceCompanyMissingError,
   DeviceSerialNumberChangedError,
+  EmptyAfdFileError,
+  InvalidAfdRecordError,
   RealtimeNotConfiguredError,
   SynchronizationAgentOfflineError,
   SynchronizationNotRunningError,
@@ -108,11 +114,14 @@ import {
   receiveRecordsSchema,
   requestStatusSchema,
   saveStartDateSchema,
+  startAfdFileSchema,
   startSchema,
   synchronizationReferenceSchema,
   synchronizationRequestSchema
 } from './schema'
 import type {
+  TAfdFileImportResult,
+  TAfdSequenceRecord,
   TCompanySynchronizationParams,
   TFileImportResult,
   TFileSynchronizationParams,
@@ -130,6 +139,7 @@ import type {
 } from './types'
 import {
   AGENT_CLIENT_ID,
+  DEVICE_SYNCHRONIZATION_ORIGINS,
   getSynchronizationChannel,
   REALTIME_TOKEN_TTL_MINUTES,
   STALE_SYNCHRONIZATION_MINUTES,
@@ -382,6 +392,32 @@ const getPeriod = ({
 }: Synchronization): TSynchronizationPeriod | null =>
   periodStart && periodEnd ? { start: periodStart, end: periodEnd } : null
 
+// The file goes through the browser, so the server checks every line of it again
+const assertRecordLines = (afd: string): void => {
+  const lines = afd.split('\n').filter((line) => line !== '')
+  if (lines.some((line) => !isAfdRecordLine(line))) {
+    throw new InvalidAfdRecordError()
+  }
+}
+
+const getMarker = ({
+  records,
+  last,
+  deviceCredentials,
+  period,
+  isFile
+}: {
+  records: TAfdSequenceRecord[]
+  last: TAfdSequenceRecord
+  deviceCredentials: DeviceCredentials
+  period: TSynchronizationPeriod | null
+  isFile: boolean
+}): Pick<DeviceCredentials, 'lastNsr' | 'lastRecordHash'> | null => {
+  if (isFile) return findFileMarker(records, deviceCredentials)
+  if (period) return findPeriodMarker(records, deviceCredentials, period)
+  return { lastNsr: last.nsr, lastRecordHash: hashRecord(last.line) }
+}
+
 const receiveRecords = async (input: {
   id: string
   companyId: string
@@ -392,9 +428,12 @@ const receiveRecords = async (input: {
   try {
     const { deviceCredentials } = await findCompany(companyId)
     const period = getPeriod(synchronization)
+    const isFile = synchronization.origin === 'file'
+    if (isFile) assertRecordLines(afd)
     const records = parseSequence(afd)
-    if (period) checkPeriodSequence(records, synchronization.lastNsr)
-    else checkSequence(records, deviceCredentials)
+    if (period || isFile) {
+      checkPeriodSequence(records, synchronization.lastNsr)
+    } else checkSequence(records, deviceCredentials)
     const last = records.at(-1)
     if (!last) return
     const [users, discards] = await Promise.all([
@@ -426,9 +465,13 @@ const receiveRecords = async (input: {
         lastNsr: last.nsr
       },
       deviceCredentialsId: deviceCredentials.id,
-      marker: period
-        ? findPeriodMarker(records, deviceCredentials, period)
-        : { lastNsr: last.nsr, lastRecordHash: hashRecord(last.line) },
+      marker: getMarker({
+        records,
+        last,
+        deviceCredentials,
+        period,
+        isFile
+      }),
       formerUsers,
       punchRecords:
         punchRecords.length > 0
@@ -466,6 +509,62 @@ const fail = async (input: {
     errorMessage: failure.message,
     errorAction: failure.action
   })
+}
+
+const findDeviceSerialNumber = async (
+  companyId: string
+): Promise<Pick<DeviceCredentials, 'model' | 'serialNumber'>> => {
+  const { deviceCredentials } = await findCompany(companyId)
+  return {
+    model: deviceCredentials.model,
+    serialNumber: deviceCredentials.serialNumber
+  }
+}
+
+// The AFD holds no number of the device it came from, so the editor types the serial number of the company's
+// device, like the name of a repository GitHub asks before removing it: the NSR marker only means something
+// within one device, and a file of another one waits for the device swap (#207, #208)
+const startAfdFile = async (input: {
+  companyId: string
+  serialNumber: string
+}): Promise<{ id: string }> => {
+  const { companyId, serialNumber } = startAfdFileSchema.parse(input)
+  const { deviceCredentials } = await findCompany(companyId)
+  findSyncStartDate(deviceCredentials)
+  const saved = deviceCredentials.serialNumber
+  if (!saved) throw new AfdFileSerialNumberMissingError()
+  if (saved !== serialNumber) {
+    throw new AfdFileSerialNumberMismatchError({ saved, typed: serialNumber })
+  }
+  await interruptStale(companyId)
+  const synchronization = await synchronizationRepository.start({
+    companyId,
+    origin: 'file',
+    requestId: null,
+    periodStart: null,
+    periodEnd: null
+  })
+  if (!synchronization) throw new SynchronizationRunningError()
+  return { id: synchronization.id }
+}
+
+const finishAfdFile = async (
+  input: z.input<typeof synchronizationReferenceSchema>
+): Promise<TAfdFileImportResult> => {
+  const { id, companyId } = synchronizationReferenceSchema.parse(input)
+  const synchronization = await findRunning({ id, companyId })
+  if (synchronization.origin !== 'file') {
+    throw new SynchronizationNotRunningError(id)
+  }
+  if (synchronization.lastNsr === null) {
+    await failWith({ id, companyId }, new EmptyAfdFileError())
+  }
+  const finished = await synchronizationRepository.finish({
+    id,
+    companyId,
+    status: 'succeeded'
+  })
+  return { savedRecords: finished?.savedRecords ?? 0 }
 }
 
 // Where the server reaches the device (the button without Ably, in local development), it runs the steps
@@ -571,12 +670,19 @@ const findHistory = async (companyId: string): Promise<Synchronization[]> =>
     limit: SYNCHRONIZATION_HISTORY_LIMIT
   })
 
+// The status says whether the agent reaches the device, so an imported file neither hides its last error nor
+// clears the overdue warning (#207)
 const findStatus = async (
   companyId: string
 ): Promise<TSynchronizationSummary> => {
+  const origins = DEVICE_SYNCHRONIZATION_ORIGINS
   const [[last = null], lastSucceeded] = await Promise.all([
-    synchronizationRepository.findManyByCompanyId({ companyId, limit: 1 }),
-    synchronizationRepository.findLastSucceeded(companyId)
+    synchronizationRepository.findManyByCompanyId({
+      companyId,
+      limit: 1,
+      origins
+    }),
+    synchronizationRepository.findLastSucceeded({ companyId, origins })
   ])
   return { last, lastSucceededAt: lastSucceeded?.finishedAt ?? null }
 }
@@ -941,6 +1047,9 @@ export const synchronizationModel = {
   receiveRecords,
   finish,
   fail,
+  findDeviceSerialNumber,
+  startAfdFile,
+  finishAfdFile,
   synchronize,
   request,
   findRequest,

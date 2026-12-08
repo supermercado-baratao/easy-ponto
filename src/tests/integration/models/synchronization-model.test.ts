@@ -33,11 +33,17 @@ import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
+import { getAfdRecordLines } from '@/models/synchronization/_utils/afd-file'
+import { splitIntoBatches } from '@/models/synchronization/_utils/runner'
 import {
+  AfdFileSerialNumberMismatchError,
+  AfdFileSerialNumberMissingError,
   AfdGapError,
   AfdMarkerChangedError,
   DeviceCompanyMissingError,
   DeviceSerialNumberChangedError,
+  EmptyAfdFileError,
+  InvalidAfdRecordError,
   RealtimeNotConfiguredError,
   SynchronizationAgentOfflineError,
   SynchronizationNotRunningError,
@@ -144,8 +150,10 @@ const mockRealtime = ({ hasPresence }: { hasPresence: boolean }) => {
   return vi.spyOn(realtimeService, 'publish').mockResolvedValue()
 }
 
-const createEmployeeLine = (nsr: number, pis: string, name: string): string =>
-  `${nsr.toString().padStart(9, '0')}5130220231555E${pis}${name.padEnd(52)}1abc12345678901c3d4\r`
+const FORMER_EMPLOYEE_NAME = 'Former Employee'
+
+const createEmployeeLine = (nsr: number, pis: string): string =>
+  `${nsr.toString().padStart(9, '0')}5130220231555E${pis}${FORMER_EMPLOYEE_NAME.padEnd(52)}1abc12345678901c3d4\r`
 
 const synchronizeAfd = async (
   afd: string,
@@ -158,6 +166,28 @@ const synchronizeAfd = async (
     afd,
     serialNumber
   })
+
+// The steps the browser runs, in batches of 2 records, so a file always goes in more than one
+const importAfd = async (
+  afd: string,
+  { company }: TData,
+  serialNumber = SERIAL_NUMBER
+) => {
+  const companyId = company.id
+  const { id } = await synchronizationModel.startAfdFile({
+    companyId,
+    serialNumber
+  })
+  const batches = splitIntoBatches(getAfdRecordLines(afd), 2)
+  for (const batch of batches) {
+    await synchronizationModel.receiveRecords({
+      id,
+      companyId,
+      afd: batch.join('\n')
+    })
+  }
+  return await synchronizationModel.finishAfdFile({ id, companyId })
+}
 
 // The report matches the users of the last synchronization, so the device user is synchronized first
 const importFile = async (file: File, data: TData) => {
@@ -507,7 +537,7 @@ describe('Synchronization Model', () => {
     const formerPis = '000000000002'
     const unnamedPis = '000000000003'
     const afd = [
-      createEmployeeLine(1, formerPis, 'Former Employee'),
+      createEmployeeLine(1, formerPis),
       createPunchLine(2, deviceUser.pis),
       createPunchLine(3, formerPis),
       createPunchLine(4, formerPis),
@@ -531,7 +561,7 @@ describe('Synchronization Model', () => {
         expect.arrayContaining([
           {
             pis: formerPis,
-            name: 'Former Employee',
+            name: FORMER_EMPLOYEE_NAME,
             status: 'dismissed',
             authUserId: null
           },
@@ -911,6 +941,141 @@ describe('Synchronization Model', () => {
           end: '2025-10-01'
         })
       ).rejects.toThrow('Informe uma data igual ou posterior à inicial')
+    })
+  })
+
+  describe('import an AFD file', () => {
+    const formerPis = '000000000002'
+    const lines = [1, 2, 3, 4, 5, 6].map((nsr) =>
+      createPunchLine(nsr, deviceUser.pis)
+    )
+
+    const populateSynchronized = async () => {
+      const data = await populate()
+      await synchronizeAfd(lines.slice(0, 3).join('\n'), data)
+      return data
+    }
+
+    test('Saves the punches and the former employees of the file, skipping the saved NSRs', async () => {
+      const data = await populateSynchronized()
+      const afd = [
+        ...lines.slice(1, 5),
+        createEmployeeLine(6, formerPis),
+        createPunchLine(7, formerPis)
+      ].join('\n')
+
+      const result = await importAfd(afd, data)
+
+      expect(result).toEqual({ savedRecords: 3 })
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3, 4, 5, 7])
+      const users = await userModel.findManyByCompanyId(data.company.id)
+      expect(users.find(({ pis }) => pis === formerPis)).toMatchObject({
+        name: FORMER_EMPLOYEE_NAME,
+        status: 'dismissed'
+      })
+      const [last] = await synchronizationModel.findHistory(data.company.id)
+      expect(last).toMatchObject({
+        status: 'succeeded',
+        origin: 'file',
+        firstNsr: 2,
+        lastNsr: 7,
+        savedRecords: 3
+      })
+    })
+
+    test('Moves the marker to the end of a file that holds it, so the agent continues from there', async () => {
+      const data = await populateSynchronized()
+
+      await importAfd(lines.slice(2, 5).join('\n'), data)
+
+      expect(await findMarker(data.company.id)).toBe(5)
+      await synchronizeAfd(lines.join('\n'), data)
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3, 4, 5, 6])
+    })
+
+    test('Keeps the marker when the file starts after it, so the agent still reads the records between them', async () => {
+      const data = await populateSynchronized()
+
+      await importAfd(lines.slice(4).join('\n'), data)
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3, 5, 6])
+      expect(await findMarker(data.company.id)).toBe(3)
+      await synchronizeAfd(lines.join('\n'), data)
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3, 4, 5, 6])
+    })
+
+    test('Refuses the file when the typed serial number is not the one of the device, starting nothing', async () => {
+      const data = await populateSynchronized()
+
+      await expect(
+        importAfd(lines.join('\n'), data, '00000000000000043')
+      ).rejects.toBeInstanceOf(AfdFileSerialNumberMismatchError)
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3])
+      const history = await synchronizationModel.findHistory(data.company.id)
+      expect(history).toHaveLength(1)
+    })
+
+    test('Refuses the file before the agent saves the serial number of the device', async () => {
+      const data = await populate()
+
+      await expect(
+        importAfd(lines.join('\n'), data, SERIAL_NUMBER)
+      ).rejects.toBeInstanceOf(AfdFileSerialNumberMissingError)
+    })
+
+    test('Refuses a file that skips an NSR, keeping only the batches before the gap', async () => {
+      const data = await populateSynchronized()
+      const afd = [lines[3], lines[4], lines[5].replace(/^\d{9}/, '000000009')]
+
+      await expect(importAfd(afd.join('\n'), data)).rejects.toEqual(
+        new AfdGapError({ from: 5, to: 9 })
+      )
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3, 4, 5])
+      const [last] = await synchronizationModel.findHistory(data.company.id)
+      expect(last).toMatchObject({ status: 'failed', origin: 'file' })
+    })
+
+    test('Refuses a batch with a line that is not a record, saving none of its punches', async () => {
+      const data = await populateSynchronized()
+      const { id } = await synchronizationModel.startAfdFile({
+        companyId: data.company.id,
+        serialNumber: SERIAL_NUMBER
+      })
+
+      await expect(
+        synchronizationModel.receiveRecords({
+          id,
+          companyId: data.company.id,
+          afd: [lines[3], lines[4].slice(0, -3)].join('\n')
+        })
+      ).rejects.toBeInstanceOf(InvalidAfdRecordError)
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3])
+    })
+
+    test('Refuses to finish a file that sent no record', async () => {
+      const data = await populateSynchronized()
+
+      await expect(importAfd('', data)).rejects.toBeInstanceOf(
+        EmptyAfdFileError
+      )
+
+      const [last] = await synchronizationModel.findHistory(data.company.id)
+      expect(last).toMatchObject({ status: 'failed', origin: 'file' })
+    })
+
+    test('Leaves the imported files out of the status of the agent', async () => {
+      const data = await populateSynchronized()
+      const [agentRun] = await synchronizationModel.findHistory(data.company.id)
+
+      await importAfd(lines.slice(2).join('\n'), data)
+
+      expect(await synchronizationModel.findStatus(data.company.id)).toEqual({
+        last: agentRun,
+        lastSucceededAt: agentRun.finishedAt
+      })
     })
   })
 

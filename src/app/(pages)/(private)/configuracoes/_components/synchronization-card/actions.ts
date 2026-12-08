@@ -8,7 +8,14 @@ import { requireEditor } from '@/entry/session'
 import { synchronizationModel } from '@/models/synchronization/model'
 import { synchronizationTokenModel } from '@/models/synchronization-token/model'
 
-import type { TGenerateTokenState, TStartDateFormState } from './types'
+import type {
+  TAfdImportStepState,
+  TDeviceSerialNumberState,
+  TFinishAfdImportState,
+  TGenerateTokenState,
+  TStartAfdImportState,
+  TStartDateFormState
+} from './types'
 
 export const saveStartDate = async (
   state: TStartDateFormState,
@@ -41,4 +48,76 @@ export const generateToken = async (): Promise<TGenerateTokenState> => {
     refresh()
     return token
   })
+}
+
+// The dialog asks for the number when it opens, since the agent may have saved it after the page loaded
+export const findDeviceSerialNumber =
+  async (): Promise<TDeviceSerialNumberState> => {
+    const { company } = await requireEditor()
+    return await handleAction(
+      async () => await synchronizationModel.findDeviceSerialNumber(company.id)
+    )
+  }
+
+// The browser sends the file in batches, like the agent, so a file over the 4.5 MB body limit of Vercel
+// still arrives (#207)
+export const startAfdImport = async (
+  serialNumber: string
+): Promise<TStartAfdImportState> => {
+  const { company } = await requireEditor()
+  return await handleAction(
+    async () =>
+      await synchronizationModel.startAfdFile({
+        companyId: company.id,
+        serialNumber
+      })
+  )
+}
+
+export const sendAfdRecords = async (
+  id: string,
+  afd: string
+): Promise<TAfdImportStepState> => {
+  const { company } = await requireEditor()
+  return await handleAction(
+    async () =>
+      await synchronizationModel.receiveRecords({
+        id,
+        companyId: company.id,
+        afd
+      })
+  )
+}
+
+export const finishAfdImport = async (
+  id: string
+): Promise<TFinishAfdImportState> => {
+  const { company } = await requireEditor()
+  const result = await handleAction(
+    async () =>
+      await synchronizationModel.finishAfdFile({ id, companyId: company.id })
+  )
+  refresh()
+  return result
+}
+
+// A batch the model refused already failed the import, so this only ends one the browser couldn't send
+export const failAfdImport = async (
+  id: string
+): Promise<TAfdImportStepState> => {
+  const { company } = await requireEditor()
+  const result = await handleAction(
+    async () =>
+      await synchronizationModel.fail({
+        id,
+        companyId: company.id,
+        failure: {
+          message: 'O envio do arquivo foi interrompido.',
+          action:
+            'As partes já enviadas foram salvas. Importe o arquivo de novo: as batidas salvas são ignoradas.'
+        }
+      })
+  )
+  refresh()
+  return result
 }

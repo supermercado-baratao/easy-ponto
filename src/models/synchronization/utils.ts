@@ -1,3 +1,5 @@
+import type { TSynchronizationOrigin } from './types'
+
 // The agent at the store synchronizes every 2 hours (#196)
 export const SYNCHRONIZATION_INTERVAL_HOURS = 2
 
@@ -24,6 +26,10 @@ export const STALE_SYNCHRONIZATION_MINUTES = 10
 export const OVERDUE_SYNCHRONIZATION_HOURS = 6
 
 export const SYNCHRONIZATION_HISTORY_LIMIT = 20
+
+// The runs that read the device, which say whether the agent is working: an imported file doesn't (#207)
+export const DEVICE_SYNCHRONIZATION_ORIGINS: readonly TSynchronizationOrigin[] =
+  ['automatic', 'manual']
 
 // Counted from the last success, or from when the device was set up for a company never synchronized
 export const isSynchronizationOverdue = ({

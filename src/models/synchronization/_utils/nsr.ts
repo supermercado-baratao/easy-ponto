@@ -60,12 +60,10 @@ export const checkPeriodSequence = (
   checkContiguous(records)
 }
 
-// The punches outside the period aren't saved, so the marker only moves over the records that follow it
-// without a gap and fall inside the period: anything it passed would never be read again (#206)
-export const findPeriodMarker = (
+const findMovedMarker = (
   records: TAfdSequenceRecord[],
   { lastNsr, lastRecordHash }: TMarker,
-  { start, end }: TSynchronizationPeriod
+  isCovered: (record: TAfdSequenceRecord) => boolean
 ): TMarker | null => {
   if (lastNsr === null) return null
   const markerIndex = records.findIndex(({ nsr }) => nsr === lastNsr)
@@ -74,12 +72,27 @@ export const findPeriodMarker = (
     throw new AfdMarkerChangedError(lastNsr)
   }
   let index = markerIndex
-  while (index + 1 < records.length) {
-    const date = getRecordDate(records[index + 1].line)
-    if (date < start || date > end) break
-    index++
-  }
+  while (index + 1 < records.length && isCovered(records[index + 1])) index++
   if (index === markerIndex) return null
   const { nsr, line } = records[index]
   return { lastNsr: nsr, lastRecordHash: hashRecord(line) }
 }
+
+// The punches outside the period aren't saved, so the marker only moves over the records that follow it
+// without a gap and fall inside the period: anything it passed would never be read again (#206)
+export const findPeriodMarker = (
+  records: TAfdSequenceRecord[],
+  marker: TMarker,
+  { start, end }: TSynchronizationPeriod
+): TMarker | null =>
+  findMovedMarker(records, marker, ({ line }) => {
+    const date = getRecordDate(line)
+    return date >= start && date <= end
+  })
+
+// A file starts anywhere in the AFD, so the marker only moves when the file holds its record, and the
+// sequence check already makes every record after it follow without a gap (#207)
+export const findFileMarker = (
+  records: TAfdSequenceRecord[],
+  marker: TMarker
+): TMarker | null => findMovedMarker(records, marker, () => true)
