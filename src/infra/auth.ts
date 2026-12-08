@@ -22,7 +22,16 @@ const findFirstCompanyId = async (userId: string): Promise<string | null> => {
   return member?.organizationId ?? null
 }
 
+// A preview deployment is reached through URLs of its own, which BETTER_AUTH_URL can't name, so
+// only those hosts are accepted (#205)
+const getPreviewBaseUrl = (): { allowedHosts: string[] } | undefined => {
+  if (process.env.VERCEL_ENV !== 'preview') return undefined
+  const hosts = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]
+  return { allowedHosts: hosts.filter((host) => host !== undefined) }
+}
+
 export const auth = betterAuth({
+  baseURL: getPreviewBaseUrl(),
   database: drizzleAdapter(database, {
     provider: 'pg',
     schema: {

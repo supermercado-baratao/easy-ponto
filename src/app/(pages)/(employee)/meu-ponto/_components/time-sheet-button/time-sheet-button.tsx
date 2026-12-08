@@ -1,34 +1,21 @@
 'use client'
 
 import { Download } from 'lucide-react'
-import { useActionState, useEffect } from 'react'
 
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { showActionError } from '@/app/utils/action-error'
-import { saveDownload, type TDownload } from '@/app/utils/download'
-import type { TActionState } from '@/entry/action'
-
-import { downloadMonthTimeSheet } from './actions'
+import { useDownload } from '@/app/hooks/use-download'
 
 export const TimeSheetButton = ({ month }: { month: string }) => {
-  const initialState: TActionState<TDownload> = {}
-  const [state, formAction, pending] = useActionState(
-    downloadMonthTimeSheet,
-    initialState
-  )
-
-  useEffect(() => {
-    if (pending) return
-    if (state.success && state.data) {
-      saveDownload(state.data)
-      return
-    }
-    showActionError(state)
-  }, [pending, state])
+  const { onSubmit, pendingUrl } = useDownload()
+  const pending = !!pendingUrl
 
   return (
-    <form action={formAction}>
+    <form
+      action="/api/downloads/month-time-sheet"
+      method="post"
+      onSubmit={onSubmit}
+    >
       <input type="hidden" name="mes" value={month} />
       <Button
         type="submit"

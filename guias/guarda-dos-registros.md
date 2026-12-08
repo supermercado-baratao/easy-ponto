@@ -26,5 +26,5 @@ O que não muda:
 
 - **O AFD original do relógio:** o relógio continua com todas as batidas. A sincronização deixa de trazer as batidas descartadas, mas traz as novas, se a pessoa voltar a trabalhar na empresa com o mesmo PIS.
 - **O cadastro no relógio:** se o funcionário ainda estiver cadastrado no relógio, a próxima sincronização o cria de novo, sem o histórico. Remova-o do relógio antes de descartar.
-- **Os backups:** cada [backup](./backup.md) feito antes do descarte continua com os dados até ser apagado. Com o backup automático, eles somem em 30 dias. Apague também as cópias guardadas fora do servidor.
+- **Os backups:** o histórico do Neon guarda os dados até passar da janela de histórico do plano, e cada [backup](./backup.md) feito antes do descarte continua com eles até ser apagado.
 - **Os períodos fechados do banco de horas:** o funcionário sai deles, assim como do Relatório da Contabilidade desses períodos.

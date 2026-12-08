@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { formatPeriod, getValueColumns } from '@/app/utils/accounting-report'
 import { getContractTypeLabel } from '@/app/utils/contract-type'
 import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { formatCpf } from '@/app/utils/document'
@@ -26,7 +27,6 @@ import { dayjs } from '@/infra/dayjs'
 import type { TAccountingReport } from '@/models/accounting-report/types'
 
 import { SpreadsheetButton } from './spreadsheet-button/spreadsheet-button'
-import { formatPeriod, getValueColumns } from './utils'
 
 const NUMBER_CELL = 'font-mono tabular-nums'
 
