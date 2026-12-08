@@ -11,6 +11,7 @@ on:
       - src/agent/**
       - src/models/device/**
       - src/models/synchronization/_utils/runner.ts
+      - src/models/synchronization/utils.ts
       - pnpm-lock.yaml
       - .github/workflows/release.yml
 

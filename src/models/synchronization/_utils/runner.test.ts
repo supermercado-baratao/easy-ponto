@@ -103,6 +103,23 @@ describe('runSynchronization', () => {
     expect(client.batches).toEqual([])
   })
 
+  test('Starts the run with the request of the editor, which the app answers with the start date of the period', async () => {
+    const client = createClient({ date: '2025-10-01' })
+    const device = createDevice(createLine(41))
+    const message = {
+      requestId: '7f7c5a9e-4a1f-4b0a-9c55-0d3b8f6d2a10',
+      request: { kind: 'period', start: '2025-10-01', end: '2025-10-05' }
+    } as const
+
+    await runSynchronization(client, () => device, message)
+
+    expect(client.start).toHaveBeenCalledWith(message)
+    expect(device.loadAfd).toHaveBeenCalledWith({
+      initialDate: { day: 1, month: 10, year: 2025 }
+    })
+    expect(client.batches).toEqual([createLine(41)])
+  })
+
   test('Sends an empty batch when the device returns nothing after a marker, so the app refuses it', async () => {
     const client = createClient({ nsr: 41 })
 

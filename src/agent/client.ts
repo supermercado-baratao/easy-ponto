@@ -1,5 +1,8 @@
 import { KnownError } from '@/infra/errors'
-import type { TSynchronizationClient } from '@/models/synchronization/types'
+import type {
+  TRealtimeToken,
+  TSynchronizationClient
+} from '@/models/synchronization/types'
 
 // The records of the first synchronization may take a while to save
 const REQUEST_TIMEOUT = 120_000
@@ -49,7 +52,9 @@ export const createAppClient = ({
 }: {
   url: string
   token: string
-}): TSynchronizationClient => {
+}): TSynchronizationClient & {
+  createRealtimeToken: () => Promise<TRealtimeToken>
+} => {
   const post = async <TOutputData>(
     path: string,
     body?: unknown
@@ -78,7 +83,7 @@ export const createAppClient = ({
   }
 
   return {
-    start: async () => await post(''),
+    start: async (message) => await post('', message),
     sendDevice: async (id, device): Promise<void> => {
       await post(`/${id}/device`, { device })
     },
@@ -90,6 +95,7 @@ export const createAppClient = ({
     },
     fail: async (id, failure): Promise<void> => {
       await post(`/${id}/fail`, { failure })
-    }
+    },
+    createRealtimeToken: async () => await post('/realtime-token')
   }
 }

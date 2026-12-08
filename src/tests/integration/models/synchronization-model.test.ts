@@ -13,7 +13,9 @@ import {
 } from 'vitest'
 
 import { database } from '@/infra/database/client'
+import { wallClockNow } from '@/infra/dayjs'
 import { ValidationError } from '@/infra/errors'
+import { realtimeService } from '@/infra/realtime'
 import { accountModel } from '@/models/account/model'
 import {
   EMPLOYEE_ROLE,
@@ -36,18 +38,24 @@ import {
   AfdMarkerChangedError,
   DeviceCompanyMissingError,
   DeviceSerialNumberChangedError,
+  RealtimeNotConfiguredError,
+  SynchronizationAgentOfflineError,
   SynchronizationNotRunningError,
+  SynchronizationPeriodBeforeStartError,
+  SynchronizationPeriodFutureError,
   SynchronizationRunningError,
   SynchronizationStartDateMissingError
 } from '@/models/synchronization/errors'
 import { synchronizationModel } from '@/models/synchronization/model'
 import type {
   TCodeResolutions,
-  TMotiveResolutions
+  TMotiveResolutions,
+  TSynchronizationRequest
 } from '@/models/synchronization/types'
 import { userModel } from '@/models/user/model'
 import { getPlaceholderName } from '@/models/user/utils'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { mockDeviceAdapter } from '@/tests/_utils/device-adapter'
 import {
   createDayRow,
   createEmployee,
@@ -114,6 +122,27 @@ const synchronize = async (users: TDeviceUser[], { company }: TData) => {
 
 const createPunchLine = (nsr: number, pis: string): string =>
   `${nsr.toString().padStart(9, '0')}301102025072${nsr % 10}${pis}687a\r`
+
+const createDatedPunchLine = (nsr: number, date: string): string =>
+  `${nsr.toString().padStart(9, '0')}3${date}0727${deviceUser.pis}687a\r`
+
+const synchronizePeriod = async (
+  afd: string,
+  { company }: TData,
+  request: TSynchronizationRequest
+) =>
+  await synchronizeDevice({
+    companyId: company.id,
+    users: [deviceUser],
+    afd,
+    message: { requestId: faker.string.uuid(), request }
+  })
+
+const mockRealtime = ({ hasPresence }: { hasPresence: boolean }) => {
+  vi.spyOn(realtimeService, 'isConfigured').mockReturnValue(true)
+  vi.spyOn(realtimeService, 'hasPresence').mockResolvedValue(hasPresence)
+  return vi.spyOn(realtimeService, 'publish').mockResolvedValue()
+}
 
 const createEmployeeLine = (nsr: number, pis: string, name: string): string =>
   `${nsr.toString().padStart(9, '0')}5130220231555E${pis}${name.padEnd(52)}1abc12345678901c3d4\r`
@@ -774,6 +803,262 @@ describe('Synchronization Model', () => {
         last,
         lastSucceededAt: null
       })
+    })
+  })
+
+  describe('synchronize a period', () => {
+    // Synchronized from 1 to 3, the device then records a punch on each of the next days
+    const afd = [
+      createDatedPunchLine(1, '01102025'),
+      createDatedPunchLine(2, '01102025'),
+      createDatedPunchLine(3, '01102025'),
+      createDatedPunchLine(4, '02102025'),
+      createDatedPunchLine(5, '03102025'),
+      createDatedPunchLine(6, '04102025')
+    ]
+
+    const populateSynchronized = async () => {
+      const data = await populate()
+      await synchronizeAfd(afd.slice(0, 3).join('\n'), data)
+      return data
+    }
+
+    test('Saves only the punches of the period and keeps the marker when the period does not reach it', async () => {
+      const data = await populateSynchronized()
+
+      await synchronizePeriod(afd.join('\n'), data, {
+        kind: 'period',
+        start: '2025-10-03',
+        end: '2025-10-03'
+      })
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3, 5])
+      expect(await findMarker(data.company.id)).toBe(3)
+      const [last] = await synchronizationModel.findHistory(data.company.id)
+      expect(last).toMatchObject({
+        status: 'succeeded',
+        origin: 'manual',
+        periodStart: '2025-10-03',
+        periodEnd: '2025-10-03',
+        savedRecords: 1
+      })
+    })
+
+    test('Moves the marker up to the end of a period that covers it without a gap', async () => {
+      const data = await populateSynchronized()
+
+      await synchronizePeriod(afd.join('\n'), data, {
+        kind: 'period',
+        start: '2025-10-01',
+        end: '2025-10-03'
+      })
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3, 4, 5])
+      expect(await findMarker(data.company.id)).toBe(5)
+
+      await synchronizeAfd(afd.join('\n'), data)
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3, 4, 5, 6])
+    })
+
+    test('Reads the device from the start of the period', async () => {
+      const data = await populateSynchronized()
+
+      const { from } = await synchronizationModel.start({
+        companyId: data.company.id,
+        origin: 'manual',
+        requestId: faker.string.uuid(),
+        request: { kind: 'period', start: '2025-10-02', end: '2025-10-03' }
+      })
+
+      expect(from).toEqual({ date: '2025-10-02' })
+    })
+
+    test('Refuses a period before the start date of the synchronization', async () => {
+      const data = await populate()
+      await startSynchronization(data.company.id, '2025-10-02')
+
+      await expect(
+        synchronizationModel.start({
+          companyId: data.company.id,
+          origin: 'manual',
+          request: { kind: 'period', start: '2025-10-01', end: '2025-10-03' }
+        })
+      ).rejects.toBeInstanceOf(SynchronizationPeriodBeforeStartError)
+    })
+
+    test('Refuses a period that ends after today', async () => {
+      const data = await populate()
+      const tomorrow = wallClockNow().add(1, 'day').format('YYYY-MM-DD')
+
+      await expect(
+        synchronizationModel.start({
+          companyId: data.company.id,
+          origin: 'manual',
+          request: { kind: 'period', start: '2025-10-01', end: tomorrow }
+        })
+      ).rejects.toBeInstanceOf(SynchronizationPeriodFutureError)
+    })
+
+    test('Refuses a period whose end comes before its start', async () => {
+      const data = await populate()
+
+      await expect(
+        synchronizationModel.request({
+          companyId: data.company.id,
+          kind: 'period',
+          start: '2025-10-03',
+          end: '2025-10-01'
+        })
+      ).rejects.toThrow('Informe uma data igual ou posterior à inicial')
+    })
+  })
+
+  describe('request', () => {
+    test('Publishes the request to the channel of the company when the agent is connected', async () => {
+      const data = await populate()
+      const publish = mockRealtime({ hasPresence: true })
+
+      const { requestId } = await synchronizationModel.request({
+        companyId: data.company.id,
+        kind: 'period',
+        start: '2025-10-01',
+        end: '2025-10-03'
+      })
+
+      expect(publish).toHaveBeenCalledWith(
+        `synchronizations:${data.company.id}`,
+        'request',
+        {
+          requestId,
+          request: { kind: 'period', start: '2025-10-01', end: '2025-10-03' }
+        }
+      )
+      expect(
+        await synchronizationModel.findRequest({
+          companyId: data.company.id,
+          requestId
+        })
+      ).toBeNull()
+    })
+
+    test('Finds the run of the request once the agent starts it, only in its company', async () => {
+      const data = await populate()
+      const otherData = await populate()
+      mockRealtime({ hasPresence: true })
+      const { requestId } = await synchronizationModel.request({
+        companyId: data.company.id,
+        kind: 'new'
+      })
+
+      const { id } = await synchronizationModel.start({
+        companyId: data.company.id,
+        origin: 'manual',
+        requestId
+      })
+
+      expect(
+        await synchronizationModel.findRequest({
+          companyId: data.company.id,
+          requestId
+        })
+      ).toMatchObject({ id, status: 'running', origin: 'manual' })
+      expect(
+        await synchronizationModel.findRequest({
+          companyId: otherData.company.id,
+          requestId
+        })
+      ).toBeNull()
+    })
+
+    test('Refuses the request when the agent is not connected', async () => {
+      const data = await populate()
+      const publish = mockRealtime({ hasPresence: false })
+
+      await expect(
+        synchronizationModel.request({
+          companyId: data.company.id,
+          kind: 'new'
+        })
+      ).rejects.toBeInstanceOf(SynchronizationAgentOfflineError)
+      expect(publish).not.toHaveBeenCalled()
+    })
+
+    test('Refuses the request while a synchronization runs', async () => {
+      const data = await populate()
+      const publish = mockRealtime({ hasPresence: true })
+      await synchronizationModel.start({
+        companyId: data.company.id,
+        origin: 'automatic'
+      })
+
+      await expect(
+        synchronizationModel.request({
+          companyId: data.company.id,
+          kind: 'new'
+        })
+      ).rejects.toBeInstanceOf(SynchronizationRunningError)
+      expect(publish).not.toHaveBeenCalled()
+    })
+
+    test('Runs the synchronization on the server without Ably', async () => {
+      const data = await populate()
+      vi.spyOn(realtimeService, 'isConfigured').mockReturnValue(false)
+      mockDeviceAdapter({
+        loadUsers: async () => [deviceUser],
+        loadCompany: async () => DEVICE_COMPANY,
+        loadSerialNumber: async () => SERIAL_NUMBER,
+        loadAfd: async () => createPunchLine(1, deviceUser.pis)
+      })
+
+      const { requestId } = await synchronizationModel.request({
+        companyId: data.company.id,
+        kind: 'new'
+      })
+
+      expect(
+        await synchronizationModel.findRequest({
+          companyId: data.company.id,
+          requestId
+        })
+      ).toMatchObject({ status: 'succeeded', savedRecords: 1 })
+    })
+  })
+
+  describe('createRealtimeToken', () => {
+    test('Lets the agent only listen to the channel of its company and enter its presence', async () => {
+      const data = await populate()
+      vi.spyOn(realtimeService, 'isConfigured').mockReturnValue(true)
+      const createTokenRequest = vi
+        .spyOn(realtimeService, 'createTokenRequest')
+        .mockImplementation(async (params) => ({
+          keyName: 'app.key',
+          timestamp: 0,
+          nonce: 'nonce',
+          mac: 'mac',
+          capability: JSON.stringify(params.capability),
+          clientId: params.clientId
+        }))
+
+      const { channel } = await synchronizationModel.createRealtimeToken(
+        data.company.id
+      )
+
+      expect(channel).toBe(`synchronizations:${data.company.id}`)
+      expect(createTokenRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          capability: { [channel]: ['subscribe', 'presence'] }
+        })
+      )
+    })
+
+    test('Refuses the token without the key of Ably', async () => {
+      const data = await populate()
+      vi.spyOn(realtimeService, 'isConfigured').mockReturnValue(false)
+
+      await expect(
+        synchronizationModel.createRealtimeToken(data.company.id)
+      ).rejects.toBeInstanceOf(RealtimeNotConfiguredError)
     })
   })
 

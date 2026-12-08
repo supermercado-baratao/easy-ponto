@@ -7,8 +7,10 @@ import {
   AfdMarkerMissingError
 } from '@/models/synchronization/errors'
 
-import type { TAfdSequenceRecord } from '../types'
+import type { TAfdSequenceRecord, TSynchronizationPeriod } from '../types'
 import { getRecordLines } from './runner'
+
+type TMarker = Pick<DeviceCredentials, 'lastNsr' | 'lastRecordHash'>
 
 export const hashRecord = (line: string): string =>
   createHash('sha256').update(line).digest('hex')
@@ -16,14 +18,23 @@ export const hashRecord = (line: string): string =>
 export const parseSequence = (afd: string): TAfdSequenceRecord[] =>
   getRecordLines(afd).map((line) => ({ nsr: Number(line.slice(0, 9)), line }))
 
+// Every record of the AFD has the date it was written after its type, as ddmmyyyy
+export const getRecordDate = (line: string): string =>
+  `${line.slice(14, 18)}-${line.slice(12, 14)}-${line.slice(10, 12)}`
+
+const checkContiguous = (records: TAfdSequenceRecord[]): void => {
+  for (let index = 1; index < records.length; index++) {
+    const from = records[index - 1].nsr
+    const to = records[index].nsr
+    if (to !== from + 1) throw new AfdGapError({ from, to })
+  }
+}
+
 // The batch starts with the last record received, so a device restarted or replaced is caught before
 // anything is saved, and each NSR must follow the previous one: no record is ever skipped (#196)
 export const checkSequence = (
   records: TAfdSequenceRecord[],
-  {
-    lastNsr,
-    lastRecordHash
-  }: Pick<DeviceCredentials, 'lastNsr' | 'lastRecordHash'>
+  { lastNsr, lastRecordHash }: TMarker
 ): void => {
   if (lastNsr !== null) {
     const [first] = records
@@ -33,9 +44,42 @@ export const checkSequence = (
       throw new AfdMarkerChangedError(lastNsr)
     }
   }
-  for (let index = 1; index < records.length; index++) {
-    const from = records[index - 1].nsr
-    const to = records[index].nsr
-    if (to !== from + 1) throw new AfdGapError({ from, to })
+  checkContiguous(records)
+}
+
+// A period starts anywhere in the AFD, so only the batches after the first one of the run start with the
+// last record received (#206)
+export const checkPeriodSequence = (
+  records: TAfdSequenceRecord[],
+  previousNsr: number | null
+): void => {
+  const [first] = records
+  if (first && previousNsr !== null && first.nsr !== previousNsr) {
+    throw new AfdGapError({ from: previousNsr, to: first.nsr })
   }
+  checkContiguous(records)
+}
+
+// The punches outside the period aren't saved, so the marker only moves over the records that follow it
+// without a gap and fall inside the period: anything it passed would never be read again (#206)
+export const findPeriodMarker = (
+  records: TAfdSequenceRecord[],
+  { lastNsr, lastRecordHash }: TMarker,
+  { start, end }: TSynchronizationPeriod
+): TMarker | null => {
+  if (lastNsr === null) return null
+  const markerIndex = records.findIndex(({ nsr }) => nsr === lastNsr)
+  if (markerIndex === -1) return null
+  if (hashRecord(records[markerIndex].line) !== lastRecordHash) {
+    throw new AfdMarkerChangedError(lastNsr)
+  }
+  let index = markerIndex
+  while (index + 1 < records.length) {
+    const date = getRecordDate(records[index + 1].line)
+    if (date < start || date > end) break
+    index++
+  }
+  if (index === markerIndex) return null
+  const { nsr, line } = records[index]
+  return { lastNsr: nsr, lastRecordHash: hashRecord(line) }
 }

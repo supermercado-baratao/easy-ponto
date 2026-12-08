@@ -1,7 +1,11 @@
 import { KnownError } from '@/infra/errors'
 import type { TDeviceAdapter, TDeviceConnection } from '@/models/device/types'
 
-import type { TSynchronizationClient, TSynchronizationFailure } from '../types'
+import type {
+  TSynchronizationClient,
+  TSynchronizationFailure,
+  TSynchronizationRequestMessage
+} from '../types'
 
 // Keeps each request well below the 4.5 MB body limit of Vercel, even on the first synchronization (#196)
 export const AFD_LINES_PER_BATCH = 5000
@@ -49,9 +53,10 @@ const toDateQuery = (
 // model directly where it reaches the device (#196)
 export const runSynchronization = async (
   client: TSynchronizationClient,
-  connect: (connection: TDeviceConnection) => TDeviceAdapter
+  connect: (connection: TDeviceConnection) => TDeviceAdapter,
+  message?: TSynchronizationRequestMessage
 ): Promise<void> => {
-  const { id, connection, from } = await client.start()
+  const { id, connection, from } = await client.start(message)
   try {
     const device = connect(connection)
     const [users, company, serialNumber] = await Promise.all([

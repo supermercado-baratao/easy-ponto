@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import { z } from 'zod'
 
 import type {
@@ -13,7 +15,9 @@ import type {
   TInputData,
   User
 } from '@/infra/database/types'
+import { wallClockNow } from '@/infra/dayjs'
 import { KnownError, NotFoundError, ValidationError } from '@/infra/errors'
+import { realtimeService } from '@/infra/realtime'
 import { accountModel } from '@/models/account/model'
 import { companyModel } from '@/models/company/model'
 import { updateSchema as companyUpdateSchema } from '@/models/company/schema'
@@ -55,6 +59,7 @@ import { synchronizationRepository } from '@/repositories/synchronization-reposi
 import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 
 import {
+  filterAfterDate,
   filterBeforeDate,
   filterDiscardedRecords,
   getFormerUsersToCreate,
@@ -62,7 +67,13 @@ import {
   parseAfd,
   parseAfdEmployeeRecords
 } from './_utils/afd'
-import { checkSequence, hashRecord, parseSequence } from './_utils/nsr'
+import {
+  checkPeriodSequence,
+  checkSequence,
+  findPeriodMarker,
+  hashRecord,
+  parseSequence
+} from './_utils/nsr'
 import {
   collectMotives,
   getDisregardedMotive,
@@ -80,7 +91,12 @@ import { mapDeviceUserToUser, mapDeviceUserToUserFields } from './_utils/user'
 import {
   DeviceCompanyMissingError,
   DeviceSerialNumberChangedError,
+  RealtimeNotConfiguredError,
+  SynchronizationAgentOfflineError,
   SynchronizationNotRunningError,
+  SynchronizationPeriodBeforeStartError,
+  SynchronizationPeriodFutureError,
+  SynchronizationRequestError,
   SynchronizationRunningError,
   SynchronizationStartDateMissingError
 } from './errors'
@@ -90,24 +106,35 @@ import {
   importFileSchema,
   receiveDeviceSchema,
   receiveRecordsSchema,
+  requestStatusSchema,
   saveStartDateSchema,
-  synchronizationReferenceSchema
+  startSchema,
+  synchronizationReferenceSchema,
+  synchronizationRequestSchema
 } from './schema'
 import type {
   TCompanySynchronizationParams,
   TFileImportResult,
   TFileSynchronizationParams,
   TMotiveResolutions,
+  TRealtimeToken,
   TReportMotive,
   TSynchronizationDevice,
   TSynchronizationFailure,
   TSynchronizationOrigin,
+  TSynchronizationPeriod,
+  TSynchronizationRequest,
+  TSynchronizationRequestMessage,
   TSynchronizationStart,
   TSynchronizationSummary
 } from './types'
 import {
+  AGENT_CLIENT_ID,
+  getSynchronizationChannel,
+  REALTIME_TOKEN_TTL_MINUTES,
   STALE_SYNCHRONIZATION_MINUTES,
-  SYNCHRONIZATION_HISTORY_LIMIT
+  SYNCHRONIZATION_HISTORY_LIMIT,
+  SYNCHRONIZATION_REQUEST_EVENT
 } from './utils'
 
 const findCompany = async (
@@ -217,17 +244,7 @@ const saveStartDate = async (input: {
   })
 }
 
-const start = async ({
-  companyId,
-  origin
-}: {
-  companyId: string
-  origin: TSynchronizationOrigin
-}): Promise<TSynchronizationStart> => {
-  const {
-    deviceCredentials: { model, ip, login, password, syncStartDate, lastNsr }
-  } = await findCompany(companyId)
-  if (!syncStartDate) throw new SynchronizationStartDateMissingError()
+const interruptStale = async (companyId: string): Promise<void> => {
   await synchronizationRepository.interruptStale({
     companyId,
     startedBefore: new Date(
@@ -237,15 +254,65 @@ const start = async ({
     errorAction:
       'Nenhuma batida se perdeu: a próxima sincronização continua dela.'
   })
+}
+
+const findSyncStartDate = ({ syncStartDate }: DeviceCredentials): string => {
+  if (!syncStartDate) throw new SynchronizationStartDateMissingError()
+  return syncStartDate
+}
+
+// The punches before the start date are never saved, so a period before it would read nothing
+const assertPeriod = (
+  request: TSynchronizationRequest,
+  syncStartDate: string
+): void => {
+  if (request.kind !== 'period') return
+  if (request.start < syncStartDate) {
+    throw new SynchronizationPeriodBeforeStartError(syncStartDate)
+  }
+  if (request.end > wallClockNow().format('YYYY-MM-DD')) {
+    throw new SynchronizationPeriodFutureError()
+  }
+}
+
+const getStartPoint = ({
+  period,
+  syncStartDate,
+  lastNsr
+}: {
+  period: TSynchronizationPeriod | null
+  syncStartDate: string
+  lastNsr: number | null
+}): TSynchronizationStart['from'] => {
+  if (period) return { date: period.start }
+  return lastNsr === null ? { date: syncStartDate } : { nsr: lastNsr }
+}
+
+const start = async (input: {
+  companyId: string
+  origin: TSynchronizationOrigin
+  requestId?: string
+  request?: TSynchronizationRequest
+}): Promise<TSynchronizationStart> => {
+  const { companyId, requestId = null, request } = startSchema.parse(input)
+  const { deviceCredentials } = await findCompany(companyId)
+  const { model, ip, login, password, lastNsr } = deviceCredentials
+  const syncStartDate = findSyncStartDate(deviceCredentials)
+  assertPeriod(request, syncStartDate)
+  await interruptStale(companyId)
+  const period = request.kind === 'period' ? request : null
   const synchronization = await synchronizationRepository.start({
     companyId,
-    origin
+    origin: input.origin,
+    requestId,
+    periodStart: period?.start ?? null,
+    periodEnd: period?.end ?? null
   })
   if (!synchronization) throw new SynchronizationRunningError()
   return {
     id: synchronization.id,
     connection: { model, ip, login, password },
-    from: lastNsr === null ? { date: syncStartDate } : { nsr: lastNsr }
+    from: getStartPoint({ period, syncStartDate, lastNsr })
   }
 }
 
@@ -309,6 +376,12 @@ const receiveDevice = async (input: {
   }
 }
 
+const getPeriod = ({
+  periodStart,
+  periodEnd
+}: Synchronization): TSynchronizationPeriod | null =>
+  periodStart && periodEnd ? { start: periodStart, end: periodEnd } : null
+
 const receiveRecords = async (input: {
   id: string
   companyId: string
@@ -318,17 +391,23 @@ const receiveRecords = async (input: {
   const synchronization = await findRunning({ id, companyId })
   try {
     const { deviceCredentials } = await findCompany(companyId)
+    const period = getPeriod(synchronization)
     const records = parseSequence(afd)
-    checkSequence(records, deviceCredentials)
+    if (period) checkPeriodSequence(records, synchronization.lastNsr)
+    else checkSequence(records, deviceCredentials)
     const last = records.at(-1)
     if (!last) return
     const [users, discards] = await Promise.all([
       userModel.findManyByCompanyId(companyId),
       recordRetentionModel.findDiscardsByCompanyId(companyId)
     ])
-    const parsedAfd = filterBeforeDate(
-      filterDiscardedRecords(parseAfd(afd), discards),
-      deviceCredentials.syncStartDate
+    const keptRecords = filterDiscardedRecords(parseAfd(afd), discards)
+    const parsedAfd = filterAfterDate(
+      filterBeforeDate(
+        keptRecords,
+        period?.start ?? deviceCredentials.syncStartDate
+      ),
+      period?.end ?? null
     )
     const formerUsers = getFormerUsersToCreate({
       records: parsedAfd,
@@ -347,7 +426,9 @@ const receiveRecords = async (input: {
         lastNsr: last.nsr
       },
       deviceCredentialsId: deviceCredentials.id,
-      marker: { lastNsr: last.nsr, lastRecordHash: hashRecord(last.line) },
+      marker: period
+        ? findPeriodMarker(records, deviceCredentials, period)
+        : { lastNsr: last.nsr, lastRecordHash: hashRecord(last.line) },
       formerUsers,
       punchRecords:
         punchRecords.length > 0
@@ -387,18 +468,22 @@ const fail = async (input: {
   })
 }
 
-// Where the server reaches the device (the button, until #206), it runs the steps of the agent itself
+// Where the server reaches the device (the button without Ably, in local development), it runs the steps
+// of the agent itself
 const synchronize = async ({
   companyId,
-  origin
+  origin,
+  message
 }: {
   companyId: string
   origin: TSynchronizationOrigin
+  message?: TSynchronizationRequestMessage
 }): Promise<void> => {
   const { deviceCredentials } = await findCompany(companyId)
   await runSynchronization(
     {
-      start: async () => await start({ companyId, origin }),
+      start: async (startMessage) =>
+        await start({ companyId, origin, ...startMessage }),
       sendDevice: async (id, device) =>
         await receiveDevice({ id, companyId, device }),
       sendRecords: async (id, afd) =>
@@ -406,8 +491,78 @@ const synchronize = async ({
       finish: async (id) => await finish({ id, companyId }),
       fail: async (id, failure) => await fail({ id, companyId, failure })
     },
-    () => deviceModel.connect(deviceCredentials)
+    () => deviceModel.connect(deviceCredentials),
+    message
   )
+}
+
+const notifyAgent = async (
+  companyId: string,
+  message: TSynchronizationRequestMessage
+): Promise<void> => {
+  const channel = getSynchronizationChannel(companyId)
+  let isConnected: boolean
+  try {
+    isConnected = await realtimeService.hasPresence(channel)
+  } catch (error) {
+    throw new SynchronizationRequestError(error)
+  }
+  if (!isConnected) throw new SynchronizationAgentOfflineError()
+  try {
+    await realtimeService.publish(
+      channel,
+      SYNCHRONIZATION_REQUEST_EVENT,
+      message
+    )
+  } catch (error) {
+    throw new SynchronizationRequestError(error)
+  }
+}
+
+// The app on Vercel doesn't reach the device, so it asks the agent at the store through Ably, and the client
+// follows the run by the id of the request (#206)
+const request = async ({
+  companyId,
+  ...input
+}: {
+  companyId: string
+  kind?: unknown
+  start?: unknown
+  end?: unknown
+}): Promise<{ requestId: string }> => {
+  const parsedRequest = synchronizationRequestSchema.parse(input)
+  const { deviceCredentials } = await findCompany(companyId)
+  assertPeriod(parsedRequest, findSyncStartDate(deviceCredentials))
+  await interruptStale(companyId)
+  if (await synchronizationRepository.hasRunning(companyId)) {
+    throw new SynchronizationRunningError()
+  }
+  const message = { requestId: randomUUID(), request: parsedRequest }
+  if (realtimeService.isConfigured()) await notifyAgent(companyId, message)
+  else await synchronize({ companyId, origin: 'manual', message })
+  return { requestId: message.requestId }
+}
+
+const findRequest = async (input: {
+  companyId: string
+  requestId: string
+}): Promise<Synchronization | null> =>
+  await synchronizationRepository.findByRequestId(
+    requestStatusSchema.parse(input)
+  )
+
+// The agent only listens to the channel of its own company and only says it is there (#206)
+const createRealtimeToken = async (
+  companyId: string
+): Promise<TRealtimeToken> => {
+  if (!realtimeService.isConfigured()) throw new RealtimeNotConfiguredError()
+  const channel = getSynchronizationChannel(companyId)
+  const tokenRequest = await realtimeService.createTokenRequest({
+    clientId: AGENT_CLIENT_ID,
+    capability: { [channel]: ['subscribe', 'presence'] },
+    ttl: REALTIME_TOKEN_TTL_MINUTES * 60 * 1000
+  })
+  return { channel, tokenRequest }
 }
 
 const findHistory = async (companyId: string): Promise<Synchronization[]> =>
@@ -787,6 +942,9 @@ export const synchronizationModel = {
   finish,
   fail,
   synchronize,
+  request,
+  findRequest,
+  createRealtimeToken,
   findHistory,
   findStatus,
   importFile

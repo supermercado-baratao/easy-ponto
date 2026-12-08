@@ -70,6 +70,33 @@ export const failSchema = synchronizationReferenceSchema.extend({
   })
 })
 
+const periodRequestSchema = z
+  .object({
+    kind: z.literal('period'),
+    start: z.iso.date({ error: 'Informe uma data válida' }),
+    end: z.iso.date({ error: 'Informe uma data válida' })
+  })
+  .refine(({ start, end }) => start <= end, {
+    path: ['end'],
+    message: 'Informe uma data igual ou posterior à inicial'
+  })
+
+export const synchronizationRequestSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('new') }),
+  periodRequestSchema
+])
+
+export const startSchema = z.object({
+  companyId: z.uuidv4(),
+  requestId: z.uuidv4().optional(),
+  request: synchronizationRequestSchema.default({ kind: 'new' })
+})
+
+export const requestStatusSchema = z.object({
+  companyId: z.uuidv4(),
+  requestId: z.uuidv4()
+})
+
 export const saveStartDateSchema = z.object({
   companyId: z.uuidv4(),
   syncStartDate: z.iso.date({ error: 'Informe uma data válida' })

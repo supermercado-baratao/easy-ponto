@@ -1,0 +1,167 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5db5d4cb-9b7d-40a4-ae1d-174de885eaaa",
+  "prevIds": [
+    "e5d28814-7064-4c92-85c5-4d4d865f20fe"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "synchronizations",
+        "request_id"
+      ],
+      "writes": [
+        "s|col|public.synchronizations.request_id",
+        "n|col|public.synchronizations.request_id",
+        "e|col|public.synchronizations.request_id"
+      ],
+      "reads": [
+        "n|tbl|public.synchronizations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "synchronizations",
+        "period_start"
+      ],
+      "writes": [
+        "s|col|public.synchronizations.period_start",
+        "n|col|public.synchronizations.period_start",
+        "e|col|public.synchronizations.period_start"
+      ],
+      "reads": [
+        "n|tbl|public.synchronizations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "synchronizations",
+        "period_end"
+      ],
+      "writes": [
+        "s|col|public.synchronizations.period_end",
+        "n|col|public.synchronizations.period_end",
+        "e|col|public.synchronizations.period_end"
+      ],
+      "reads": [
+        "n|tbl|public.synchronizations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "synchronizations",
+        "synchronizations_company_id_request_id_key"
+      ],
+      "writes": [
+        "s|idx|public.synchronizations_company_id_request_id_key",
+        "n|idx|public.synchronizations_company_id_request_id_key",
+        "e|idx|public.synchronizations_company_id_request_id_key",
+        "n|rel|public.synchronizations_company_id_request_id_key"
+      ],
+      "reads": [
+        "n|tbl|public.synchronizations",
+        "n|sch|public",
+        "n|col|public.synchronizations.company_id",
+        "n|col|public.synchronizations.request_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "synchronizations",
+        "name": "request_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "synchronizations",
+        "name": "period_start",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "synchronizations",
+        "name": "period_end",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "synchronizations",
+        "name": "synchronizations_company_id_request_id_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "company_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "request_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

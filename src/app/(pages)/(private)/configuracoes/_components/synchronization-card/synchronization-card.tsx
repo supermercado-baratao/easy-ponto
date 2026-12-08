@@ -10,6 +10,7 @@ import {
   TableRow
 } from '@/app/components/ui/shadcn/table'
 import {
+  formatSynchronizationPeriod,
   formatSynchronizationTime,
   SYNCHRONIZATION_ORIGIN_LABELS,
   SYNCHRONIZATION_STATUS_LABELS
@@ -55,7 +56,7 @@ export const SynchronizationCard = ({
 }) => (
   <FormCard
     title="Sincronização com o relógio"
-    description={`O agente de sincronização, instalado na rede da loja, envia ao Easy Ponto os funcionários e as batidas do relógio a cada ${SYNCHRONIZATION_INTERVAL_HOURS} horas. Cada sincronização continua do último registro recebido (NSR) e é recusada se faltar algum, para que nenhuma batida se perca.`}
+    description={`O agente de sincronização, instalado na rede da loja, envia ao Easy Ponto os funcionários e as batidas do relógio a cada ${SYNCHRONIZATION_INTERVAL_HOURS} horas e quando alguém sincroniza em Registros de Ponto. Cada sincronização continua do último registro recebido (NSR) e é recusada se faltar algum, para que nenhuma batida se perca.`}
     className="h-fit lg:col-span-2"
   >
     <CardContent className="flex flex-col gap-6">
@@ -105,11 +106,22 @@ export const SynchronizationCard = ({
                     {formatSynchronizationTime(synchronization.createdAt)}
                   </TableCell>
                   <TableCell>
-                    {
-                      SYNCHRONIZATION_ORIGIN_LABELS[
-                        synchronization.origin as TSynchronizationOrigin
-                      ]
-                    }
+                    <p>
+                      {
+                        SYNCHRONIZATION_ORIGIN_LABELS[
+                          synchronization.origin as TSynchronizationOrigin
+                        ]
+                      }
+                    </p>
+                    {synchronization.periodStart &&
+                      synchronization.periodEnd && (
+                        <p className="text-muted-foreground">
+                          {formatSynchronizationPeriod({
+                            start: synchronization.periodStart,
+                            end: synchronization.periodEnd
+                          })}
+                        </p>
+                      )}
                   </TableCell>
                   <TableCell>
                     <Badge

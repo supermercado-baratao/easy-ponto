@@ -8,10 +8,20 @@ import {
   AfdMarkerMissingError
 } from '@/models/synchronization/errors'
 
-import { checkSequence, hashRecord, parseSequence } from './nsr'
+import {
+  checkPeriodSequence,
+  checkSequence,
+  findPeriodMarker,
+  getRecordDate,
+  hashRecord,
+  parseSequence
+} from './nsr'
 
 const createLine = (nsr: number, time = '0727'): string =>
   `${nsr.toString().padStart(9, '0')}301102025${time}012345678901687a`
+
+const createDatedLine = (nsr: number, date: string): string =>
+  `${nsr.toString().padStart(9, '0')}3${date}0727012345678901687a`
 
 const NO_MARKER = { lastNsr: null, lastRecordHash: null }
 
@@ -87,5 +97,104 @@ describe('checkSequence', () => {
         markerOf(last)
       )
     ).toThrow(new AfdGapError({ from: 42, to: 44 }))
+  })
+})
+
+describe('getRecordDate', () => {
+  test('Reads the date of a punch and of an employee record', () => {
+    expect(getRecordDate(createDatedLine(7, '31122025'))).toBe('2025-12-31')
+    expect(getRecordDate(`0000000085130220231555I${'0'.repeat(20)}`)).toBe(
+      '2023-02-13'
+    )
+  })
+})
+
+describe('checkPeriodSequence', () => {
+  test('Accepts the first batch of the run from any NSR, whatever the marker', () => {
+    expect(() =>
+      checkPeriodSequence(
+        parseSequence([createLine(40), createLine(41)].join('\n')),
+        null
+      )
+    ).not.toThrow()
+  })
+
+  test('Accepts a next batch that starts with the last record of the previous one', () => {
+    expect(() =>
+      checkPeriodSequence(
+        parseSequence([createLine(41), createLine(42)].join('\n')),
+        41
+      )
+    ).not.toThrow()
+  })
+
+  test('Refuses a next batch that does not start with the last record of the previous one', () => {
+    expect(() =>
+      checkPeriodSequence(parseSequence(createLine(43)), 41)
+    ).toThrow(new AfdGapError({ from: 41, to: 43 }))
+  })
+
+  test('Refuses a batch that skips an NSR', () => {
+    expect(() =>
+      checkPeriodSequence(
+        parseSequence([createLine(40), createLine(42)].join('\n')),
+        null
+      )
+    ).toThrow(new AfdGapError({ from: 40, to: 42 }))
+  })
+})
+
+describe('findPeriodMarker', () => {
+  const lines = [
+    createDatedLine(10, '01102025'),
+    createDatedLine(11, '02102025'),
+    createDatedLine(12, '03102025'),
+    createDatedLine(13, '04102025')
+  ]
+  const records = parseSequence(lines.join('\n'))
+  const period = { start: '2025-10-01', end: '2025-10-03' }
+
+  test('Moves the marker to the last record inside the period that follows it without a gap', () => {
+    expect(findPeriodMarker(records, markerOf(lines[0]), period)).toEqual(
+      markerOf(lines[2])
+    )
+  })
+
+  test('Keeps the marker when the next record is after the end of the period', () => {
+    expect(
+      findPeriodMarker(records, markerOf(lines[0]), {
+        start: '2025-10-01',
+        end: '2025-10-01'
+      })
+    ).toBeNull()
+  })
+
+  test('Keeps the marker when the next record is before the start of the period, since it is not saved', () => {
+    expect(
+      findPeriodMarker(records, markerOf(lines[0]), {
+        start: '2025-10-03',
+        end: '2025-10-04'
+      })
+    ).toBeNull()
+  })
+
+  test('Keeps the marker when the period does not reach it', () => {
+    expect(
+      findPeriodMarker(records.slice(2), markerOf(lines[0]), period)
+    ).toBeNull()
+  })
+
+  test('Keeps the marker of a company never synchronized', () => {
+    expect(findPeriodMarker(records, NO_MARKER, period)).toBeNull()
+  })
+
+  test('Refuses a marker NSR whose record changed', () => {
+    expect(() =>
+      findPeriodMarker(
+        records,
+        markerOf(createDatedLine(10, '30092025')),
+        period
+      )
+    ).toThrow(AfdMarkerChangedError)
   })
 })

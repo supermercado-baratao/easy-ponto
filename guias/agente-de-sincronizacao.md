@@ -1,11 +1,11 @@
 # Agente de sincronização
 
-O agente de sincronização é um programa pequeno que roda na loja, na mesma rede do relógio de ponto. A cada 2 horas, ele lê do relógio os funcionários, os dados da empresa e as batidas novas e os envia para o Easy Ponto. Ele não tem tela nem banco de dados: guarda só o endereço do Easy Ponto e o token da empresa, que só serve para enviar os dados do relógio dessa empresa.
+O agente de sincronização é um programa pequeno que roda na loja, na mesma rede do relógio de ponto. A cada 2 horas, e sempre que alguém pede em `Registros de ponto`, ele lê do relógio os funcionários, os dados da empresa e as batidas novas e os envia para o Easy Ponto. Ele não tem tela nem banco de dados: guarda só o endereço do Easy Ponto e o token da empresa, que só serve para enviar os dados do relógio dessa empresa.
 
 ## O que você precisa
 
 - Um computador Linux ligado o tempo todo, na mesma rede do relógio de ponto, com o [Docker Engine](https://docs.docker.com/engine/install/) instalado.
-- Internet, para o agente falar com o Easy Ponto.
+- Internet, para o agente falar com o Easy Ponto e receber os pedidos de sincronização pelo [Ably](https://ably.com) (conexões de saída pela porta 443).
 - O relógio de ponto cadastrado em `Configurações` (IP, login e senha). O agente busca essas credenciais no Easy Ponto a cada sincronização, então trocar a senha do relógio no app basta.
 
 Os comandos são digitados no terminal desse computador. Se o seu usuário não estiver no grupo `docker`, coloque `sudo` antes de cada comando `docker`.
@@ -57,6 +57,17 @@ O agente também escreve no log o que fez:
 ```bash
 docker compose logs -f
 ```
+
+## 5. Sincronize na hora
+
+Em `Registros de ponto`, o botão `Sincronizar` pede ao agente uma sincronização sem esperar as 2 horas:
+
+- `Novas batidas`: lê as batidas registradas depois da última sincronização.
+- `Período…`: lê de novo as batidas entre a data inicial e a final, por exemplo para recuperar um trecho de uma sincronização recusada. As batidas que já estão no Easy Ponto não se repetem, e as de fora do período ficam para a próxima sincronização. O período não pode começar antes da data de início do passo 1 nem terminar depois de hoje.
+
+O botão mostra "Sincronizando…" até a sincronização terminar e então atualiza a página. Se o agente não estiver conectado, o Easy Ponto avisa na hora, e as batidas chegam na próxima sincronização automática. No histórico de `Configurações`, a sincronização pedida aparece como manual, com o período pedido.
+
+O agente avisa no log quando se conecta para receber os pedidos e quando perde a conexão, e volta a se conectar sozinho. Se o Ably sair do ar, a sincronização de 2 horas continua.
 
 ## Atualização
 
