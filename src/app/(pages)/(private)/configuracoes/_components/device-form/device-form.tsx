@@ -100,7 +100,7 @@ export const DeviceForm = ({
             <p className="text-sm text-muted-foreground">
               {deviceCredentials.serialNumber
                 ? `Número de fabricação: ${deviceCredentials.serialNumber}`
-                : 'O número de fabricação é lido na próxima sincronização dos registros de ponto.'}
+                : 'O agente de sincronização lê o número de fabricação na primeira sincronização com o relógio.'}
             </p>
           )}
         </form>

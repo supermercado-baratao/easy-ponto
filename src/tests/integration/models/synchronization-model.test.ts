@@ -36,12 +36,13 @@ import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { getAfdRecordLines } from '@/models/synchronization/_utils/afd-file'
 import { splitIntoBatches } from '@/models/synchronization/_utils/runner'
 import {
-  AfdFileSerialNumberMismatchError,
   AfdFileSerialNumberMissingError,
+  AfdFileSerialNumberUnknownError,
   AfdGapError,
   AfdMarkerChangedError,
   DeviceCompanyMissingError,
-  DeviceSerialNumberChangedError,
+  DeviceSwapNotPendingError,
+  DeviceSwapPendingError,
   EmptyAfdFileError,
   InvalidAfdRecordError,
   RealtimeNotConfiguredError,
@@ -220,9 +221,15 @@ const findNsrs = async (companyId: string): Promise<number[]> => {
   return records.map(({ nsr }) => Number(nsr)).toSorted((a, b) => a - b)
 }
 
+const findCurrentDevice = async (companyId: string) => {
+  const { devices, currentDeviceId } =
+    await synchronizationModel.findDevices(companyId)
+  return devices.find(({ id }) => id === currentDeviceId)
+}
+
 const findMarker = async (companyId: string) => {
-  const { deviceCredentials } = await companyModel.findUniqueById(companyId)
-  return deviceCredentials?.lastNsr
+  const device = await findCurrentDevice(companyId)
+  return device?.lastNsr
 }
 
 const findJustifications = async (companyId: string) => {
@@ -586,8 +593,8 @@ describe('Synchronization Model', () => {
 
       await synchronizeAfd(afd, data)
 
-      const company = await companyModel.findUniqueById(data.company.id)
-      expect(company.deviceCredentials?.serialNumber).toBe(SERIAL_NUMBER)
+      const device = await findCurrentDevice(data.company.id)
+      expect(device?.serialNumber).toBe(SERIAL_NUMBER)
     })
 
     test('Keeps the former users as they are when synchronizing again', async () => {
@@ -696,18 +703,6 @@ describe('Synchronization Model', () => {
 
       expect(await findNsrs(data.company.id)).toEqual([1, 2, 3])
       expect(await findMarker(data.company.id)).toBe(3)
-    })
-
-    test('Refuses another device by its serial number', async () => {
-      const data = await populate()
-      await synchronizeAfd(afd.join('\n'), data)
-
-      await expect(
-        synchronizeAfd(afd.join('\n'), data, '00000000000000043')
-      ).rejects.toBeInstanceOf(DeviceSerialNumberChangedError)
-
-      const company = await companyModel.findUniqueById(data.company.id)
-      expect(company.deviceCredentials?.serialNumber).toBe(SERIAL_NUMBER)
     })
 
     test('Saves the company data of the device for the company form', async () => {
@@ -833,6 +828,172 @@ describe('Synchronization Model', () => {
         last,
         lastSucceededAt: null
       })
+    })
+  })
+
+  describe('swap the device', () => {
+    const NEW_SERIAL_NUMBER = '00000000000000043'
+    const afd = [1, 2, 3].map((nsr) => createPunchLine(nsr, deviceUser.pis))
+    // The new device starts the NSR again, with other punches
+    const newAfd = [1, 2].map((nsr) => createDatedPunchLine(nsr, '02112025'))
+
+    const populateSwapped = async () => {
+      const data = await populate()
+      await synchronizeAfd(afd.join('\n'), data)
+      await expect(
+        synchronizeAfd(newAfd.join('\n'), data, NEW_SERIAL_NUMBER)
+      ).rejects.toBeInstanceOf(DeviceSwapPendingError)
+      return data
+    }
+
+    test('Waits for the editor to confirm another device, saving nothing of it', async () => {
+      const data = await populateSwapped()
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3])
+      const devices = await synchronizationModel.findDevices(data.company.id)
+      expect(devices.pendingSerialNumber).toBe(NEW_SERIAL_NUMBER)
+      expect(devices.devices.map(({ serialNumber }) => serialNumber)).toEqual([
+        SERIAL_NUMBER
+      ])
+      const [last] = await synchronizationModel.findHistory(data.company.id)
+      expect(last).toMatchObject({
+        status: 'failed',
+        errorMessage: `O agente encontrou outro relógio de ponto: o número de fabricação do relógio da empresa é ${SERIAL_NUMBER}, e o relógio respondeu ${NEW_SERIAL_NUMBER}.`
+      })
+    })
+
+    test('Reads the confirmed device from the start date, keeping the punches and the marker of the previous one', async () => {
+      const data = await populateSwapped()
+
+      await synchronizationModel.confirmDeviceSwap({
+        companyId: data.company.id
+      })
+      await synchronizeAfd(newAfd.join('\n'), data, NEW_SERIAL_NUMBER)
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 1, 2, 2, 3])
+      const { devices, currentDeviceId, pendingSerialNumber } =
+        await synchronizationModel.findDevices(data.company.id)
+      expect(pendingSerialNumber).toBeNull()
+      expect(
+        devices.map(({ id, serialNumber, lastNsr, replacedAt }) => ({
+          serialNumber,
+          lastNsr,
+          isCurrent: id === currentDeviceId,
+          isReplaced: replacedAt !== null
+        }))
+      ).toEqual([
+        {
+          serialNumber: SERIAL_NUMBER,
+          lastNsr: 3,
+          isCurrent: false,
+          isReplaced: true
+        },
+        {
+          serialNumber: NEW_SERIAL_NUMBER,
+          lastNsr: 2,
+          isCurrent: true,
+          isReplaced: false
+        }
+      ])
+      const [last] = await synchronizationModel.findHistory(data.company.id)
+      expect(last.deviceId).toBe(currentDeviceId)
+    })
+
+    test('Continues from the marker of a previous device the company goes back to', async () => {
+      const data = await populateSwapped()
+      await synchronizationModel.confirmDeviceSwap({
+        companyId: data.company.id
+      })
+      await synchronizeAfd(newAfd.join('\n'), data, NEW_SERIAL_NUMBER)
+      await expect(
+        synchronizeAfd(afd.join('\n'), data, SERIAL_NUMBER)
+      ).rejects.toBeInstanceOf(DeviceSwapPendingError)
+
+      await synchronizationModel.confirmDeviceSwap({
+        companyId: data.company.id
+      })
+      await synchronizeAfd(
+        [...afd, createPunchLine(4, deviceUser.pis)].join('\n'),
+        data
+      )
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 1, 2, 2, 3, 4])
+      const current = await findCurrentDevice(data.company.id)
+      expect(current).toMatchObject({
+        serialNumber: SERIAL_NUMBER,
+        lastNsr: 4,
+        replacedAt: null
+      })
+    })
+
+    test('Keeps the current device when the editor rejects the other one', async () => {
+      const data = await populateSwapped()
+
+      await synchronizationModel.rejectDeviceSwap({
+        companyId: data.company.id
+      })
+
+      const { pendingSerialNumber } = await synchronizationModel.findDevices(
+        data.company.id
+      )
+      expect(pendingSerialNumber).toBeNull()
+      const device = await findCurrentDevice(data.company.id)
+      expect(device?.serialNumber).toBe(SERIAL_NUMBER)
+      await synchronizeAfd(
+        [...afd, createPunchLine(4, deviceUser.pis)].join('\n'),
+        data
+      )
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3, 4])
+    })
+
+    test('Refuses to confirm or reject a swap no device is waiting for', async () => {
+      const data = await populate()
+      await synchronizeAfd(afd.join('\n'), data)
+
+      await expect(
+        synchronizationModel.confirmDeviceSwap({ companyId: data.company.id })
+      ).rejects.toBeInstanceOf(DeviceSwapNotPendingError)
+      await expect(
+        synchronizationModel.rejectDeviceSwap({ companyId: data.company.id })
+      ).rejects.toBeInstanceOf(DeviceSwapNotPendingError)
+    })
+
+    test('Refuses to confirm the swap while a synchronization of the previous device is running', async () => {
+      const data = await populateSwapped()
+      await synchronizationModel.start({
+        companyId: data.company.id,
+        origin: 'automatic'
+      })
+
+      await expect(
+        synchronizationModel.confirmDeviceSwap({ companyId: data.company.id })
+      ).rejects.toBeInstanceOf(SynchronizationRunningError)
+    })
+
+    test('Imports the AFD of a previous device into its own punches and marker', async () => {
+      const data = await populateSwapped()
+      await synchronizationModel.confirmDeviceSwap({
+        companyId: data.company.id
+      })
+      await synchronizeAfd(newAfd.join('\n'), data, NEW_SERIAL_NUMBER)
+
+      const result = await importAfd(
+        [...afd, createPunchLine(4, deviceUser.pis)].join('\n'),
+        data,
+        SERIAL_NUMBER
+      )
+
+      expect(result).toEqual({ savedRecords: 1 })
+      expect(await findNsrs(data.company.id)).toEqual([1, 1, 2, 2, 3, 4])
+      const { devices } = await synchronizationModel.findDevices(
+        data.company.id
+      )
+      expect(
+        devices.map(({ serialNumber, lastNsr }) => [serialNumber, lastNsr])
+      ).toEqual([
+        [SERIAL_NUMBER, 4],
+        [NEW_SERIAL_NUMBER, 2]
+      ])
     })
   })
 
@@ -1004,12 +1165,12 @@ describe('Synchronization Model', () => {
       expect(await findNsrs(data.company.id)).toEqual([1, 2, 3, 4, 5, 6])
     })
 
-    test('Refuses the file when the typed serial number is not the one of the device, starting nothing', async () => {
+    test('Refuses the file when the typed serial number is not the one of a device of the company, starting nothing', async () => {
       const data = await populateSynchronized()
 
       await expect(
         importAfd(lines.join('\n'), data, '00000000000000043')
-      ).rejects.toBeInstanceOf(AfdFileSerialNumberMismatchError)
+      ).rejects.toBeInstanceOf(AfdFileSerialNumberUnknownError)
 
       expect(await findNsrs(data.company.id)).toEqual([1, 2, 3])
       const history = await synchronizationModel.findHistory(data.company.id)

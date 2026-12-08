@@ -72,8 +72,13 @@ describe('Punch Record Model', () => {
   })
 
   describe('createManyExistentsInAfd', () => {
-    test('Saves the same NSR in each company', async () => {
+    test('Saves the same NSR of each device, and skips a saved one of the same device', async () => {
+      const [device, otherDevice] = await Promise.all([
+        orchestrator.createDevice({ companyId }),
+        orchestrator.createDevice({ companyId })
+      ])
       const record = {
+        companyId,
         pis: firstPis,
         datetime: new Date('2026-04-01T08:00:00.000Z'),
         afdDatetime: new Date('2026-04-01T08:00:00.000Z'),
@@ -83,20 +88,22 @@ describe('Punch Record Model', () => {
       }
 
       await punchRecordModel.createManyExistentsInAfd([
-        { ...record, companyId },
-        { ...record, companyId: otherCompanyId }
+        { ...record, deviceId: device.id },
+        { ...record, deviceId: otherDevice.id }
+      ])
+      await punchRecordModel.createManyExistentsInAfd([
+        { ...record, deviceId: device.id }
       ])
 
-      const [records, otherRecords] = await Promise.all([
-        punchRecordModel.findMany({ companyId, initialNsr: 1, finalNsr: 1 }),
-        punchRecordModel.findMany({
-          companyId: otherCompanyId,
-          initialNsr: 1,
-          finalNsr: 1
-        })
-      ])
-      expect(records).toHaveLength(1)
-      expect(otherRecords).toHaveLength(1)
+      const records = await punchRecordModel.findMany({
+        companyId,
+        initialDate: '2026-04-01',
+        finalDate: '2026-04-01'
+      })
+      expect(new Set(records.map(({ deviceId }) => deviceId))).toEqual(
+        new Set([device.id, otherDevice.id])
+      )
+      expect(records).toHaveLength(2)
     })
   })
 

@@ -23,9 +23,11 @@ test.beforeAll(async () => {
     days: [['08:00', '12:00', '13:00', '17:00']],
     preAssignedBreak: true
   })
+  const deviceId = await orchestrator.findMockedDeviceId()
   await punchRecordModel.createManyExistentsInAfd(
     ['08:00', '17:00'].map((time, index) => ({
       companyId,
+      deviceId,
       pis: user.pis,
       datetime: new Date(`${DATE}T${time}:00Z`),
       afdDatetime: new Date(`${DATE}T${time}:00Z`),

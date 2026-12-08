@@ -88,8 +88,8 @@ export const MainContent = ({
             <AlertDescription>
               <p>
                 O AEJ identifica o relógio de cada batida pelo número de
-                fabricação, que é lido em cada sincronização dos registros de
-                ponto.
+                fabricação, que o agente de sincronização lê na primeira
+                sincronização de cada relógio.
               </p>
             </AlertDescription>
           </Alert>

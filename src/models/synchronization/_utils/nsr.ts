@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import type { DeviceCredentials } from '@/infra/database/types'
+import type { Device } from '@/infra/database/types'
 import {
   AfdGapError,
   AfdMarkerChangedError,
@@ -10,7 +10,7 @@ import {
 import type { TAfdSequenceRecord, TSynchronizationPeriod } from '../types'
 import { getRecordLines } from './runner'
 
-type TMarker = Pick<DeviceCredentials, 'lastNsr' | 'lastRecordHash'>
+type TMarker = Pick<Device, 'lastNsr' | 'lastRecordHash'>
 
 export const hashRecord = (line: string): string =>
   createHash('sha256').update(line).digest('hex')

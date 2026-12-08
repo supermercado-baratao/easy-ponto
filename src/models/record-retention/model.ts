@@ -111,7 +111,7 @@ const findExportPeriods = async (
   ])
 }
 
-const discard = async (data: TRecordDiscardData): Promise<RecordDiscard> => {
+const discard = async (data: TRecordDiscardData): Promise<void> => {
   const { companyId, userId, discardedById } = discardSchema.parse(data)
   const user = await findOwnedUser({ companyId, userId })
   if (user.status !== 'dismissed') {
@@ -125,17 +125,21 @@ const discard = async (data: TRecordDiscardData): Promise<RecordDiscard> => {
       cause: `User ${userId} must be kept until ${retentionEndDate}`
     })
   }
-  return await recordDiscardRepository.discard({ user, discardedById })
+  await recordDiscardRepository.discard({ user, discardedById })
 }
 
-const findDiscardsByCompanyId = async (
+const findDiscards = async ({
+  companyId,
+  deviceId
+}: {
   companyId: string
-): Promise<RecordDiscard[]> =>
-  await recordDiscardRepository.findManyByCompanyId(companyId)
+  deviceId: string
+}): Promise<RecordDiscard[]> =>
+  await recordDiscardRepository.findManyByDeviceId({ companyId, deviceId })
 
 export const recordRetentionModel = {
   discard,
-  findDiscardsByCompanyId,
+  findDiscards,
   findExportPeriods,
   findRetentions
 }

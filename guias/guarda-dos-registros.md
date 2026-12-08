@@ -24,7 +24,7 @@ O descarte apaga do Easy Ponto o funcionário, as batidas, as justificativas, as
 
 O que não muda:
 
-- **O AFD original do relógio:** o relógio continua com todas as batidas. A sincronização deixa de trazer as batidas descartadas, mas traz as novas, se a pessoa voltar a trabalhar na empresa com o mesmo PIS.
+- **O AFD original do relógio:** o relógio continua com todas as batidas. A sincronização deixa de trazer as batidas descartadas, de cada relógio que a empresa já usou, mas traz as novas, se a pessoa voltar a trabalhar na empresa com o mesmo PIS.
 - **O cadastro no relógio:** se o funcionário ainda estiver cadastrado no relógio, a próxima sincronização o cria de novo, sem o histórico. Remova-o do relógio antes de descartar.
 - **Os backups:** o histórico do Neon guarda os dados até passar da janela de histórico do plano, e cada [backup](./backup.md) feito antes do descarte continua com eles até ser apagado.
 - **Os períodos fechados do banco de horas:** o funcionário sai deles, assim como do Relatório da Contabilidade desses períodos.

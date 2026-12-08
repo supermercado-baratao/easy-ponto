@@ -20,6 +20,7 @@ import {
   isCompanyConfigured
 } from '@/models/company/utils'
 import type { TSigningCertificateSummary } from '@/models/signing-certificate/types'
+import type { TCompanyDevices } from '@/models/synchronization/types'
 import type { TSynchronizationTokenSummary } from '@/models/synchronization-token/types'
 
 import { CompanyForm } from './company-form/form'
@@ -39,6 +40,7 @@ export const MainContent = ({
   certificate,
   synchronizationToken,
   synchronizations,
+  devices,
   today
 }: {
   company: TCompanyWithDeviceCredentials
@@ -48,6 +50,7 @@ export const MainContent = ({
   certificate: TSigningCertificateSummary | null
   synchronizationToken: TSynchronizationTokenSummary | null
   synchronizations: Synchronization[]
+  devices: TCompanyDevices | null
   today: string
 }) => (
   <>
@@ -75,16 +78,18 @@ export const MainContent = ({
             model: deviceCredentials.model,
             ip: deviceCredentials.ip,
             login: deviceCredentials.login,
-            serialNumber: deviceCredentials.serialNumber,
+            serialNumber:
+              devices?.devices.find(({ id }) => id === devices.currentDeviceId)
+                ?.serialNumber ?? null,
             updatedAt: deviceCredentials.updatedAt
           }
         }
       />
       <CompanyForm company={company} hasDevice={!!deviceCredentials} />
-      {deviceCredentials && (
+      {deviceCredentials && devices && (
         <SynchronizationCard
           syncStartDate={deviceCredentials.syncStartDate}
-          lastNsr={deviceCredentials.lastNsr}
+          devices={devices}
           token={synchronizationToken}
           history={synchronizations}
         />

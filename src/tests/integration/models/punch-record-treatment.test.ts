@@ -23,11 +23,13 @@ let companyId: string
 let otherCompanyId: string
 let user: User
 let reasonIds: Record<string, string>
+let deviceId: string
 
 const devicePunch = async (datetime: string, nsr: number) => {
   await punchRecordModel.createManyExistentsInAfd([
     {
       companyId,
+      deviceId,
       pis: user.pis,
       datetime: new Date(datetime),
       afdDatetime: new Date(datetime),
@@ -64,6 +66,7 @@ beforeAll(async () => {
     mapDeviceUserToUser(deviceUsers.slice(0, 1), companyId)
   )
   ;[user] = await userModel.findManyByCompanyId(companyId)
+  ;({ id: deviceId } = await orchestrator.createDevice({ companyId }))
   const reasons = await punchReasonModel.findManyByCompanyId(companyId)
   reasonIds = Object.fromEntries(reasons.map(({ name, id }) => [name, id]))
   await orchestrator.assignShift({

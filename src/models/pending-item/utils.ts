@@ -1,6 +1,7 @@
 import { detectCollectiveVacationStarts } from './_utils/collective-vacation-start'
 import { detectCompanySetup } from './_utils/company-setup'
 import { detectContractLimits } from './_utils/contract-limit'
+import { detectDeviceSwap } from './_utils/device-swap'
 import { detectHolidayLimits } from './_utils/holiday-limit'
 import { detectIncompleteContracts } from './_utils/incomplete-contract'
 import { detectOutdatedCollectiveVacations } from './_utils/outdated-collective-vacation'
@@ -30,6 +31,7 @@ export const PUNCH_ALERT_DAYS = 30
 // The order of the list is the order of the groups on the page
 const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectCompanySetup,
+  detectDeviceSwap,
   detectOverdueSynchronization,
   detectUsersWithoutSchedule,
   detectUnnamedUsers,
@@ -51,16 +53,23 @@ const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
 ]
 
 // The setup is what lets the rest work, so it stays until it is done, and so does the synchronization,
-// which leaves the list once the device data arrives again. An outdated termination is dismissed by
-// keeping its saved value, so the warning comes back when the calculation changes again
+// which leaves the list once the device data arrives again, or once the editor confirms or rejects the
+// swap of the device. An outdated termination is dismissed by keeping its saved value, so the warning
+// comes back when the calculation changes again
 const UNDISMISSIBLE_PENDING_ITEM_TYPES: ReadonlySet<TPendingItemType> = new Set(
-  ['company-setup', 'overdue-synchronization', 'outdated-termination']
+  [
+    'company-setup',
+    'device-swap',
+    'overdue-synchronization',
+    'outdated-termination'
+  ]
 )
 
 // The setup and the synchronization are resolved in /configuracoes, which only edits, so only the
 // editors see them
 const EDIT_ONLY_PENDING_ITEM_TYPES: ReadonlySet<TPendingItemType> = new Set([
   'company-setup',
+  'device-swap',
   'overdue-synchronization'
 ])
 

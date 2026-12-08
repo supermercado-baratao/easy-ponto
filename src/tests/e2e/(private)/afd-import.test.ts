@@ -47,7 +47,7 @@ test.describe('AFD import', () => {
     const dialog = await openDialog(page)
 
     await expect(dialog).toContainText(
-      'O número de série do relógio da empresa ainda não é conhecido'
+      'O número de fabricação do relógio da empresa ainda não é conhecido'
     )
     await expect(dialog.getByRole('button', { name: 'Importar' })).toHaveCount(
       0

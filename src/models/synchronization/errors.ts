@@ -38,14 +38,46 @@ export class SynchronizationNotRunningError extends KnownError {
   }
 }
 
-export class DeviceSerialNumberChangedError extends ValidationError {
-  constructor({ saved, received }: { saved: string; received: string }) {
+// The agent reaches the device by the IP of the credentials, so another number is either a swap or a wrong
+// IP, which only the editor can tell apart (#208)
+export class DeviceSwapPendingError extends ValidationError {
+  constructor({
+    current,
+    received
+  }: {
+    current: string | null
+    received: string
+  }) {
     super({
-      message: `O relógio de ponto mudou: o número de fabricação salvo é ${saved}, e o relógio respondeu ${received}.`,
+      message: current
+        ? `O agente encontrou outro relógio de ponto: o número de fabricação do relógio da empresa é ${current}, e o relógio respondeu ${received}.`
+        : `O agente encontrou um relógio de ponto diferente do relógio da empresa, de número de fabricação ${received}.`,
       action:
-        'Confira se o endereço IP em Configurações é o do relógio da empresa. A troca do relógio ainda não é suportada.'
+        'Se o relógio foi trocado, confirme a troca em Configurações. Se não, confira o endereço IP do relógio.'
     })
-    this.name = 'DeviceSerialNumberChangedError'
+    this.name = 'DeviceSwapPendingError'
+  }
+}
+
+export class DeviceSwapNotPendingError extends ValidationError {
+  constructor() {
+    super({
+      message: 'Nenhuma troca de relógio está esperando confirmação.',
+      action: 'Recarregue a página para ver o relógio atual.'
+    })
+    this.name = 'DeviceSwapNotPendingError'
+  }
+}
+
+// The runner sends the device before the records, so a run without one was started by another client
+export class SynchronizationDeviceMissingError extends ValidationError {
+  constructor(id: string) {
+    super({
+      message: 'A sincronização recebeu as batidas antes do relógio.',
+      action: `Atualize o agente de sincronização. ${RETRY_ACTION}`,
+      cause: `Synchronization ${id} has no device`
+    })
+    this.name = 'SynchronizationDeviceMissingError'
   }
 }
 
@@ -151,7 +183,8 @@ export class RealtimeNotConfiguredError extends KnownError {
 export class AfdFileSerialNumberMissingError extends ValidationError {
   constructor() {
     super({
-      message: 'O número de série do relógio da empresa ainda não é conhecido.',
+      message:
+        'O número de fabricação do relógio da empresa ainda não é conhecido.',
       action:
         'O agente de sincronização salva o número na primeira sincronização com o relógio. Sincronize uma vez e importe o arquivo de novo.'
     })
@@ -159,15 +192,16 @@ export class AfdFileSerialNumberMissingError extends ValidationError {
   }
 }
 
-export class AfdFileSerialNumberMismatchError extends ValidationError {
-  constructor({ saved, typed }: { saved: string; typed: string }) {
+export class AfdFileSerialNumberUnknownError extends ValidationError {
+  constructor(typed: string) {
     super({
-      message: 'O número de série digitado não é o do relógio da empresa.',
+      message:
+        'O número de fabricação digitado não é o de nenhum relógio da empresa.',
       action:
-        'Importe só o AFD exportado do relógio da empresa e digite o número de série mostrado. A troca do relógio ainda não é suportada.',
-      cause: `Saved serial number ${saved}, typed ${typed}`
+        'Importe só o AFD de um relógio da empresa e digite um dos números de fabricação mostrados. Um relógio novo é registrado na sincronização pelo agente.',
+      cause: `Typed serial number ${typed}`
     })
-    this.name = 'AfdFileSerialNumberMismatchError'
+    this.name = 'AfdFileSerialNumberUnknownError'
   }
 }
 

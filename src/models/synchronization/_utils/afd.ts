@@ -25,10 +25,11 @@ const toDatetime = (date: string, time: string): Date => {
 
 export const mapParsedAfdToPunchRecordCreateMany = (
   parsedAfd: TParsedAfdRecord[],
-  companyId: string
+  { companyId, deviceId }: { companyId: string; deviceId: string }
 ): TPunchRecordCreateManyExistentsInAfdData =>
   parsedAfd.map((record) => ({
     companyId,
+    deviceId,
     pis: record.pis,
     datetime: toDatetime(record.date, record.time),
     afdDatetime: toDatetime(record.date, record.time),

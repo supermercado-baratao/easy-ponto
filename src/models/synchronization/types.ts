@@ -2,6 +2,7 @@ import type { TokenRequest } from 'ably'
 
 import type {
   Company,
+  Device,
   JustificationType,
   PunchReason,
   Synchronization
@@ -131,6 +132,15 @@ export type TSynchronizationClient = {
   sendRecords: (id: string, afd: string) => Promise<void>
   finish: (id: string) => Promise<void>
   fail: (id: string, failure: TSynchronizationFailure) => Promise<void>
+}
+
+export type TCompanyDevices = {
+  devices: Pick<
+    Device,
+    'id' | 'model' | 'serialNumber' | 'lastNsr' | 'replacedAt'
+  >[]
+  currentDeviceId: string | null
+  pendingSerialNumber: string | null
 }
 
 export type TAfdFileImportResult = {

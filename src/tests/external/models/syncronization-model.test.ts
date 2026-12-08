@@ -103,6 +103,7 @@ describe('Synchronization Model', () => {
       datetime: expect.any(Date),
       afdDatetime: expect.any(Date),
       nsr: expect.any(Number),
+      deviceId: expect.any(String),
       registrationType: expect.any(String),
       hexadecimalCheckDigit: expect.any(String),
       origin: 'device',
@@ -149,14 +150,16 @@ describe('Synchronization Model', () => {
   })
 
   test('Synchronize again from the last NSR received', async () => {
-    const { deviceCredentials } = await companyModel.findUniqueById(companyId)
+    const { devices, currentDeviceId } =
+      await synchronizationModel.findDevices(companyId)
+    const current = devices.find(({ id }) => id === currentDeviceId)
 
     await synchronizationModel.synchronize({ companyId, origin: 'manual' })
 
     const [last] = await synchronizationModel.findHistory(companyId)
     expect(last).toMatchObject({
       status: 'succeeded',
-      firstNsr: deviceCredentials?.lastNsr
+      firstNsr: current?.lastNsr
     })
   })
 })

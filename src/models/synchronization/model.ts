@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import type {
   Company,
+  Device,
   DeviceCredentials,
   Justification,
   JustificationCodeMapping,
@@ -52,6 +53,7 @@ import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { timeCardReportModel } from '@/models/time-card-report/model'
 import type { TTimeCardReportFormat } from '@/models/time-card-report/types'
 import { userModel } from '@/models/user/model'
+import { deviceRepository } from '@/repositories/device-repository'
 import { justificationCodeMappingRepository } from '@/repositories/justification-code-mapping-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
 import { punchReasonMappingRepository } from '@/repositories/punch-reason-mapping-repository'
@@ -91,14 +93,16 @@ import { runSynchronization } from './_utils/runner'
 import { getShiftPatternsToImport } from './_utils/shift-pattern'
 import { mapDeviceUserToUser, mapDeviceUserToUserFields } from './_utils/user'
 import {
-  AfdFileSerialNumberMismatchError,
   AfdFileSerialNumberMissingError,
+  AfdFileSerialNumberUnknownError,
   DeviceCompanyMissingError,
-  DeviceSerialNumberChangedError,
+  DeviceSwapNotPendingError,
+  DeviceSwapPendingError,
   EmptyAfdFileError,
   InvalidAfdRecordError,
   RealtimeNotConfiguredError,
   SynchronizationAgentOfflineError,
+  SynchronizationDeviceMissingError,
   SynchronizationNotRunningError,
   SynchronizationPeriodBeforeStartError,
   SynchronizationPeriodFutureError,
@@ -107,6 +111,7 @@ import {
   SynchronizationStartDateMissingError
 } from './errors'
 import {
+  companyReferenceSchema,
   companySynchronizationSchema,
   failSchema,
   importFileSchema,
@@ -122,6 +127,7 @@ import {
 import type {
   TAfdFileImportResult,
   TAfdSequenceRecord,
+  TCompanyDevices,
   TCompanySynchronizationParams,
   TFileImportResult,
   TFileSynchronizationParams,
@@ -298,6 +304,19 @@ const getStartPoint = ({
   return lastNsr === null ? { date: syncStartDate } : { nsr: lastNsr }
 }
 
+const findCurrentDevice = async ({
+  deviceId,
+  companyId
+}: {
+  deviceId: string | null
+  companyId: string
+}): Promise<Device | null> =>
+  deviceId
+    ? await deviceRepository.findUnique({ id: deviceId, companyId })
+    : null
+
+// The agent only says which device it reached after the start, so the run reads from the marker of the
+// current one, and `receiveDevice` refuses another device before a record is read (#208)
 const start = async (input: {
   companyId: string
   origin: TSynchronizationOrigin
@@ -306,7 +325,12 @@ const start = async (input: {
 }): Promise<TSynchronizationStart> => {
   const { companyId, requestId = null, request } = startSchema.parse(input)
   const { deviceCredentials } = await findCompany(companyId)
-  const { model, ip, login, password, lastNsr } = deviceCredentials
+  const { model, ip, login, password } = deviceCredentials
+  const device = await findCurrentDevice({
+    deviceId: deviceCredentials.deviceId,
+    companyId
+  })
+  const lastNsr = device?.lastNsr ?? null
   const syncStartDate = findSyncStartDate(deviceCredentials)
   assertPeriod(request, syncStartDate)
   await interruptStale(companyId)
@@ -316,7 +340,8 @@ const start = async (input: {
     origin: input.origin,
     requestId,
     periodStart: period?.start ?? null,
-    periodEnd: period?.end ?? null
+    periodEnd: period?.end ?? null,
+    deviceId: null
   })
   if (!synchronization) throw new SynchronizationRunningError()
   return {
@@ -357,8 +382,43 @@ const failWith = async (
   throw error
 }
 
-// The AEJ names the REP that recorded the punches, so the number of a device never seen is saved, and a
-// different one is refused until the device swap is supported (#208)
+// The AEJ names the REP that recorded the punches, so the number of the first device is saved. Another
+// number waits for the editor to confirm the swap, since the NSR restarts on a new device (#208)
+const resolveDevice = async ({
+  companyId,
+  deviceCredentials,
+  serialNumber
+}: {
+  companyId: string
+  deviceCredentials: DeviceCredentials
+  serialNumber: string
+}): Promise<Device> => {
+  const devices = await deviceRepository.findManyByCompanyId(companyId)
+  const current = devices.find(({ id }) => id === deviceCredentials.deviceId)
+  if (current?.serialNumber === serialNumber) return current
+  const isKnown = devices.some((device) => device.serialNumber === serialNumber)
+  const isFirst = current ? current.serialNumber === null : devices.length === 0
+  if (!isKnown && isFirst) {
+    return await deviceRepository.saveCurrent({
+      deviceCredentialsId: deviceCredentials.id,
+      device: {
+        id: current?.id,
+        companyId,
+        model: deviceCredentials.model,
+        serialNumber
+      }
+    })
+  }
+  await deviceRepository.savePendingSerialNumber({
+    deviceCredentialsId: deviceCredentials.id,
+    pendingSerialNumber: serialNumber
+  })
+  throw new DeviceSwapPendingError({
+    current: current?.serialNumber ?? null,
+    received: serialNumber
+  })
+}
+
 const receiveDevice = async (input: {
   id: string
   companyId: string
@@ -368,16 +428,15 @@ const receiveDevice = async (input: {
   await findRunning({ id, companyId })
   try {
     const { deviceCredentials } = await findCompany(companyId)
-    const saved = deviceCredentials.serialNumber
-    if (saved && saved !== device.serialNumber) {
-      throw new DeviceSerialNumberChangedError({
-        saved,
-        received: device.serialNumber
-      })
-    }
+    const { id: deviceId } = await resolveDevice({
+      companyId,
+      deviceCredentials,
+      serialNumber: device.serialNumber
+    })
     await synchronizationRepository.saveDeviceData({
+      synchronizationId: id,
+      deviceId,
       deviceCredentialsId: deviceCredentials.id,
-      serialNumber: device.serialNumber,
       deviceCompany: device.company
     })
     await saveDeviceUsers(device.users, companyId)
@@ -403,18 +462,18 @@ const assertRecordLines = (afd: string): void => {
 const getMarker = ({
   records,
   last,
-  deviceCredentials,
+  device,
   period,
   isFile
 }: {
   records: TAfdSequenceRecord[]
   last: TAfdSequenceRecord
-  deviceCredentials: DeviceCredentials
+  device: Device
   period: TSynchronizationPeriod | null
   isFile: boolean
-}): Pick<DeviceCredentials, 'lastNsr' | 'lastRecordHash'> | null => {
-  if (isFile) return findFileMarker(records, deviceCredentials)
-  if (period) return findPeriodMarker(records, deviceCredentials, period)
+}): Pick<Device, 'lastNsr' | 'lastRecordHash'> | null => {
+  if (isFile) return findFileMarker(records, device)
+  if (period) return findPeriodMarker(records, device, period)
   return { lastNsr: last.nsr, lastRecordHash: hashRecord(last.line) }
 }
 
@@ -427,18 +486,25 @@ const receiveRecords = async (input: {
   const synchronization = await findRunning({ id, companyId })
   try {
     const { deviceCredentials } = await findCompany(companyId)
+    const device =
+      synchronization.deviceId &&
+      (await deviceRepository.findUnique({
+        id: synchronization.deviceId,
+        companyId
+      }))
+    if (!device) throw new SynchronizationDeviceMissingError(id)
     const period = getPeriod(synchronization)
     const isFile = synchronization.origin === 'file'
     if (isFile) assertRecordLines(afd)
     const records = parseSequence(afd)
     if (period || isFile) {
       checkPeriodSequence(records, synchronization.lastNsr)
-    } else checkSequence(records, deviceCredentials)
+    } else checkSequence(records, device)
     const last = records.at(-1)
     if (!last) return
     const [users, discards] = await Promise.all([
       userModel.findManyByCompanyId(companyId),
-      recordRetentionModel.findDiscardsByCompanyId(companyId)
+      recordRetentionModel.findDiscards({ companyId, deviceId: device.id })
     ])
     const keptRecords = filterDiscardedRecords(parseAfd(afd), discards)
     const parsedAfd = filterAfterDate(
@@ -454,21 +520,21 @@ const receiveRecords = async (input: {
       users,
       companyId
     })
-    const punchRecords = mapParsedAfdToPunchRecordCreateMany(
-      parsedAfd,
-      companyId
-    )
+    const punchRecords = mapParsedAfdToPunchRecordCreateMany(parsedAfd, {
+      companyId,
+      deviceId: device.id
+    })
     await synchronizationRepository.saveRecords({
       synchronization: {
         id,
         firstNsr: synchronization.firstNsr ?? records[0].nsr,
         lastNsr: last.nsr
       },
-      deviceCredentialsId: deviceCredentials.id,
+      deviceId: device.id,
       marker: getMarker({
         records,
         last,
-        deviceCredentials,
+        device,
         period,
         isFile
       }),
@@ -511,19 +577,33 @@ const fail = async (input: {
   })
 }
 
-const findDeviceSerialNumber = async (
-  companyId: string
-): Promise<Pick<DeviceCredentials, 'model' | 'serialNumber'>> => {
+const toDeviceSummary = ({
+  id,
+  model,
+  serialNumber,
+  lastNsr,
+  replacedAt
+}: Device): TCompanyDevices['devices'][number] => ({
+  id,
+  model,
+  serialNumber,
+  lastNsr,
+  replacedAt
+})
+
+const findDevices = async (companyId: string): Promise<TCompanyDevices> => {
   const { deviceCredentials } = await findCompany(companyId)
+  const devices = await deviceRepository.findManyByCompanyId(companyId)
   return {
-    model: deviceCredentials.model,
-    serialNumber: deviceCredentials.serialNumber
+    devices: devices.map((device) => toDeviceSummary(device)),
+    currentDeviceId: deviceCredentials.deviceId,
+    pendingSerialNumber: deviceCredentials.pendingSerialNumber
   }
 }
 
-// The AFD holds no number of the device it came from, so the editor types the serial number of the company's
-// device, like the name of a repository GitHub asks before removing it: the NSR marker only means something
-// within one device, and a file of another one waits for the device swap (#207, #208)
+// The AFD holds no number of the device it came from, so the editor types the serial number of one of the
+// company's devices, like the name of a repository GitHub asks before removing it: the NSR marker only
+// means something within one device, and only a device the agent reached has a serial number to type (#207, #208)
 const startAfdFile = async (input: {
   companyId: string
   serialNumber: string
@@ -531,21 +611,63 @@ const startAfdFile = async (input: {
   const { companyId, serialNumber } = startAfdFileSchema.parse(input)
   const { deviceCredentials } = await findCompany(companyId)
   findSyncStartDate(deviceCredentials)
-  const saved = deviceCredentials.serialNumber
-  if (!saved) throw new AfdFileSerialNumberMissingError()
-  if (saved !== serialNumber) {
-    throw new AfdFileSerialNumberMismatchError({ saved, typed: serialNumber })
+  const devices = await deviceRepository.findManyByCompanyId(companyId)
+  if (devices.every((device) => device.serialNumber === null)) {
+    throw new AfdFileSerialNumberMissingError()
   }
+  const device = devices.find((device) => device.serialNumber === serialNumber)
+  if (!device) throw new AfdFileSerialNumberUnknownError(serialNumber)
   await interruptStale(companyId)
   const synchronization = await synchronizationRepository.start({
     companyId,
     origin: 'file',
     requestId: null,
     periodStart: null,
-    periodEnd: null
+    periodEnd: null,
+    deviceId: device.id
   })
   if (!synchronization) throw new SynchronizationRunningError()
   return { id: synchronization.id }
+}
+
+const findPendingSwap = async (
+  companyId: string
+): Promise<DeviceCredentials & { pendingSerialNumber: string }> => {
+  const { deviceCredentials } = await findCompany(companyId)
+  const { pendingSerialNumber } = deviceCredentials
+  if (!pendingSerialNumber) throw new DeviceSwapNotPendingError()
+  return { ...deviceCredentials, pendingSerialNumber }
+}
+
+// A running synchronization reads from the marker of the current device, so the swap waits for it to end
+const confirmDeviceSwap = async (input: {
+  companyId: string
+}): Promise<Device> => {
+  const { companyId } = companyReferenceSchema.parse(input)
+  const deviceCredentials = await findPendingSwap(companyId)
+  await interruptStale(companyId)
+  if (await synchronizationRepository.hasRunning(companyId)) {
+    throw new SynchronizationRunningError()
+  }
+  return await deviceRepository.swap({
+    deviceCredentialsId: deviceCredentials.id,
+    device: {
+      companyId,
+      model: deviceCredentials.model,
+      serialNumber: deviceCredentials.pendingSerialNumber
+    }
+  })
+}
+
+const rejectDeviceSwap = async (input: {
+  companyId: string
+}): Promise<void> => {
+  const { companyId } = companyReferenceSchema.parse(input)
+  const deviceCredentials = await findPendingSwap(companyId)
+  await deviceRepository.savePendingSerialNumber({
+    deviceCredentialsId: deviceCredentials.id,
+    pendingSerialNumber: null
+  })
 }
 
 const finishAfdFile = async (
@@ -1047,8 +1169,10 @@ export const synchronizationModel = {
   receiveRecords,
   finish,
   fail,
-  findDeviceSerialNumber,
+  findDevices,
   startAfdFile,
+  confirmDeviceSwap,
+  rejectDeviceSwap,
   finishAfdFile,
   synchronize,
   request,

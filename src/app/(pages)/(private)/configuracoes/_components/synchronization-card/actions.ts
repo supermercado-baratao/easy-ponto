@@ -10,7 +10,8 @@ import { synchronizationTokenModel } from '@/models/synchronization-token/model'
 
 import type {
   TAfdImportStepState,
-  TDeviceSerialNumberState,
+  TDevicesState,
+  TDeviceSwapState,
   TFinishAfdImportState,
   TGenerateTokenState,
   TStartAfdImportState,
@@ -50,14 +51,33 @@ export const generateToken = async (): Promise<TGenerateTokenState> => {
   })
 }
 
-// The dialog asks for the number when it opens, since the agent may have saved it after the page loaded
-export const findDeviceSerialNumber =
-  async (): Promise<TDeviceSerialNumberState> => {
-    const { company } = await requireEditor()
-    return await handleAction(
-      async () => await synchronizationModel.findDeviceSerialNumber(company.id)
-    )
-  }
+// The dialog asks for the devices when it opens, since the agent may have saved one after the page loaded
+export const findDevices = async (): Promise<TDevicesState> => {
+  const { company } = await requireEditor()
+  return await handleAction(
+    async () => await synchronizationModel.findDevices(company.id)
+  )
+}
+
+export const confirmDeviceSwap = async (): Promise<TDeviceSwapState> => {
+  const { company } = await requireEditor()
+  const result = await handleAction(async () => {
+    await synchronizationModel.confirmDeviceSwap({ companyId: company.id })
+    return null
+  })
+  if (result.success) refresh()
+  return result
+}
+
+export const rejectDeviceSwap = async (): Promise<TDeviceSwapState> => {
+  const { company } = await requireEditor()
+  const result = await handleAction(async () => {
+    await synchronizationModel.rejectDeviceSwap({ companyId: company.id })
+    return null
+  })
+  if (result.success) refresh()
+  return result
+}
 
 // The browser sends the file in batches, like the agent, so a file over the 4.5 MB body limit of Vercel
 // still arrives (#207)

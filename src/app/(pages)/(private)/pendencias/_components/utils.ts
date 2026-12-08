@@ -26,6 +26,11 @@ export const PENDING_ITEM_GROUPS: Record<
     title: 'Configuração da empresa',
     description: 'O que falta para o Easy Ponto calcular a jornada.'
   },
+  'device-swap': {
+    title: 'Troca do relógio',
+    description:
+      'O agente de sincronização encontrou um relógio de ponto diferente do relógio da empresa, e as sincronizações são recusadas até a troca ser confirmada ou recusada.'
+  },
   'overdue-synchronization': {
     title: 'Sincronização com o relógio',
     description: `O relógio de ponto não sincroniza com sucesso há mais de ${OVERDUE_SYNCHRONIZATION_HOURS} horas: as batidas desse tempo ainda não chegaram. Confira o erro da última sincronização e se o agente de sincronização está ligado na loja.`
@@ -119,6 +124,12 @@ export const getPendingItemLabel = (
   switch (item.type) {
     case 'company-setup': {
       return { title: COMPANY_SETUP_STEP_LABELS[item.step], description: null }
+    }
+    case 'device-swap': {
+      return {
+        title: 'Outro relógio encontrado',
+        description: `Número de fabricação ${item.serialNumber}`
+      }
     }
     case 'overdue-synchronization': {
       return {
@@ -291,6 +302,7 @@ const withName = (path: string, name: string): string =>
 export const getResolvePath = (item: TPendingItem): string => {
   switch (item.type) {
     case 'company-setup':
+    case 'device-swap':
     case 'overdue-synchronization': {
       return '/configuracoes'
     }

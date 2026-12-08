@@ -1,0 +1,79 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "32a0ea9a-d623-4123-8cb5-25e02b2bbf8e",
+  "prevIds": [
+    "96797cf9-5c98-440d-8e39-4d99225ce7b6"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "devices_credentials",
+        "serial_number"
+      ],
+      "writes": [
+        "s|col|public.devices_credentials.serial_number",
+        "n|col|public.devices_credentials.serial_number",
+        "e|col|public.devices_credentials.serial_number"
+      ],
+      "reads": [
+        "n|tbl|public.devices_credentials",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "devices_credentials",
+        "last_nsr"
+      ],
+      "writes": [
+        "s|col|public.devices_credentials.last_nsr",
+        "n|col|public.devices_credentials.last_nsr",
+        "e|col|public.devices_credentials.last_nsr"
+      ],
+      "reads": [
+        "n|tbl|public.devices_credentials",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "devices_credentials",
+        "last_record_hash"
+      ],
+      "writes": [
+        "s|col|public.devices_credentials.last_record_hash",
+        "n|col|public.devices_credentials.last_record_hash",
+        "e|col|public.devices_credentials.last_record_hash"
+      ],
+      "reads": [
+        "n|tbl|public.devices_credentials",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"serial_number\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"last_nsr\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"last_record_hash\"]"
+    }
+  ]
+}

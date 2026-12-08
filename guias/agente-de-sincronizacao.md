@@ -73,11 +73,22 @@ O agente avisa no log quando se conecta para receber os pedidos e quando perde a
 
 Se o agente não consegue ler o relógio (rede, relógio com defeito) ou uma sincronização é recusada, traga as batidas pelo AFD do relógio, em `.txt`. Em `Configurações`, no card da sincronização, clique em `Importar AFD`:
 
-1. Confira o modelo e o número de série mostrados: só o AFD do relógio da empresa pode ser importado, porque o Easy Ponto continua as sincronizações pelo número de cada registro (NSR) desse relógio. O número aparece depois da primeira sincronização do agente.
-2. Escolha o arquivo e digite o número de série para confirmar.
+1. Confira os relógios mostrados: só o AFD de um relógio da empresa, o atual ou um anterior, pode ser importado, porque o número de cada registro (NSR) recomeça em cada relógio e as batidas do arquivo ficam com o relógio escolhido. O número de fabricação de um relógio aparece depois da primeira sincronização do agente com ele.
+2. Escolha o arquivo e digite o número de fabricação do relógio de onde ele veio para confirmar.
 3. Clique em `Importar`.
 
 As batidas que já estão no Easy Ponto não se repetem, e os funcionários que só aparecem no arquivo entram como desligados. A importação aparece no histórico como "Arquivo AFD". Ela não resolve o aviso de sincronização atrasada: confira o agente mesmo assim.
+
+## 7. Troque o relógio
+
+O número de cada registro (NSR) recomeça no relógio novo, então o Easy Ponto guarda as batidas e o último NSR de cada relógio da empresa. Para trocar o relógio:
+
+1. Se possível, sincronize o relógio antigo uma última vez, ou exporte o AFD dele para importar depois.
+2. Em `Configurações`, no cartão do dispositivo, salve o IP, o login e a senha do relógio novo.
+3. Na próxima sincronização, o agente encontra um número de fabricação diferente e a sincronização é recusada, sem salvar nada. O quadro da sincronização e `Pendências` avisam do relógio encontrado.
+4. Confira o número de fabricação do relógio novo e clique em `Confirmar a troca`. Se o relógio não foi trocado, confira o IP e clique em `Recusar`.
+
+Depois da troca, a sincronização seguinte lê as batidas do relógio novo a partir da data de início, e as do relógio anterior continuam salvas. O AFD do relógio anterior ainda pode ser importado pelo passo 6, digitando o número de fabricação dele. Se a empresa voltar a usar um relógio anterior, a troca é confirmada do mesmo jeito, e a sincronização continua do último NSR recebido dele.
 
 ## Atualização
 

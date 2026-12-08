@@ -130,7 +130,7 @@ const createManyExistentsInAfd = async (
 const findMany = async (
   params: TPunchRecordFindManyParams
 ): Promise<PunchRecord[]> => {
-  const { companyId, initialDate, finalDate, initialNsr, finalNsr, pis } =
+  const { companyId, initialDate, finalDate, pis } =
     await findManyParamsSchema.parseAsync(params)
 
   const startOfInitialDay = initialDate ? new Date(initialDate) : undefined
@@ -142,8 +142,6 @@ const findMany = async (
     companyId,
     initialDate: startOfInitialDay,
     finalDate: endOfFinalDay,
-    initialNsr,
-    finalNsr,
     pis
   })
 }
