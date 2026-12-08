@@ -8,6 +8,7 @@ O Neon guarda os dados de todas as empresas. Por isso, nada instalado na loja te
 
 - Uma conta na Vercel no plano Pro, já que o uso é comercial, com acesso ao repositório no GitHub.
 - Uma conta no Neon.
+- Uma conta no [Ably](https://ably.com), que avisa o agente da loja quando alguém pede uma sincronização. O plano Free (200 conexões e 6 milhões de mensagens por mês) basta para começar: cada loja usa uma conexão.
 
 ## 1. Crie o banco no Neon
 
@@ -26,20 +27,28 @@ Ligue a opção de criar um branch do banco para cada preview. Cada preview ganh
 > [!CAUTION]
 > Sem os branches dos previews, o build de um pull request aplica as migrations dele no banco de produção. Se não quiser usá-los, desligue os previews em vez de deixar o `DATABASE_URL` de produção valer para eles.
 
-## 4. Defina as variáveis de ambiente
+## 4. Crie as chaves do Ably
+
+No Ably, crie um app para a produção e, em `API Keys`, uma chave com as permissões `Publish`, `Subscribe` e `Presence` só para os canais `synchronizations:*`. Crie outro app, com uma chave igual, para os previews: o banco de um preview é uma cópia do de produção, com as mesmas empresas, e no mesmo app do Ably um preview chamaria o agente das lojas.
+
+Pelo Ably passa só o pedido de sincronização, nunca dados pessoais. A chave fica só no app: o agente recebe dele um token curto, que só escuta o canal da própria empresa.
+
+## 5. Defina as variáveis de ambiente
 
 Em `Settings > Environment Variables`, além das variáveis do Neon:
 
-| Variável                       | Ambientes           | Valor                                                                                                                                             |
-| ------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`           | Production          | A chave que protege as sessões de login. Gere uma com `openssl rand -base64 32`. Sem ela, o app não deixa ninguém entrar.                         |
-| `BETTER_AUTH_SECRET`           | Preview             | Outra chave, gerada do mesmo jeito, para uma sessão de um preview não valer em produção.                                                          |
-| `BETTER_AUTH_URL`              | Production          | O endereço do app, por exemplo `https://ponto.suaempresa.com.br`. Os previews não precisam dela: o app aceita só os endereços do próprio preview. |
-| `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`, para a Vercel instalar com a versão do pnpm do `package.json` (`packageManager`).                                                            |
+| Variável                       | Ambientes           | Valor                                                                                                                                                                                        |
+| ------------------------------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`           | Production          | A chave que protege as sessões de login. Gere uma com `openssl rand -base64 32`. Sem ela, o app não deixa ninguém entrar.                                                                    |
+| `BETTER_AUTH_SECRET`           | Preview             | Outra chave, gerada do mesmo jeito, para uma sessão de um preview não valer em produção.                                                                                                     |
+| `BETTER_AUTH_URL`              | Production          | O endereço do app, por exemplo `https://ponto.suaempresa.com.br`. Os previews não precisam dela: o app aceita só os endereços do próprio preview.                                            |
+| `ABLY_API_KEY`                 | Production          | A chave do app de produção do Ably. Sem ela, o botão "Sincronizar" tenta ler o relógio pelo servidor e falha, já que o relógio está na loja; o agente continua sincronizando a cada 2 horas. |
+| `ABLY_API_KEY`                 | Preview             | A chave do app dos previews do Ably.                                                                                                                                                         |
+| `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`, para a Vercel instalar com a versão do pnpm do `package.json` (`packageManager`).                                                                                                       |
 
 Guarde o `BETTER_AUTH_SECRET` de produção num lugar seguro: trocá-lo encerra todas as sessões.
 
-## 5. Publique
+## 6. Publique
 
 Cada mudança na `main` gera um deploy de produção, e cada pull request, um preview. Faça o primeiro deploy e abra `<endereço do app>/status`: a página mostra a versão do Postgres e as conexões abertas, o que confirma que o app alcança o banco.
 

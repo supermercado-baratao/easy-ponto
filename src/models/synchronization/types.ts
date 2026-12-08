@@ -1,3 +1,5 @@
+import type { TokenRequest } from 'ably'
+
 import type {
   Company,
   JustificationType,
@@ -84,6 +86,24 @@ export type TSynchronizationOrigin = 'automatic' | 'manual'
 
 export type TSynchronizationStatus = 'running' | 'succeeded' | 'failed'
 
+// New punches continue from the NSR marker, and a period reads the AFD again from its start date (#206)
+export type TSynchronizationRequest =
+  { kind: 'new' } | { kind: 'period'; start: string; end: string }
+
+// What the app publishes to the agent: never personal data, since it goes through Ably (#206)
+export type TSynchronizationRequestMessage = {
+  requestId: string
+  request: TSynchronizationRequest
+}
+
+// The agent doesn't know its company, so the app names the channel its token listens to
+export type TRealtimeToken = {
+  channel: string
+  tokenRequest: TokenRequest
+}
+
+export type TSynchronizationPeriod = { start: string; end: string }
+
 // The first synchronization reads the AFD from the start date, and the next ones from the last NSR
 export type TSynchronizationStart = {
   id: string
@@ -103,7 +123,9 @@ export type TSynchronizationFailure = {
 }
 
 export type TSynchronizationClient = {
-  start: () => Promise<TSynchronizationStart>
+  start: (
+    message?: TSynchronizationRequestMessage
+  ) => Promise<TSynchronizationStart>
   sendDevice: (id: string, device: TSynchronizationDevice) => Promise<void>
   sendRecords: (id: string, afd: string) => Promise<void>
   finish: (id: string) => Promise<void>

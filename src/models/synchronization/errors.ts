@@ -1,3 +1,4 @@
+import { dayjs } from '@/infra/dayjs'
 import { KnownError, ValidationError } from '@/infra/errors'
 
 const RETRY_ACTION =
@@ -86,5 +87,63 @@ export class DeviceCompanyMissingError extends ValidationError {
         'Sincronize com o relógio de ponto e tente novamente. Os dados chegam a cada sincronização.'
     })
     this.name = 'DeviceCompanyMissingError'
+  }
+}
+
+export class SynchronizationPeriodBeforeStartError extends ValidationError {
+  constructor(syncStartDate: string) {
+    super({
+      message: 'O período começa antes da data de início da sincronização.',
+      action: `Escolha um período a partir de ${dayjs(syncStartDate).format('DD/MM/YYYY')} ou altere a data de início em Configurações.`
+    })
+    this.name = 'SynchronizationPeriodBeforeStartError'
+  }
+}
+
+export class SynchronizationPeriodFutureError extends ValidationError {
+  constructor() {
+    super({
+      message: 'O período termina depois de hoje.',
+      action: 'Escolha uma data final até hoje.'
+    })
+    this.name = 'SynchronizationPeriodFutureError'
+  }
+}
+
+export class SynchronizationAgentOfflineError extends KnownError {
+  constructor() {
+    super({
+      message: 'O agente de sincronização não está conectado.',
+      action:
+        'Confira se o computador da loja está ligado e com internet e se o agente está rodando. As batidas chegam na próxima sincronização automática.',
+      statusCode: 503
+    })
+    this.name = 'SynchronizationAgentOfflineError'
+  }
+}
+
+export class SynchronizationRequestError extends KnownError {
+  constructor(cause: unknown) {
+    super({
+      message: 'Não foi possível avisar o agente de sincronização.',
+      action:
+        'Tente novamente em alguns minutos. As batidas chegam na próxima sincronização automática.',
+      statusCode: 503,
+      cause
+    })
+    this.name = 'SynchronizationRequestError'
+  }
+}
+
+export class RealtimeNotConfiguredError extends KnownError {
+  constructor() {
+    super({
+      message:
+        'A sincronização sob demanda não está configurada no Easy Ponto.',
+      action:
+        'O agente continua sincronizando no intervalo automático. Para ativá-la, defina ABLY_API_KEY no Easy Ponto.',
+      statusCode: 501
+    })
+    this.name = 'RealtimeNotConfiguredError'
   }
 }

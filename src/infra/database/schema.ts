@@ -1609,6 +1609,9 @@ export const synchronizations = pgTable(
     savedRecords: integer('saved_records').notNull().default(0),
     errorMessage: text('error_message'),
     errorAction: text('error_action'),
+    requestId: text('request_id'),
+    periodStart: dateOnly('period_start'),
+    periodEnd: dateOnly('period_end'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -1616,6 +1619,10 @@ export const synchronizations = pgTable(
     uniqueIndex('synchronizations_company_id_running_key')
       .on(table.companyId)
       .where(sql`${table.status} = 'running'`),
+    uniqueIndex('synchronizations_company_id_request_id_key').on(
+      table.companyId,
+      table.requestId
+    ),
     index('synchronizations_company_id_created_at_idx').on(
       table.companyId,
       table.createdAt

@@ -49,6 +49,18 @@ export const filterBeforeDate = <T extends Pick<TParsedAfdRecord, 'date'>>(
   )
 }
 
+export const filterAfterDate = <T extends Pick<TParsedAfdRecord, 'date'>>(
+  records: T[],
+  endDate: string | null
+): T[] => {
+  if (!endDate) return records
+  const end = endDate.replaceAll('-', '')
+  return records.filter(
+    ({ date }) =>
+      `${date.slice(4, 8)}${date.slice(2, 4)}${date.slice(0, 2)}` <= end
+  )
+}
+
 // The AFD of the device keeps the punches of a discarded employee, so they would come back as a former
 // employee. A punch after the discard belongs to a readmission with the same PIS, so it is saved (#170)
 export const filterDiscardedRecords = <

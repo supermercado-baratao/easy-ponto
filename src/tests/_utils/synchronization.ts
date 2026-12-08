@@ -1,5 +1,6 @@
 import type { TDeviceCompany, TDeviceUser } from '@/models/device/types'
 import { synchronizationModel } from '@/models/synchronization/model'
+import type { TSynchronizationRequestMessage } from '@/models/synchronization/types'
 
 import { mockDeviceAdapter } from './device-adapter'
 
@@ -17,7 +18,8 @@ export const DEVICE_COMPANY: TDeviceCompany = {
   cei: ''
 }
 
-// Like the iDClass, the device answers an NSR with the records from it on, that one included
+// Like the iDClass, the device answers an NSR with the records from it on, that one included. A date gets
+// the whole AFD, since the app cuts the records outside the period
 const sliceAfd = (afd: string, initialNsr?: number): string =>
   initialNsr === undefined
     ? afd
@@ -39,13 +41,15 @@ export const synchronizeDevice = async ({
   users = [],
   afd = '',
   company = DEVICE_COMPANY,
-  serialNumber = SERIAL_NUMBER
+  serialNumber = SERIAL_NUMBER,
+  message
 }: {
   companyId: string
   users?: TDeviceUser[]
   afd?: string
   company?: TDeviceCompany
   serialNumber?: string
+  message?: TSynchronizationRequestMessage
 }): Promise<void> => {
   mockDeviceAdapter({
     loadUsers: async () => users,
@@ -53,5 +57,9 @@ export const synchronizeDevice = async ({
     loadSerialNumber: async () => serialNumber,
     loadAfd: async ({ initialNsr }) => sliceAfd(afd, initialNsr)
   })
-  await synchronizationModel.synchronize({ companyId, origin: 'manual' })
+  await synchronizationModel.synchronize({
+    companyId,
+    origin: 'manual',
+    message
+  })
 }

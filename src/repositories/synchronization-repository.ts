@@ -60,7 +60,7 @@ type TFileImportData = {
 type TRecordsSaveData = {
   synchronization: Pick<Synchronization, 'id' | 'firstNsr' | 'lastNsr'>
   deviceCredentialsId: string
-  marker: Pick<DeviceCredentials, 'lastNsr' | 'lastRecordHash'>
+  marker: Pick<DeviceCredentials, 'lastNsr' | 'lastRecordHash'> | null
   formerUsers: TUserInputData[]
   punchRecords: Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'>[]
 }
@@ -69,16 +69,15 @@ const RUNNING_STATUS = 'running'
 
 export const synchronizationRepository = {
   // The partial unique index refuses a second running synchronization of the company, so this returns null
-  start: async ({
-    companyId,
-    origin
-  }: Pick<
-    Synchronization,
-    'companyId' | 'origin'
-  >): Promise<Synchronization | null> => {
+  start: async (
+    data: Pick<
+      Synchronization,
+      'companyId' | 'origin' | 'requestId' | 'periodStart' | 'periodEnd'
+    >
+  ): Promise<Synchronization | null> => {
     const [synchronization = null] = await database
       .insert(synchronizations)
-      .values({ companyId, origin, status: RUNNING_STATUS })
+      .values({ ...data, status: RUNNING_STATUS })
       .onConflictDoNothing()
       .returning()
     return synchronization
@@ -111,6 +110,23 @@ export const synchronizationRepository = {
         )
       )
   },
+
+  findByRequestId: async ({
+    companyId,
+    requestId
+  }: {
+    companyId: string
+    requestId: string
+  }): Promise<Synchronization | null> =>
+    (await database.query.synchronizations.findFirst({
+      where: { companyId, requestId }
+    })) ?? null,
+
+  hasRunning: async (companyId: string): Promise<boolean> =>
+    !!(await database.query.synchronizations.findFirst({
+      columns: { id: true },
+      where: { companyId, status: RUNNING_STATUS }
+    })),
 
   findRunning: async ({
     id,
@@ -209,10 +225,12 @@ export const synchronizationRepository = {
               tx
             )
           : 0
-      await tx
-        .update(devicesCredentials)
-        .set(marker)
-        .where(eq(devicesCredentials.id, deviceCredentialsId))
+      if (marker) {
+        await tx
+          .update(devicesCredentials)
+          .set(marker)
+          .where(eq(devicesCredentials.id, deviceCredentialsId))
+      }
       await tx
         .update(synchronizations)
         .set({

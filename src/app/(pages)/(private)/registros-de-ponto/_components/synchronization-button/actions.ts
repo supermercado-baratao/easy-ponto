@@ -3,18 +3,49 @@
 import { refresh } from 'next/cache'
 
 import { handleAction } from '@/entry/action'
+import { handleFormAction } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
 import { synchronizationModel } from '@/models/synchronization/model'
 
-import { TSynchronizationState } from './types'
+import type {
+  TSynchronizationProgressState,
+  TSynchronizationRequestState,
+  TSynchronizationRequestValues
+} from './types'
 
-export const synchronize = async (): Promise<TSynchronizationState> => {
+export const requestSynchronization = async (
+  state: TSynchronizationRequestState,
+  formData: FormData
+): Promise<TSynchronizationRequestState> => {
+  const {
+    company: { id: companyId }
+  } = await requireEditor()
+  const values = Object.fromEntries(formData) as TSynchronizationRequestValues
+  const result = await handleFormAction(
+    async (input: TSynchronizationRequestValues) =>
+      await synchronizationModel.request({ ...input, companyId }),
+    state,
+    formData
+  )
+  // React resets the form after the action, so the typed values come back as the defaults on an error (#56)
+  return { ...result, values: result.success ? undefined : values }
+}
+
+// A read, but the client follows the run the agent started, so it calls it until the run ends (#206)
+export const checkSynchronization = async (
+  requestId: string
+): Promise<TSynchronizationProgressState> => {
   const {
     company: { id: companyId }
   } = await requireEditor()
   return await handleAction(async () => {
-    await synchronizationModel.synchronize({ companyId, origin: 'manual' })
-    refresh()
-    return null
+    const synchronization = await synchronizationModel.findRequest({
+      companyId,
+      requestId
+    })
+    if (!synchronization) return null
+    const { status, savedRecords, errorMessage, errorAction } = synchronization
+    if (status !== 'running') refresh()
+    return { status, savedRecords, errorMessage, errorAction }
   })
 }

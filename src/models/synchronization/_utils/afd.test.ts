@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { getPlaceholderName } from '@/models/user/utils'
 
 import {
+  filterAfterDate,
   filterBeforeDate,
   filterDiscardedRecords,
   getFormerUsersToCreate,
@@ -202,6 +203,24 @@ describe('filterDiscardedRecords', () => {
     expect(
       filterDiscardedRecords(records, [{ pis: '012345678901', untilNsr: null }])
     ).toHaveLength(3)
+  })
+})
+
+describe('filterAfterDate', () => {
+  const records = [
+    { nsr: 1, date: '31122025' },
+    { nsr: 2, date: '01012026' },
+    { nsr: 3, date: '02012026' }
+  ]
+
+  test('Skips the punches after the end date, comparing across the years', () => {
+    expect(
+      filterAfterDate(records, '2026-01-01').map(({ nsr }) => nsr)
+    ).toEqual([1, 2])
+  })
+
+  test('Keeps every punch without an end date', () => {
+    expect(filterAfterDate(records, null)).toEqual(records)
   })
 })
 
