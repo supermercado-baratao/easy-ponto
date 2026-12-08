@@ -18,6 +18,8 @@ import {
   RESOLUTIONS_FIELD
 } from '@/entry/import-resolutions'
 import type { TUnresolvedImport } from '@/models/synchronization/types'
+import { ReportFileTooLargeError } from '@/models/time-card-report/errors'
+import { isReportFileTooLarge } from '@/models/time-card-report/utils'
 
 import {
   ImportResolutionDialog,
@@ -69,7 +71,16 @@ export const ReportImportForm = <TState extends TReportImportState>({
   )
 
   const submitFile = (formData: FormData): void => {
-    fileReference.current = formData.get('file') as File
+    const file = formData.get('file') as File
+    // Vercel refuses the request before the action runs, which the client would only see as a
+    // failed request
+    if (isReportFileTooLarge(file)) {
+      const { message, action } = new ReportFileTooLargeError()
+      showActionError({ message, action })
+      formReference.current?.reset()
+      return
+    }
+    fileReference.current = file
     formatReference.current = formData.get('format')
     formAction(formData)
   }

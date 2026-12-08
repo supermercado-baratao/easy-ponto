@@ -6,23 +6,19 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+'
   pull_request:
     paths:
-      - Dockerfile
       - Dockerfile.agent
       - .dockerignore
       - src/agent/**
       - src/models/device/**
       - src/models/synchronization/_utils/runner.ts
       - pnpm-lock.yaml
-      - next.config.ts
-      - src/instrumentation.ts
-      - src/infra/database/migrate.ts
       - .github/workflows/release.yml
 
 permissions:
   contents: read
 
+# The app is deployed by Vercel (guias/deploy.md), so a release only publishes the agent
 env:
-  IMAGE: ghcr.io/${{ github.repository }}
   AGENT_IMAGE: ghcr.io/${{ github.repository }}-agent
 
 jobs:
@@ -36,19 +32,6 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    services:
-      database:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: easy_ponto
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d easy_ponto"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     permissions:
       contents: read
       packages: write
@@ -65,36 +48,6 @@ jobs:
           fi
 
       - uses: docker/setup-buildx-action@v4
-
-      - name: Metadata
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.IMAGE }}
-
-      - name: Build
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/${{ matrix.arch }}
-          labels: ${{ steps.meta.outputs.labels }}
-          load: true
-          tags: easy-ponto:smoke
-
-      - name: Smoke test
-        # The status page reads the database, so it also checks that the migrations ran at startup
-        run: |
-          docker run --detach --name smoke --network host \
-            --env DATABASE_URL=postgres://postgres:postgres@localhost:5432/easy_ponto \
-            --env POSTGRES_DB=easy_ponto \
-            --env BETTER_AUTH_SECRET=smoke-test-secret \
-            easy-ponto:smoke
-          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-all-errors \
-            --max-time 120 --output /dev/null http://localhost:3003/status
-
-      - name: Container logs
-        if: failure()
-        run: docker logs smoke
 
       - name: Build the agent
         uses: docker/build-push-action@v7
@@ -119,18 +72,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push
-        id: push
-        if: github.event_name == 'push'
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/${{ matrix.arch }}
-          labels: ${{ steps.meta.outputs.labels }}
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-
       - name: Push the agent
-        id: push-agent
+        id: push
         if: github.event_name == 'push'
         uses: docker/build-push-action@v7
         with:
@@ -139,15 +82,13 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           outputs: type=image,name=${{ env.AGENT_IMAGE }},push-by-digest=true,name-canonical=true,push=true
 
-      - name: Export digests
+      - name: Export the digest
         if: github.event_name == 'push'
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-          AGENT_DIGEST: ${{ steps.push-agent.outputs.digest }}
         run: |
-          mkdir -p "$RUNNER_TEMP/digests/app" "$RUNNER_TEMP/digests/agent"
-          touch "$RUNNER_TEMP/digests/app/${DIGEST#sha256:}"
-          touch "$RUNNER_TEMP/digests/agent/${AGENT_DIGEST#sha256:}"
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
 
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'push'
@@ -186,44 +127,21 @@ jobs:
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: index
         with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-
-      - name: Create manifest list
-        working-directory: ${{ runner.temp }}/digests/app
-        run: |
-          mapfile -t options < <(jq -r '(.tags[] | "--tag=" + .), (.annotations[] | "--annotation=" + .)' <<< "$DOCKER_METADATA_OUTPUT_JSON")
-          sources=()
-          for digest in *; do sources+=("$IMAGE@sha256:$digest"); done
-          docker buildx imagetools create "${options[@]}" "${sources[@]}"
-
-      - name: Agent metadata
-        id: agent-meta
-        uses: docker/metadata-action@v6
-        env:
-          DOCKER_METADATA_ANNOTATIONS_LEVELS: index
-        with:
           images: ${{ env.AGENT_IMAGE }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
 
-      - name: Create the agent manifest list
-        working-directory: ${{ runner.temp }}/digests/agent
-        env:
-          AGENT_METADATA: ${{ steps.agent-meta.outputs.json }}
+      - name: Create manifest list
+        working-directory: ${{ runner.temp }}/digests
         run: |
-          mapfile -t options < <(jq -r '(.tags[] | "--tag=" + .), (.annotations[] | "--annotation=" + .)' <<< "$AGENT_METADATA")
+          mapfile -t options < <(jq -r '(.tags[] | "--tag=" + .), (.annotations[] | "--annotation=" + .)' <<< "$DOCKER_METADATA_OUTPUT_JSON")
           sources=()
           for digest in *; do sources+=("$AGENT_IMAGE@sha256:$digest"); done
           docker buildx imagetools create "${options[@]}" "${sources[@]}"
 
       - name: Inspect
-        run: |
-          docker buildx imagetools inspect "$IMAGE:${{ steps.meta.outputs.version }}"
-          docker buildx imagetools inspect "$AGENT_IMAGE:${{ steps.agent-meta.outputs.version }}"
+        run: docker buildx imagetools inspect "$AGENT_IMAGE:${{ steps.meta.outputs.version }}"
 
       - name: Create release
         env:
@@ -235,21 +153,16 @@ jobs:
             exit 0
           fi
           cat > "$RUNNER_TEMP/release-notes.md" << 'EOF'
-          ## Instalação
+          ## Agente de sincronização
 
-          Imagem Docker para `linux/amd64` e `linux/arm64`:
+          O app é publicado pela Vercel a cada mudança na `main`. A imagem Docker do agente, para `linux/amd64` e `linux/arm64`:
 
           ```bash
-          docker pull ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}
           docker pull ${{ env.AGENT_IMAGE }}:${{ steps.meta.outputs.version }}
           ```
 
-          Siga os guias para instalar e manter o app na loja:
-
-          - [Instalação](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/guias/instalacao.md)
-          - [Atualização](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/guias/atualizacao.md)
           - [Agente de sincronização](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/guias/agente-de-sincronizacao.md)
-          - [Backup e restauração](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/guias/backup.md)
+          - [Atualização](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/guias/atualizacao.md)
 
           EOF
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \

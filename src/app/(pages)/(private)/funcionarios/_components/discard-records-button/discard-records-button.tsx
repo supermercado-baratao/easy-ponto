@@ -17,13 +17,13 @@ import {
   AlertDialogTrigger
 } from '@/app/components/ui/shadcn/alert-dialog'
 import { Button } from '@/app/components/ui/shadcn/button'
+import { useDownload } from '@/app/hooks/use-download'
 import { showActionError } from '@/app/utils/action-error'
-import { saveDownload } from '@/app/utils/download'
 import { dayjs } from '@/infra/dayjs'
 import { RECORD_RETENTION_YEARS } from '@/models/record-retention/utils'
 
-import { discardRecords, exportRecords } from './actions'
-import type { TDiscardRecordsState, TExportRecordsState } from './types'
+import { discardRecords } from './actions'
+import type { TDiscardRecordsState } from './types'
 
 export const DiscardRecordsButton = ({
   id,
@@ -40,27 +40,13 @@ export const DiscardRecordsButton = ({
   const [exported, setExported] = useState(false)
   const [confirmation, setConfirmation] = useState('')
 
-  const [, exportAction, exportPending] = useActionState(
-    async (
-      previousState: TExportRecordsState,
-      formData: FormData
-    ): Promise<TExportRecordsState> => {
-      const result = await exportRecords(previousState, formData)
-      if (!result.success) {
-        showActionError(result)
-        return result
-      }
-      if (result.data) {
-        saveDownload(result.data)
-        toast.success('Espelho de Ponto gerado!')
-      } else {
-        toast.info('O funcionário não tem registros de ponto para exportar.')
-      }
-      setExported(true)
-      return result
-    },
-    {}
-  )
+  const { onSubmit: onExport, pendingUrl } = useDownload((result) => {
+    if (result === 'failed') return
+    if (result === 'saved') toast.success('Espelho de Ponto gerado!')
+    else toast.info('O funcionário não tem registros de ponto para exportar.')
+    setExported(true)
+  })
+  const exportPending = !!pendingUrl
 
   const [, discardAction, discardPending] = useActionState(
     async (
@@ -114,7 +100,11 @@ export const DiscardRecordsButton = ({
             backups antigos continuam com os dados até serem apagados.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <form action={exportAction}>
+        <form
+          action="/api/downloads/employee-records"
+          method="post"
+          onSubmit={onExport}
+        >
           <input type="hidden" name="id" value={id} />
           <Button
             type="submit"

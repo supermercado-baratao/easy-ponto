@@ -1,44 +1,20 @@
 'use client'
 
 import { Download, FileSignature } from 'lucide-react'
-import { useActionState, useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormCard, FormField, Select } from '@/app/components/ui/custom/form'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { CardContent, CardFooter } from '@/app/components/ui/shadcn/card'
-import { showActionError } from '@/app/utils/action-error'
-import { saveDownload } from '@/app/utils/download'
+import { useDownload } from '@/app/hooks/use-download'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
-
-import { downloadAej, downloadTimeSheet } from './actions'
-import type { TDownloadState } from './types'
 
 const ALL_USERS = null
 
-const useDownload = (
-  action: (
-    state: TDownloadState,
-    formData: FormData
-  ) => Promise<TDownloadState>,
-  successMessage: string
-): [(formData: FormData) => void, boolean] => {
-  const initialState: TDownloadState = {}
-  const [state, formAction, pending] = useActionState(action, initialState)
-
-  useEffect(() => {
-    if (pending) return
-    if (state.success && state.data) {
-      saveDownload(state.data)
-      toast.success(successMessage)
-      return
-    }
-    showActionError(state)
-  }, [pending, state, successMessage])
-
-  return [formAction, pending]
-}
+const TIME_SHEET_URL = '/api/downloads/time-sheet'
+const AEJ_URL = '/api/downloads/aej'
 
 export const TimeSheetForm = ({
   users,
@@ -55,12 +31,11 @@ export const TimeSheetForm = ({
   const [initialDate, setInitialDate] = useState(period.initialDate)
   const [finalDate, setFinalDate] = useState(period.finalDate)
   const [userId, setUserId] = useState<string | null>(ALL_USERS)
-  const [timeSheetAction, timeSheetPending] = useDownload(
-    downloadTimeSheet,
-    'Espelho de Ponto gerado!'
-  )
-  const [aejAction, aejPending] = useDownload(downloadAej, 'AEJ gerado!')
-  const pending = timeSheetPending || aejPending
+  const { onSubmit, pendingUrl } = useDownload((result, url) => {
+    if (result !== 'saved') return
+    toast.success(url === AEJ_URL ? 'AEJ gerado!' : 'Espelho de Ponto gerado!')
+  })
+  const pending = !!pendingUrl
 
   return (
     <FormCard
@@ -69,7 +44,14 @@ export const TimeSheetForm = ({
       className="h-fit max-w-2xl"
     >
       <CardContent>
-        <form id={`${id}-form`} className="flex flex-col gap-4" noValidate>
+        <form
+          id={`${id}-form`}
+          action={TIME_SHEET_URL}
+          method="post"
+          onSubmit={onSubmit}
+          className="flex flex-col gap-4"
+          noValidate
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               id={`${id}-inicio`}
@@ -111,11 +93,11 @@ export const TimeSheetForm = ({
         <Button
           type="submit"
           form={`${id}-form`}
-          formAction={timeSheetAction}
+          formAction={TIME_SHEET_URL}
           disabled={pending}
           focusableWhenDisabled
         >
-          {timeSheetPending ? (
+          {pendingUrl === TIME_SHEET_URL ? (
             <Loader mode="inline" label="Baixar espelho" />
           ) : (
             <>
@@ -128,12 +110,12 @@ export const TimeSheetForm = ({
           type="submit"
           variant="outline"
           form={`${id}-form`}
-          formAction={aejAction}
+          formAction={AEJ_URL}
           disabled={pending || !!aejIssueId}
           aria-describedby={aejIssueId ?? undefined}
           focusableWhenDisabled
         >
-          {aejPending ? (
+          {pendingUrl === AEJ_URL ? (
             <Loader mode="inline" label="Baixar AEJ" />
           ) : (
             <>

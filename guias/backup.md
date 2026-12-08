@@ -1,47 +1,38 @@
 # Backup e restauração
 
-Tudo o que o app guarda fica no banco Postgres: a empresa, os funcionários, as batidas, as escalas, as justificativas e o banco de horas. O backup é uma cópia do banco num único arquivo, feita com o `pg_dump`.
-
-Faça um backup antes de cada [atualização](./atualizacao.md) e com frequência (todo dia, de preferência), e guarde uma cópia fora do servidor (num HD externo ou num serviço de nuvem). Se o servidor quebrar, é essa cópia que salva os dados de ponto.
+Tudo o que o app guarda fica no banco Postgres, no Neon: as empresas, os funcionários, as batidas, as escalas, as justificativas e o banco de horas. Quem cuida das cópias é quem mantém o Easy Ponto (veja o [deploy](./deploy.md)).
 
 > [!WARNING]
-> O backup tem os dados pessoais dos funcionários (LGPD). Guarde as cópias num lugar com acesso restrito e nunca as compartilhe. Os dados de um ex-funcionário descartado no app continuam nos backups feitos antes do descarte (veja [Guarda e descarte dos registros de ponto](./guarda-dos-registros.md)).
+> O banco tem os dados pessoais dos funcionários de todas as empresas (LGPD). Guarde as cópias num lugar com acesso restrito e nunca as compartilhe. Os dados de um ex-funcionário descartado no app continuam nas cópias feitas antes do descarte e no histórico do Neon até ele expirar (veja [Guarda e descarte dos registros de ponto](./guarda-dos-registros.md)).
 
-Os comandos são rodados na pasta `easy-ponto` da [instalação](./instalacao.md).
+## O histórico do Neon
+
+O Neon guarda o histórico do banco por um período que depende do plano (a janela de histórico, ou _history window_), e qualquer momento dentro dela pode ser restaurado. Esse histórico já cobre um erro numa atualização ou um dado apagado por engano, mas fica no próprio Neon: guarde também cópias fora dele.
 
 ## Fazendo o backup
 
-O app continua funcionando durante o backup:
+O backup é uma cópia do banco num único arquivo, feita com o `pg_dump` pela conexão direta. Copie a `DATABASE_URL_UNPOOLED` do projeto na Vercel (`Settings > Environment Variables`, no ambiente Production) e rode, num computador com o [Docker](https://docs.docker.com/engine/install/), trocando `<conexão direta>` por ela:
 
 ```bash
-docker compose exec -T database sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > "easy-ponto-backup-$(date +%F).dump"
+docker run --rm postgres:18-alpine pg_dump '<conexão direta>' --format=custom > "easy-ponto-backup-$(date +%F).dump"
 ```
 
-O arquivo `easy-ponto-backup-<data>.dump`, por exemplo `easy-ponto-backup-2026-11-18.dump`, aparece na pasta `easy-ponto`.
-
-### Backup automático
-
-Para fazer o backup todo dia às 23h e apagar os com mais de 30 dias, rode `crontab -e` com um usuário do grupo `docker` (ou `sudo crontab -e`) e adicione esta linha, trocando `/caminho/para/easy-ponto` pelo caminho da pasta:
-
-```cron
-0 23 * * * cd /caminho/para/easy-ponto && docker compose exec -T database sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > "easy-ponto-backup-$(date +\%F).dump" && find . -name 'easy-ponto-backup-*.dump' -mtime +30 -delete
-```
-
-O cron não guarda a cópia fora do servidor: continue copiando os arquivos para outro lugar.
+O arquivo `easy-ponto-backup-<data>.dump`, por exemplo `easy-ponto-backup-2026-11-18.dump`, aparece na pasta em que o comando rodou. O app continua funcionando durante o backup. Faça um com frequência (toda semana, de preferência) e guarde-o fora do Neon, num HD externo ou noutro serviço de nuvem.
 
 ## Restaurando
 
-A restauração **apaga os dados atuais do banco** e coloca no lugar os do backup. Tudo o que foi salvo depois do backup se perde.
+A restauração **apaga os dados atuais do banco** e coloca no lugar os de antes. Tudo o que foi salvo depois daquele momento se perde, em todas as empresas.
 
-1. Coloque o arquivo do backup na pasta `easy-ponto`.
-2. Pare o app, restaure o banco e inicie o app de novo, trocando o nome do arquivo:
+### Pelo histórico do Neon
 
-   ```bash
-   docker compose stop app
-   docker compose exec -T database sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < easy-ponto-backup-2026-11-18.dump
-   docker compose up -d
-   ```
+No Neon, selecione o branch de produção e abra `Backup & Restore`. Em `Restore from history`, escolha o momento a restaurar e confirme. O Neon guarda o estado de antes da restauração num branch à parte (`<branch>_old_<data>`, na página `Branches`), então ela também pode ser desfeita. O app volta a usar o banco restaurado na hora.
 
-3. Abra o app no navegador e confira se os funcionários e as batidas voltaram.
+### Por um arquivo de backup
 
-Para restaurar num servidor novo, siga a [instalação](./instalacao.md) até o passo 3 (iniciar o app), copie o arquivo do backup para a pasta `easy-ponto` e siga os passos acima. As contas e o relógio de ponto vêm do backup: coloque no `BETTER_AUTH_SECRET` do `.env` a mesma chave do servidor antigo, para as sessões continuarem válidas. Se o backup veio de uma versão mais nova que a do `compose.yaml`, ajuste a tag da imagem antes de restaurar (veja [Escolhendo a versão](./atualizacao.md#escolhendo-a-versão)).
+Para um momento fora da janela do Neon, restaure o arquivo pela conexão direta:
+
+```bash
+docker run --rm -i postgres:18-alpine pg_restore --dbname='<conexão direta>' --clean --if-exists --no-owner < easy-ponto-backup-2026-11-18.dump
+```
+
+Depois, abra o app no navegador e confira se os funcionários e as batidas voltaram. As contas vêm do backup: se o backup for restaurado num projeto novo, mantenha o mesmo `BETTER_AUTH_SECRET` de produção, para as sessões continuarem válidas. Se o backup veio de uma versão mais antiga do app, o próximo deploy aplica as migrations que faltam.

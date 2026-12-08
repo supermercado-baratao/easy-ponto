@@ -7,5 +7,8 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: './src/infra/database/schema.ts',
   out: './src/infra/database/migrations',
-  dbCredentials: { url: process.env.DATABASE_URL! }
+  dbCredentials: {
+    // Neon's pooled connection runs in transaction mode, which a migration shouldn't go through
+    url: process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL!
+  }
 })

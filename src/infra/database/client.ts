@@ -1,17 +1,19 @@
+import { attachDatabasePool } from '@vercel/functions'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 
 import { relations } from './relations'
 
-const createClient = () =>
-  drizzle({
-    client: new Pool({
-      connectionString: process.env.DATABASE_URL!,
-      // `pg` waits forever by default when the database is unreachable
-      connectionTimeoutMillis: 5000
-    }),
-    relations
+const createClient = () => {
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL!,
+    // `pg` waits forever by default when the database is unreachable
+    connectionTimeoutMillis: 5000
   })
+  // Vercel suspends an idle function, and a client left open on Neon would leak until it times out
+  attachDatabasePool(pool)
+  return drizzle({ client: pool, relations })
+}
 
 const globalForDatabase = globalThis as unknown as {
   database?: ReturnType<typeof createClient>

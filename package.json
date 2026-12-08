@@ -38,6 +38,7 @@
     "@base-ui/react": "1.9.0",
     "@better-auth/drizzle-adapter": "1.7.21",
     "@react-pdf/renderer": "4.9.0",
+    "@vercel/functions": "3.12.0",
     "asn1js": "4.1.0",
     "axios": "1.21.0",
     "better-auth": "1.7.21",
