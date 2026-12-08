@@ -11,6 +11,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  type PgTableExtraConfigValue,
   text,
   timestamp,
   unique,
@@ -35,32 +36,73 @@ const timestamps = () => ({
     .$onUpdate(() => new Date())
 })
 
-export const devicesCredentials = pgTable('devices_credentials', {
-  id: id(),
-  // Every device saved before the adapters is a Control iD iDClass (#96)
-  model: text('model').notNull().default('control-id-idclass'),
-  ip: text('ip').notNull(),
-  login: text('login').notNull(),
-  password: text('password').notNull(),
-  // The manufacturing number of the REP, read from the device on each synchronization, which the AEJ
-  // names (Portaria 671, Anexo VI, record 02)
-  serialNumber: text('serial_number'),
-  // The first synchronization reads the AFD from this date, and the next ones from the last NSR
-  // received, of any record type, whose line is kept as a hash to check the device didn't change (#196)
-  syncStartDate: dateOnly('sync_start_date'),
-  lastNsr: integer('last_nsr'),
-  lastRecordHash: text('last_record_hash'),
-  // The server doesn't reach the device, so the company data comes with each synchronization (#196)
-  deviceCompany: jsonb('device_company').$type<{
-    name: string
-    address: string
-    cpf: string
-    tipoDoc: number
-    cpfCnpj: string
-    cei: string
-  }>(),
-  ...timestamps()
-})
+// The REPs the company has used. The NSR restarts on each one, so the punches and the marker of the
+// synchronization belong to the device, and a replaced one keeps them for its AFD file (#208)
+export const devices = pgTable(
+  'devices',
+  {
+    id: id(),
+    model: text('model').notNull(),
+    // The manufacturing number of the REP, which the AEJ names (Portaria 671, Anexo VI, record 02). A device
+    // saved before #208 that was never synchronized has none until the agent reads it
+    serialNumber: text('serial_number'),
+    // The next synchronization reads the AFD from the last NSR received, of any record type, whose line is
+    // kept as a hash to check the device didn't change (#196)
+    lastNsr: integer('last_nsr'),
+    lastRecordHash: text('last_record_hash'),
+    replacedAt: datetime('replaced_at'),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  // Typed, since `companies` reaches this table through the credentials
+  (table): PgTableExtraConfigValue[] => [
+    unique('devices_company_id_serial_number_key').on(
+      table.companyId,
+      table.serialNumber
+    ),
+    foreignKey({
+      name: 'devices_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade')
+  ]
+)
+
+export const devicesCredentials = pgTable(
+  'devices_credentials',
+  {
+    id: id(),
+    // Every device saved before the adapters is a Control iD iDClass (#96)
+    model: text('model').notNull().default('control-id-idclass'),
+    ip: text('ip').notNull(),
+    login: text('login').notNull(),
+    password: text('password').notNull(),
+    // The first synchronization of each device reads the AFD from this date (#196)
+    syncStartDate: dateOnly('sync_start_date'),
+    // The device the credentials reach, and the serial number of another one the agent found there, which
+    // waits for the editor to confirm the swap (#208)
+    deviceId: text('device_id'),
+    pendingSerialNumber: text('pending_serial_number'),
+    // The server doesn't reach the device, so the company data comes with each synchronization (#196)
+    deviceCompany: jsonb('device_company').$type<{
+      name: string
+      address: string
+      cpf: string
+      tipoDoc: number
+      cpfCnpj: string
+      cei: string
+    }>(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('devices_credentials_device_id_key').on(table.deviceId),
+    foreignKey({
+      name: 'devices_credentials_device_id_fkey',
+      columns: [table.deviceId],
+      foreignColumns: [devices.id]
+    }).onDelete('set null')
+  ]
+)
 
 // better-auth's organization table: the fields read from the device stay empty until the first
 // synchronization, since the company is created before the device is set up
@@ -463,6 +505,7 @@ export const punchRecords = pgTable(
     datetime: datetime('datetime').notNull(),
     afdDatetime: datetime('afd_datetime'),
     nsr: integer('nsr'),
+    deviceId: text('device_id'),
     registrationType: text('registration_type'),
     hexadecimalCheckDigit: text('hexadecimal_check_digit'),
     // The Espelho de Ponto and the AEJ keep the punches of the device apart from the ones the company
@@ -475,8 +518,14 @@ export const punchRecords = pgTable(
     ...timestamps()
   },
   (table) => [
-    unique('punch_records_company_id_nsr_key').on(table.companyId, table.nsr),
+    // The NSR restarts on a new device (#208)
+    unique('punch_records_device_id_nsr_key').on(table.deviceId, table.nsr),
     index('punch_records_company_id_pis_idx').on(table.companyId, table.pis),
+    foreignKey({
+      name: 'punch_records_device_id_fkey',
+      columns: [table.deviceId],
+      foreignColumns: [devices.id]
+    }),
     foreignKey({
       name: 'punch_records_company_id_pis_fkey',
       columns: [table.companyId, table.pis],
@@ -1542,19 +1591,27 @@ export const signingCertificates = pgTable(
 
 // The AFD of the device keeps the punches of a discarded employee, so the synchronization skips the ones
 // up to `until_nsr` instead of saving them again as a former employee (#170). Only the PIS stays, which
-// the AFD identifies them by
+// the AFD identifies them by, with a row per device, since the NSR restarts on each one (#208)
 export const recordDiscards = pgTable(
   'record_discards',
   {
     id: id(),
     pis: text('pis').notNull(),
+    deviceId: text('device_id'),
     untilNsr: integer('until_nsr'),
     companyId: text('company_id').notNull(),
     discardedById: text('discarded_by_id'),
     ...timestamps()
   },
   (table) => [
-    unique('record_discards_company_id_pis_key').on(table.companyId, table.pis),
+    unique('record_discards_company_id_pis_device_id_key')
+      .on(table.companyId, table.pis, table.deviceId)
+      .nullsNotDistinct(),
+    foreignKey({
+      name: 'record_discards_device_id_fkey',
+      columns: [table.deviceId],
+      foreignColumns: [devices.id]
+    }).onDelete('cascade'),
     foreignKey({
       name: 'record_discards_company_id_fkey',
       columns: [table.companyId],
@@ -1612,10 +1669,18 @@ export const synchronizations = pgTable(
     requestId: text('request_id'),
     periodStart: dateOnly('period_start'),
     periodEnd: dateOnly('period_end'),
+    // The device the run read, known once the agent sends its serial number, or the one the editor
+    // confirmed for an AFD file (#208)
+    deviceId: text('device_id'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
   (table) => [
+    foreignKey({
+      name: 'synchronizations_device_id_fkey',
+      columns: [table.deviceId],
+      foreignColumns: [devices.id]
+    }).onDelete('set null'),
     uniqueIndex('synchronizations_company_id_running_key')
       .on(table.companyId)
       .where(sql`${table.status} = 'running'`),

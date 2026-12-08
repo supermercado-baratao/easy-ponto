@@ -177,7 +177,12 @@ describe('detectPendingItems', () => {
     expect(
       detectPendingItems(
         createContext({
-          synchronization: { lastSucceededAt, since: lastSucceededAt, now }
+          synchronization: {
+            lastSucceededAt,
+            since: lastSucceededAt,
+            now,
+            pendingSerialNumber: null
+          }
         })
       )
     ).toEqual([
@@ -191,10 +196,35 @@ describe('detectPendingItems', () => {
       synchronization: {
         lastSucceededAt: new Date('2026-12-01T13:00:00Z'),
         since: lastSucceededAt,
-        now
+        now,
+        pendingSerialNumber: null
       }
     })
     expect(detectPendingItems(recent)).toEqual([])
+  })
+
+  test('Asks to confirm the device the agent found until the editor confirms or rejects it', () => {
+    const now = new Date('2026-12-01T18:00:00Z')
+
+    const items = detectPendingItems(
+      createContext({
+        synchronization: {
+          lastSucceededAt: now,
+          since: now,
+          now,
+          pendingSerialNumber: '00000000000000007'
+        }
+      })
+    )
+
+    expect(items).toEqual([
+      {
+        key: 'device-swap',
+        type: 'device-swap',
+        serialNumber: '00000000000000007'
+      }
+    ])
+    expect(items.map((item) => isDismissible(item))).toEqual([false])
   })
 
   test('Lists the employees without a schedule in effect today', () => {

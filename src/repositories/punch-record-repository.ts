@@ -26,8 +26,6 @@ type TPunchRecordFilters = {
   companyId: string
   initialDate?: Date
   finalDate?: Date
-  initialNsr?: number | null
-  finalNsr?: number | null
   pis?: string | null
   pisList?: string[]
 }
@@ -73,7 +71,7 @@ export const punchRecordRepository = {
           .insert(punchRecords)
           .values(batch)
           .onConflictDoNothing({
-            target: [punchRecords.companyId, punchRecords.nsr]
+            target: [punchRecords.deviceId, punchRecords.nsr]
           })
           .returning({ id: punchRecords.id })
         created += rows.length
@@ -198,8 +196,6 @@ export const punchRecordRepository = {
     companyId,
     initialDate,
     finalDate,
-    initialNsr,
-    finalNsr,
     pis,
     pisList
   }: TPunchRecordFilters): Promise<PunchRecord[]> => {
@@ -207,8 +203,6 @@ export const punchRecordRepository = {
 
     if (initialDate) conditions.push(gte(punchRecords.datetime, initialDate))
     if (finalDate) conditions.push(lte(punchRecords.datetime, finalDate))
-    if (initialNsr) conditions.push(gte(punchRecords.nsr, initialNsr))
-    if (finalNsr) conditions.push(lte(punchRecords.nsr, finalNsr))
     if (pis) conditions.push(eq(punchRecords.pis, pis))
     if (pisList) conditions.push(inArray(punchRecords.pis, pisList))
 

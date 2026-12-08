@@ -18,6 +18,7 @@ test.beforeAll(async () => {
   await punchRecordModel.createManyExistentsInAfd([
     {
       companyId,
+      deviceId: await orchestrator.findMockedDeviceId(),
       pis: user.pis,
       datetime: new Date(`${DATE}T12:00:00Z`),
       afdDatetime: new Date(`${DATE}T12:00:00Z`),

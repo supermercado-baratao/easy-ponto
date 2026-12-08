@@ -1,6 +1,7 @@
 import { CNPJ_LENGTH, CPF_LENGTH } from '@/constants/length'
 import { PROGRAM_NAME, PROGRAM_VERSION } from '@/constants/program'
 import type {
+  Device,
   TCompanyWithDeviceCredentials,
   User
 } from '@/infra/database/types'
@@ -23,6 +24,7 @@ import { isIncluded, resolvePeriod } from '@/models/punch-record/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { SigningCertificateNotFoundError } from '@/models/signing-certificate/errors'
 import { signingCertificateModel } from '@/models/signing-certificate/model'
+import { deviceRepository } from '@/repositories/device-repository'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
 import { userRepository } from '@/repositories/user-repository'
@@ -36,6 +38,7 @@ import {
 import { findParamsSchema } from './schema'
 import type {
   TAejFile,
+  TAejRep,
   TTimeSheet,
   TTimeSheetCompany,
   TTimeSheetEmployee,
@@ -165,14 +168,30 @@ const find = async (params: TTimeSheetFindParams): Promise<TTimeSheet> => {
   }
 }
 
-const hasDevicePunch = ({ employees }: TTimeSheet): boolean =>
-  employees.some(({ days }) =>
-    days.some(({ punchRecords, disregardedRecords }) =>
-      [...punchRecords, ...disregardedRecords].some(
-        (record) => !isIncluded(record)
+// Anexo VI of Portaria 671, record 02: each REP of the punches of the device, in the order the company
+// started using them, names its serial number (#208)
+const findReps = ({ employees }: TTimeSheet, devices: Device[]): TAejRep[] => {
+  const deviceIds = new Set(
+    employees.flatMap(({ days }) =>
+      days.flatMap(({ punchRecords, disregardedRecords }) =>
+        [...punchRecords, ...disregardedRecords]
+          .filter((record) => !isIncluded(record))
+          .map(({ deviceId }) => deviceId)
       )
     )
   )
+  const reps = devices.filter(({ id }) => deviceIds.has(id))
+  if (
+    reps.length < deviceIds.size ||
+    reps.some(({ serialNumber }) => !serialNumber)
+  ) {
+    throw new AejMissingSerialNumberError()
+  }
+  return reps.map(({ id, serialNumber }) => ({
+    deviceId: id,
+    serialNumber: serialNumber!
+  }))
+}
 
 const generateAej = async (
   params: Omit<TTimeSheetFindParams, 'userId'>
@@ -180,24 +199,21 @@ const generateAej = async (
   const { companyId } = findParamsSchema.parse(params)
   const certificate = await signingCertificateModel.findSummary({ companyId })
   if (!certificate) throw new SigningCertificateNotFoundError()
-  const [sheet, company] = await Promise.all([
+  const [sheet, devices] = await Promise.all([
     find({ ...params, userId: undefined }),
-    companyModel.findUniqueById(companyId)
+    deviceRepository.findManyByCompanyId(companyId)
   ])
   const withoutCpf = sheet.employees.filter(({ user }) => !user.cpf)
   if (withoutCpf.length > 0) {
     throw new AejMissingCpfError(withoutCpf.map(({ user }) => user.name))
   }
-  const serialNumber = company.deviceCredentials?.serialNumber ?? null
-  if (!serialNumber && hasDevicePunch(sheet)) {
-    throw new AejMissingSerialNumberError()
-  }
+  const reps = findReps(sheet, devices)
 
   const generatedAt = new Date()
   const content = Buffer.from(
     buildAej({
       sheet,
-      serialNumber,
+      reps,
       program: {
         name: PROGRAM_NAME,
         version: PROGRAM_VERSION,
@@ -223,4 +239,11 @@ const generateAej = async (
   }
 }
 
-export const timeSheetModel = { find, generateAej }
+const hasSerialNumbers = async (companyId: string): Promise<boolean> => {
+  const devices = await deviceRepository.findManyByCompanyId(companyId)
+  return (
+    devices.length > 0 && devices.every(({ serialNumber }) => !!serialNumber)
+  )
+}
+
+export const timeSheetModel = { find, generateAej, hasSerialNumbers }

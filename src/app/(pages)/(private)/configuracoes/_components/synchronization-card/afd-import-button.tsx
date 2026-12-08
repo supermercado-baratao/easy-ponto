@@ -29,7 +29,6 @@ import {
   ProgressValue
 } from '@/app/components/ui/shadcn/progress'
 import { showActionError } from '@/app/utils/action-error'
-import type { DeviceCredentials } from '@/infra/database/types'
 import type { TDeviceModel } from '@/models/device/types'
 import { DEVICE_MODEL_LABELS } from '@/models/device/utils'
 import {
@@ -41,16 +40,20 @@ import {
   EmptyAfdFileError,
   InvalidAfdFileError
 } from '@/models/synchronization/errors'
+import type { TCompanyDevices } from '@/models/synchronization/types'
 
 import {
   failAfdImport,
-  findDeviceSerialNumber,
+  findDevices,
   finishAfdImport,
   sendAfdRecords,
   startAfdImport
 } from './actions'
 
-type TDevice = Pick<DeviceCredentials, 'model' | 'serialNumber'>
+type TDevice = TCompanyDevices['devices'][number] & {
+  serialNumber: string
+  isCurrent: boolean
+}
 
 type TProgress = { sent: number; total: number }
 
@@ -99,16 +102,33 @@ const sendBatches = async (
   return true
 }
 
+// Only a device the agent reached has a serial number to type, and the current one comes first
+const getKnownDevices = ({
+  devices,
+  currentDeviceId
+}: TCompanyDevices): TDevice[] =>
+  devices
+    .filter((device) => device.serialNumber !== null)
+    .map((device) => ({
+      ...device,
+      serialNumber: device.serialNumber!,
+      isCurrent: device.id === currentDeviceId
+    }))
+    .toSorted((a, b) => Number(b.isCurrent) - Number(a.isCurrent))
+
+const describeDevice = ({ model, isCurrent }: TDevice): string =>
+  `${DEVICE_MODEL_LABELS[model as TDeviceModel]}${isCurrent ? ', o atual' : ', substituído'}`
+
 const DeviceConfirmation = ({
-  device,
+  devices,
   pending,
   progress,
   onImport
 }: {
-  device: TDevice & { serialNumber: string }
+  devices: TDevice[]
   pending: boolean
   progress: TProgress | null
-  onImport: (file: File) => void
+  onImport: (serialNumber: string, file: File) => void
 }) => {
   const inputReference = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -116,12 +136,16 @@ const DeviceConfirmation = ({
   const warningId = useId()
   const fileNameId = useId()
   const serialNumberId = useId()
-  const canImport = !pending && !!file && typed.trim() === device.serialNumber
+  const serialNumber = typed.trim()
+  const canImport =
+    !pending &&
+    !!file &&
+    devices.some((device) => device.serialNumber === serialNumber)
 
   // Like GitHub's confirmation, Enter imports once the typed number matches
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    if (canImport) onImport(file)
+    if (canImport) onImport(serialNumber, file)
   }
 
   return (
@@ -138,14 +162,20 @@ const DeviceConfirmation = ({
       <div className="grid gap-4 text-sm">
         <Alert role={undefined} id={warningId}>
           <TriangleAlert aria-hidden="true" />
-          <AlertTitle>
-            Este AFD é do relógio{' '}
-            {DEVICE_MODEL_LABELS[device.model as TDeviceModel]}, número de série{' '}
-            <span className="font-mono">{device.serialNumber}</span>?
-          </AlertTitle>
+          <AlertTitle>De qual relógio da empresa é este AFD?</AlertTitle>
           <AlertDescription>
-            O registro (NSR) de onde a sincronização continua só vale dentro do
-            mesmo relógio: o arquivo de outro relógio misturaria as batidas.
+            <p>
+              O registro (NSR) recomeça em cada relógio, então as batidas do
+              arquivo ficam com o relógio do número de fabricação digitado.
+            </p>
+            <ul className="list-inside list-disc">
+              {devices.map((device) => (
+                <li key={device.id}>
+                  <span className="font-mono">{device.serialNumber}</span> (
+                  {describeDevice(device)})
+                </li>
+              ))}
+            </ul>
           </AlertDescription>
         </Alert>
         <div className="flex items-center gap-3">
@@ -180,8 +210,14 @@ const DeviceConfirmation = ({
         </div>
         <div className="grid gap-2">
           <Label htmlFor={serialNumberId} className="block">
-            Para confirmar, digite{' '}
-            <span className="font-mono">{device.serialNumber}</span>
+            {devices.length === 1 ? (
+              <>
+                Para confirmar, digite{' '}
+                <span className="font-mono">{devices[0].serialNumber}</span>
+              </>
+            ) : (
+              'Para confirmar, digite o número de fabricação do relógio do arquivo'
+            )}
           </Label>
           <Input
             id={serialNumberId}
@@ -217,7 +253,7 @@ const DeviceConfirmation = ({
 
 export const AfdImportButton = () => {
   const [open, setOpen] = useState(false)
-  const [device, setDevice] = useState<TDevice | null>(null)
+  const [devices, setDevices] = useState<TDevice[] | null>(null)
   const [progress, setProgress] = useState<TProgress | null>(null)
   const [loading, startLoading] = useTransition()
   const [pending, startImport] = useTransition()
@@ -230,22 +266,20 @@ export const AfdImportButton = () => {
     requestReference.current++
     setOpen(isOpen)
     setProgress(null)
-    setDevice(null)
+    setDevices(null)
     if (!isOpen) return
     const request = requestReference.current
     startLoading(async () => {
-      const result = await findDeviceSerialNumber()
+      const result = await findDevices()
       if (request !== requestReference.current) return
       if (!result.success || !result.data) {
         showActionError(result)
         setOpen(false)
         return
       }
-      setDevice(result.data)
+      setDevices(getKnownDevices(result.data))
     })
   }
-
-  const serialNumber = device?.serialNumber ?? null
 
   const sendFile = async (
     confirmedSerialNumber: string,
@@ -287,18 +321,18 @@ export const AfdImportButton = () => {
         description: describeSavedRecords(savedRecords)
       })
       setOpen(false)
-      setDevice(null)
+      setDevices(null)
     })
   }
 
   const renderContent = () => {
-    if (loading || !device) {
+    if (loading || !devices) {
       return (
         <>
           <AlertDialogHeader>
             <AlertDialogTitle>Importar o AFD</AlertDialogTitle>
             <AlertDialogDescription>
-              Buscando o número de série do relógio da empresa.
+              Buscando os números de fabricação dos relógios da empresa.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Loader mode="inline" className="mx-auto" />
@@ -308,16 +342,16 @@ export const AfdImportButton = () => {
         </>
       )
     }
-    if (!serialNumber) {
+    if (devices.length === 0) {
       return (
         <>
           <AlertDialogHeader>
             <AlertDialogTitle>Importar o AFD</AlertDialogTitle>
             <AlertDialogDescription>
-              O número de série do relógio da empresa ainda não é conhecido, e
-              só o AFD desse relógio pode ser importado. O agente de
-              sincronização salva o número na primeira sincronização com o
-              relógio: sincronize uma vez antes de importar o arquivo.
+              O número de fabricação do relógio da empresa ainda não é
+              conhecido, e só o AFD de um relógio conhecido pode ser importado.
+              O agente de sincronização salva o número na primeira sincronização
+              com o relógio: sincronize uma vez antes de importar o arquivo.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -328,10 +362,10 @@ export const AfdImportButton = () => {
     }
     return (
       <DeviceConfirmation
-        device={{ ...device, serialNumber }}
+        devices={devices}
         pending={pending}
         progress={progress}
-        onImport={(file) => importFile(serialNumber, file)}
+        onImport={importFile}
       />
     )
   }

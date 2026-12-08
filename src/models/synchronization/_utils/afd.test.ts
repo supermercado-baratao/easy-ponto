@@ -70,14 +70,16 @@ describe('mapParsedAfdToPunchRecordCreateMany', () => {
     const [record] = parseAfd(createLine({ date: '31122025', time: '2359' }))
 
     const companyId = crypto.randomUUID()
+    const deviceId = crypto.randomUUID()
 
-    const [punchRecord] = mapParsedAfdToPunchRecordCreateMany(
-      [record],
-      companyId
-    )
+    const [punchRecord] = mapParsedAfdToPunchRecordCreateMany([record], {
+      companyId,
+      deviceId
+    })
 
     expect(punchRecord).toEqual({
       companyId,
+      deviceId,
       pis: '012345678901',
       datetime: new Date('2025-12-31T23:59:00.000Z'),
       afdDatetime: new Date('2025-12-31T23:59:00.000Z'),

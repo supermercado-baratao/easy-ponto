@@ -3,7 +3,12 @@ import type { PunchRecord } from '@/infra/database/types'
 import { getDayMarks } from '@/models/journey/utils'
 import { isIncluded } from '@/models/punch-record/utils'
 
-import type { TAejProgram, TTimeSheet, TTimeSheetEmployee } from '../types'
+import type {
+  TAejProgram,
+  TAejRep,
+  TTimeSheet,
+  TTimeSheetEmployee
+} from '../types'
 import {
   formatAejDatetime,
   formatHhmm,
@@ -12,9 +17,8 @@ import {
   getUsualScheduleCode
 } from '../utils'
 
-// Anexo VI of Portaria 671: the layout version, the REP of the punches and the literal of the signature line
+// Anexo VI of Portaria 671: the layout version, the type of the REPs and the literal of the signature line
 const AEJ_VERSION = '002'
-const REP_ID = '1'
 const REP_C_TYPE = '1'
 const SIGNATURE_LINE = 'ASSINATURA_DIGITAL_EM_ARQUIVO_P7S'.padEnd(100, ' ')
 const LINE_BREAK = '\r\n'
@@ -98,7 +102,8 @@ const getMarkReason = ({ record, type }: TMark): string => {
 
 const toMarkLines = (
   employee: TTimeSheetEmployee,
-  employeeId: number
+  employeeId: number,
+  repIds: Map<string, number>
 ): string[] => {
   const usualCode = getUsualScheduleCode(employee.days)
   return employee.days.flatMap((day) =>
@@ -109,7 +114,7 @@ const toMarkLines = (
         '05',
         employeeId,
         formatAejDatetime(mark.datetime),
-        source === 'O' ? REP_ID : '',
+        source === 'O' ? (repIds.get(mark.record!.deviceId!) ?? '') : '',
         mark.type,
         String(mark.sequence).padStart(3, '0'),
         source,
@@ -148,19 +153,22 @@ const toAbsenceLines = (
     })
 }
 
-// Portaria 671, Anexo VI. The employees come with a CPF and, when they have a punch of the device, the
-// REP has its serial number: the model checks both before building the file
+// Portaria 671, Anexo VI. The employees come with a CPF and each REP of the punches of the device with its
+// serial number: the model checks both before building the file
 export const buildAej = ({
   sheet: { company, period, nightWork, employees },
-  serialNumber,
+  reps,
   program,
   generatedAt
 }: {
   sheet: Pick<TTimeSheet, 'company' | 'period' | 'nightWork' | 'employees'>
-  serialNumber: string | null
+  reps: TAejRep[]
   program: TAejProgram
   generatedAt: Date
 }): string => {
+  const repIds = new Map(
+    reps.map(({ deviceId }, index) => [deviceId, index + 1])
+  )
   const header = [
     toLine([
       '01',
@@ -175,9 +183,9 @@ export const buildAej = ({
       AEJ_VERSION
     ])
   ]
-  const reps = serialNumber
-    ? [toLine(['02', REP_ID, REP_C_TYPE, serialNumber])]
-    : []
+  const repLines = reps.map(({ serialNumber }, index) =>
+    toLine(['02', index + 1, REP_C_TYPE, serialNumber])
+  )
   const links = employees.map(({ user }, index) =>
     toLine(['03', index + 1, user.cpf ?? '', sanitizeText(user.name)])
   )
@@ -196,7 +204,7 @@ export const buildAej = ({
     ])
   )
   const marks = employees.flatMap((employee, index) =>
-    toMarkLines(employee, index + 1)
+    toMarkLines(employee, index + 1, repIds)
   )
   const absences = employees.flatMap((employee, index) =>
     toAbsenceLines(employee, index + 1)
@@ -215,7 +223,7 @@ export const buildAej = ({
   const trailer = toLine([
     '99',
     header.length,
-    reps.length,
+    repLines.length,
     links.length,
     schedules.length,
     marks.length,
@@ -225,7 +233,7 @@ export const buildAej = ({
   ])
   return [
     ...header,
-    ...reps,
+    ...repLines,
     ...links,
     ...schedules,
     ...marks,

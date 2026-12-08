@@ -7,6 +7,8 @@ import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import type { TTimeSheetDay, TTimeSheetEmployee } from '../types'
 import { buildAej, sanitizeText } from './aej'
 
+const DEVICE_ID = 'relogio-atual'
+
 const record = (
   datetime: string,
   fields: Partial<PunchRecord> = {}
@@ -15,6 +17,7 @@ const record = (
     id: datetime,
     datetime: new Date(datetime),
     origin: 'device',
+    deviceId: DEVICE_ID,
     reason: null,
     disregardedAt: null,
     disregardReason: null,
@@ -121,7 +124,7 @@ const build = (input: Partial<Parameters<typeof buildAej>[0]> = {}): string[] =>
       nightWork: null,
       employees: [EMPLOYEE]
     },
-    serialNumber: '00000000000000042',
+    reps: [{ deviceId: DEVICE_ID, serialNumber: '00000000000000042' }],
     program: {
       name: 'Easy Ponto',
       version: '1.0.0',
@@ -156,12 +159,54 @@ describe('buildAej', () => {
   })
 
   test('Leaves the REP out when no punch came from the device', () => {
-    const lines = build({ serialNumber: null })
+    const lines = build({ reps: [] })
 
     expect(lines.some((line) => line.startsWith('02|'))).toBe(false)
     expect(lines.find((line) => line.startsWith('99|'))).toBe(
       '99|1|0|1|1|5|0|3|1'
     )
+  })
+
+  test('Names the REP of each punch of the device by its position in record 02', () => {
+    const lines = build({
+      reps: [
+        { deviceId: 'relogio-anterior', serialNumber: '00000000000000007' },
+        { deviceId: DEVICE_ID, serialNumber: '00000000000000042' }
+      ],
+      sheet: {
+        company: {
+          name: 'Supermercado Teste',
+          documentType: 'cnpj',
+          document: '11222333000181',
+          cei: null
+        },
+        period: { initialDate: '2026-11-02', finalDate: '2026-11-02' },
+        nightWork: null,
+        employees: [
+          {
+            ...EMPLOYEE,
+            days: [
+              day('2026-11-02', {
+                punchRecords: [
+                  record('2026-11-02T08:00:00Z', {
+                    deviceId: 'relogio-anterior'
+                  }),
+                  record('2026-11-02T17:20:00Z')
+                ]
+              })
+            ],
+            bankMovements: []
+          }
+        ]
+      }
+    })
+
+    expect(lines.filter((line) => /^0[25]\|/.test(line))).toEqual([
+      '02|1|1|00000000000000007',
+      '02|2|1|00000000000000042',
+      '05|1|2026-11-02T08:00:00-0300|1|E|001|O|08001200-13001720|',
+      '05|1|2026-11-02T17:20:00-0300|2|S|001|O||'
+    ])
   })
 
   test("Gives the first entry of a day off the employee's usual schedule", () => {
@@ -237,7 +282,7 @@ describe('buildAej', () => {
 
   test('Writes the schedule of a day worked by exception with its own source', () => {
     const lines = build({
-      serialNumber: null,
+      reps: [],
       sheet: {
         company: {
           name: 'Supermercado Teste',

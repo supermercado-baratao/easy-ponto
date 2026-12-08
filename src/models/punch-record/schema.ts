@@ -35,6 +35,7 @@ export const createManyIncludedSchema = z.array(createIncludedSchema).nonempty()
 const afdFieldsSchema = z.object({
   afdDatetime: z.coerce.date(),
   nsr: z.number().int().positive(),
+  deviceId: z.uuidv4(),
   registrationType: z.string().length(1),
   hexadecimalCheckDigit: z.string().length(4)
 })
@@ -53,8 +54,6 @@ export const updateManySchema = z.array(updateSchema).nonempty()
 export const findManyParamsSchema = z.object({
   companyId: z.uuid(),
   pis: pisSchema.nullish(),
-  initialNsr: z.coerce.number().int().positive().nullish(),
-  finalNsr: z.coerce.number().int().positive().nullish(),
   initialDate: dateSchema.nullish(),
   finalDate: dateSchema.nullish()
 })

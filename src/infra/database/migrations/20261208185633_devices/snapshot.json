@@ -1,0 +1,763 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d011ce80-cbc2-49b5-9a82-ae8bd062997c",
+  "prevIds": [
+    "5db5d4cb-9b7d-40a4-ae1d-174de885eaaa"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "devices"
+      ],
+      "writes": [
+        "s|tbl|public.devices",
+        "n|tbl|public.devices",
+        "e|tbl|public.devices",
+        "n|rel|public.devices",
+        "n|type|public.devices",
+        "n|rel|public.devices_pkey",
+        "n|rel|public.devices_company_id_serial_number_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "punch_records"
+      ],
+      "writes": [
+        "s|uq|public.punch_records.punch_records_company_id_nsr_key",
+        "n|uq|public.punch_records.punch_records_company_id_nsr_key",
+        "e|uq|public.punch_records.punch_records_company_id_nsr_key",
+        "n|con|public.punch_records.punch_records_company_id_nsr_key",
+        "n|rel|public.punch_records_company_id_nsr_key"
+      ],
+      "reads": [
+        "n|tbl|public.punch_records",
+        "n|sch|public",
+        "e|col|public.punch_records.company_id",
+        "e|col|public.punch_records.nsr"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.punch_records.company_id.nsr"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "record_discards"
+      ],
+      "writes": [
+        "s|uq|public.record_discards.record_discards_company_id_pis_key",
+        "n|uq|public.record_discards.record_discards_company_id_pis_key",
+        "e|uq|public.record_discards.record_discards_company_id_pis_key",
+        "n|con|public.record_discards.record_discards_company_id_pis_key",
+        "n|rel|public.record_discards_company_id_pis_key"
+      ],
+      "reads": [
+        "n|tbl|public.record_discards",
+        "n|sch|public",
+        "e|col|public.record_discards.company_id",
+        "e|col|public.record_discards.pis"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.record_discards.company_id.pis"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "devices_credentials",
+        "device_id"
+      ],
+      "writes": [
+        "s|col|public.devices_credentials.device_id",
+        "n|col|public.devices_credentials.device_id",
+        "e|col|public.devices_credentials.device_id"
+      ],
+      "reads": [
+        "n|tbl|public.devices_credentials",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "devices_credentials",
+        "pending_serial_number"
+      ],
+      "writes": [
+        "s|col|public.devices_credentials.pending_serial_number",
+        "n|col|public.devices_credentials.pending_serial_number",
+        "e|col|public.devices_credentials.pending_serial_number"
+      ],
+      "reads": [
+        "n|tbl|public.devices_credentials",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "punch_records",
+        "device_id"
+      ],
+      "writes": [
+        "s|col|public.punch_records.device_id",
+        "n|col|public.punch_records.device_id",
+        "e|col|public.punch_records.device_id"
+      ],
+      "reads": [
+        "n|tbl|public.punch_records",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "record_discards",
+        "device_id"
+      ],
+      "writes": [
+        "s|col|public.record_discards.device_id",
+        "n|col|public.record_discards.device_id",
+        "e|col|public.record_discards.device_id"
+      ],
+      "reads": [
+        "n|tbl|public.record_discards",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "synchronizations",
+        "device_id"
+      ],
+      "writes": [
+        "s|col|public.synchronizations.device_id",
+        "n|col|public.synchronizations.device_id",
+        "e|col|public.synchronizations.device_id"
+      ],
+      "reads": [
+        "n|tbl|public.synchronizations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "devices_credentials"
+      ],
+      "writes": [
+        "s|uq|public.devices_credentials.devices_credentials_device_id_key",
+        "n|uq|public.devices_credentials.devices_credentials_device_id_key",
+        "e|uq|public.devices_credentials.devices_credentials_device_id_key",
+        "n|con|public.devices_credentials.devices_credentials_device_id_key",
+        "n|rel|public.devices_credentials_device_id_key"
+      ],
+      "reads": [
+        "n|tbl|public.devices_credentials",
+        "n|sch|public",
+        "n|col|public.devices_credentials.device_id"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "punch_records"
+      ],
+      "writes": [
+        "s|uq|public.punch_records.punch_records_device_id_nsr_key",
+        "n|uq|public.punch_records.punch_records_device_id_nsr_key",
+        "e|uq|public.punch_records.punch_records_device_id_nsr_key",
+        "n|con|public.punch_records.punch_records_device_id_nsr_key",
+        "n|rel|public.punch_records_device_id_nsr_key"
+      ],
+      "reads": [
+        "n|tbl|public.punch_records",
+        "n|sch|public",
+        "n|col|public.punch_records.device_id",
+        "n|col|public.punch_records.nsr"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "record_discards"
+      ],
+      "writes": [
+        "s|uq|public.record_discards.record_discards_company_id_pis_device_id_key",
+        "n|uq|public.record_discards.record_discards_company_id_pis_device_id_key",
+        "e|uq|public.record_discards.record_discards_company_id_pis_device_id_key",
+        "n|con|public.record_discards.record_discards_company_id_pis_device_id_key",
+        "n|rel|public.record_discards_company_id_pis_device_id_key"
+      ],
+      "reads": [
+        "n|tbl|public.record_discards",
+        "n|sch|public",
+        "n|col|public.record_discards.company_id",
+        "n|col|public.record_discards.pis",
+        "n|col|public.record_discards.device_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "devices"
+      ],
+      "writes": [
+        "s|fk|public.devices.devices_company_id_fkey",
+        "n|fk|public.devices.devices_company_id_fkey",
+        "e|fk|public.devices.devices_company_id_fkey",
+        "n|con|public.devices.devices_company_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.devices",
+        "n|sch|public",
+        "n|tbl|public.companies",
+        "n|sch|public",
+        "n|col|public.devices.company_id",
+        "n|col|public.companies.id",
+        "e|uniqueness|public.companies.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "devices_credentials"
+      ],
+      "writes": [
+        "s|fk|public.devices_credentials.devices_credentials_device_id_fkey",
+        "n|fk|public.devices_credentials.devices_credentials_device_id_fkey",
+        "e|fk|public.devices_credentials.devices_credentials_device_id_fkey",
+        "n|con|public.devices_credentials.devices_credentials_device_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.devices_credentials",
+        "n|sch|public",
+        "n|tbl|public.devices",
+        "n|sch|public",
+        "n|col|public.devices_credentials.device_id",
+        "n|col|public.devices.id",
+        "e|uniqueness|public.devices.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "punch_records"
+      ],
+      "writes": [
+        "s|fk|public.punch_records.punch_records_device_id_fkey",
+        "n|fk|public.punch_records.punch_records_device_id_fkey",
+        "e|fk|public.punch_records.punch_records_device_id_fkey",
+        "n|con|public.punch_records.punch_records_device_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.punch_records",
+        "n|sch|public",
+        "n|tbl|public.devices",
+        "n|sch|public",
+        "n|col|public.punch_records.device_id",
+        "n|col|public.devices.id",
+        "e|uniqueness|public.devices.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "record_discards"
+      ],
+      "writes": [
+        "s|fk|public.record_discards.record_discards_device_id_fkey",
+        "n|fk|public.record_discards.record_discards_device_id_fkey",
+        "e|fk|public.record_discards.record_discards_device_id_fkey",
+        "n|con|public.record_discards.record_discards_device_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.record_discards",
+        "n|sch|public",
+        "n|tbl|public.devices",
+        "n|sch|public",
+        "n|col|public.record_discards.device_id",
+        "n|col|public.devices.id",
+        "e|uniqueness|public.devices.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "synchronizations"
+      ],
+      "writes": [
+        "s|fk|public.synchronizations.synchronizations_device_id_fkey",
+        "n|fk|public.synchronizations.synchronizations_device_id_fkey",
+        "e|fk|public.synchronizations.synchronizations_device_id_fkey",
+        "n|con|public.synchronizations.synchronizations_device_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.synchronizations",
+        "n|sch|public",
+        "n|tbl|public.devices",
+        "n|sch|public",
+        "n|col|public.synchronizations.device_id",
+        "n|col|public.devices.id",
+        "e|uniqueness|public.devices.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "devices",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "model",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "serial_number",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "last_nsr",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "last_record_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "replaced_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "company_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices_credentials",
+        "name": "device_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices_credentials",
+        "name": "pending_serial_number",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_records",
+        "name": "device_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "record_discards",
+        "name": "device_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "synchronizations",
+        "name": "device_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "devices_company_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "company_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "companies",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices_credentials",
+        "name": "devices_credentials_device_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "device_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "devices",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_records",
+        "name": "punch_records_device_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "device_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "devices",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "record_discards",
+        "name": "record_discards_device_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "device_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "devices",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "synchronizations",
+        "name": "synchronizations_device_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "device_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "devices",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "devices_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices",
+        "name": "devices_company_id_serial_number_key",
+        "nameExplicit": true,
+        "columns": [
+          "company_id",
+          "serial_number"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "devices_credentials",
+        "name": "devices_credentials_device_id_key",
+        "nameExplicit": true,
+        "columns": [
+          "device_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_records",
+        "name": "punch_records_device_id_nsr_key",
+        "nameExplicit": true,
+        "columns": [
+          "device_id",
+          "nsr"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "record_discards",
+        "name": "record_discards_company_id_pis_device_id_key",
+        "nameExplicit": true,
+        "columns": [
+          "company_id",
+          "pis",
+          "device_id"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"punch_records\",\"punch_records_company_id_nsr_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"record_discards\",\"record_discards_company_id_pis_key\"]"
+    }
+  ]
+}

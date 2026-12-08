@@ -13,7 +13,10 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import { SigningCertificateNotFoundError } from '@/models/signing-certificate/errors'
 import { signingCertificateModel } from '@/models/signing-certificate/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
-import { AejMissingCpfError } from '@/models/time-sheet/errors'
+import {
+  AejMissingCpfError,
+  AejMissingSerialNumberError
+} from '@/models/time-sheet/errors'
 import { timeSheetModel } from '@/models/time-sheet/model'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
@@ -42,7 +45,9 @@ const saveCertificate = (file: File, password = PASSWORD) =>
     email: 'contato@example.com'
   })
 
-const createCompany = async (): Promise<string> => {
+const createCompany = async (
+  serialNumber: string | null = SERIAL_NUMBER
+): Promise<{ companyId: string; deviceId: string }> => {
   const company = await companyModel.create(orchestrator.createCompanyData())
   const credentials = await deviceCredentialsModel.upsert({
     model: DEFAULT_DEVICE_MODEL,
@@ -51,11 +56,12 @@ const createCompany = async (): Promise<string> => {
     login: faker.internet.username(),
     password: faker.internet.password()
   })
-  await deviceCredentialsModel.saveSerialNumber({
-    id: credentials.id,
-    serialNumber: SERIAL_NUMBER
+  const device = await orchestrator.createDevice({
+    companyId: company.id,
+    serialNumber,
+    deviceCredentialsId: credentials.id
   })
-  return company.id
+  return { companyId: company.id, deviceId: device.id }
 }
 
 const findReasonId = async (
@@ -69,7 +75,8 @@ const findReasonId = async (
 beforeAll(async () => {
   await orchestrator.waitForAllServices()
   await orchestrator.clearDatabase()
-  companyId = await createCompany()
+  let deviceId: string
+  ;({ companyId, deviceId } = await createCompany())
   await userModel.createMany(
     mapDeviceUserToUser(deviceUsers.slice(0, 3), companyId).map((user) => ({
       ...user,
@@ -86,6 +93,7 @@ beforeAll(async () => {
   await punchRecordModel.createManyExistentsInAfd(
     ['08:00', '12:00', '12:01', '13:00'].map((time, index) => ({
       companyId,
+      deviceId,
       pis: employee.pis,
       datetime: new Date(`2026-11-02T${time}:00Z`),
       afdDatetime: new Date(`2026-11-02T${time}:00Z`),
@@ -222,7 +230,7 @@ describe('Time sheet model', () => {
     })
 
     test('Asks for the certificate of a company without one', async () => {
-      const otherCompanyId = await createCompany()
+      const { companyId: otherCompanyId } = await createCompany()
 
       await expect(
         timeSheetModel.generateAej({ companyId: otherCompanyId, ...PERIOD })
@@ -230,7 +238,7 @@ describe('Time sheet model', () => {
     })
 
     test('Asks for the CPF of each employee of the period', async () => {
-      const otherCompanyId = await createCompany()
+      const { companyId: otherCompanyId } = await createCompany()
       await signingCertificateModel.save({
         companyId: otherCompanyId,
         file: createPfxFile(),
@@ -252,6 +260,59 @@ describe('Time sheet model', () => {
       await expect(
         timeSheetModel.generateAej({ companyId: otherCompanyId, ...PERIOD })
       ).rejects.toThrow(AejMissingCpfError)
+    })
+
+    test('Names each device of the punches of the period, and asks for the serial number of one the agent never reached', async () => {
+      const { companyId: otherCompanyId, deviceId: currentId } =
+        await createCompany(null)
+      const previous = await orchestrator.createDevice({
+        companyId: otherCompanyId,
+        serialNumber: '00000000000000007'
+      })
+      await signingCertificateModel.save({
+        companyId: otherCompanyId,
+        file: createPfxFile(),
+        password: PASSWORD,
+        email: 'contato@example.com'
+      })
+      await userModel.createMany(
+        mapDeviceUserToUser(deviceUsers.slice(0, 1), otherCompanyId).map(
+          (user) => ({ ...user, cpf: CPF.fake().value })
+        )
+      )
+      const [user] = await userModel.findManyByCompanyId(otherCompanyId)
+      const punch = (deviceId: string, time: string) => ({
+        companyId: otherCompanyId,
+        deviceId,
+        pis: user.pis,
+        datetime: new Date(`2026-11-03T${time}:00Z`),
+        afdDatetime: new Date(`2026-11-03T${time}:00Z`),
+        nsr: 1,
+        registrationType: '3',
+        hexadecimalCheckDigit: 'abcd'
+      })
+      await punchRecordModel.createManyExistentsInAfd([
+        punch(previous.id, '08:00')
+      ])
+
+      const aej = await timeSheetModel.generateAej({
+        companyId: otherCompanyId,
+        ...PERIOD
+      })
+      expect(
+        aej.content
+          .toString('latin1')
+          .split('\r\n')
+          .filter((line) => line.startsWith('02|'))
+      ).toEqual(['02|1|1|00000000000000007'])
+
+      await punchRecordModel.createManyExistentsInAfd([
+        punch(currentId, '17:00')
+      ])
+
+      await expect(
+        timeSheetModel.generateAej({ companyId: otherCompanyId, ...PERIOD })
+      ).rejects.toThrow(AejMissingSerialNumberError)
     })
   })
 })

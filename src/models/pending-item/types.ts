@@ -38,6 +38,7 @@ export type TPendingItemUser = Pick<User, 'id' | 'name'>
 
 export type TPendingItem = { key: string } & (
   | { type: 'company-setup'; step: TCompanySetupStep }
+  | { type: 'device-swap'; serialNumber: string }
   | { type: 'overdue-synchronization'; lastSucceededAt: Date | null }
   | { type: 'user-without-schedule'; user: TPendingItemUser }
   | {
@@ -144,6 +145,7 @@ export type TPendingItemContext = {
     lastSucceededAt: Date | null
     since: Date
     now: Date
+    pendingSerialNumber: string | null
   } | null
   overtimeBands: Pick<OvertimeBand, 'dayKind'>[]
   // The active employees under the journey control: the schedule of one outside it (CLT art. 62) is only planning

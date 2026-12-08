@@ -1,13 +1,20 @@
 import { faker } from '@faker-js/faker'
 import retry from 'async-retry'
 import { hashPassword } from 'better-auth/crypto'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { CNPJ } from 'validation-br/cnpj'
 import { CPF } from 'validation-br/cpf'
 
 import { TIME_FIELDS } from '@/constants/time'
 import { database } from '@/infra/database/client'
-import { authAccounts, authUsers, members } from '@/infra/database/schema'
+import {
+  authAccounts,
+  authUsers,
+  devices,
+  devicesCredentials,
+  members
+} from '@/infra/database/schema'
+import type { Device } from '@/infra/database/types'
 import { minutesToTime } from '@/infra/time'
 import { accountModel } from '@/models/account/model'
 import { companyModel } from '@/models/company/model'
@@ -96,6 +103,30 @@ const populateDatabaseWithRealData = async () => {
   await synchronizationModel.synchronizeCompany({ companyId: company.id })
 }
 
+// A device the agent already reached, so the punches of the AFD have one to belong to. With the credentials,
+// it is the current device of the company
+const createDevice = async ({
+  companyId,
+  serialNumber = faker.string.numeric(17),
+  deviceCredentialsId
+}: {
+  companyId: string
+  serialNumber?: string | null
+  deviceCredentialsId?: string
+}): Promise<Device> => {
+  const [device] = await database
+    .insert(devices)
+    .values({ companyId, model: DEFAULT_DEVICE_MODEL, serialNumber })
+    .returning()
+  if (deviceCredentialsId) {
+    await database
+      .update(devicesCredentials)
+      .set({ deviceId: device.id })
+      .where(eq(devicesCredentials.id, deviceCredentialsId))
+  }
+  return device
+}
+
 // Any percentages: the mocked company only needs them to count as configured
 const createOvertimeBands = async (companyId: string) =>
   await journeyRulesModel.saveOvertimeBands({
@@ -177,8 +208,17 @@ const populateDatabaseWithMockedData = async () => {
   })
   await createOvertimeBands(company.id)
   await userModel.createMany(mapDeviceUserToUser(deviceUsers, company.id))
+  // Without a serial number, like a device the agent never reached, which the E2E tests of the AFD import expect
+  const device = await createDevice({
+    companyId: company.id,
+    serialNumber: null,
+    deviceCredentialsId: deviceCredentials.id
+  })
   await punchRecordModel.createManyExistentsInAfd(
-    mapParsedAfdToPunchRecordCreateMany(parsedAfd, company.id)
+    mapParsedAfdToPunchRecordCreateMany(parsedAfd, {
+      companyId: company.id,
+      deviceId: device.id
+    })
   )
 
   return {
@@ -198,6 +238,14 @@ const findMockedCompanyId = async (): Promise<string> => {
     'objects'
   )
   return companyId
+}
+
+const findMockedDeviceId = async (): Promise<string> => {
+  const [device] = await database
+    .select({ id: devices.id })
+    .from(devices)
+    .where(eq(devices.companyId, await findMockedCompanyId()))
+  return device.id
 }
 
 // A pattern of its own per call, so a test never shares one with another (an empty list in `days` is a day off)
@@ -283,11 +331,13 @@ const orchestrator = {
   clearDatabase,
   createCompanyData,
   populateDatabaseWithRealData,
+  createDevice,
   createOvertimeBands,
   enableHoursBank,
   createRegimeVersion,
   populateDatabaseWithMockedData,
   findMockedCompanyId,
+  findMockedDeviceId,
   assignShift,
   createMember
 }

@@ -60,6 +60,12 @@ export type TTimeSheetFindParams = {
   userId?: string
 }
 
+// A REP of the punches of the AEJ, which its marks name by the position in record 02
+export type TAejRep = {
+  deviceId: string
+  serialNumber: string
+}
+
 export type TAejProgram = {
   name: string
   version: string

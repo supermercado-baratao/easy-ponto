@@ -39,16 +39,6 @@ export const deviceCredentialsRepository = {
       return credentials
     }),
 
-  updateSerialNumber: async ({
-    id,
-    serialNumber
-  }: Pick<DeviceCredentials, 'id' | 'serialNumber'>): Promise<void> => {
-    await database
-      .update(devicesCredentials)
-      .set({ serialNumber })
-      .where(eq(devicesCredentials.id, id))
-  },
-
   updateSyncStartDate: async ({
     id,
     syncStartDate

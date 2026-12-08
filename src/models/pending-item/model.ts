@@ -169,7 +169,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     synchronization: company.deviceCredentials && {
       lastSucceededAt: synchronization.lastSucceededAt,
       since: company.deviceCredentials.createdAt,
-      now: new Date()
+      now: new Date(),
+      pendingSerialNumber: company.deviceCredentials.pendingSerialNumber
     },
     overtimeBands,
     users: users

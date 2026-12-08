@@ -1,4 +1,4 @@
-import { and, eq, like, max } from 'drizzle-orm'
+import { and, eq, isNotNull, like, max } from 'drizzle-orm'
 
 import { database } from '@/infra/database/client'
 import {
@@ -13,36 +13,60 @@ import {
 import type { RecordDiscard, User } from '@/infra/database/types'
 
 export const recordDiscardRepository = {
-  findManyByCompanyId: async (companyId: string): Promise<RecordDiscard[]> =>
-    await database.query.recordDiscards.findMany({ where: { companyId } }),
+  findManyByDeviceId: async ({
+    companyId,
+    deviceId
+  }: {
+    companyId: string
+    deviceId: string
+  }): Promise<RecordDiscard[]> =>
+    await database.query.recordDiscards.findMany({
+      where: { companyId, deviceId }
+    }),
 
   // The cascade of `users` takes every record of the employee. The account may belong to other companies,
-  // so it only goes away with its last membership
+  // so it only goes away with its last membership. The NSR restarts on each device, so each one keeps
+  // its own limit (#208)
   discard: async ({
     user,
     discardedById
   }: {
     user: Pick<User, 'id' | 'pis' | 'companyId' | 'authUserId'>
     discardedById: string
-  }): Promise<RecordDiscard> =>
+  }): Promise<void> =>
     await database.transaction(async (tx) => {
-      const [{ untilNsr }] = await tx
-        .select({ untilNsr: max(punchRecords.nsr) })
+      const limits = await tx
+        .select({
+          deviceId: punchRecords.deviceId,
+          untilNsr: max(punchRecords.nsr)
+        })
         .from(punchRecords)
-        .where(eq(punchRecords.companyId, user.companyId))
-      const [discard] = await tx
-        .insert(recordDiscards)
-        .values({
-          companyId: user.companyId,
-          pis: user.pis,
-          untilNsr,
-          discardedById
-        })
-        .onConflictDoUpdate({
-          target: [recordDiscards.companyId, recordDiscards.pis],
-          set: { untilNsr, discardedById }
-        })
-        .returning()
+        .where(
+          and(
+            eq(punchRecords.companyId, user.companyId),
+            isNotNull(punchRecords.deviceId)
+          )
+        )
+        .groupBy(punchRecords.deviceId)
+      await tx
+        .delete(recordDiscards)
+        .where(
+          and(
+            eq(recordDiscards.companyId, user.companyId),
+            eq(recordDiscards.pis, user.pis)
+          )
+        )
+      await tx.insert(recordDiscards).values(
+        (limits.length > 0 ? limits : [{ deviceId: null, untilNsr: null }]).map(
+          ({ deviceId, untilNsr }) => ({
+            companyId: user.companyId,
+            pis: user.pis,
+            deviceId,
+            untilNsr,
+            discardedById
+          })
+        )
+      )
       await tx
         .delete(pendingItemDismissals)
         .where(
@@ -52,30 +76,28 @@ export const recordDiscardRepository = {
           )
         )
       await tx.delete(users).where(eq(users.id, user.id))
-      if (user.authUserId) {
-        await tx
-          .delete(members)
-          .where(
-            and(
-              eq(members.userId, user.authUserId),
-              eq(members.organizationId, user.companyId)
-            )
+      if (!user.authUserId) return
+      await tx
+        .delete(members)
+        .where(
+          and(
+            eq(members.userId, user.authUserId),
+            eq(members.organizationId, user.companyId)
           )
-        await tx
-          .delete(authSessions)
-          .where(
-            and(
-              eq(authSessions.userId, user.authUserId),
-              eq(authSessions.activeOrganizationId, user.companyId)
-            )
+        )
+      await tx
+        .delete(authSessions)
+        .where(
+          and(
+            eq(authSessions.userId, user.authUserId),
+            eq(authSessions.activeOrganizationId, user.companyId)
           )
-        const otherMembership = await tx.query.members.findFirst({
-          where: { userId: user.authUserId }
-        })
-        if (!otherMembership) {
-          await tx.delete(authUsers).where(eq(authUsers.id, user.authUserId))
-        }
+        )
+      const otherMembership = await tx.query.members.findFirst({
+        where: { userId: user.authUserId }
+      })
+      if (!otherMembership) {
+        await tx.delete(authUsers).where(eq(authUsers.id, user.authUserId))
       }
-      return discard
     })
 }

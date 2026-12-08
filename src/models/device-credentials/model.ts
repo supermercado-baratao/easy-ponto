@@ -24,13 +24,6 @@ const upsert = async ({
   })
 }
 
-const saveSerialNumber = async ({
-  id,
-  serialNumber
-}: Pick<DeviceCredentials, 'id' | 'serialNumber'>): Promise<void> => {
-  await deviceCredentialsRepository.updateSerialNumber({ id, serialNumber })
-}
-
 const saveSyncStartDate = async ({
   id,
   syncStartDate
@@ -40,6 +33,5 @@ const saveSyncStartDate = async ({
 
 export const deviceCredentialsModel = {
   upsert,
-  saveSerialNumber,
   saveSyncStartDate
 }

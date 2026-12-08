@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm'
 import { database } from '@/infra/database/client'
 import {
   companies,
+  devices,
   devicesCredentials,
   justifications as justificationsTable,
   punchRecords as punchRecordsTable,
@@ -10,6 +11,7 @@ import {
 } from '@/infra/database/schema'
 import type {
   Company,
+  Device,
   DeviceCredentials,
   Justification,
   JustificationCodeMapping,
@@ -59,8 +61,8 @@ type TFileImportData = {
 
 type TRecordsSaveData = {
   synchronization: Pick<Synchronization, 'id' | 'firstNsr' | 'lastNsr'>
-  deviceCredentialsId: string
-  marker: Pick<DeviceCredentials, 'lastNsr' | 'lastRecordHash'> | null
+  deviceId: string
+  marker: Pick<Device, 'lastNsr' | 'lastRecordHash'> | null
   formerUsers: TUserInputData[]
   punchRecords: Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'>[]
 }
@@ -72,7 +74,12 @@ export const synchronizationRepository = {
   start: async (
     data: Pick<
       Synchronization,
-      'companyId' | 'origin' | 'requestId' | 'periodStart' | 'periodEnd'
+      | 'companyId'
+      | 'origin'
+      | 'requestId'
+      | 'periodStart'
+      | 'periodEnd'
+      | 'deviceId'
     >
   ): Promise<Synchronization | null> => {
     const [synchronization = null] = await database
@@ -207,23 +214,31 @@ export const synchronizationRepository = {
   },
 
   saveDeviceData: async ({
+    synchronizationId,
+    deviceId,
     deviceCredentialsId,
-    serialNumber,
     deviceCompany
-  }: { deviceCredentialsId: string } & Pick<
-    DeviceCredentials,
-    'serialNumber' | 'deviceCompany'
-  >): Promise<void> => {
-    await database
-      .update(devicesCredentials)
-      .set({ serialNumber, deviceCompany })
-      .where(eq(devicesCredentials.id, deviceCredentialsId))
+  }: {
+    synchronizationId: string
+    deviceId: string
+    deviceCredentialsId: string
+  } & Pick<DeviceCredentials, 'deviceCompany'>): Promise<void> => {
+    await database.transaction(async (tx) => {
+      await tx
+        .update(devicesCredentials)
+        .set({ deviceCompany })
+        .where(eq(devicesCredentials.id, deviceCredentialsId))
+      await tx
+        .update(synchronizations)
+        .set({ deviceId })
+        .where(eq(synchronizations.id, synchronizationId))
+    })
   },
 
   // The marker only moves with the punches it covers, so a failure never skips an NSR
   saveRecords: async ({
     synchronization,
-    deviceCredentialsId,
+    deviceId,
     marker,
     formerUsers,
     punchRecords
@@ -240,10 +255,7 @@ export const synchronizationRepository = {
             )
           : 0
       if (marker) {
-        await tx
-          .update(devicesCredentials)
-          .set(marker)
-          .where(eq(devicesCredentials.id, deviceCredentialsId))
+        await tx.update(devices).set(marker).where(eq(devices.id, deviceId))
       }
       await tx
         .update(synchronizations)

@@ -34,9 +34,13 @@ const deviceUserSchema = z.object({
   templatesCount: z.number().int().nonnegative()
 })
 
+export const companyReferenceSchema = z.object({
+  companyId: z.uuidv4()
+})
+
 export const startAfdFileSchema = z.object({
   companyId: z.uuidv4(),
-  serialNumber: z.string().trim().min(1, 'Digite o número de série')
+  serialNumber: z.string().trim().min(1, 'Digite o número de fabricação')
 })
 
 export const synchronizationReferenceSchema = z.object({

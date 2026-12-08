@@ -53,6 +53,7 @@ beforeAll(async () => {
     mapDeviceUserToUser(deviceUsers.slice(0, 2), companyId)
   )
   ;[employee, colleague] = await userModel.findManyByCompanyId(companyId)
+  const device = await orchestrator.createDevice({ companyId })
   for (const [index, user] of [employee, colleague].entries()) {
     await orchestrator.assignShift({
       companyId,
@@ -64,6 +65,7 @@ beforeAll(async () => {
     await punchRecordModel.createManyExistentsInAfd(
       ['08:00', '17:00'].map((time, timeIndex) => ({
         companyId,
+        deviceId: device.id,
         pis: user.pis,
         datetime: new Date(`${DATE}T${time}:00Z`),
         afdDatetime: new Date(`${DATE}T${time}:00Z`),

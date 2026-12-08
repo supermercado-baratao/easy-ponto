@@ -20,9 +20,13 @@ import {
   RecordRetentionActiveError
 } from '@/models/record-retention/errors'
 import { recordRetentionModel } from '@/models/record-retention/model'
+import { getAfdRecordLines } from '@/models/synchronization/_utils/afd-file'
+import { DeviceSwapPendingError } from '@/models/synchronization/errors'
+import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import {
+  SERIAL_NUMBER,
   startSynchronization,
   synchronizeDevice
 } from '@/tests/_utils/synchronization'
@@ -31,6 +35,7 @@ import orchestrator from '@/tests/orchestrator'
 const [deviceUser] = deviceUsers
 
 const FORMER_PIS = '000000000002'
+const NEW_SERIAL_NUMBER = '00000000000000043'
 
 const populate = async () => {
   const company = await companyModel.create(orchestrator.createCompanyData())
@@ -244,6 +249,56 @@ describe('recordRetentionModel', () => {
         pis: FORMER_PIS
       })
       expect(records.map(({ nsr }) => nsr)).toEqual([4])
+    })
+
+    test('Keeps the discarded punches of each device out, the NSR restarting on a new one', async () => {
+      const data = await populate()
+      const companyId = data.company.id
+      await synchronizeAfd(OLD_AFD, data)
+      await expect(
+        synchronizeDevice({
+          companyId,
+          users: [deviceUser],
+          serialNumber: NEW_SERIAL_NUMBER
+        })
+      ).rejects.toBeInstanceOf(DeviceSwapPendingError)
+      await synchronizationModel.confirmDeviceSwap({ companyId })
+      const newAfd = [createPunchLine(1, FORMER_PIS, '01022020')]
+      await synchronizeDevice({
+        companyId,
+        users: [deviceUser],
+        afd: newAfd.join('\n'),
+        serialNumber: NEW_SERIAL_NUMBER
+      })
+      const former = (await findUser(companyId, FORMER_PIS))!
+      await recordRetentionModel.discard({
+        companyId,
+        userId: former.id,
+        discardedById: data.editorId
+      })
+
+      await synchronizeDevice({
+        companyId,
+        users: [deviceUser],
+        afd: [...newAfd, createPunchLine(2, FORMER_PIS, '01122026')].join('\n'),
+        serialNumber: NEW_SERIAL_NUMBER
+      })
+      const { id } = await synchronizationModel.startAfdFile({
+        companyId,
+        serialNumber: SERIAL_NUMBER
+      })
+      await synchronizationModel.receiveRecords({
+        id,
+        companyId,
+        afd: getAfdRecordLines(OLD_AFD.join('\n')).join('\n')
+      })
+      await synchronizationModel.finishAfdFile({ id, companyId })
+
+      const records = await punchRecordModel.findMany({
+        companyId,
+        pis: FORMER_PIS
+      })
+      expect(records.map(({ nsr }) => nsr)).toEqual([2])
     })
 
     test('Removes the account of an employee who belongs to no other company', async () => {

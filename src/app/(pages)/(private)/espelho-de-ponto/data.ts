@@ -4,6 +4,7 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { signingCertificateModel } from '@/models/signing-certificate/model'
 import type { TSigningCertificateSummary } from '@/models/signing-certificate/types'
+import { timeSheetModel } from '@/models/time-sheet/model'
 import { userModel } from '@/models/user/model'
 import { isInactiveUser } from '@/models/user/utils'
 
@@ -24,9 +25,10 @@ const getPreviousMonthPeriod = (): TPunchRecordPeriod =>
 
 export const getTimeSheetPageData = async (): Promise<TTimeSheetPageData> => {
   const { company, canEdit } = await requireCompany()
-  const [users, certificate] = await Promise.all([
+  const [users, certificate, hasSerialNumber] = await Promise.all([
     userModel.findManyByCompanyId(company.id),
-    signingCertificateModel.findSummary({ companyId: company.id })
+    signingCertificateModel.findSummary({ companyId: company.id }),
+    timeSheetModel.hasSerialNumbers(company.id)
   ])
   return {
     users: users
@@ -43,7 +45,7 @@ export const getTimeSheetPageData = async (): Promise<TTimeSheetPageData> => {
     period: getPreviousMonthPeriod(),
     certificate,
     certificateExpired: !!certificate && certificate.validUntil <= new Date(),
-    hasSerialNumber: !!company.deviceCredentials?.serialNumber,
+    hasSerialNumber,
     canEdit
   }
 }
