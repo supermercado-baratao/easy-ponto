@@ -147,3 +147,59 @@ export class RealtimeNotConfiguredError extends KnownError {
     this.name = 'RealtimeNotConfiguredError'
   }
 }
+
+export class AfdFileSerialNumberMissingError extends ValidationError {
+  constructor() {
+    super({
+      message: 'O número de série do relógio da empresa ainda não é conhecido.',
+      action:
+        'O agente de sincronização salva o número na primeira sincronização com o relógio. Sincronize uma vez e importe o arquivo de novo.'
+    })
+    this.name = 'AfdFileSerialNumberMissingError'
+  }
+}
+
+export class AfdFileSerialNumberMismatchError extends ValidationError {
+  constructor({ saved, typed }: { saved: string; typed: string }) {
+    super({
+      message: 'O número de série digitado não é o do relógio da empresa.',
+      action:
+        'Importe só o AFD exportado do relógio da empresa e digite o número de série mostrado. A troca do relógio ainda não é suportada.',
+      cause: `Saved serial number ${saved}, typed ${typed}`
+    })
+    this.name = 'AfdFileSerialNumberMismatchError'
+  }
+}
+
+// Checked in the browser, before anything is sent, so it points to the line of the file
+export class InvalidAfdFileError extends ValidationError {
+  constructor(lineNumber: number) {
+    super({
+      message: `A linha ${lineNumber} do arquivo não é um registro do AFD.`,
+      action:
+        'Importe o AFD do relógio como ele foi exportado, sem alterações. Nenhuma batida foi salva.'
+    })
+    this.name = 'InvalidAfdFileError'
+  }
+}
+
+export class InvalidAfdRecordError extends ValidationError {
+  constructor() {
+    super({
+      message: 'O arquivo tem uma linha que não é um registro do AFD.',
+      action:
+        'Importe o AFD do relógio como ele foi exportado, sem alterações. As batidas desta parte do arquivo não foram salvas.'
+    })
+    this.name = 'InvalidAfdRecordError'
+  }
+}
+
+export class EmptyAfdFileError extends ValidationError {
+  constructor() {
+    super({
+      message: 'O arquivo não tem nenhum registro do AFD.',
+      action: 'Confira se o arquivo escolhido é o AFD exportado do relógio.'
+    })
+    this.name = 'EmptyAfdFileError'
+  }
+}

@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm'
 
 import { database } from '@/infra/database/client'
 import {
@@ -148,8 +148,8 @@ export const synchronizationRepository = {
   }: Pick<Synchronization, 'id' | 'companyId' | 'status'> &
     Partial<
       Pick<Synchronization, 'errorMessage' | 'errorAction'>
-    >): Promise<void> => {
-    await database
+    >): Promise<Synchronization | null> => {
+    const [synchronization = null] = await database
       .update(synchronizations)
       .set({ status, finishedAt: new Date(), errorMessage, errorAction })
       .where(
@@ -159,32 +159,46 @@ export const synchronizationRepository = {
           eq(synchronizations.status, RUNNING_STATUS)
         )
       )
+      .returning()
+    return synchronization
   },
 
   findManyByCompanyId: async ({
     companyId,
-    limit
+    limit,
+    origins
   }: {
     companyId: string
     limit: number
+    origins?: readonly string[]
   }): Promise<Synchronization[]> =>
     await database
       .select()
       .from(synchronizations)
-      .where(eq(synchronizations.companyId, companyId))
+      .where(
+        and(
+          eq(synchronizations.companyId, companyId),
+          origins ? inArray(synchronizations.origin, [...origins]) : undefined
+        )
+      )
       .orderBy(desc(synchronizations.createdAt))
       .limit(limit),
 
-  findLastSucceeded: async (
+  findLastSucceeded: async ({
+    companyId,
+    origins
+  }: {
     companyId: string
-  ): Promise<Synchronization | null> => {
+    origins: readonly string[]
+  }): Promise<Synchronization | null> => {
     const [synchronization = null] = await database
       .select()
       .from(synchronizations)
       .where(
         and(
           eq(synchronizations.companyId, companyId),
-          eq(synchronizations.status, 'succeeded')
+          eq(synchronizations.status, 'succeeded'),
+          inArray(synchronizations.origin, [...origins])
         )
       )
       .orderBy(desc(synchronizations.createdAt))

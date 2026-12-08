@@ -8,10 +8,11 @@ import { TPunchRecordCreateManyExistentsInAfdData } from '@/models/punch-record/
 import { getPlaceholderName } from '@/models/user/utils'
 
 import type { TParsedAfdEmployeeRecord, TParsedAfdRecord } from '../types'
-
-const EMPLOYEE_RECORD_TYPE = '5'
-
-const EMPLOYEE_RECORD_LENGTH = 106
+import {
+  EMPLOYEE_RECORD_LENGTH,
+  EMPLOYEE_RECORD_TYPE,
+  PUNCH_RECORD_LENGTH
+} from './afd-file'
 
 const toDatetime = (date: string, time: string): Date => {
   const day = date.slice(0, 2)
@@ -80,8 +81,6 @@ export const filterDiscardedRecords = <
 
 const removeCarriageReturn = (line: string): string =>
   line.endsWith('\r') ? line.slice(0, -1) : line
-
-const PUNCH_RECORD_LENGTH = 38
 
 export const parseAfd = (afd: string): TParsedAfdRecord[] => {
   const lines = afd.split('\n').map((line) => removeCarriageReturn(line))

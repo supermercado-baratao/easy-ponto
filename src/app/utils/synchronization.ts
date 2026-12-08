@@ -19,7 +19,8 @@ export const SYNCHRONIZATION_ORIGIN_LABELS: Record<
   string
 > = {
   automatic: 'Automática',
-  manual: 'Manual'
+  manual: 'Manual',
+  file: 'Arquivo AFD'
 }
 
 export const formatSynchronizationTime = (instant: Date): string =>

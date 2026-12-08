@@ -11,6 +11,7 @@ import {
 import {
   checkPeriodSequence,
   checkSequence,
+  findFileMarker,
   findPeriodMarker,
   getRecordDate,
   hashRecord,
@@ -196,5 +197,36 @@ describe('findPeriodMarker', () => {
         period
       )
     ).toThrow(AfdMarkerChangedError)
+  })
+})
+
+describe('findFileMarker', () => {
+  const lines = [createLine(10), createLine(11), createLine(12)]
+  const records = parseSequence(lines.join('\n'))
+
+  test('Moves the marker to the last record of the file when the file holds it', () => {
+    expect(findFileMarker(records, markerOf(lines[1]))).toEqual(
+      markerOf(lines[2])
+    )
+  })
+
+  test('Keeps the marker when the file ends on it', () => {
+    expect(findFileMarker(records, markerOf(lines[2]))).toBeNull()
+  })
+
+  test('Keeps the marker when the file starts after it, since the records between them were never read', () => {
+    const marker = markerOf(createLine(8))
+
+    expect(findFileMarker(records, marker)).toBeNull()
+  })
+
+  test('Keeps the marker of a company never synchronized', () => {
+    expect(findFileMarker(records, NO_MARKER)).toBeNull()
+  })
+
+  test('Refuses a marker NSR whose record is another one in the file', () => {
+    const marker = markerOf(createLine(11, '0800'))
+
+    expect(() => findFileMarker(records, marker)).toThrow(AfdMarkerChangedError)
   })
 })

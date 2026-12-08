@@ -23,6 +23,7 @@ import type {
 import { SYNCHRONIZATION_INTERVAL_HOURS } from '@/models/synchronization/utils'
 import type { TSynchronizationTokenSummary } from '@/models/synchronization-token/types'
 
+import { AfdImportButton } from './afd-import-button'
 import { StartDateForm } from './start-date-form'
 import { TokenButton } from './token-button'
 
@@ -65,16 +66,27 @@ export const SynchronizationCard = ({
           syncStartDate={syncStartDate}
           hasSynchronized={lastNsr !== null}
         />
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-sm">
-            <p className="font-medium">Token do agente</p>
-            <p className="text-muted-foreground">
-              {token
-                ? `Gerado em ${formatSynchronizationTime(token.createdAt)}`
-                : 'Nenhum token gerado: o agente não consegue sincronizar.'}
-            </p>
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-sm">
+              <p className="font-medium">Token do agente</p>
+              <p className="text-muted-foreground">
+                {token
+                  ? `Gerado em ${formatSynchronizationTime(token.createdAt)}`
+                  : 'Nenhum token gerado: o agente não consegue sincronizar.'}
+              </p>
+            </div>
+            <TokenButton hasToken={!!token} />
           </div>
-          <TokenButton hasToken={!!token} />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-sm">
+              <p className="font-medium">Arquivo AFD</p>
+              <p className="text-muted-foreground">
+                Importe as batidas do AFD quando o agente não alcança o relógio.
+              </p>
+            </div>
+            <AfdImportButton />
+          </div>
         </div>
       </div>
       {lastNsr !== null && (
