@@ -156,7 +156,8 @@ const getCountedMinutes = (journey: TJourney): number =>
     ? journey.expected -
       journey.compensation -
       journey.absence -
-      journey.lateness +
+      journey.lateness -
+      journey.earlyLeave +
       sumOvertime(journey.overtime)
     : journey.worked
 

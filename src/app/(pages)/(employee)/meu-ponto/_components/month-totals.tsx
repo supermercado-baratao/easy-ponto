@@ -8,6 +8,7 @@ const TOTALS = [
   { key: 'worked', label: 'Trabalhado' },
   { key: 'absence', label: 'Faltas' },
   { key: 'lateness', label: 'Atrasos' },
+  { key: 'earlyLeave', label: 'Saídas antecipadas' },
   { key: 'compensation', label: 'Compensações' }
 ] as const
 

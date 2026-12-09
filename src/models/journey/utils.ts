@@ -28,6 +28,7 @@ import type {
   TDayBreak,
   TDayBreakKind,
   TDayMark,
+  TExcusedMinutes,
   TJourney,
   TJourneyCalculationRules,
   TJourneyDay,
@@ -259,12 +260,76 @@ const getScheduleIntervals = (
 ): TInterval[] =>
   justifications.some(({ startTime }) => startTime === null)
     ? []
-    : subtractIntervals(
-        scheduled,
-        justifications
-          .map(({ startTime, endTime }) => ({ start: startTime, end: endTime }))
-          .filter(isInterval)
-      )
+    : subtractIntervals(scheduled, toJustifiedIntervals(justifications))
+
+const toJustifiedIntervals = (
+  justifications: TJustificationWithType[]
+): TInterval[] =>
+  justifications
+    .map(({ startTime, endTime }) => ({ start: startTime, end: endTime }))
+    .filter(isInterval)
+
+// The time two justifications cover counts once, for the first one, so the total never passes the schedule
+const getExcusedMinutes = (
+  scheduled: TInterval[],
+  excuses: TJustificationWithType[]
+): TExcusedMinutes => {
+  const minutesByType = new Map<string, number>()
+  let remaining = scheduled
+  const wholeDayFirst = excuses.toSorted(
+    (a, b) => Number(a.startTime !== null) - Number(b.startTime !== null)
+  )
+  for (const justification of wholeDayFirst) {
+    const [cover] = toJustifiedIntervals([justification])
+    const covered = cover
+      ? remaining
+          .map(({ start, end }) => ({
+            start: Math.max(start, cover.start),
+            end: Math.min(end, cover.end)
+          }))
+          .filter(({ start, end }) => start < end)
+      : remaining
+    const minutes = sumIntervals(covered)
+    if (minutes > 0) {
+      const { id } = justification.type
+      minutesByType.set(id, (minutesByType.get(id) ?? 0) + minutes)
+    }
+    remaining = subtractIntervals(remaining, covered)
+  }
+  return [...minutesByType].map(([typeId, minutes]) => ({ typeId, minutes }))
+}
+
+export const mergeExcused = (
+  ...excused: TExcusedMinutes[]
+): TExcusedMinutes => {
+  const minutesByType = new Map<string, number>()
+  for (const { typeId, minutes } of excused.flat()) {
+    minutesByType.set(typeId, (minutesByType.get(typeId) ?? 0) + minutes)
+  }
+  return [...minutesByType].map(([typeId, minutes]) => ({ typeId, minutes }))
+}
+
+// A pair of the schedule not worked at all is left early only when nothing was worked after it: otherwise the
+// employee arrived late (#217)
+const getEarlyLeaveMinutes = (
+  scheduled: TInterval[],
+  worked: TInterval[]
+): number => {
+  let total = 0
+  for (const { start, end } of scheduled) {
+    const overlapping = worked.filter(
+      (interval) => interval.start < end && interval.end > start
+    )
+    if (overlapping.length > 0) {
+      total +=
+        end -
+        Math.max(...overlapping.map((interval) => Math.min(interval.end, end)))
+    } else if (worked.every((interval) => interval.start < end)) {
+      total += end - start
+    }
+  }
+  return total
+}
 
 const isWithinTolerance = (
   punchTimes: number[],
@@ -479,7 +544,9 @@ const calculateJourney = ({
     worked,
     absence: 0,
     lateness: 0,
+    earlyLeave: 0,
     compensation: 0,
+    excused: [],
     absenceTreatment: null,
     canUseRest: false,
     overtime: [],
@@ -502,14 +569,14 @@ const calculateJourney = ({
   if (holiday && !journey.compensatedHoliday) {
     if (punchRecords.length === 0) return { ...journey, kind: 'holiday' }
     const holidayTreatment = getHolidayTreatment(holidayRegime)
-    const holidayJourney: TJourney = {
+    const holiworkdayJourney: TJourney = {
       ...journey,
       kind: 'holiday',
       holidayTreatment
     }
     if (holidayTreatment === 'rest' && holidayRegime) {
       return {
-        ...holidayJourney,
+        ...holiworkdayJourney,
         holidayRest: getHolidayRestMinutes(
           holidayRegime,
           shiftDay?.usualMinutes ?? 0
@@ -517,7 +584,7 @@ const calculateJourney = ({
       }
     }
     return {
-      ...holidayJourney,
+      ...holiworkdayJourney,
       overtime:
         holidayTreatment === 'pay'
           ? mergeByPercentage([
@@ -540,14 +607,17 @@ const calculateJourney = ({
   }
 
   const excuses = justifications.filter(({ type }) => type.effect === 'excuse')
+  const excused = getExcusedMinutes(scheduled, excuses)
   if (excuses.some(({ startTime }) => startTime === null)) {
     return {
       ...journey,
       kind: 'excused',
+      excused,
       overtime: getOvertime(worked, 'workday')
     }
   }
 
+  const workdayJourney: TJourney = { ...journey, excused }
   const expected = Math.max(
     0,
     sumIntervals(scheduled) -
@@ -568,7 +638,7 @@ const calculateJourney = ({
     if (!exceptionAbsence && intervals.length > 0) {
       // The day in progress isn't worked yet, and the AEJ must not declare hours still to come
       if (date === today) {
-        return { ...journey, kind: 'future', exception: 'pending' }
+        return { ...workdayJourney, kind: 'future', exception: 'pending' }
       }
       const schedulePairs = intervals.map(({ start, end }) => ({
         entry: start,
@@ -576,7 +646,7 @@ const calculateJourney = ({
       }))
       const scheduleMinutes = sumIntervals(intervals)
       return {
-        ...journey,
+        ...workdayJourney,
         exception: 'schedule',
         pairs: schedulePairs,
         worked: scheduleMinutes,
@@ -590,13 +660,14 @@ const calculateJourney = ({
       }
     }
     const exception = intervals.length > 0 ? 'absence' : null
-    if (due === 0) return { ...journey, exception, expected, compensation }
+    if (due === 0)
+      return { ...workdayJourney, exception, expected, compensation }
     const regime = absenceRegime ?? {
       absenceTreatment: 'bank',
       absenceFallback: null
     }
     return {
-      ...journey,
+      ...workdayJourney,
       exception,
       expected,
       compensation,
@@ -621,12 +692,27 @@ const calculateJourney = ({
     isWithinTolerance(punchTimes, scheduled, rules.journeyRules)
       ? overContract
       : worked - due) + nursing
+  const deficit = Math.max(0, -balance)
+  const dueIntervals = subtractIntervals(
+    scheduled,
+    toJustifiedIntervals(justifications)
+  )
+  const workedIntervals = [
+    ...getWorkedIntervals(punchedPairs),
+    ...nursingGaps,
+    ...paidBreaks
+  ]
+  const earlyLeave = Math.min(
+    deficit,
+    getEarlyLeaveMinutes(dueIntervals, workedIntervals)
+  )
   return {
-    ...journey,
+    ...workdayJourney,
     expected: expected - nursing,
     nursing,
     compensation,
-    lateness: Math.max(0, -balance),
+    lateness: deficit - earlyLeave,
+    earlyLeave,
     overtime: getOvertime(balance, 'workday')
   }
 }
@@ -954,7 +1040,9 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     worked: 0,
     absence: 0,
     lateness: 0,
+    earlyLeave: 0,
     compensation: 0,
+    excused: [],
     overtime: [],
     holidayRest: 0,
     suppressedBreak: 0,
@@ -970,7 +1058,9 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     totals.absence += journey.absence
     if (isSalaryAbsence(journey)) totals.salaryAbsence += journey.absence
     totals.lateness += journey.lateness
+    totals.earlyLeave += journey.earlyLeave
     totals.compensation += journey.compensation
+    totals.excused = mergeExcused(totals.excused, journey.excused)
     totals.overtime = mergeByPercentage(totals.overtime, journey.overtime)
     totals.holidayRest += journey.holidayRest
     totals.suppressedBreak += journey.suppressedBreak

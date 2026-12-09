@@ -86,6 +86,7 @@ export type THoursBankRow = TBankLedger & {
   // CLT art. 73: the premium is always paid, so the night hours stay outside the balance (#140)
   night: TMinutesByPercentage
   lateness: number
+  earlyLeave: number
   compensation: number
   overtime: TOvertime
   adjustment: number

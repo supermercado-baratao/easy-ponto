@@ -47,6 +47,11 @@ const getTotalColumns = (
   { key: 'absence', label: 'Faltas', getMinutes: (row) => row.absence },
   { key: 'lateness', label: 'Atrasos', getMinutes: (row) => row.lateness },
   {
+    key: 'earlyLeave',
+    label: 'Saídas antecipadas',
+    getMinutes: (row) => row.earlyLeave
+  },
+  {
     key: 'compensation',
     label: 'Compensações',
     getMinutes: (row) => row.compensation

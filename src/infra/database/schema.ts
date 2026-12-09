@@ -1033,6 +1033,7 @@ export const hoursBankBalances = pgTable(
     previousBalance: integer('previous_balance').notNull(),
     absence: integer('absence').notNull(),
     lateness: integer('lateness').notNull(),
+    earlyLeave: integer('early_leave').notNull().default(0),
     compensation: integer('compensation').notNull(),
     overtime: jsonb('overtime')
       .$type<{ percentage: number; minutes: number }[]>()
@@ -1119,6 +1120,7 @@ export const hoursBankTerminations = pgTable(
       .$type<{ percentage: number; minutes: number }[]>()
       .notNull(),
     lateness: integer('lateness').notNull(),
+    earlyLeave: integer('early_leave').notNull().default(0),
     compensation: integer('compensation').notNull(),
     overtime: jsonb('overtime')
       .$type<{ percentage: number; minutes: number }[]>()
