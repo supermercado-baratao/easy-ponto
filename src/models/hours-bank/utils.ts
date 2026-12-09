@@ -49,6 +49,7 @@ type TJourneyTotals = Pick<
   | 'suppressedRest'
   | 'night'
   | 'lateness'
+  | 'earlyLeave'
   | 'compensation'
   | 'overtime'
 >
@@ -65,6 +66,7 @@ export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
     suppressedRest: 0,
     night: [],
     lateness: 0,
+    earlyLeave: 0,
     compensation: 0,
     overtime: []
   }
@@ -80,6 +82,7 @@ export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
     totals.suppressedRest += journey.suppressedRest
     totals.night = mergeByPercentage(totals.night, journey.night)
     totals.lateness += journey.lateness
+    totals.earlyLeave += journey.earlyLeave
     totals.compensation += journey.compensation
     totals.overtime = mergeByPercentage(totals.overtime, journey.overtime)
   }
@@ -123,6 +126,7 @@ export type TBankDay = {
     TJourneyDay['journey'],
     'absence' | 'lateness' | 'compensation' | 'overtime'
   > &
+    Partial<Pick<TJourneyDay['journey'], 'earlyLeave'>> &
     Partial<
       Pick<
         TJourneyDay['journey'],
@@ -172,7 +176,11 @@ const toEntries = (
     })
       ? 0
       : journey.absence
-    entry.debit += absence + journey.lateness + journey.compensation
+    entry.debit +=
+      absence +
+      journey.lateness +
+      (journey.earlyLeave ?? 0) +
+      journey.compensation
   }
   for (const { date, minutes } of adjustments)
     getEntry(date).adjustment += minutes

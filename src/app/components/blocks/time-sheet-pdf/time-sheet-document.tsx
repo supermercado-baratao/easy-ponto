@@ -83,6 +83,9 @@ const getDayNotes = ({ journey, justifications }: TTimeSheetDay): string =>
     journey.holidayName,
     journey.absence > 0 ? `Falta ${minutesToTime(journey.absence)}` : null,
     journey.lateness > 0 ? `Atraso ${minutesToTime(journey.lateness)}` : null,
+    journey.earlyLeave > 0
+      ? `Saída antecipada ${minutesToTime(journey.earlyLeave)}`
+      : null,
     sumOvertime(journey.overtime) > 0
       ? `Extra ${minutesToTime(sumOvertime(journey.overtime))}`
       : null,
@@ -285,6 +288,10 @@ const EmployeePage = ({
           value={minutesToTime(totals.absence + totals.salaryAbsence)}
         />
         <Field label="Atrasos" value={minutesToTime(totals.lateness)} />
+        <Field
+          label="Saídas antecipadas"
+          value={minutesToTime(totals.earlyLeave)}
+        />
         {totals.suppressedBreak > 0 && (
           <Field
             label="Intervalo suprimido"

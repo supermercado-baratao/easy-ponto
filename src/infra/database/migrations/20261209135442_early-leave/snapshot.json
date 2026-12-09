@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "b502a8a7-6972-4741-84ac-353bd51f3d4f",
+  "prevIds": [
+    "eb801cbb-ea83-4772-968c-d9a826e9175e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "early_leave"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.early_leave",
+        "n|col|public.hours_bank_balances.early_leave",
+        "e|col|public.hours_bank_balances.early_leave"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_terminations",
+        "early_leave"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_terminations.early_leave",
+        "n|col|public.hours_bank_terminations.early_leave",
+        "e|col|public.hours_bank_terminations.early_leave"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_terminations",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "early_leave",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_terminations",
+        "name": "early_leave",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

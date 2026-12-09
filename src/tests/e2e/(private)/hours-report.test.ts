@@ -8,8 +8,8 @@ import orchestrator from '@/tests/orchestrator'
 // After the last mocked punch (2026-03-25): with hundreds of punches in the period, `next dev` takes
 // longer than the test timeout to render the report after each action
 const PERIOD = { inicio: '2026-04-06', fim: '2026-04-11' }
-const ADJUSTMENTS_COLUMN = 7
-const BALANCE_COLUMN = 8
+const ADJUSTMENTS_COLUMN = 8
+const BALANCE_COLUMN = 9
 
 let user: User
 

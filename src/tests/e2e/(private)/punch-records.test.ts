@@ -131,7 +131,7 @@ test.describe('Punch Records Page', () => {
         ...times,
         ...Array.from({ length: columns - times.length }, () => ''),
         'Sem escala',
-        ...Array.from({ length: 8 }, () => '')
+        ...Array.from({ length: 9 }, () => '')
       ])
     }
   })
@@ -191,6 +191,7 @@ test.describe('Punch Records Page', () => {
       '',
       '',
       '',
+      '',
       ''
     ])
     await expect(rows.nth(1).getByRole('cell')).toHaveText([
@@ -201,6 +202,7 @@ test.describe('Punch Records Page', () => {
       ),
       '08:00',
       '08:30',
+      '',
       '',
       '',
       '',
@@ -219,6 +221,7 @@ test.describe('Punch Records Page', () => {
       '08:00',
       '',
       '08:00No salário',
+      '',
       '',
       '',
       '',

@@ -125,6 +125,7 @@ const DisregardedCell = ({ records }: { records: PunchRecord[] }) => (
 const BALANCE_COLUMNS = [
   { key: 'absence', label: 'Falta' },
   { key: 'lateness', label: 'Atraso' },
+  { key: 'earlyLeave', label: 'Saída antecipada' },
   { key: 'compensation', label: 'Compensação' }
 ] as const
 

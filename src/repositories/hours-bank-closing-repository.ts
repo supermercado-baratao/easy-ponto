@@ -33,6 +33,26 @@ export const hoursBankClosingRepository = {
       orderBy: { endDate: 'desc' }
     })) ?? null,
 
+  // The start of the bank saves no balance, so only a real closing counts
+  existsInPeriod: async ({
+    companyId,
+    startDate,
+    endDate
+  }: {
+    companyId: string
+    startDate: string
+    endDate: string
+  }): Promise<boolean> =>
+    !!(await database.query.hoursBankClosings.findFirst({
+      columns: { id: true },
+      where: {
+        companyId,
+        initial: false,
+        startDate: { lte: endDate },
+        endDate: { gte: startDate }
+      }
+    })),
+
   findUniqueByPeriod: async ({
     companyId,
     startDate,

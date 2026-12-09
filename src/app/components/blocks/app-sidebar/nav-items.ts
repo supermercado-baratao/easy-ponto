@@ -20,6 +20,7 @@ import {
   LucideIcon,
   PhoneCall,
   Settings,
+  Sigma,
   TreePalm,
   UserCog,
   Users
@@ -71,6 +72,11 @@ export const navItems: TNavItem[] = [
             title: 'Relatório de Horas',
             path: '/relatorio-de-horas',
             icon: ChartColumn
+          },
+          {
+            title: 'Totais do Período',
+            path: '/totais-do-periodo',
+            icon: Sigma
           },
           {
             title: 'Relatório da Contabilidade',

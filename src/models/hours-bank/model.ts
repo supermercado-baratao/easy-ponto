@@ -138,6 +138,7 @@ const toSavedRows = (
       standby: balance.standby,
       night: balance.night,
       lateness: balance.lateness,
+      earlyLeave: balance.earlyLeave,
       compensation: balance.compensation,
       overtime: balance.overtime,
       adjustment: balance.adjustment,
@@ -171,6 +172,7 @@ const toTerminationRow = (
   standby: termination.standby,
   night: termination.night,
   lateness: termination.lateness,
+  earlyLeave: termination.earlyLeave,
   compensation: termination.compensation,
   overtime: termination.overtime,
   adjustment: termination.adjustment,
@@ -422,6 +424,7 @@ const calculateTermination = async ({
     standby: row.standby,
     night: row.night,
     lateness: row.lateness,
+    earlyLeave: row.earlyLeave,
     compensation: row.compensation,
     overtime: row.overtime,
     adjustment: row.adjustment,
@@ -475,7 +478,9 @@ const getTerminationHash = (
         // Left out while there are none, so the hashes kept before #168 still match
         ...(termination.onCall || termination.standby
           ? [termination.onCall, termination.standby]
-          : [])
+          : []),
+        // Left out while there is none, so the hashes kept before #217 still match
+        ...(termination.earlyLeave ? [termination.earlyLeave] : [])
       ])
     )
     .digest('hex')
@@ -739,6 +744,7 @@ const close = async (
       standby: row.standby,
       night: row.night,
       lateness: row.lateness,
+      earlyLeave: row.earlyLeave,
       compensation: row.compensation,
       overtime: row.overtime,
       adjustment: row.adjustment,

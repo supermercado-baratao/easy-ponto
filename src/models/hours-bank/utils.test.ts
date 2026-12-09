@@ -18,6 +18,7 @@ const day = (journey: Partial<TJourney>): TJourneyDay =>
     journey: {
       absence: 0,
       lateness: 0,
+      earlyLeave: 0,
       compensation: 0,
       overtime: [],
       holidayRest: 0,
@@ -38,6 +39,7 @@ describe('sumJourneys', () => {
         day({ absence: 440, overtime: [{ percentage: 100, minutes: 60 }] }),
         day({
           lateness: 15,
+          earlyLeave: 25,
           overtime: [{ percentage: 60, minutes: 30 }],
           suppressedRest: 120
         }),
@@ -58,6 +60,7 @@ describe('sumJourneys', () => {
       suppressedRest: 120,
       night: [{ percentage: 20, minutes: 80 }],
       lateness: 15,
+      earlyLeave: 25,
       compensation: 200,
       overtime: [
         { percentage: 60, minutes: 40 },
@@ -119,7 +122,7 @@ const getPartTimeMovements = (
   getBankMovements({ days, adjustments: [], regimeVersions, partTime: true })
 
 describe('runBankLedger', () => {
-  test('Adds the overtime and the adjustments and discounts the absences, lateness and compensations', () => {
+  test('Adds the overtime and the adjustments and discounts the absences, lateness, early leaves and compensations', () => {
     const result = ledger({
       previousBalance: 100,
       previousLots: [
@@ -132,7 +135,7 @@ describe('runBankLedger', () => {
             { percentage: 100, minutes: 120 }
           ]
         }),
-        bankDay('2026-11-03', { absence: 440, lateness: 15 }),
+        bankDay('2026-11-03', { absence: 440, lateness: 15, earlyLeave: 10 }),
         bankDay('2026-11-04', { compensation: 200 })
       ],
       adjustments: [{ date: '2026-11-05', minutes: -30 }]
@@ -142,7 +145,7 @@ describe('runBankLedger', () => {
       banked: 420,
       expired: 0,
       payable: [],
-      balance: 100 + 300 + 120 - 30 - 440 - 15 - 200
+      balance: 100 + 300 + 120 - 30 - 440 - 15 - 10 - 200
     })
   })
 

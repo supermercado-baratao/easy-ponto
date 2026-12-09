@@ -94,14 +94,15 @@ const overtime = (percentage: number, minutes: number): TOvertime =>
 
 const justification = (
   effect: 'deduct' | 'excuse',
-  times?: [string, string]
+  times?: [string, string],
+  typeId: string = effect
 ): TJustificationWithType =>
   ({
     startDate: MONDAY,
     endDate: MONDAY,
     startTime: times ? timeToMinutes(times[0]) : null,
     endTime: times ? timeToMinutes(times[1]) : null,
-    type: { effect }
+    type: { id: typeId, effect }
   }) as TJustificationWithType
 
 const calculate = (input: Partial<TJourneyDayInput>): TJourney =>
@@ -264,7 +265,12 @@ describe('calculateDay', () => {
       calculate({
         punchRecords: punches(MONDAY, '07:04', '10:56', '13:04', '17:00')
       })
-    ).toMatchObject({ worked: 468, lateness: 12, overtime: [] })
+    ).toMatchObject({
+      worked: 468,
+      lateness: 8,
+      earlyLeave: 4,
+      overtime: []
+    })
   })
 
   test('Pays the hours beyond the schedule by the bands of the workday', () => {
@@ -318,16 +324,48 @@ describe('calculateDay', () => {
         absenceRegime,
         punchRecords: punches(MONDAY, '07:00', '11:00')
       })
-    ).toMatchObject({ lateness: 240, absenceTreatment: null })
+    ).toMatchObject({ earlyLeave: 240, absenceTreatment: null })
     expect(
       calculate({ absenceRegime, justifications: [justification('deduct')] })
     ).toMatchObject({ absence: 0, absenceTreatment: null })
   })
 
-  test('Counts the hours missing in a day with punches as late', () => {
+  test('Counts the schedule after the last exit as an early leave', () => {
     expect(
       calculate({ punchRecords: punches(MONDAY, '07:00', '11:00') })
-    ).toMatchObject({ worked: 240, absence: 0, lateness: 240 })
+    ).toMatchObject({ worked: 240, absence: 0, lateness: 0, earlyLeave: 240 })
+  })
+
+  test('Counts a pair of the schedule not worked before a worked one as lateness', () => {
+    expect(
+      calculate({ punchRecords: punches(MONDAY, '13:00', '17:00') })
+    ).toMatchObject({ worked: 240, lateness: 240, earlyLeave: 0 })
+  })
+
+  test('Splits the hours missing between the late arrivals and the early leaves', () => {
+    expect(
+      calculate({
+        punchRecords: punches(MONDAY, '07:20', '11:00', '13:10', '16:50')
+      })
+    ).toMatchObject({ lateness: 30, earlyLeave: 10 })
+    expect(
+      calculate({
+        punchRecords: punches(MONDAY, '07:00', '10:30', '13:00', '17:00')
+      })
+    ).toMatchObject({ lateness: 0, earlyLeave: 30 })
+  })
+
+  test('Offsets the lateness with the extra time of the day, never the early leave', () => {
+    expect(
+      calculate({
+        punchRecords: punches(MONDAY, '07:20', '11:00', '13:00', '17:20')
+      })
+    ).toMatchObject({ lateness: 0, earlyLeave: 0, overtime: [] })
+    expect(
+      calculate({
+        punchRecords: punches(MONDAY, '07:30', '11:00', '12:40', '16:50')
+      })
+    ).toMatchObject({ lateness: 10, earlyLeave: 10 })
   })
 
   test('Pays the hours worked on the day off of the schedule by the bands of the day off', () => {
@@ -512,7 +550,12 @@ describe('calculateDay', () => {
   test('Excuses the whole day of a justification without times', () => {
     expect(
       calculate({ justifications: [justification('excuse')] })
-    ).toMatchObject({ kind: 'excused', expected: 0, absence: 0 })
+    ).toMatchObject({
+      kind: 'excused',
+      expected: 0,
+      absence: 0,
+      excused: [{ typeId: 'excuse', minutes: 480 }]
+    })
   })
 
   test('Excuses only the scheduled hours inside the justified interval', () => {
@@ -521,7 +564,47 @@ describe('calculateDay', () => {
         justifications: [justification('excuse', ['06:00', '12:00'])],
         punchRecords: punches(MONDAY, '13:00', '17:00')
       })
-    ).toMatchObject({ expected: 240, worked: 240, lateness: 0, overtime: [] })
+    ).toMatchObject({
+      expected: 240,
+      worked: 240,
+      lateness: 0,
+      overtime: [],
+      excused: [{ typeId: 'excuse', minutes: 240 }]
+    })
+  })
+
+  test('Counts the time two excuses cover once, for the first one', () => {
+    expect(
+      calculate({
+        justifications: [
+          justification('excuse', ['07:00', '10:00'], 'medical'),
+          justification('excuse', ['09:00', '14:00'], 'legal')
+        ],
+        punchRecords: punches(MONDAY, '14:00', '17:00')
+      }).excused
+    ).toEqual([
+      { typeId: 'medical', minutes: 180 },
+      { typeId: 'legal', minutes: 120 }
+    ])
+  })
+
+  test('Excuses no time on a day off of the schedule', () => {
+    expect(
+      calculate({
+        date: SUNDAY,
+        shiftDay: DAY_OFF,
+        justifications: [justification('excuse')]
+      }).excused
+    ).toEqual([])
+  })
+
+  test('Leaves the justified time out of the early leave', () => {
+    expect(
+      calculate({
+        justifications: [justification('deduct', ['15:00', '17:00'])],
+        punchRecords: punches(MONDAY, '07:00', '11:00', '13:00', '14:00')
+      })
+    ).toMatchObject({ compensation: 120, lateness: 0, earlyLeave: 60 })
   })
 
   test('Deducts the whole day of a justification without times from the hours bank', () => {
@@ -565,7 +648,7 @@ describe('calculateDay', () => {
   test('Sums only the complete pairs of a day with odd punches', () => {
     expect(
       calculate({ punchRecords: punches(MONDAY, '07:00', '11:00', '13:00') })
-    ).toMatchObject({ hasOddPunches: true, worked: 240, lateness: 240 })
+    ).toMatchObject({ hasOddPunches: true, worked: 240, earlyLeave: 240 })
   })
 
   test('Takes the pairs of the shift day, including an adjusted one', () => {
@@ -1710,16 +1793,23 @@ describe('sumDays', () => {
       }),
       journeyDay({ date: '2026-11-10' }),
       journeyDay({
+        date: '2026-11-11',
+        justifications: [justification('excuse', ['07:00', '11:00'])],
+        punchRecords: punches('2026-11-11', '13:00', '16:30')
+      }),
+      journeyDay({
         shiftDay: null,
         punchRecords: punches(MONDAY, '07:00', '11:00')
       })
     ]
     expect(sumDays(days)).toEqual({
-      expected: 960,
-      worked: 540,
+      expected: 1200,
+      worked: 750,
       absence: 480,
       lateness: 0,
+      earlyLeave: 30,
       compensation: 0,
+      excused: [{ typeId: 'excuse', minutes: 240 }],
       overtime: overtime(60, 60),
       holidayRest: 0,
       suppressedBreak: 0,

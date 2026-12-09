@@ -37,6 +37,8 @@ export type TMinutesByPercentage = { percentage: number; minutes: number }[]
 
 export type TOvertime = TMinutesByPercentage
 
+export type TExcusedMinutes = { typeId: string; minutes: number }[]
+
 // The limits of each contract type and of the employee under 18 (#163)
 export type TContractAlert =
   | 'contract-daily-limit'
@@ -135,8 +137,12 @@ export type TJourney = {
   expected: number
   worked: number
   absence: number
+  // The deficit of a day with punches, split into the late arrivals and the early leaves, so an agreement may
+  // treat them apart
   lateness: number
+  earlyLeave: number
   compensation: number
+  excused: TExcusedMinutes
   absenceTreatment: TAbsenceFallback | null
   canUseRest: boolean
   overtime: TOvertime
@@ -159,7 +165,9 @@ export type TJourneyTotals = Pick<
   | 'worked'
   | 'absence'
   | 'lateness'
+  | 'earlyLeave'
   | 'compensation'
+  | 'excused'
   | 'overtime'
   | 'holidayRest'
   | 'suppressedBreak'
