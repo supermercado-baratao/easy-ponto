@@ -14,7 +14,8 @@ import type {
   TExceptionRegime,
   THolidayRegime,
   THolidayTreatment,
-  TNightRegime
+  TNightRegime,
+  TPaidBreakRegime
 } from '@/models/journey-regime/utils'
 import type {
   TPunchRecordDay,
@@ -55,8 +56,9 @@ export type TLegalAlert =
   | TContractAlert
 
 // The punch alerts that only warn the company, outside the law: a break taken far from the one of the
-// schedule (#192)
-export type TPunchAlert = TLegalAlert | 'off-schedule-break'
+// schedule (#192), a paid break longer than agreed and the paid breaks not punched (#200)
+export type TPunchAlert =
+  TLegalAlert | 'off-schedule-break' | 'long-paid-break' | 'missing-paid-break'
 
 export type TScheduleAlert =
   'long-lunch' | 'long-journey' | 'long-continuous-work' | TLegalAlert
@@ -75,14 +77,22 @@ export type TLegalAlertLimits = Pick<
 
 export type TAlertLimits = Pick<
   JourneyRules,
-  'maxLunch' | 'maxDailyJourney' | 'maxContinuousWork' | 'maxBreakShift'
+  | 'maxLunch'
+  | 'maxDailyJourney'
+  | 'maxContinuousWork'
+  | 'maxBreakShift'
+  | 'maxPaidBreak'
 > &
   TLegalAlertLimits
 
 export type TJourneyCalculationRules = {
   journeyRules: Pick<
     JourneyRules,
-    'punchTolerance' | 'dailyTolerance' | 'maxContinuousWork' | 'maxBreakShift'
+    | 'punchTolerance'
+    | 'dailyTolerance'
+    | 'maxContinuousWork'
+    | 'maxBreakShift'
+    | 'maxPaidBreak'
   > &
     TLegalAlertLimits
   overtimeBands: Pick<OvertimeBand, 'dayKind' | 'upTo' | 'percentage'>[]
@@ -117,6 +127,9 @@ export type TJourney = {
   nursing: number
   // The breaks of the punches taken as the nursing ones, which the legal alerts count as worked
   nursingBreaks: TBreak[]
+  // The punched breaks up to the duration of the regime, granted beyond the law and worked (TST, Súmula 118), which
+  // the legal alerts still count as breaks (#200)
+  paidBreaks: TBreak[]
   exception: TJourneyException | null
   hasOddPunches: boolean
   expected: number
@@ -168,12 +181,14 @@ export type TJourneyDayInput = {
   absenceRegime: TAbsenceRegime | null
   holidayRegime: THolidayRegime | null
   nightRegime: TNightRegime | null
+  paidBreakRegime?: TPaidBreakRegime | null
   // The last exit before the day's first entry, in minutes from the day's midnight (negative on a day before)
   previousExit: number | null
   // A day off without punches between the two journeys: the rest is the weekly one, 24 hours longer
   weeklyRest: boolean
   untracked: boolean
   breakUngranted?: boolean
+  paidBreakExempt?: boolean
   // The start of each nursing break agreed for the day (CLT art. 396, § 2º), in minutes from midnight
   nursingBreakTimes?: number[]
   // The records by exception are in effect on the day and the employee is under contract
@@ -194,12 +209,12 @@ export type TNursingBreakPeriod = Pick<
 
 export type TJourneyDay = TPunchRecordDay & { journey: TJourney }
 
-// A mark without a record is a pre-assigned one or, by the schedule, of a day of the records by exception
-// A break of the day: punched, pre-assigned (counted without punches) or a nursing one
-export type TDayBreakKind = 'punched' | 'pre-assigned' | 'nursing'
+// A break of the day: punched, pre-assigned (counted without punches), a nursing one or a paid one
+export type TDayBreakKind = 'punched' | 'pre-assigned' | 'nursing' | 'paid'
 
 export type TDayBreak = TBreak & { kind: TDayBreakKind }
 
+// A mark without a record is a pre-assigned one or, by the schedule, of a day of the records by exception
 export type TDayMark = {
   datetime: Date
   record: PunchRecord | null
@@ -210,6 +225,7 @@ export type TJourneyRegimeVersion = TAbsenceRegime &
   THolidayRegime &
   TNightRegime &
   TExceptionRegime &
+  TPaidBreakRegime &
   Pick<JourneyRegimeVersion, 'startDate'>
 
 export type TJourneyCalculateDaysParams = {
@@ -222,7 +238,7 @@ export type TJourneyCalculateDaysParams = {
   ungrantedBreakDates?: string[]
   nursingBreakPeriods?: TNursingBreakPeriod[]
   exceptionAbsenceDates?: string[]
-  user?: TContractUser & TEmploymentUser
+  user?: TContractUser & TEmploymentUser & TPaidBreakUser
   // The employee's previous contracts (#182)
   employments?: TEmploymentDates[]
   today?: string
@@ -235,9 +251,12 @@ export type TContractUser = Pick<
 
 export type TEmploymentUser = Pick<User, 'admissionDate' | 'dismissalDate'>
 
+export type TPaidBreakUser = Pick<User, 'paidBreakExempt'>
+
 export type TJourneyUser = Pick<User, 'id' | 'pis'> &
   TContractUser &
-  TEmploymentUser
+  TEmploymentUser &
+  TPaidBreakUser
 
 export type TJourneyFindUserDaysParams = TPunchRecordPeriod & {
   companyId: string

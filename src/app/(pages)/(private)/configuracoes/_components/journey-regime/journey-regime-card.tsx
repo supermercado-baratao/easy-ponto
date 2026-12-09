@@ -20,6 +20,7 @@ import {
   formatHoursBank,
   formatNightWork,
   formatOvertimeDestination,
+  formatPaidBreaks,
   formatStartDate,
   formatTerminationNegativeBalance,
   formatWeeklyRests,
@@ -59,7 +60,7 @@ export const JourneyRegimeCard = ({
   return (
     <FormCard
       title="Regime de jornada"
-      description="Os limites da jornada, os descansos, o destino da hora extra, a base e o prazo do banco de horas, os tratamentos da falta injustificada e do feriado trabalhado e o trabalho noturno que a lei, a convenção ou o acordo coletivo definem, a partir de cada data. A central de pendências avisa das escalas que passam dos limites, inclusive o de horas no feriado. Confirme os valores com a contabilidade."
+      description="Os limites da jornada, os descansos, o destino da hora extra, a base e o prazo do banco de horas, os tratamentos da falta injustificada e do feriado trabalhado, o trabalho noturno e as pausas remuneradas que a lei, a convenção ou o acordo coletivo definem, a partir de cada data. A central de pendências avisa das escalas que passam dos limites, inclusive o de horas no feriado. Confirme os valores com a contabilidade."
       className="h-fit lg:col-span-2"
     >
       <CardContent className="flex flex-col gap-4">
@@ -92,6 +93,7 @@ export const JourneyRegimeCard = ({
               <TableHead>Feriado trabalhado</TableHead>
               <TableHead>Trabalho noturno</TableHead>
               <TableHead>Registro por exceção</TableHead>
+              <TableHead>Pausas remuneradas</TableHead>
               <TableHead>Saldo negativo na rescisão</TableHead>
               <TableHead>
                 <span className="sr-only">Ações</span>
@@ -138,6 +140,7 @@ export const JourneyRegimeCard = ({
                   <TableCell>{formatHolidayTreatment(version)}</TableCell>
                   <TableCell>{formatNightWork(version)}</TableCell>
                   <TableCell>{getExceptionLabel(version)}</TableCell>
+                  <TableCell>{formatPaidBreaks(version)}</TableCell>
                   <TableCell>
                     {formatTerminationNegativeBalance(version)}
                   </TableCell>

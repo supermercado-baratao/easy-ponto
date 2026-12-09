@@ -55,7 +55,8 @@ const createContext = (
     minBreak: 60,
     minRestBetweenJourneys: 660,
     maxDailyOvertime: 120,
-    maxBreakShift: 15
+    maxBreakShift: 15,
+    maxPaidBreak: 20
   },
   restRules: [],
   restDays: [],
@@ -111,6 +112,7 @@ const regimeVersion = (
   nightExtension: null,
   partTimeOvertimeDestination: 'pay',
   exceptionBasis: null,
+  paidBreakMax: null,
   companyId: 'company',
   ...TIMESTAMPS
 })

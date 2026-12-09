@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "eb801cbb-ea83-4772-968c-d9a826e9175e",
+  "prevIds": [
+    "e5af4524-6b39-473f-8673-37767bab8a33"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "paid_break_max"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.paid_break_max",
+        "n|col|public.journey_regime_versions.paid_break_max",
+        "e|col|public.journey_regime_versions.paid_break_max"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_rules",
+        "max_paid_break"
+      ],
+      "writes": [
+        "s|col|public.journey_rules.max_paid_break",
+        "n|col|public.journey_rules.max_paid_break",
+        "e|col|public.journey_rules.max_paid_break"
+      ],
+      "reads": [
+        "n|tbl|public.journey_rules",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "paid_break_exempt"
+      ],
+      "writes": [
+        "s|col|public.users.paid_break_exempt",
+        "n|col|public.users.paid_break_exempt",
+        "e|col|public.users.paid_break_exempt"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "paid_break_max",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_rules",
+        "name": "max_paid_break",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "20",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "paid_break_exempt",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1411,23 +1411,279 @@ describe('calculateDay with the break off the schedule', () => {
   })
 })
 
+describe('calculateDay with the paid breaks', () => {
+  const PAID_BREAKS = { paidBreakMax: 29 }
+  const calculatePaid = (
+    times: string[],
+    input: Partial<TJourneyDayInput> = {}
+  ): TJourney =>
+    calculate({
+      punchRecords: punches(MONDAY, ...times),
+      paidBreakRegime: PAID_BREAKS,
+      ...input
+    })
+
+  test('Counts the paid breaks as worked, so the day has no lateness', () => {
+    expect(
+      calculatePaid([
+        '07:00',
+        '09:00',
+        '09:15',
+        '11:00',
+        '13:00',
+        '15:00',
+        '15:15',
+        '17:00'
+      ])
+    ).toMatchObject({
+      paidBreaks: [
+        { start: timeToMinutes('09:00'), end: timeToMinutes('09:15') },
+        { start: timeToMinutes('15:00'), end: timeToMinutes('15:15') }
+      ],
+      worked: 480,
+      lateness: 0,
+      overtime: [],
+      alerts: []
+    })
+  })
+
+  test('Checks the tolerance on the punches joined across the paid breaks', () => {
+    expect(
+      calculatePaid([
+        '07:03',
+        '09:00',
+        '09:15',
+        '11:02',
+        '13:00',
+        '15:00',
+        '15:15',
+        '17:04'
+      ])
+    ).toMatchObject({ worked: 483, lateness: 0, overtime: [] })
+  })
+
+  test('Discounts the punched breaks without the option', () => {
+    expect(
+      calculatePaid(
+        [
+          '07:00',
+          '09:00',
+          '09:15',
+          '11:00',
+          '13:00',
+          '15:00',
+          '15:15',
+          '17:00'
+        ],
+        { paidBreakRegime: null }
+      )
+    ).toMatchObject({ paidBreaks: [], worked: 450, lateness: 30 })
+  })
+
+  test('Takes a break longer than the duration as the break of the journey', () => {
+    expect(
+      calculatePaid(['07:00', '11:00', '11:30', '17:00'], {
+        shiftDay: {
+          ...WORKDAY,
+          pairs: pairs('07:00', '11:00', '11:30', '15:30')
+        }
+      })
+    ).toMatchObject({ paidBreaks: [], worked: 570 })
+  })
+
+  test('Pays the whole break past the agreed time and warns of it', () => {
+    expect(
+      calculatePaid([
+        '07:00',
+        '09:00',
+        '09:25',
+        '11:00',
+        '13:00',
+        '15:00',
+        '15:15',
+        '17:00'
+      ])
+    ).toMatchObject({
+      worked: 480,
+      lateness: 0,
+      alerts: ['long-paid-break']
+    })
+    expect(
+      calculatePaid(
+        [
+          '07:00',
+          '09:00',
+          '09:25',
+          '11:00',
+          '13:00',
+          '15:00',
+          '15:15',
+          '17:00'
+        ],
+        {
+          rules: {
+            ...RULES,
+            journeyRules: { ...RULES.journeyRules, maxPaidBreak: 25 }
+          }
+        }
+      ).alerts
+    ).toEqual([])
+  })
+
+  test('Warns of a pair of the schedule worked without a paid break', () => {
+    expect(calculatePaid(['07:00', '11:00', '13:00', '17:00']).alerts).toEqual([
+      'missing-paid-break'
+    ])
+    expect(
+      calculatePaid(['07:00', '09:00', '09:15', '11:00', '13:00', '17:00'])
+        .alerts
+    ).toEqual(['missing-paid-break'])
+  })
+
+  test('Expects no paid break from an exempt employee or in a pair not worked', () => {
+    expect(
+      calculatePaid(['07:00', '11:00', '13:00', '17:00'], {
+        paidBreakExempt: true
+      }).alerts
+    ).toEqual([])
+    expect(
+      calculatePaid(['07:00', '09:00', '09:15', '11:00'], {
+        justifications: [justification('excuse', ['13:00', '17:00'])]
+      }).alerts
+    ).toEqual([])
+  })
+
+  test('Expects no paid break without the option, on a day off or with odd punches', () => {
+    expect(
+      calculatePaid(['07:00', '11:00', '13:00', '17:00'], {
+        paidBreakRegime: null
+      }).alerts
+    ).toEqual([])
+    expect(
+      calculatePaid([], {
+        date: SUNDAY,
+        shiftDay: DAY_OFF,
+        punchRecords: punches(SUNDAY, '07:00', '11:00')
+      }).alerts
+    ).toEqual([])
+    expect(calculatePaid(['07:00', '11:00', '13:00']).alerts).toEqual([])
+    expect(
+      calculatePaid(['07:00', '11:00', '13:00', '17:00'], { today: MONDAY })
+        .alerts
+    ).toEqual([])
+  })
+
+  test('Still counts the paid break as a break for the legal alerts', () => {
+    const shiftDay = { ...WORKDAY, pairs: pairs('07:00', '12:00') }
+    expect(
+      calculatePaid(['07:00', '09:00', '09:15', '12:15'], { shiftDay })
+    ).toMatchObject({ worked: 315, overtime: overtime(60, 15), alerts: [] })
+    expect(
+      calculatePaid(['07:00', '12:15'], {
+        shiftDay,
+        paidBreakExempt: true
+      }).alerts
+    ).toEqual(['short-rest-break'])
+  })
+
+  test('Counts the paid break in the night hours', () => {
+    const nightInput: Partial<TJourneyDayInput> = {
+      shiftDay: { ...WORKDAY, pairs: pairs('22:00', '30:00') },
+      nightRegime: {
+        nightWork: true,
+        nightStart: timeToMinutes('22:00'),
+        nightEnd: timeToMinutes('05:00'),
+        nightReducedHour: true,
+        nightPercentage: 20,
+        nightExtension: true
+      }
+    }
+    expect(
+      calculatePaid([], {
+        ...nightInput,
+        punchRecords: [
+          ...punches(MONDAY, '22:00'),
+          ...punches(TUESDAY, '02:00', '02:15', '06:00')
+        ]
+      }).night
+    ).toEqual(
+      calculatePaid([], {
+        ...nightInput,
+        punchRecords: [
+          ...punches(MONDAY, '22:00'),
+          ...punches(TUESDAY, '06:00')
+        ]
+      }).night
+    )
+  })
+
+  test('Takes the pre-assigned break of a day with only paid breaks between the entry and the exit', () => {
+    expect(
+      calculatePaid(['07:00', '09:00', '09:15', '15:00', '15:15', '17:00'], {
+        shiftDay: {
+          ...WORKDAY,
+          preAssignedBreaks: [
+            { start: timeToMinutes('11:00'), end: timeToMinutes('13:00') }
+          ]
+        }
+      })
+    ).toMatchObject({
+      preAssignedBreaks: [
+        { start: timeToMinutes('11:00'), end: timeToMinutes('13:00') }
+      ],
+      worked: 480,
+      lateness: 0,
+      overtime: [],
+      alerts: []
+    })
+  })
+
+  test('Takes a break at the time of a nursing break as the nursing one, not as a paid one', () => {
+    expect(
+      calculatePaid(
+        [
+          '07:00',
+          '09:00',
+          '09:15',
+          '11:00',
+          '13:00',
+          '15:00',
+          '15:15',
+          '17:00'
+        ],
+        { nursingBreakTimes: [timeToMinutes('09:00')] }
+      )
+    ).toMatchObject({
+      paidBreaks: [
+        { start: timeToMinutes('15:00'), end: timeToMinutes('15:15') }
+      ],
+      nursingBreaks: [
+        { start: timeToMinutes('09:00'), end: timeToMinutes('09:15') }
+      ]
+    })
+  })
+})
+
 describe('getDayBreaks', () => {
-  test('Tells the punched, the pre-assigned and the nursing breaks apart', () => {
+  test('Tells the punched, the pre-assigned, the nursing and the paid breaks apart', () => {
     expect(
       getDayBreaks({
         pairs: [
           { entry: 420, exit: 540 },
           { entry: 570, exit: 660 },
           { entry: 780, exit: 900 },
-          { entry: 915, exit: 1020 }
+          { entry: 915, exit: 960 },
+          { entry: 1000, exit: 1020 }
         ],
         preAssignedBreaks: [{ start: 660, end: 780 }],
-        nursingBreaks: [{ start: 540, end: 570 }]
+        nursingBreaks: [{ start: 540, end: 570 }],
+        paidBreaks: [{ start: 900, end: 915 }]
       })
     ).toEqual([
       { start: 540, end: 570, kind: 'nursing' },
       { start: 660, end: 780, kind: 'pre-assigned' },
-      { start: 900, end: 915, kind: 'punched' }
+      { start: 900, end: 915, kind: 'paid' },
+      { start: 960, end: 1000, kind: 'punched' }
     ])
   })
 
@@ -1439,7 +1695,8 @@ describe('getDayBreaks', () => {
           { entry: 780, exit: 1020 }
         ],
         preAssignedBreaks: [],
-        nursingBreaks: []
+        nursingBreaks: [],
+        paidBreaks: []
       })
     ).toEqual([])
   })

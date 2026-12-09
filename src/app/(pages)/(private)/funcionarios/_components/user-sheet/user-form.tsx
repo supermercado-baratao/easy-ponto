@@ -250,6 +250,28 @@ export const UserForm = ({
           description="As funcionárias têm o domingo de descanso no intervalo das mulheres do regime de jornada."
           error={state.errors?.sex}
         />
+        <div className="grid gap-3">
+          <Label className="font-normal">
+            <Checkbox
+              // React resets the form after the action, so the box mounts again with the typed value
+              key={values.paidBreakExempt}
+              name="paidBreakExempt"
+              value="true"
+              uncheckedValue="false"
+              defaultChecked={values.paidBreakExempt === 'true'}
+              aria-describedby={`${id}-paid-break-exempt-description`}
+            />
+            Isento de bater as pausas remuneradas
+          </Label>
+          <p
+            id={`${id}-paid-break-exempt-description`}
+            className="-mt-1 text-sm text-muted-foreground"
+          >
+            Com as pausas remuneradas ligadas no regime de jornada, Registros de
+            Ponto não avisa das pausas que o funcionário não bateu. As que ele
+            bater continuam pagas.
+          </p>
+        </div>
         <FormField
           id={`${id}-position`}
           name="position"

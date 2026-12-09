@@ -20,6 +20,7 @@ import {
   LEGAL_DAILY_TOLERANCE,
   LEGAL_PUNCH_TOLERANCE,
   MAX_BREAK_SHIFT,
+  MAX_PAID_BREAK,
   MAX_TOLERANCE,
   MIN_BREAK_LIMIT
 } from '@/models/journey-rules/utils'
@@ -36,7 +37,8 @@ const toFormValues = (rules: JourneyRules): TJourneyRulesFormValues => ({
   minBreak: minutesToTime(rules.minBreak),
   minRestBetweenJourneys: minutesToTime(rules.minRestBetweenJourneys),
   maxDailyOvertime: minutesToTime(rules.maxDailyOvertime),
-  maxBreakShift: String(rules.maxBreakShift)
+  maxBreakShift: String(rules.maxBreakShift),
+  maxPaidBreak: String(rules.maxPaidBreak)
 })
 
 const isAbove = (value: string | undefined, limit: number): boolean =>
@@ -174,6 +176,17 @@ export const JourneyRulesForm = ({
             description="Registros de Ponto e Intervalos avisam quando o intervalo batido começa mais longe que isso do intervalo da escala. É só um aviso, já que a CLT pede a duração do intervalo, não o horário."
             defaultValue={values.maxBreakShift}
             error={state.errors?.maxBreakShift}
+          />
+          <FormField
+            name="maxPaidBreak"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_PAID_BREAK}
+            label="Alerta de pausa remunerada longa (minutos)"
+            description="Com as pausas remuneradas ligadas no regime de jornada, Registros de Ponto avisa da pausa mais longa que isso. A pausa continua paga inteira."
+            defaultValue={values.maxPaidBreak}
+            error={state.errors?.maxPaidBreak}
           />
           <FormField
             name="minBreak"

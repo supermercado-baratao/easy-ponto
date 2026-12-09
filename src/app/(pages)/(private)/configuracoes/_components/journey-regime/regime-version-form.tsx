@@ -41,6 +41,7 @@ import {
   WEEKLY_LIMIT_MODES,
   WEEKLY_REST_MODES
 } from '@/models/journey-regime/utils'
+import { MAX_PAID_BREAK } from '@/models/journey-rules/utils'
 import { DISMISSAL_REASONS } from '@/models/user/utils'
 
 import { save } from './actions'
@@ -186,6 +187,7 @@ export const RegimeVersionForm = ({
   const [nightExtension, setNightExtension] = useState(
     values.nightExtension === 'true'
   )
+  const [paidBreaks, setPaidBreaks] = useState(values.paidBreaks === 'true')
   const hasBank = usesHoursBank({
     overtimeDestination: destination,
     absenceTreatment,
@@ -725,6 +727,42 @@ export const RegimeVersionForm = ({
               </p>
             </div>
           </FieldSet>
+        )}
+        <div className="grid gap-3">
+          <input type="hidden" name="paidBreaks" value={String(paidBreaks)} />
+          <Label className="font-normal">
+            <Checkbox
+              key={resetKey}
+              checked={paidBreaks}
+              onCheckedChange={setPaidBreaks}
+              aria-describedby={`${id}-paid-breaks-description`}
+            />
+            Pausas remuneradas
+          </Label>
+          <p
+            id={`${id}-paid-breaks-description`}
+            className="-mt-1 text-sm text-muted-foreground"
+          >
+            As pausas curtas de café e lanche que a empresa concede além da lei
+            contam como trabalhadas (TST, Súmula 118) e não são descontadas, nem
+            a que passa do combinado. O funcionário bate a saída e a volta de
+            cada uma, e as Regras da jornada dizem a partir de quanto a pausa
+            gera o alerta.
+          </p>
+        </div>
+        {paidBreaks && (
+          <FormField
+            id={`${id}-paid-break-max`}
+            name="paidBreakMax"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_PAID_BREAK}
+            label="Duração máxima da pausa (minutos)"
+            description={`O intervalo batido de até essa duração é uma pausa remunerada, e um mais longo, o intervalo da jornada. No máximo ${MAX_PAID_BREAK} minutos, já que a convenção pode reduzir o intervalo da jornada a 30.`}
+            defaultValue={values.paidBreakMax}
+            error={state.errors?.paidBreakMax}
+          />
         )}
       </form>
       <SheetFooter className="flex-row justify-end">

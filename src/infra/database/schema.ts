@@ -151,6 +151,7 @@ export const journeyRules = pgTable(
       .default(660),
     maxDailyOvertime: integer('max_daily_overtime').notNull().default(120),
     maxBreakShift: integer('max_break_shift').notNull().default(15),
+    maxPaidBreak: integer('max_paid_break').notNull().default(20),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -212,6 +213,9 @@ export const journeyRegimeVersions = pgTable(
       .default('pay'),
     // CLT art. 74, § 4º: the agreement that allows the records by exception, null while they are off (#167)
     exceptionBasis: text('exception_basis'),
+    // The longest paid break, a coffee break a company grants beyond the law, which is worked (TST, Súmula 118);
+    // null while they are off (#200)
+    paidBreakMax: integer('paid_break_max'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -444,6 +448,9 @@ export const users = pgTable(
     // The weekly hours of a part-time contract, in minutes
     contractWeeklyMinutes: integer('contract_weekly_minutes'),
     birthDate: dateOnly('birth_date'),
+    // The exemption only leaves the employee out of the alert of the paid breaks not punched, since an exempt
+    // employee usually doesn't punch them (#200)
+    paidBreakExempt: boolean('paid_break_exempt').notNull().default(false),
     companyId: text('companyId').notNull(),
     authUserId: text('auth_user_id'),
     ...timestamps()

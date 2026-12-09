@@ -23,6 +23,7 @@ import {
   type TWeeklyLimitMode,
   type TWeeklyRestMode
 } from '@/models/journey-regime/utils'
+import { MAX_PAID_BREAK } from '@/models/journey-rules/utils'
 import { DISMISSAL_REASONS } from '@/models/user/utils'
 
 import type { TRegimeVersionFormValues } from './types'
@@ -215,6 +216,11 @@ export const getExceptionLabel = ({
 }: Pick<JourneyRegimeVersion, 'exceptionBasis'>): string =>
   EXCEPTION_LABELS[(exceptionBasis ?? NO_EXCEPTION) as TExceptionBasis]
 
+export const formatPaidBreaks = ({
+  paidBreakMax
+}: Pick<JourneyRegimeVersion, 'paidBreakMax'>): string =>
+  paidBreakMax === null ? 'Desligado' : `Até ${paidBreakMax} min`
+
 export const formatRatio = (ratio: number): string =>
   ratio.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
 
@@ -347,5 +353,7 @@ export const toFormValues = (
   nightPercentage: String(version.nightPercentage ?? DEFAULT_NIGHT_PERCENTAGE),
   nightExtension: String(version.nightExtension ?? true),
   partTimeOvertimeDestination: version.partTimeOvertimeDestination,
-  exceptionBasis: version.exceptionBasis ?? NO_EXCEPTION
+  exceptionBasis: version.exceptionBasis ?? NO_EXCEPTION,
+  paidBreaks: String(version.paidBreakMax !== null),
+  paidBreakMax: String(version.paidBreakMax ?? MAX_PAID_BREAK)
 })

@@ -19,6 +19,7 @@ type TDeviceUserFields = Omit<
   | 'contractVariant'
   | 'contractWeeklyMinutes'
   | 'birthDate'
+  | 'paidBreakExempt'
 >
 
 export const mapDeviceUserToUserFields = (

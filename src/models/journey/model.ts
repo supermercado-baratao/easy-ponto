@@ -108,9 +108,11 @@ const calculateDays = ({
         absenceRegime: regime,
         holidayRegime: regime,
         nightRegime: regime,
+        paidBreakRegime: regime,
         ...getPreviousRest(calculated, day.date),
         untracked: !!user && isUntracked(user),
         breakUngranted: ungrantedBreakDates.includes(day.date),
+        paidBreakExempt: user?.paidBreakExempt,
         nursingBreakTimes: getNursingBreakTimes(nursingBreakPeriods, day.date),
         exceptionRecords:
           !!regime?.exceptionBasis &&

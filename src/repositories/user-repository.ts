@@ -71,6 +71,7 @@ export const userRepository = {
     | 'birthDate'
     | 'position'
     | 'payrollPositionActive'
+    | 'paidBreakExempt'
     | 'department'
     | 'payrollNumber'
     | 'admissionDate'

@@ -7,6 +7,7 @@ import {
   getOvertimeBandFieldName,
   MAX_BREAK_SHIFT,
   MAX_OVERTIME_PERCENTAGE,
+  MAX_PAID_BREAK,
   MAX_TOLERANCE,
   MIN_BREAK_LIMIT,
   MIN_OVERTIME_PERCENTAGE,
@@ -44,7 +45,12 @@ export const journeyRulesSchema = z
       .number({ error: 'Informe os minutos' })
       .int('Informe um número inteiro de minutos')
       .min(1, 'Informe pelo menos 1 minuto')
-      .max(MAX_BREAK_SHIFT, `Informe no máximo ${MAX_BREAK_SHIFT} minutos`)
+      .max(MAX_BREAK_SHIFT, `Informe no máximo ${MAX_BREAK_SHIFT} minutos`),
+    maxPaidBreak: z.coerce
+      .number({ error: 'Informe os minutos' })
+      .int('Informe um número inteiro de minutos')
+      .min(1, 'Informe pelo menos 1 minuto')
+      .max(MAX_PAID_BREAK, `Informe no máximo ${MAX_PAID_BREAK} minutos`)
   })
   .refine(
     ({ punchTolerance, dailyTolerance }) =>

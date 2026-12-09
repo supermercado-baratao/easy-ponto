@@ -21,7 +21,8 @@ type TBounds = { start: number; end: number }
 
 const BREAK_KIND_LABELS: Record<Exclude<TDayBreakKind, 'punched'>, string> = {
   'pre-assigned': 'pré-assinalado',
-  nursing: 'amamentação'
+  nursing: 'amamentação',
+  paid: 'pausa remunerada'
 }
 
 const toPercent = (minutes: number, { start, end }: TBounds): number =>

@@ -34,7 +34,8 @@ import {
   getDayMarks,
   getPercentageMinutes,
   isCalculated,
-  isSalaryAbsence
+  isSalaryAbsence,
+  sumIntervals
 } from '@/models/journey/utils'
 import { coversDate } from '@/models/justification/utils'
 import { isIncluded } from '@/models/punch-record/utils'
@@ -216,6 +217,11 @@ const WorkedCell = ({ journey }: { journey: TJourney }) => (
     {journey.nursing > 0 && (
       <span className="block font-sans text-xs text-muted-foreground">
         {`Amamentação ${formatMinutes(journey.nursing)}`}
+      </span>
+    )}
+    {journey.paidBreaks.length > 0 && (
+      <span className="block font-sans text-xs text-muted-foreground">
+        {`Pausa remunerada ${formatMinutes(sumIntervals(journey.paidBreaks))}`}
       </span>
     )}
   </TableCell>

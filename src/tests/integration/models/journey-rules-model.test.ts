@@ -49,7 +49,8 @@ describe('Journey Rules Model', () => {
       minBreak: '00:30',
       minRestBetweenJourneys: '12:00',
       maxDailyOvertime: '01:00',
-      maxBreakShift: '30'
+      maxBreakShift: '30',
+      maxPaidBreak: '25'
     })
 
     expect(await findRules(companyId)).toMatchObject({
@@ -61,7 +62,8 @@ describe('Journey Rules Model', () => {
       minBreak: 30,
       minRestBetweenJourneys: 720,
       maxDailyOvertime: 60,
-      maxBreakShift: 30
+      maxBreakShift: 30,
+      maxPaidBreak: 25
     })
     expect(await findRules(otherId)).toMatchObject(DEFAULT_JOURNEY_RULES)
   })

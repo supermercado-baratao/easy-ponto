@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
+import { MAX_PAID_BREAK } from '@/models/journey-rules/utils'
+
 import { createSchema } from './schema'
 import { toTerminationNegativeBalances } from './utils'
 
@@ -51,9 +53,36 @@ describe('createSchema', () => {
       nightExtension: null,
       partTimeOvertimeDestination: 'pay',
       exceptionBasis: null,
+      paidBreakMax: null,
       terminationNegativeBalances: toTerminationNegativeBalances([])
     })
   })
+
+  test('Keeps the duration of the paid breaks only when they are turned on', () => {
+    expect(
+      createSchema.parse({ ...DATA, paidBreaks: 'true', paidBreakMax: '20' })
+        .paidBreakMax
+    ).toBe(20)
+    expect(
+      createSchema.parse({ ...DATA, paidBreaks: 'false', paidBreakMax: '20' })
+        .paidBreakMax
+    ).toBeNull()
+    expect(
+      getPaths({
+        paidBreaks: 'false',
+        paidBreakMax: String(MAX_PAID_BREAK + 1)
+      })
+    ).toBeUndefined()
+  })
+
+  test.each(['', '0', '2.5', String(MAX_PAID_BREAK + 1)])(
+    'Refuses the duration %j of the paid breaks',
+    (paidBreakMax) => {
+      expect(getPaths({ paidBreaks: 'true', paidBreakMax })).toEqual([
+        'paidBreakMax'
+      ])
+    }
+  )
 
   test('Keeps the basis of the records by exception only when it is turned on', () => {
     expect(
