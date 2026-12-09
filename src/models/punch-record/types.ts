@@ -1,20 +1,26 @@
 import { z } from 'zod'
 
-import type { PunchRecord } from '@/infra/database/types'
+import type { PunchRecord, PunchRecordEvent } from '@/infra/database/types'
+import type { TPunchRecordEventInsert } from '@/repositories/punch-record-repository'
 
 import {
   createIncludedSchema,
   createManyExistentsInAfdSchema,
   createNonExistentInAfdSchema,
   disregardSchema,
+  findHistoryParamsSchema,
   findManyByDayParamsSchema,
   findManyParamsSchema,
   includeSchema,
-  recordReferenceSchema,
+  treatmentReferenceSchema,
   updateIncludedSchema,
   updateSchema
 } from './schema'
-import type { PUNCH_RECORD_ORIGINS } from './utils'
+import type {
+  PUNCH_RECORD_EVENT_ACTIONS,
+  PUNCH_RECORD_EVENT_SOURCES,
+  PUNCH_RECORD_ORIGINS
+} from './utils'
 
 export type TPunchRecordCreateNonExistentInAfdData = z.infer<
   typeof createNonExistentInAfdSchema
@@ -58,4 +64,37 @@ export type TPunchRecordUpdateIncludedData = z.input<
 
 export type TPunchRecordDisregardData = z.input<typeof disregardSchema>
 
-export type TPunchRecordReference = z.input<typeof recordReferenceSchema>
+export type TPunchRecordTreatmentReference = z.input<
+  typeof treatmentReferenceSchema
+>
+
+export type TPunchRecordEventAction =
+  (typeof PUNCH_RECORD_EVENT_ACTIONS)[number]
+
+export type TPunchRecordEventSource =
+  (typeof PUNCH_RECORD_EVENT_SOURCES)[number]
+
+export type TPunchRecordFindHistoryParams = z.input<
+  typeof findHistoryParamsSchema
+>
+
+export type TPunchRecordEventData = TPunchRecordEventInsert & {
+  action: TPunchRecordEventAction
+  source?: TPunchRecordEventSource
+}
+
+// The client only shows the history, so it never gets the actor's account or the employee's PIS
+export type TPunchRecordHistoryEvent = Pick<
+  PunchRecordEvent,
+  | 'id'
+  | 'punchRecordId'
+  | 'datetime'
+  | 'previousDatetime'
+  | 'reason'
+  | 'previousReason'
+  | 'actorName'
+  | 'createdAt'
+> & {
+  action: TPunchRecordEventAction
+  source: TPunchRecordEventSource
+}

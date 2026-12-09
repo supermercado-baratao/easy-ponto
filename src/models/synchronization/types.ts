@@ -54,6 +54,8 @@ export type TFileSynchronizationParams = {
   file: File
   format: TTimeCardReportFormat
   company: Company
+  // The member who imports, from the session, since the punch history names them (#197)
+  actor: { id: string; name: string }
   resolutions?: TCodeResolutions
   motiveResolutions?: TMotiveResolutions
 }

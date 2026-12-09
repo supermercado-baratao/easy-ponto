@@ -71,7 +71,14 @@ const timeOfDaySchema = z
   .string({ error: 'Informe o horário' })
   .regex(TIME_PATTERN, 'Informe o horário no formato hh:mm')
 
+// The action takes the actor from the session, never from the client (#197)
+const actorSchema = {
+  actorId: z.string().min(1),
+  actorName: z.string().min(1)
+}
+
 export const includeSchema = z.object({
+  ...actorSchema,
   companyId: z.uuidv4(),
   userId: z.uuidv4(),
   date: z.iso.date({ error: 'Informe uma data válida' }),
@@ -86,6 +93,7 @@ export const updateIncludedSchema = includeSchema
   })
 
 export const disregardSchema = z.object({
+  ...actorSchema,
   id: z.uuidv4(),
   companyId: z.uuidv4(),
   reasonId: reasonIdSchema
@@ -94,4 +102,15 @@ export const disregardSchema = z.object({
 export const recordReferenceSchema = z.object({
   id: z.uuidv4(),
   companyId: z.uuidv4()
+})
+
+export const treatmentReferenceSchema =
+  recordReferenceSchema.extend(actorSchema)
+
+export const findHistoryParamsSchema = z.object({
+  companyId: z.uuidv4(),
+  pis: pisSchema,
+  recordIds: z.array(z.string()),
+  initialDate: dateSchema,
+  finalDate: dateSchema
 })

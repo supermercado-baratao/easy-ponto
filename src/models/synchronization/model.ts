@@ -47,6 +47,7 @@ import {
   createIncludedSchema,
   createManyExistentsInAfdSchema
 } from '@/models/punch-record/schema'
+import type { TPunchRecordEventData } from '@/models/punch-record/types'
 import { recordRetentionModel } from '@/models/record-retention/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
@@ -951,6 +952,7 @@ const importFile = async ({
   file,
   format,
   company,
+  actor,
   resolutions,
   motiveResolutions
 }: TFileSynchronizationParams): Promise<TFileImportResult> => {
@@ -1079,6 +1081,14 @@ const importFile = async ({
     datetime,
     reason: findReasonText(treatment, motive)
   })
+  const savedRecords =
+    matchedUsers.length > 0
+      ? await punchRecordModel.findManyByPisList({
+          companyId: company.id,
+          pisList: matchedUsers.map(({ pis }) => pis)
+        })
+      : []
+  const legacyReason = getImportedPunchReason(format)
   const punchRecordPlan = planPunchRecords({
     included: report.punchRecords
       .filter(
@@ -1102,15 +1112,20 @@ const importFile = async ({
           getDisregardedMotive(record, format)
         )
       ),
-    savedRecords:
-      matchedUsers.length > 0
-        ? await punchRecordModel.findManyByPisList({
-            companyId: company.id,
-            pisList: matchedUsers.map(({ pis }) => pis)
-          })
-        : [],
-    legacyReason: getImportedPunchReason(format)
+    savedRecords,
+    legacyReason
   })
+  // The import is a treatment too, so the history names the member who imported (#197)
+  const toEvent = (
+    event: Omit<TPunchRecordEventData, 'source' | 'actorId' | 'actorName'>
+  ): TPunchRecordEventData => ({
+    ...event,
+    source: 'import',
+    actorId: actor.id,
+    actorName: actor.name
+  })
+  const savedById = new Map(savedRecords.map((record) => [record.id, record]))
+  const disregardedAt = new Date()
 
   const employments = await userEmploymentRepository.findManyByUserIds(
     matchedUsers.map(({ id }) => id)
@@ -1136,10 +1151,32 @@ const importFile = async ({
         datetime,
         reason = null
       } = createIncludedSchema.parse(record)
-      return { companyId, pis, datetime, reason, origin: 'included' }
+      return {
+        data: { companyId, pis, datetime, reason, origin: 'included' },
+        event: toEvent({ action: 'include', datetime, reason })
+      }
     }),
-    punchRecordReasons: punchRecordPlan.updateReasons,
-    disregardedPunchRecords: punchRecordPlan.disregard,
+    treatedPunchRecords: [
+      ...punchRecordPlan.updateReasons.map(({ id, reason }) => ({
+        id,
+        data: { reason },
+        event: toEvent({
+          action: 'update',
+          datetime: savedById.get(id)!.datetime,
+          reason,
+          previousReason: legacyReason
+        })
+      })),
+      ...punchRecordPlan.disregard.map(({ id, reason }) => ({
+        id,
+        data: { disregardedAt, disregardReason: reason },
+        event: toEvent({
+          action: 'disregard',
+          datetime: savedById.get(id)!.datetime,
+          reason
+        })
+      }))
+    ],
     shiftPatterns: shiftPatterns.map((shiftPattern) => ({
       ...shiftPattern,
       companyId: company.id

@@ -534,6 +534,45 @@ export const punchRecords = pgTable(
   ]
 )
 
+// Who treated each punch, when and what changed, for an inspection or a labor claim (#197). A removed punch
+// keeps its events, so `punch_record_id` has no foreign key, and the employee's discard (#170) takes them
+// through the PIS. The actor's name is copied, since the member may leave the company
+export const punchRecordEvents = pgTable(
+  'punch_record_events',
+  {
+    id: id(),
+    punchRecordId: text('punch_record_id').notNull(),
+    action: text('action').notNull(),
+    source: text('source').notNull().default('manual'),
+    datetime: datetime('datetime'),
+    previousDatetime: datetime('previous_datetime'),
+    reason: text('reason'),
+    previousReason: text('previous_reason'),
+    actorId: text('actor_id'),
+    actorName: text('actor_name').notNull(),
+    pis: text('pis').notNull(),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    index('punch_record_events_company_id_pis_idx').on(
+      table.companyId,
+      table.pis
+    ),
+    index('punch_record_events_punch_record_id_idx').on(table.punchRecordId),
+    foreignKey({
+      name: 'punch_record_events_company_id_pis_fkey',
+      columns: [table.companyId, table.pis],
+      foreignColumns: [users.companyId, users.pis]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'punch_record_events_actor_id_fkey',
+      columns: [table.actorId],
+      foreignColumns: [authUsers.id]
+    }).onDelete('set null')
+  ]
+)
+
 export const shiftPatterns = pgTable(
   'shift_patterns',
   {

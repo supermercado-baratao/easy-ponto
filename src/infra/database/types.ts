@@ -25,6 +25,7 @@ export type OvertimeBand = typeof schema.overtimeBands.$inferSelect
 export type PendingItemDismissal =
   typeof schema.pendingItemDismissals.$inferSelect
 export type PunchRecord = typeof schema.punchRecords.$inferSelect
+export type PunchRecordEvent = typeof schema.punchRecordEvents.$inferSelect
 export type PunchReason = typeof schema.punchReasons.$inferSelect
 export type PunchReasonMapping = typeof schema.punchReasonMappings.$inferSelect
 export type RecordDiscard = typeof schema.recordDiscards.$inferSelect

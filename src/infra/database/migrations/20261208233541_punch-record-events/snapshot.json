@@ -1,0 +1,464 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "e5af4524-6b39-473f-8673-37767bab8a33",
+  "prevIds": [
+    "32a0ea9a-d623-4123-8cb5-25e02b2bbf8e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "punch_record_events"
+      ],
+      "writes": [
+        "s|tbl|public.punch_record_events",
+        "n|tbl|public.punch_record_events",
+        "e|tbl|public.punch_record_events",
+        "n|rel|public.punch_record_events",
+        "n|type|public.punch_record_events",
+        "n|rel|public.punch_record_events_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "punch_record_events",
+        "punch_record_events_company_id_pis_idx"
+      ],
+      "writes": [
+        "s|idx|public.punch_record_events_company_id_pis_idx",
+        "n|idx|public.punch_record_events_company_id_pis_idx",
+        "e|idx|public.punch_record_events_company_id_pis_idx",
+        "n|rel|public.punch_record_events_company_id_pis_idx"
+      ],
+      "reads": [
+        "n|tbl|public.punch_record_events",
+        "n|sch|public",
+        "n|col|public.punch_record_events.company_id",
+        "n|col|public.punch_record_events.pis"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "punch_record_events",
+        "punch_record_events_punch_record_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.punch_record_events_punch_record_id_idx",
+        "n|idx|public.punch_record_events_punch_record_id_idx",
+        "e|idx|public.punch_record_events_punch_record_id_idx",
+        "n|rel|public.punch_record_events_punch_record_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.punch_record_events",
+        "n|sch|public",
+        "n|col|public.punch_record_events.punch_record_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "punch_record_events"
+      ],
+      "writes": [
+        "s|fk|public.punch_record_events.punch_record_events_company_id_pis_fkey",
+        "n|fk|public.punch_record_events.punch_record_events_company_id_pis_fkey",
+        "e|fk|public.punch_record_events.punch_record_events_company_id_pis_fkey",
+        "n|con|public.punch_record_events.punch_record_events_company_id_pis_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.punch_record_events",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.punch_record_events.company_id",
+        "n|col|public.punch_record_events.pis",
+        "n|col|public.users.companyId",
+        "n|col|public.users.pis",
+        "e|uniqueness|public.users.companyId.pis"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "punch_record_events"
+      ],
+      "writes": [
+        "s|fk|public.punch_record_events.punch_record_events_actor_id_fkey",
+        "n|fk|public.punch_record_events.punch_record_events_actor_id_fkey",
+        "e|fk|public.punch_record_events.punch_record_events_actor_id_fkey",
+        "n|con|public.punch_record_events.punch_record_events_actor_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.punch_record_events",
+        "n|sch|public",
+        "n|tbl|public.auth_users",
+        "n|sch|public",
+        "n|col|public.punch_record_events.actor_id",
+        "n|col|public.auth_users.id",
+        "e|uniqueness|public.auth_users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "punch_record_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "punch_record_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "source",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'manual'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "datetime",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "previous_datetime",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "previous_reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "actor_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "actor_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "pis",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "company_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "punch_record_events_company_id_pis_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "company_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "pis",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "punch_record_events_punch_record_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "punch_record_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "punch_record_events_company_id_pis_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "company_id",
+          "pis"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "companyId",
+          "pis"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "punch_record_events_actor_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "actor_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "auth_users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "punch_record_events",
+        "name": "punch_record_events_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

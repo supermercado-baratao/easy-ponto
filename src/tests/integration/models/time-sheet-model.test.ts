@@ -103,7 +103,9 @@ beforeAll(async () => {
     }))
   )
   const records = await punchRecordModel.findMany({ companyId })
+  const actor = await orchestrator.createActor(companyId)
   await punchRecordModel.disregard({
+    ...actor,
     id: records.find(({ nsr }) => nsr === 3)!.id,
     companyId,
     reasonId: await findReasonId(companyId, 'Batida duplicada')
@@ -114,6 +116,7 @@ beforeAll(async () => {
     inclusion: 'true'
   })
   await punchRecordModel.include({
+    ...actor,
     companyId,
     userId: employee.id,
     date: '2026-11-02',
@@ -250,6 +253,7 @@ describe('Time sheet model', () => {
       )
       const [user] = await userModel.findManyByCompanyId(otherCompanyId)
       await punchRecordModel.include({
+        ...(await orchestrator.createActor(otherCompanyId)),
         companyId: otherCompanyId,
         userId: user.id,
         date: '2026-11-03',

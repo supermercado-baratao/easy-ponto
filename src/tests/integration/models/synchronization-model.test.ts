@@ -117,7 +117,8 @@ const populate = async () => {
     password: faker.internet.password()
   })
   await startSynchronization(company.id)
-  return { credentials, company }
+  const { actorId, actorName } = await orchestrator.createActor(company.id)
+  return { credentials, company, actor: { id: actorId, name: actorName } }
 }
 
 type TData = Awaited<ReturnType<typeof populate>>
@@ -196,7 +197,8 @@ const importFile = async (file: File, data: TData) => {
   return await synchronizationModel.importFile({
     file,
     format: 'secullum',
-    company: data.company
+    company: data.company,
+    actor: data.actor
   })
 }
 
@@ -211,6 +213,7 @@ const importFileWithResolutions = async (
     file,
     format: 'secullum',
     company: data.company,
+    actor: data.actor,
     resolutions,
     motiveResolutions
   })
@@ -1432,7 +1435,8 @@ describe('Synchronization Model', () => {
       await synchronizationModel.importFile({
         file: createReportFile(rows),
         format: 'secullum',
-        company: data.company
+        company: data.company,
+        actor: data.actor
       })
 
       const [user] = await userModel.findManyByCompanyId(data.company.id)
@@ -1636,6 +1640,22 @@ describe('Synchronization Model', () => {
         companyId: data.company.id
       })
       expect(records.map(({ reason }) => reason)).toEqual(['Esquecimento'])
+      expect(
+        await punchRecordModel.findHistory({
+          companyId: data.company.id,
+          pis: user.pis,
+          recordIds: records.map(({ id }) => id),
+          initialDate: '2025-10-01',
+          finalDate: '2025-10-01'
+        })
+      ).toMatchObject([
+        {
+          action: 'update',
+          source: 'import',
+          reason: 'Esquecimento',
+          previousReason: 'Importada do relatório do Secullum'
+        }
+      ])
     })
 
     test('Disregards the device punches the report disregarded and counts the ones not found', async () => {
@@ -1660,7 +1680,8 @@ describe('Synchronization Model', () => {
       const result = await synchronizationModel.importFile({
         file,
         format: 'secullum',
-        company: data.company
+        company: data.company,
+        actor: data.actor
       })
 
       expect(result).toMatchObject({ status: 'imported', skippedDisregards: 1 })
@@ -1683,6 +1704,67 @@ describe('Synchronization Model', () => {
           datetime: '2025-10-01T13:00:00.000Z',
           origin: 'included',
           disregardReason: null
+        }
+      ])
+    })
+    test('Saves the punches the import treats in their history, naming the member who imported', async () => {
+      const data = await populate()
+      await synchronizeAfd(createPunchLine(7, deviceUser.pis), data)
+      const file = createReportFile(
+        createReportRows({
+          employees: [
+            createEmployee({
+              name: deviceUser.name,
+              occurrences: [
+                ['01/10/2025', '13:00', 'I', 'Esquecimento'],
+                [null, '7:27', 'D', 'Batida duplicada']
+              ]
+            })
+          ]
+        })
+      )
+
+      await synchronizationModel.importFile({
+        file,
+        format: 'secullum',
+        company: data.company,
+        actor: data.actor
+      })
+
+      const records = await punchRecordModel.findMany({
+        companyId: data.company.id
+      })
+      const history = await punchRecordModel.findHistory({
+        companyId: data.company.id,
+        pis: deviceUser.pis,
+        recordIds: records.map(({ id }) => id),
+        initialDate: '2025-10-01',
+        finalDate: '2025-10-01'
+      })
+      expect(
+        history
+          .map(({ action, source, datetime, reason, actorName }) => ({
+            action,
+            source,
+            datetime: datetime?.toISOString(),
+            reason,
+            actorName
+          }))
+          .toSorted((a, b) => a.action.localeCompare(b.action))
+      ).toEqual([
+        {
+          action: 'disregard',
+          source: 'import',
+          datetime: '2025-10-01T07:27:00.000Z',
+          reason: 'Batida duplicada',
+          actorName: data.actor.name
+        },
+        {
+          action: 'include',
+          source: 'import',
+          datetime: '2025-10-01T13:00:00.000Z',
+          reason: 'Esquecimento',
+          actorName: data.actor.name
         }
       ])
     })

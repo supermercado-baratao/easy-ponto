@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-import type { PunchRecord, User } from '@/infra/database/types'
+import type {
+  PunchRecord,
+  PunchRecordEvent,
+  User
+} from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
 import { isInClosedPeriod } from '@/models/hours-bank/utils'
@@ -26,10 +30,12 @@ import {
   createManyExistentsInAfdSchema,
   createManyIncludedSchema,
   disregardSchema,
+  findHistoryParamsSchema,
   findManyByDayParamsSchema,
   findManyParamsSchema,
   includeSchema,
   recordReferenceSchema,
+  treatmentReferenceSchema,
   updateIncludedSchema,
   updateSchema
 } from './schema'
@@ -38,10 +44,11 @@ import {
   TPunchRecordCreateManyExistentsInAfdData,
   TPunchRecordDay,
   TPunchRecordDisregardData,
+  TPunchRecordFindHistoryParams,
   TPunchRecordFindManyByDayParams,
   TPunchRecordFindManyParams,
   TPunchRecordIncludeData,
-  TPunchRecordReference,
+  TPunchRecordTreatmentReference,
   TPunchRecordUpdateData,
   TPunchRecordUpdateIncludedData
 } from './types'
@@ -271,7 +278,8 @@ const findReasonText = async ({
 }
 
 const include = async (data: TPunchRecordIncludeData): Promise<PunchRecord> => {
-  const { companyId, userId, date, time, reasonId } = includeSchema.parse(data)
+  const { companyId, userId, date, time, reasonId, actorId, actorName } =
+    includeSchema.parse(data)
   const user = await findUserInCompany(userId, companyId)
   const reason = await findReasonText({
     id: reasonId,
@@ -281,17 +289,16 @@ const include = async (data: TPunchRecordIncludeData): Promise<PunchRecord> => {
   const record = { companyId, pis: user.pis, datetime: toDatetime(date, time) }
   await assertOpenPeriod(companyId, record.datetime)
   await assertFreeMinute(record)
-  return await punchRecordRepository.create({
-    ...record,
-    origin: 'included',
-    reason
-  })
+  return await punchRecordRepository.createTreated(
+    { ...record, origin: 'included', reason },
+    { action: 'include', datetime: record.datetime, reason, actorId, actorName }
+  )
 }
 
 const updateIncluded = async (
   data: TPunchRecordUpdateIncludedData
 ): Promise<PunchRecord> => {
-  const { id, companyId, date, time, reasonId } =
+  const { id, companyId, date, time, reasonId, actorId, actorName } =
     updateIncludedSchema.parse(data)
   const saved = await findOwned({ id, companyId })
   if (!isIncluded(saved)) {
@@ -305,25 +312,42 @@ const updateIncluded = async (
     companyId,
     treatment: 'inclusion'
   })
-  const record = await punchRecordRepository.updateTreatment(id, {
-    datetime,
-    reason
-  })
+  const record = await punchRecordRepository.updateTreated(
+    id,
+    { datetime, reason },
+    {
+      action: 'update',
+      datetime,
+      previousDatetime: saved.datetime,
+      reason,
+      previousReason: saved.reason,
+      actorId,
+      actorName
+    }
+  )
   if (!record) throw new PunchRecordNotFoundError(`PunchRecord ${id} not found`)
   return record
 }
 
 const removeIncluded = async (
-  data: TPunchRecordReference
+  data: TPunchRecordTreatmentReference
 ): Promise<PunchRecord> => {
-  const saved = await findOwned(recordReferenceSchema.parse(data))
+  const { actorId, actorName, ...reference } =
+    treatmentReferenceSchema.parse(data)
+  const saved = await findOwned(reference)
   if (!isIncluded(saved)) {
     throw new PunchRecordNotIncludedError(
       `PunchRecord ${saved.id} is not included`
     )
   }
   await assertOpenPeriod(saved.companyId, saved.datetime)
-  const record = await punchRecordRepository.delete(saved.id)
+  const record = await punchRecordRepository.deleteTreated(saved.id, {
+    action: 'remove',
+    previousDatetime: saved.datetime,
+    previousReason: saved.reason,
+    actorId,
+    actorName
+  })
   if (!record) {
     throw new PunchRecordNotFoundError(`PunchRecord ${saved.id} not found`)
   }
@@ -334,7 +358,8 @@ const removeIncluded = async (
 const disregard = async (
   data: TPunchRecordDisregardData
 ): Promise<PunchRecord> => {
-  const { id, companyId, reasonId } = disregardSchema.parse(data)
+  const { id, companyId, reasonId, actorId, actorName } =
+    disregardSchema.parse(data)
   const saved = await findOwned({ id, companyId })
   if (isIncluded(saved)) {
     throw new PunchRecordIncludedError(`PunchRecord ${id} is included`)
@@ -345,31 +370,64 @@ const disregard = async (
     companyId,
     treatment: 'disregard'
   })
-  const record = await punchRecordRepository.updateTreatment(id, {
-    disregardedAt: new Date(),
-    disregardReason: reason
-  })
+  const record = await punchRecordRepository.updateTreated(
+    id,
+    { disregardedAt: new Date(), disregardReason: reason },
+    {
+      action: 'disregard',
+      datetime: saved.datetime,
+      reason,
+      actorId,
+      actorName
+    }
+  )
   if (!record) throw new PunchRecordNotFoundError(`PunchRecord ${id} not found`)
   return record
 }
 
-const restore = async (data: TPunchRecordReference): Promise<PunchRecord> => {
-  const saved = await findOwned(recordReferenceSchema.parse(data))
+const restore = async (
+  data: TPunchRecordTreatmentReference
+): Promise<PunchRecord> => {
+  const { actorId, actorName, ...reference } =
+    treatmentReferenceSchema.parse(data)
+  const saved = await findOwned(reference)
   if (!isDisregarded(saved)) return saved
   await assertOpenPeriod(saved.companyId, saved.datetime)
   const taken = await punchRecordRepository.findActiveAt(saved)
   if (taken.length > 0) throw new PunchRecordMinuteTakenError()
-  const record = await punchRecordRepository.updateTreatment(saved.id, {
-    disregardedAt: null,
-    disregardReason: null
-  })
+  const record = await punchRecordRepository.updateTreated(
+    saved.id,
+    { disregardedAt: null, disregardReason: null },
+    {
+      action: 'restore',
+      datetime: saved.datetime,
+      previousReason: saved.disregardReason,
+      actorId,
+      actorName
+    }
+  )
   if (!record) {
     throw new PunchRecordNotFoundError(`PunchRecord ${saved.id} not found`)
   }
   return record
 }
 
+const findHistory = async (
+  params: TPunchRecordFindHistoryParams
+): Promise<PunchRecordEvent[]> => {
+  const { companyId, pis, recordIds, initialDate, finalDate } =
+    findHistoryParamsSchema.parse(params)
+  return await punchRecordRepository.findEvents({
+    companyId,
+    pis,
+    recordIds,
+    initialDate: dayjs(initialDate).startOf('day').toDate(),
+    finalDate: dayjs(finalDate).endOf('day').toDate()
+  })
+}
+
 export const punchRecordModel = {
+  findHistory,
   include,
   updateIncluded,
   removeIncluded,

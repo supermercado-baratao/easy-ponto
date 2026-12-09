@@ -8,6 +8,7 @@ import {
   lte,
   max,
   min,
+  or,
   type SQL
 } from 'drizzle-orm'
 
@@ -16,11 +17,26 @@ import {
   runInTransaction,
   type TTransaction
 } from '@/infra/database/client'
-import { punchRecords } from '@/infra/database/schema'
-import type { PunchRecord, TInputData } from '@/infra/database/types'
+import { punchRecordEvents, punchRecords } from '@/infra/database/schema'
+import type {
+  PunchRecord,
+  PunchRecordEvent,
+  TInputData
+} from '@/infra/database/types'
 
 type TPunchRecordInsert = Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'> &
   Partial<TInputData<PunchRecord>>
+
+export type TPunchRecordEventInsert = Pick<
+  PunchRecordEvent,
+  'action' | 'actorId' | 'actorName'
+> &
+  Partial<
+    Pick<
+      TInputData<PunchRecordEvent>,
+      'source' | 'datetime' | 'previousDatetime' | 'reason' | 'previousReason'
+    >
+  >
 
 type TPunchRecordFilters = {
   companyId: string
@@ -40,6 +56,24 @@ const toBatches = <T>(items: readonly T[]): T[][] =>
       items.slice(index * INSERT_BATCH_SIZE, (index + 1) * INSERT_BATCH_SIZE)
   )
 
+const insertEvents = async (
+  tx: TTransaction,
+  events: (TPunchRecordEventInsert & {
+    record: Pick<PunchRecord, 'id' | 'companyId' | 'pis'>
+  })[]
+): Promise<void> => {
+  for (const batch of toBatches(events)) {
+    await tx.insert(punchRecordEvents).values(
+      batch.map(({ record, ...event }) => ({
+        ...event,
+        punchRecordId: record.id,
+        companyId: record.companyId,
+        pis: record.pis
+      }))
+    )
+  }
+}
+
 export const punchRecordRepository = {
   create: async (data: TPunchRecordInsert): Promise<PunchRecord> => {
     const [record] = await database
@@ -47,6 +81,136 @@ export const punchRecordRepository = {
       .values(data)
       .returning()
     return record
+  },
+
+  createTreated: async (
+    data: TPunchRecordInsert,
+    event: TPunchRecordEventInsert
+  ): Promise<PunchRecord> =>
+    await database.transaction(async (tx) => {
+      const [record] = await tx.insert(punchRecords).values(data).returning()
+      await insertEvents(tx, [{ ...event, record }])
+      return record
+    }),
+
+  // The report import writes its treatments inside its own transaction (#197)
+  createManyTreated: async (
+    items: { data: TPunchRecordInsert; event: TPunchRecordEventInsert }[],
+    transaction?: TTransaction
+  ): Promise<void> => {
+    await runInTransaction(transaction, async (tx) => {
+      for (const batch of toBatches(items)) {
+        const records = await tx
+          .insert(punchRecords)
+          .values(batch.map(({ data }) => data))
+          .returning()
+        await insertEvents(
+          tx,
+          records.map((record, index) => ({ ...batch[index].event, record }))
+        )
+      }
+    })
+  },
+
+  treatMany: async (
+    treatments: {
+      id: string
+      data: Partial<
+        Pick<PunchRecord, 'reason' | 'disregardedAt' | 'disregardReason'>
+      >
+      event: TPunchRecordEventInsert
+    }[],
+    transaction?: TTransaction
+  ): Promise<void> => {
+    await runInTransaction(transaction, async (tx) => {
+      const events = []
+      for (const { id, data, event } of treatments) {
+        const [record] = await tx
+          .update(punchRecords)
+          .set(data)
+          .where(eq(punchRecords.id, id))
+          .returning()
+        if (!record) throw new Error(`PunchRecord ${id} not found`)
+        events.push({ ...event, record })
+      }
+      await insertEvents(tx, events)
+    })
+  },
+
+  updateTreated: async (
+    id: string,
+    data: Partial<
+      Pick<
+        PunchRecord,
+        'datetime' | 'reason' | 'disregardedAt' | 'disregardReason'
+      >
+    >,
+    event: TPunchRecordEventInsert
+  ): Promise<PunchRecord | null> =>
+    await database.transaction(async (tx) => {
+      const [record = null] = await tx
+        .update(punchRecords)
+        .set(data)
+        .where(eq(punchRecords.id, id))
+        .returning()
+      if (record) await insertEvents(tx, [{ ...event, record }])
+      return record
+    }),
+
+  deleteTreated: async (
+    id: string,
+    event: TPunchRecordEventInsert
+  ): Promise<PunchRecord | null> =>
+    await database.transaction(async (tx) => {
+      const [record = null] = await tx
+        .delete(punchRecords)
+        .where(eq(punchRecords.id, id))
+        .returning()
+      if (record) await insertEvents(tx, [{ ...event, record }])
+      return record
+    }),
+
+  // A removed punch is in no day of the period, so its events are found by the time it had when removed (#197)
+  findEvents: async ({
+    companyId,
+    pis,
+    recordIds,
+    initialDate,
+    finalDate
+  }: {
+    companyId: string
+    pis: string
+    recordIds: string[]
+    initialDate: Date
+    finalDate: Date
+  }): Promise<PunchRecordEvent[]> => {
+    const removed = database
+      .select({ id: punchRecordEvents.punchRecordId })
+      .from(punchRecordEvents)
+      .where(
+        and(
+          eq(punchRecordEvents.companyId, companyId),
+          eq(punchRecordEvents.pis, pis),
+          eq(punchRecordEvents.action, 'remove'),
+          gte(punchRecordEvents.previousDatetime, initialDate),
+          lte(punchRecordEvents.previousDatetime, finalDate)
+        )
+      )
+    const ofRecords = or(
+      inArray(punchRecordEvents.punchRecordId, recordIds),
+      inArray(punchRecordEvents.punchRecordId, removed)
+    )
+    return await database
+      .select()
+      .from(punchRecordEvents)
+      .where(
+        and(
+          eq(punchRecordEvents.companyId, companyId),
+          eq(punchRecordEvents.pis, pis),
+          ofRecords
+        )
+      )
+      .orderBy(asc(punchRecordEvents.createdAt), asc(punchRecordEvents.id))
   },
 
   createMany: async (
@@ -174,23 +338,6 @@ export const punchRecordRepository = {
           isNull(punchRecords.disregardedAt)
         )
       ),
-
-  updateTreatment: async (
-    id: string,
-    data: Partial<
-      Pick<
-        PunchRecord,
-        'datetime' | 'reason' | 'disregardedAt' | 'disregardReason'
-      >
-    >
-  ): Promise<PunchRecord | null> => {
-    const [record = null] = await database
-      .update(punchRecords)
-      .set(data)
-      .where(eq(punchRecords.id, id))
-      .returning()
-    return record
-  },
 
   findMany: async ({
     companyId,

@@ -1,5 +1,6 @@
 import type { PunchRecord } from '@/infra/database/types'
-import { dayjs } from '@/infra/dayjs'
+import { dayjs, toWallClock } from '@/infra/dayjs'
+import type { TPunchRecordHistoryEvent } from '@/models/punch-record/types'
 import { isDisregarded, isIncluded } from '@/models/punch-record/utils'
 
 export const getPunchRecordTime = ({
@@ -11,4 +12,87 @@ export const getPunchRecordOriginLabel = (
 ): string => {
   if (isDisregarded(record)) return 'Desconsiderada'
   return isIncluded(record) ? 'Incluída' : 'Relógio'
+}
+
+const formatPunchTime = (datetime: Date, date: string): string => {
+  const punch = dayjs(datetime)
+  const time = punch.format('HH:mm')
+  return punch.format('YYYY-MM-DD') === date
+    ? time
+    : `${time} (${punch.format('DD/MM')})`
+}
+
+const withReason = (
+  text: string,
+  label: string,
+  reason: string | null
+): string => (reason ? `${text}. ${label}: ${reason}` : text)
+
+const getUpdateDescription = (
+  {
+    datetime,
+    previousDatetime,
+    reason,
+    previousReason
+  }: TPunchRecordHistoryEvent,
+  date: string
+): string => {
+  const time = formatPunchTime(datetime!, date)
+  const text =
+    previousDatetime && previousDatetime.getTime() !== datetime!.getTime()
+      ? `Editou a batida das ${formatPunchTime(previousDatetime, date)} para ${time}`
+      : `Editou a batida das ${time}`
+  if (reason === previousReason) return text
+  return previousReason
+    ? `${text}. Motivo: ${reason} (antes: ${previousReason})`
+    : withReason(text, 'Motivo', reason)
+}
+
+export const getPunchRecordEventDescription = (
+  event: TPunchRecordHistoryEvent,
+  date: string
+): string => {
+  const { action, datetime, previousDatetime, reason, previousReason } = event
+  switch (action) {
+    case 'include': {
+      return withReason(
+        `Incluiu a batida das ${formatPunchTime(datetime!, date)}`,
+        'Motivo',
+        reason
+      )
+    }
+    case 'update': {
+      return getUpdateDescription(event, date)
+    }
+    case 'remove': {
+      return withReason(
+        `Removeu a batida das ${formatPunchTime(previousDatetime!, date)}`,
+        'Motivo da inclusão',
+        previousReason
+      )
+    }
+    case 'disregard': {
+      return withReason(
+        `Desconsiderou a batida das ${formatPunchTime(datetime!, date)}`,
+        'Motivo',
+        reason
+      )
+    }
+    case 'restore': {
+      return withReason(
+        `Restaurou a batida das ${formatPunchTime(datetime!, date)}`,
+        'Motivo da desconsideração',
+        previousReason
+      )
+    }
+  }
+}
+
+export const getPunchRecordEventAuthor = ({
+  actorName,
+  createdAt,
+  source
+}: TPunchRecordHistoryEvent): string => {
+  const text = `${actorName}, ${toWallClock(createdAt).format('DD/MM/YYYY [às] HH:mm')}`
+  return source === 'import' ? `${text}, na importação do relatório` : text
 }

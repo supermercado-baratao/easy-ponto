@@ -9,7 +9,10 @@ import type {
 } from '@/infra/database/types'
 import type { TRestBalance } from '@/models/absence/utils'
 import type { TAlertLimits, TJourneyDay } from '@/models/journey/types'
-import type { TPunchRecordPeriod } from '@/models/punch-record/types'
+import type {
+  TPunchRecordHistoryEvent,
+  TPunchRecordPeriod
+} from '@/models/punch-record/types'
 import type { TSynchronizationSummary } from '@/models/synchronization/types'
 
 import { DayActionsMenu } from './justification/day-actions-menu'
@@ -38,6 +41,7 @@ export const MainContent = ({
   overtimePercentages,
   alertLimits,
   restBalances,
+  punchHistory,
   canEdit
 }: {
   hasDevice: boolean
@@ -52,6 +56,7 @@ export const MainContent = ({
   overtimePercentages: number[]
   alertLimits: TAlertLimits | null
   restBalances: TRestBalance[]
+  punchHistory: Record<string, TPunchRecordHistoryEvent[]>
   canEdit: boolean
 }) => (
   <>
@@ -91,6 +96,7 @@ export const MainContent = ({
                         justifications={dayJustifications}
                         punchRecords={[...punchRecords, ...disregardedRecords]}
                         punchReasons={punchReasons}
+                        punchHistory={punchHistory[date] ?? []}
                         breakAction={getBreakAction(journey)}
                         exceptionAction={getExceptionAction(journey)}
                         restBalance={getRestBalanceOfDay(

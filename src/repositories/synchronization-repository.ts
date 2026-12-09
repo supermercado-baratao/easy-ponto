@@ -6,7 +6,6 @@ import {
   devices,
   devicesCredentials,
   justifications as justificationsTable,
-  punchRecords as punchRecordsTable,
   synchronizations
 } from '@/infra/database/schema'
 import type {
@@ -26,7 +25,10 @@ import { dayjs } from '@/infra/dayjs'
 
 import { justificationCodeMappingRepository } from './justification-code-mapping-repository'
 import { punchReasonMappingRepository } from './punch-reason-mapping-repository'
-import { punchRecordRepository } from './punch-record-repository'
+import {
+  punchRecordRepository,
+  type TPunchRecordEventInsert
+} from './punch-record-repository'
 import { shiftAssignmentRepository } from './shift-assignment-repository'
 import {
   shiftPatternRepository,
@@ -37,12 +39,20 @@ import { userRepository } from './user-repository'
 type TFileImportData = {
   company: { id: string; registration: string | null } | null
   users: (Partial<TInputData<User>> & { id: string })[]
-  punchRecords: Pick<
-    PunchRecord,
-    'companyId' | 'pis' | 'datetime' | 'origin' | 'reason'
-  >[]
-  punchRecordReasons: { id: string; reason: string }[]
-  disregardedPunchRecords: { id: string; reason: string }[]
+  punchRecords: {
+    data: Pick<
+      PunchRecord,
+      'companyId' | 'pis' | 'datetime' | 'origin' | 'reason'
+    >
+    event: TPunchRecordEventInsert
+  }[]
+  treatedPunchRecords: {
+    id: string
+    data: Partial<
+      Pick<PunchRecord, 'reason' | 'disregardedAt' | 'disregardReason'>
+    >
+    event: TPunchRecordEventInsert
+  }[]
   shiftPatterns: {
     key: string
     companyId: string
@@ -272,8 +282,7 @@ export const synchronizationRepository = {
     company,
     users,
     punchRecords,
-    punchRecordReasons,
-    disregardedPunchRecords,
+    treatedPunchRecords,
     shiftPatterns,
     shiftAssignments,
     codeMappings,
@@ -289,22 +298,8 @@ export const synchronizationRepository = {
             .returning()
         : []
       if (users.length > 0) await userRepository.updateMany(users, tx)
-      if (punchRecords.length > 0) {
-        await punchRecordRepository.createMany(punchRecords, tx)
-      }
-      for (const { id, reason } of punchRecordReasons) {
-        await tx
-          .update(punchRecordsTable)
-          .set({ reason })
-          .where(eq(punchRecordsTable.id, id))
-      }
-      const disregardedAt = new Date()
-      for (const { id, reason } of disregardedPunchRecords) {
-        await tx
-          .update(punchRecordsTable)
-          .set({ disregardedAt, disregardReason: reason })
-          .where(eq(punchRecordsTable.id, id))
-      }
+      await punchRecordRepository.createManyTreated(punchRecords, tx)
+      await punchRecordRepository.treatMany(treatedPunchRecords, tx)
       const shiftPatternIds = new Map<string, string>()
       for (const { key, ...shiftPattern } of shiftPatterns) {
         const { id } = await shiftPatternRepository.create(shiftPattern, tx)

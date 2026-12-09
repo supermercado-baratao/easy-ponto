@@ -23,6 +23,7 @@ import type {
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { TRestBalance } from '@/models/absence/utils'
+import type { TPunchRecordHistoryEvent } from '@/models/punch-record/types'
 
 import { AbsenceRestDialog } from '../absence-rest/absence-rest-dialog'
 import { ExceptionAbsenceMenuItem } from '../exception-absence/exception-absence-menu-item'
@@ -40,6 +41,7 @@ export const DayActionsMenu = ({
   justifications,
   punchRecords,
   punchReasons,
+  punchHistory,
   breakAction,
   exceptionAction,
   restBalance
@@ -51,6 +53,7 @@ export const DayActionsMenu = ({
   // The day's punches with the disregarded ones, which the editor may restore
   punchRecords: PunchRecord[]
   punchReasons: TPunchReasonOption[]
+  punchHistory: TPunchRecordHistoryEvent[]
   // Only a day with a pre-assigned break gets an action
   breakAction: TBreakAction | null
   // Only a day without punches under the records by exception gets an action
@@ -155,6 +158,7 @@ export const DayActionsMenu = ({
         date={date}
         records={punchRecords}
         reasons={punchReasons}
+        history={punchHistory}
         finalFocus={() => document.querySelector(`#${triggerId}`)}
       />
       {openedBalance && (

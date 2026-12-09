@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import type { User } from '@/infra/database/types'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { userModel } from '@/models/user/model'
-import orchestrator from '@/tests/orchestrator'
+import orchestrator, { MOCKED_ADMIN } from '@/tests/orchestrator'
 
 // Before the mocked AFD, so the day has only the punch created here
 const DATE = '2024-02-05'
@@ -116,6 +116,21 @@ test.describe('Punch treatment', () => {
       .click()
     await expect(page.getByText('Batida removida!')).toBeVisible()
     await expect(punches.getByRole('listitem')).toHaveCount(1)
+    const history = sheet.getByRole('region', { name: 'Histórico' })
+    await expect(history.getByRole('listitem')).toHaveCount(4)
+    await expect(
+      history.getByText(
+        'Removeu a batida das 08:00. Motivo da inclusão: Esquecimento'
+      )
+    ).toBeVisible()
+    await expect(
+      history.getByText(
+        'Restaurou a batida das 12:00. Motivo da desconsideração: Batida por engano'
+      )
+    ).toBeVisible()
+    await expect(
+      history.getByText(new RegExp(`^${MOCKED_ADMIN.name}, `))
+    ).toHaveCount(4)
 
     await page.keyboard.press('Escape')
     await expect(sheet).toBeHidden()

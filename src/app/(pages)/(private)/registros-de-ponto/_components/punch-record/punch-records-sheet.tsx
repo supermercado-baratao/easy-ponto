@@ -26,6 +26,8 @@ import {
 } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
 import {
+  getPunchRecordEventAuthor,
+  getPunchRecordEventDescription,
   getPunchRecordOriginLabel,
   getPunchRecordTime
 } from '@/app/utils/punch-record'
@@ -35,6 +37,7 @@ import {
   isSameReasonName,
   type TPunchTreatment
 } from '@/models/punch-reason/utils'
+import type { TPunchRecordHistoryEvent } from '@/models/punch-record/types'
 import { isDisregarded, isIncluded } from '@/models/punch-record/utils'
 
 import {
@@ -484,6 +487,39 @@ const PunchRecordItem = ({
   )
 }
 
+const PunchRecordHistory = ({
+  date,
+  history
+}: {
+  date: string
+  history: TPunchRecordHistoryEvent[]
+}) => {
+  const titleId = useId()
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-2">
+      <h3 id={titleId} className="font-medium">
+        Histórico
+      </h3>
+      {history.length > 0 ? (
+        <ol className="flex flex-col gap-3">
+          {history.map((event) => (
+            <li key={event.id} className="flex flex-col gap-0.5 text-sm">
+              <p>{getPunchRecordEventDescription(event, date)}</p>
+              <p className="text-muted-foreground">
+                {getPunchRecordEventAuthor(event)}
+              </p>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Nenhum tratamento registrado nesse dia.
+        </p>
+      )}
+    </section>
+  )
+}
+
 const toFormValues = (
   record: PunchRecord,
   reasons: TPunchReasonOption[]
@@ -502,6 +538,7 @@ export const PunchRecordsSheet = ({
   date,
   records,
   reasons,
+  history,
   finalFocus
 }: {
   open: boolean
@@ -511,6 +548,7 @@ export const PunchRecordsSheet = ({
   date: string
   records: PunchRecord[]
   reasons: TPunchReasonOption[]
+  history: TPunchRecordHistoryEvent[]
   finalFocus: () => HTMLElement | null
 }) => {
   const [editing, setEditing] = useState<PunchRecord | null>(null)
@@ -583,6 +621,7 @@ export const PunchRecordsSheet = ({
             onSaved={handleSaved}
             onCancel={editing ? handleSaved : undefined}
           />
+          <PunchRecordHistory date={date} history={history} />
         </div>
       </SheetContent>
     </Sheet>

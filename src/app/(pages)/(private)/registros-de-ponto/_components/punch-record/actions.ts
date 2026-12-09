@@ -4,7 +4,7 @@ import { refresh } from 'next/cache'
 
 import { handleAction } from '@/entry/action'
 import { handleFormAction } from '@/entry/form-action'
-import { requireEditor } from '@/entry/session'
+import { requireEditor, type TCompanySession } from '@/entry/session'
 import { punchRecordModel } from '@/models/punch-record/model'
 
 import type {
@@ -14,13 +14,24 @@ import type {
   TPunchRecordFormValues
 } from './types'
 
+// The company and the actor come from the session, never from the client (#197)
+const setTreatmentFields = (
+  formData: FormData,
+  companyId: string,
+  { id, name }: TCompanySession['user']
+): void => {
+  formData.set('companyId', companyId)
+  formData.set('actorId', id)
+  formData.set('actorName', name)
+}
+
 export const savePunchRecord = async (
   state: TPunchRecordFormState,
   formData: FormData
 ): Promise<TPunchRecordFormState> => {
-  const { company } = await requireEditor()
+  const { company, user } = await requireEditor()
   const values = Object.fromEntries(formData) as TPunchRecordFormValues
-  formData.set('companyId', company.id)
+  setTreatmentFields(formData, company.id, user)
   const { success, errors, fatalError, message, action } = formData.get('id')
     ? await handleFormAction(punchRecordModel.updateIncluded, state, formData)
     : await handleFormAction(punchRecordModel.include, state, formData)
@@ -40,9 +51,9 @@ export const disregardPunchRecord = async (
   state: TDisregardFormState,
   formData: FormData
 ): Promise<TDisregardFormState> => {
-  const { company } = await requireEditor()
+  const { company, user } = await requireEditor()
   const reasonId = formData.get('reasonId')?.toString()
-  formData.set('companyId', company.id)
+  setTreatmentFields(formData, company.id, user)
   const { success, errors, fatalError, message, action } =
     await handleFormAction(punchRecordModel.disregard, state, formData)
   if (success) refresh()
@@ -60,13 +71,13 @@ export const restorePunchRecord = async (
   _state: TPunchRecordActionState,
   formData: FormData
 ): Promise<TPunchRecordActionState> => {
-  const {
-    company: { id: companyId }
-  } = await requireEditor()
+  const { company, user } = await requireEditor()
   return await handleAction(async () => {
     await punchRecordModel.restore({
       id: formData.get('id') as string,
-      companyId
+      companyId: company.id,
+      actorId: user.id,
+      actorName: user.name
     })
     refresh()
     return null
@@ -77,13 +88,13 @@ export const removePunchRecord = async (
   _state: TPunchRecordActionState,
   formData: FormData
 ): Promise<TPunchRecordActionState> => {
-  const {
-    company: { id: companyId }
-  } = await requireEditor()
+  const { company, user } = await requireEditor()
   return await handleAction(async () => {
     await punchRecordModel.removeIncluded({
       id: formData.get('id') as string,
-      companyId
+      companyId: company.id,
+      actorId: user.id,
+      actorName: user.name
     })
     refresh()
     return null

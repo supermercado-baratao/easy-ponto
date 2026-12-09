@@ -20,7 +20,11 @@ import { journeyRulesModel } from '@/models/journey-rules/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
-import type { TPunchRecordPeriod } from '@/models/punch-record/types'
+import type {
+  TPunchRecordHistoryEvent,
+  TPunchRecordPeriod
+} from '@/models/punch-record/types'
+import { groupEventsByDay } from '@/models/punch-record/utils'
 import { synchronizationModel } from '@/models/synchronization/model'
 import type { TSynchronizationSummary } from '@/models/synchronization/types'
 import { userModel } from '@/models/user/model'
@@ -39,6 +43,7 @@ type TPunchRecordsPageData = {
   overtimePercentages: number[]
   alertLimits: TAlertLimits | null
   restBalances: TRestBalance[]
+  punchHistory: Record<string, TPunchRecordHistoryEvent[]>
   canEdit: boolean
 }
 
@@ -103,6 +108,21 @@ export const getPunchRecordsPageData = async ({
             .map(({ date }) => getMonth(date))
         })
       : []
+  // Only an editor treats punches, so only their page shows the history (#197)
+  const punchHistory =
+    canEdit && user
+      ? groupEventsByDay(
+          days,
+          await punchRecordModel.findHistory({
+            companyId: company.id,
+            pis: user.pis,
+            recordIds: days.flatMap(({ punchRecords, disregardedRecords }) =>
+              [...punchRecords, ...disregardedRecords].map(({ id }) => id)
+            ),
+            ...period
+          })
+        )
+      : {}
   return {
     hasDevice: !!company.deviceCredentials,
     synchronization,
@@ -116,6 +136,7 @@ export const getPunchRecordsPageData = async ({
     overtimePercentages,
     alertLimits,
     restBalances,
+    punchHistory,
     canEdit
   }
 }
