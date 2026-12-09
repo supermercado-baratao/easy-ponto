@@ -29,8 +29,10 @@ import { AbsenceRestDialog } from '../absence-rest/absence-rest-dialog'
 import { ExceptionAbsenceMenuItem } from '../exception-absence/exception-absence-menu-item'
 import { PunchRecordsSheet } from '../punch-record/punch-records-sheet'
 import type { TPunchReasonOption } from '../punch-record/types'
+import { RemoveScheduleAcceptanceMenuItem } from '../schedule-acceptance/remove-schedule-acceptance-menu-item'
+import { ScheduleAcceptanceDialog } from '../schedule-acceptance/schedule-acceptance-dialog'
 import { UngrantedBreakMenuItem } from '../ungranted-break/ungranted-break-menu-item'
-import type { TBreakAction, TExceptionAction } from '../utils'
+import type { TBreakAction, TExceptionAction, TScheduleAction } from '../utils'
 import { useJustificationActions } from './justification-provider'
 import { getDayActionsId } from './utils'
 
@@ -44,6 +46,7 @@ export const DayActionsMenu = ({
   punchHistory,
   breakAction,
   exceptionAction,
+  scheduleAction,
   restBalance
 }: {
   userId: string
@@ -58,6 +61,8 @@ export const DayActionsMenu = ({
   breakAction: TBreakAction | null
   // Only a day without punches under the records by exception gets an action
   exceptionAction: TExceptionAction | null
+  // Only a day with punches out of the schedule, or one already accepted, gets an action
+  scheduleAction: TScheduleAction | null
   // Only an absence a day off may replace, in a month with one still to come, gets the balance, so the menu
   // offers the swap only then
   restBalance: TRestBalance | null
@@ -69,6 +74,11 @@ export const DayActionsMenu = ({
   const [openedBalance, setOpenedBalance] = useState<TRestBalance | null>(null)
   const [openCount, setOpenCount] = useState(0)
   const [punchesOpen, setPunchesOpen] = useState(false)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
+  // Accepting refreshes the page, which turns the day into an accepted one or takes its action away, so the
+  // dialog keeps the note it opened with (undefined while it never opened)
+  const [openedNote, setOpenedNote] = useState<string | null>()
+  const [scheduleCount, setScheduleCount] = useState(0)
   // The menu unmounts its items when it closes, so the pending state stays here (#180)
   const [pending, startTransition] = useTransition()
   const triggerId = getDayActionsId(date)
@@ -110,6 +120,28 @@ export const DayActionsMenu = ({
               userId={userId}
               date={date}
               action={exceptionAction}
+              startTransition={startTransition}
+            />
+          )}
+          {scheduleAction && (
+            <DropdownMenuItem
+              onClick={() => {
+                setOpenedNote(
+                  scheduleAction.accepted ? (scheduleAction.note ?? '') : null
+                )
+                setScheduleCount((count) => count + 1)
+                setScheduleOpen(true)
+              }}
+            >
+              {scheduleAction.accepted
+                ? 'Editar horário aceito'
+                : 'Aceitar horário do dia'}
+            </DropdownMenuItem>
+          )}
+          {scheduleAction?.accepted && (
+            <RemoveScheduleAcceptanceMenuItem
+              userId={userId}
+              date={date}
               startTransition={startTransition}
             />
           )}
@@ -161,6 +193,17 @@ export const DayActionsMenu = ({
         history={punchHistory}
         finalFocus={() => document.querySelector(`#${triggerId}`)}
       />
+      {openedNote !== undefined && (
+        <ScheduleAcceptanceDialog
+          key={scheduleCount}
+          open={scheduleOpen}
+          onOpenChange={setScheduleOpen}
+          userId={userId}
+          date={date}
+          note={openedNote}
+          finalFocus={() => document.querySelector(`#${triggerId}`)}
+        />
+      )}
       {openedBalance && (
         <AbsenceRestDialog
           key={openCount}

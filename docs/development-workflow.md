@@ -86,7 +86,7 @@ Follow the Commit Rules in [`AGENTS.md`](../AGENTS.md): English, imperative, low
 git push -u origin 'feat/punch-records-page#12'
 ```
 
-`pre-push` runs `pnpm type-check` and the integration tests. The push is rejected if any of them fails. The end-to-end tests take minutes, so only CI runs them.
+`pre-push` runs `pnpm type-check`, and the push is rejected if it fails. The integration and end-to-end tests need the services and take minutes, so only CI runs them: run them locally before committing (section 5).
 
 ## 8. Open the pull request
 

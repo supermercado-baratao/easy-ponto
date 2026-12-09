@@ -5,6 +5,7 @@ import type {
   NursingBreakPeriod,
   OvertimeBand,
   PunchRecord,
+  ScheduleAcceptance,
   TJustificationWithType,
   User
 } from '@/infra/database/types'
@@ -57,10 +58,19 @@ export type TLegalAlert =
   | 'long-overtime'
   | TContractAlert
 
-// The punch alerts that only warn the company, outside the law: a break taken far from the one of the
-// schedule (#192), a paid break longer than agreed and the paid breaks not punched (#200)
+// The punch alerts that only warn the company, outside the law: an entry or an exit out of the schedule (#234), a
+// break taken far from the one of the schedule (#192), a paid break longer than agreed and the paid breaks not
+// punched (#200)
 export type TPunchAlert =
-  TLegalAlert | 'off-schedule-break' | 'long-paid-break' | 'missing-paid-break'
+  | TLegalAlert
+  | 'off-schedule-punch'
+  | 'off-schedule-break'
+  | 'long-paid-break'
+  | 'missing-paid-break'
+
+export type TScheduleAcceptance = Pick<ScheduleAcceptance, 'note'>
+
+export type TScheduleAcceptanceDay = Pick<ScheduleAcceptance, 'date' | 'note'>
 
 export type TScheduleAlert =
   'long-lunch' | 'long-journey' | 'long-continuous-work' | TLegalAlert
@@ -84,6 +94,7 @@ export type TAlertLimits = Pick<
   | 'maxContinuousWork'
   | 'maxBreakShift'
   | 'maxPaidBreak'
+  | 'punchTolerance'
 > &
   TLegalAlertLimits
 
@@ -150,6 +161,8 @@ export type TJourney = {
   holidayTreatment: THolidayTreatment | null
   holidayRest: number
   alerts: TPunchAlert[]
+  // The editor accepted the day's punches out of the schedule, which leave the alerts (#234)
+  scheduleAcceptance: TScheduleAcceptance | null
   // CLT art. 71, § 4º: the break not granted is paid for the suppressed time only, with 50% more
   suppressedBreak: number
   // The time missing from the rest between journeys (CLT art. 66) or from the 35 hours around the weekly rest
@@ -202,6 +215,7 @@ export type TJourneyDayInput = {
   // The records by exception are in effect on the day and the employee is under contract
   exceptionRecords?: boolean
   exceptionAbsence?: boolean
+  scheduleAcceptance?: TScheduleAcceptance | null
   // The minutes of the day's schedule past the weekly hours of a part-time contract, which are overtime
   // even though the schedule has them (CLT art. 58-A, § 3º)
   overContract?: number
@@ -246,6 +260,7 @@ export type TJourneyCalculateDaysParams = {
   ungrantedBreakDates?: string[]
   nursingBreakPeriods?: TNursingBreakPeriod[]
   exceptionAbsenceDates?: string[]
+  scheduleAcceptances?: TScheduleAcceptanceDay[]
   user?: TContractUser & TEmploymentUser & TPaidBreakUser
   // The employee's previous contracts (#182)
   employments?: TEmploymentDates[]

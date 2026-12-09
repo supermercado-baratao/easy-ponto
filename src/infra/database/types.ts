@@ -49,6 +49,8 @@ export type SynchronizationToken =
 
 export type UngrantedBreak = typeof schema.ungrantedBreaks.$inferSelect
 
+export type ScheduleAcceptance = typeof schema.scheduleAcceptances.$inferSelect
+
 export type ExceptionAbsence = typeof schema.exceptionAbsences.$inferSelect
 export type ShiftAssignment = typeof schema.shiftAssignments.$inferSelect
 export type NursingBreakPeriod = typeof schema.nursingBreakPeriods.$inferSelect

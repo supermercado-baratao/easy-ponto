@@ -131,6 +131,8 @@ const BALANCE_COLUMNS = [
 
 const ODD_PUNCHES_LABEL = 'Número ímpar de batidas'
 
+const SCHEDULE_ACCEPTED_LABEL = 'Horário aceito'
+
 const SALARY_ABSENCE_LABEL = 'No salário'
 
 const formatMinutes = (minutes: number): string =>
@@ -270,6 +272,17 @@ const AlertsCell = ({
         ))}
       </ul>
     )}
+    {journey.scheduleAcceptance && (
+      <p className="text-xs text-muted-foreground">
+        {SCHEDULE_ACCEPTED_LABEL}
+        {journey.scheduleAcceptance.note && (
+          <>
+            <span className="sr-only">: </span>
+            <span className="block">{journey.scheduleAcceptance.note}</span>
+          </>
+        )}
+      </p>
+    )}
   </TableCell>
 )
 
@@ -321,7 +334,10 @@ export const PunchRecordsTable = ({
     )
   ].toSorted((a, b) => a - b)
   const showAlerts =
-    !!alertLimits && days.some(({ journey }) => journey.alerts.length > 0)
+    !!alertLimits &&
+    days.some(
+      ({ journey }) => journey.alerts.length > 0 || journey.scheduleAcceptance
+    )
   const name = labelledBy
     ? { 'aria-labelledby': labelledBy }
     : { 'aria-label': 'Registros de ponto' }
