@@ -1,15 +1,33 @@
 import type { Dayjs } from 'dayjs'
 
-import type { PunchRecord } from '@/infra/database/types'
+import type { PunchRecord, PunchRecordEvent } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
 
-import type { TPunchRecordDay, TPunchRecordPeriod } from './types'
+import type {
+  TPunchRecordDay,
+  TPunchRecordEventAction,
+  TPunchRecordEventSource,
+  TPunchRecordHistoryEvent,
+  TPunchRecordPeriod
+} from './types'
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
 export const PUNCH_RECORD_ORIGINS = ['device', 'included'] as const
+
+export const PUNCH_RECORD_EVENT_ACTIONS = [
+  'include',
+  'update',
+  'remove',
+  'disregard',
+  'restore'
+] as const
+
+// The report import also includes and disregards punches, so the history tells it apart from a treatment in
+// /registros-de-ponto (#197)
+export const PUNCH_RECORD_EVENT_SOURCES = ['manual', 'import'] as const
 
 // Anexo VI of Portaria 671: the reason of an included or disregarded punch has up to 150 characters
 export const REASON_MAX_LENGTH = 150
@@ -155,4 +173,59 @@ export const getMonthPeriod = (month: string): TPunchRecordPeriod => {
     initialDate: firstDay.format(DATE_FORMAT),
     finalDate: firstDay.endOf('month').format(DATE_FORMAT)
   }
+}
+
+const toHistoryEvent = ({
+  id,
+  punchRecordId,
+  action,
+  source,
+  datetime,
+  previousDatetime,
+  reason,
+  previousReason,
+  actorName,
+  createdAt
+}: PunchRecordEvent): TPunchRecordHistoryEvent => ({
+  id,
+  punchRecordId,
+  action: action as TPunchRecordEventAction,
+  source: source as TPunchRecordEventSource,
+  datetime,
+  previousDatetime,
+  reason,
+  previousReason,
+  actorName,
+  createdAt
+})
+
+// A removed punch is no longer in any day, so its events go to the date it had when it was removed
+export const groupEventsByDay = (
+  days: Pick<TPunchRecordDay, 'date' | 'punchRecords' | 'disregardedRecords'>[],
+  events: PunchRecordEvent[]
+): Record<string, TPunchRecordHistoryEvent[]> => {
+  const dateByRecord = new Map<string, string>()
+  for (const { date, punchRecords, disregardedRecords } of days) {
+    for (const { id } of [...punchRecords, ...disregardedRecords]) {
+      dateByRecord.set(id, date)
+    }
+  }
+  for (const { action, punchRecordId, previousDatetime } of events) {
+    if (
+      action !== 'remove' ||
+      !previousDatetime ||
+      dateByRecord.has(punchRecordId)
+    ) {
+      continue
+    }
+    dateByRecord.set(punchRecordId, dayjs(previousDatetime).format(DATE_FORMAT))
+  }
+  const dates = new Set(days.map(({ date }) => date))
+  const eventsByDay: Record<string, TPunchRecordHistoryEvent[]> = {}
+  for (const event of events) {
+    const date = dateByRecord.get(event.punchRecordId)
+    if (!date || !dates.has(date)) continue
+    eventsByDay[date] = [...(eventsByDay[date] ?? []), toHistoryEvent(event)]
+  }
+  return eventsByDay
 }

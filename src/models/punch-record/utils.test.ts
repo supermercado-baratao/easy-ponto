@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import type { PunchRecord } from '@/infra/database/types'
+import type { PunchRecord, PunchRecordEvent } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { timeToMinutes } from '@/infra/time'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
@@ -9,6 +9,7 @@ import {
   getMonthPeriod,
   getSurroundingPeriod,
   groupByDay,
+  groupEventsByDay,
   resolvePeriod
 } from './utils'
 
@@ -361,5 +362,73 @@ describe('getMonthPeriod', () => {
       initialDate: '2028-02-01',
       finalDate: '2028-02-29'
     })
+  })
+})
+
+const createEvent = (
+  punchRecordId: string,
+  action: string,
+  previousDatetime: string | null = null
+): PunchRecordEvent =>
+  ({
+    id: `${punchRecordId}-${action}`,
+    punchRecordId,
+    action,
+    source: 'manual',
+    datetime: null,
+    previousDatetime: previousDatetime ? new Date(previousDatetime) : null,
+    reason: null,
+    previousReason: null,
+    actorId: 'actor',
+    actorName: 'Editora',
+    pis: '012345678901',
+    companyId: 'company',
+    createdAt: new Date('2026-03-20T12:00:00Z'),
+    updatedAt: new Date('2026-03-20T12:00:00Z')
+  }) as PunchRecordEvent
+
+describe('groupEventsByDay', () => {
+  test("Gives each event the day its punch belongs to, a next-day punch included, and leaves out the actor's account", () => {
+    const nextDay = { ...createRecord('2026-03-03T01:00:00Z'), id: 'night' }
+    const disregarded = {
+      ...createRecord('2026-03-02T08:00:00Z'),
+      id: 'disregarded'
+    }
+
+    const history = groupEventsByDay(
+      [
+        {
+          date: '2026-03-02',
+          punchRecords: [nextDay],
+          disregardedRecords: [disregarded]
+        },
+        { date: '2026-03-03', punchRecords: [], disregardedRecords: [] }
+      ],
+      [createEvent('night', 'include'), createEvent('disregarded', 'disregard')]
+    )
+
+    expect(Object.keys(history)).toEqual(['2026-03-02'])
+    expect(history['2026-03-02'].map(({ id }) => id)).toEqual([
+      'night-include',
+      'disregarded-disregard'
+    ])
+    expect(history['2026-03-02'][0]).not.toHaveProperty('actorId')
+  })
+
+  test('Gives the events of a removed punch to the date it had when it was removed, inside the period', () => {
+    const history = groupEventsByDay(
+      [{ date: '2026-03-02', punchRecords: [], disregardedRecords: [] }],
+      [
+        createEvent('removed', 'include'),
+        createEvent('removed', 'remove', '2026-03-02T12:30:00Z'),
+        createEvent('outside', 'include'),
+        createEvent('outside', 'remove', '2026-03-05T12:30:00Z')
+      ]
+    )
+
+    expect(history['2026-03-02'].map(({ id }) => id)).toEqual([
+      'removed-include',
+      'removed-remove'
+    ])
   })
 })

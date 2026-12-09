@@ -326,6 +326,21 @@ const createMember = async ({
   return user.id
 }
 
+// The punch treatments name the member who made them (#197)
+const createActor = async (
+  companyId: string
+): Promise<{ actorId: string; actorName: string }> => {
+  const actorName = faker.person.fullName()
+  const actorId = await createMember({
+    companyId,
+    role: 'admin',
+    name: actorName,
+    email: faker.internet.email().toLowerCase(),
+    password: faker.internet.password()
+  })
+  return { actorId, actorName }
+}
+
 const orchestrator = {
   waitForAllServices,
   clearDatabase,
@@ -339,7 +354,8 @@ const orchestrator = {
   findMockedCompanyId,
   findMockedDeviceId,
   assignShift,
-  createMember
+  createMember,
+  createActor
 }
 
 export default orchestrator

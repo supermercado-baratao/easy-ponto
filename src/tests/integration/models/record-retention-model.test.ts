@@ -14,6 +14,7 @@ import { database } from '@/infra/database/client'
 import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import {
   RecordDiscardNotDismissedError,
@@ -172,6 +173,20 @@ describe('recordRetentionModel', () => {
       const data = await populate()
       await synchronizeAfd(OLD_AFD, data)
       const former = (await findUser(data.company.id, FORMER_PIS))!
+      const [formerRecord] = await punchRecordModel.findMany({
+        companyId: data.company.id,
+        pis: FORMER_PIS
+      })
+      const reasons = await punchReasonModel.findManyByCompanyId(
+        data.company.id
+      )
+      await punchRecordModel.disregard({
+        id: formerRecord.id,
+        companyId: data.company.id,
+        reasonId: reasons.find(({ disregard }) => disregard)!.id,
+        actorId: data.editorId,
+        actorName: 'Editor'
+      })
 
       await recordRetentionModel.discard({
         companyId: data.company.id,
@@ -180,6 +195,9 @@ describe('recordRetentionModel', () => {
       })
 
       expect(await findUser(data.company.id, FORMER_PIS)).toBeUndefined()
+      expect(
+        await countRows(sql`SELECT count(*) FROM punch_record_events`)
+      ).toBe(0)
       const records = await punchRecordModel.findMany({
         companyId: data.company.id
       })
