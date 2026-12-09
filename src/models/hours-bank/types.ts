@@ -99,10 +99,19 @@ export type THoursBankReport = {
   closing: HoursBankClosing | null
   lastClosing: HoursBankClosing | null
   closeIssue: string | null
+  // Days with odd punches don't block the closing, since the editor may know the day is right (#216)
+  closeWarning: string | null
   rows: THoursBankRow[]
   overtimePercentages: number[]
   payablePercentages: number[]
   adjustments: HoursBankAdjustment[]
+}
+
+export type TOddPunchUser = { name: string; days: number }
+
+export type TCalculatedRows = {
+  rows: THoursBankRow[]
+  oddPunchUsers: TOddPunchUser[]
 }
 
 export type THoursBankGenerateParams = z.input<typeof generateSchema>

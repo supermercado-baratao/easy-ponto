@@ -943,6 +943,11 @@ const UNCALCULATED_DAY_KINDS: ReadonlySet<TJourneyDayKind> = new Set([
 export const isCalculated = ({ kind }: Pick<TJourney, 'kind'>): boolean =>
   !UNCALCULATED_DAY_KINDS.has(kind)
 
+// The open pair doesn't count as worked, so only a calculated day loses hours by it
+export const isOddPunchDay = (
+  journey: Pick<TJourney, 'kind' | 'hasOddPunches'>
+): boolean => isCalculated(journey) && journey.hasOddPunches
+
 export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
   const totals: TJourneyTotals = {
     expected: 0,

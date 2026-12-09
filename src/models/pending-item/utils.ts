@@ -4,6 +4,7 @@ import { detectContractLimits } from './_utils/contract-limit'
 import { detectDeviceSwap } from './_utils/device-swap'
 import { detectHolidayLimits } from './_utils/holiday-limit'
 import { detectIncompleteContracts } from './_utils/incomplete-contract'
+import { detectOddPunches } from './_utils/odd-punches'
 import { detectOutdatedCollectiveVacations } from './_utils/outdated-collective-vacation'
 import { detectOutdatedTerminations } from './_utils/outdated-termination'
 import { detectOverdueSynchronization } from './_utils/overdue-synchronization'
@@ -41,6 +42,7 @@ const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectHolidayLimits,
   detectScheduleAlerts,
   detectPunchAlerts,
+  detectOddPunches,
   detectUnmovedRests,
   detectWeeklyRests,
   detectSundayRests,

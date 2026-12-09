@@ -27,6 +27,7 @@ import type {
   TBankRegime,
   THoursBankOrder,
   THoursBankRow,
+  TOddPunchUser,
   TTerminationSettlement
 } from './types'
 
@@ -382,6 +383,18 @@ export const getNextStartDate = (
   lastClosing
     ? dayjs(lastClosing.endDate).add(1, 'day').format(DATE_FORMAT)
     : null
+
+export const getOddPunchWarning = (users: TOddPunchUser[]): string | null =>
+  users.length === 0
+    ? null
+    : `Há dias com batidas ímpares no período: ${new Intl.ListFormat(
+        'pt-BR'
+      ).format(
+        users.map(
+          ({ name, days }) =>
+            `${name} (${days === 1 ? '1 dia' : `${days} dias`})`
+        )
+      )}. O par sem a saída não conta como horas trabalhadas. Se o dia não estiver certo, trate as batidas em Registros de ponto antes de fechar.`
 
 export const findCloseIssue = ({
   period,

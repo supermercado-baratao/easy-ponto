@@ -1,9 +1,13 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 
+import { wallClockNow } from '@/infra/dayjs'
 import { KnownError } from '@/infra/errors'
 import { companyModel } from '@/models/company/model'
+import { hoursBankModel } from '@/models/hours-bank/model'
 import { PendingItemNotFoundError } from '@/models/pending-item/errors'
 import { pendingItemModel } from '@/models/pending-item/model'
+import { punchReasonModel } from '@/models/punch-reason/model'
+import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
@@ -20,6 +24,50 @@ let dismissedUserId: string
 
 const getKeys = (items: { key: string }[]): string[] =>
   items.map(({ key }) => key)
+
+const DATE_FORMAT = 'YYYY-MM-DD'
+
+const daysAgo = (days: number): string =>
+  wallClockNow().subtract(days, 'day').format(DATE_FORMAT)
+
+const findPis = async (userId: string): Promise<string> => {
+  const users = await userModel.findManyByCompanyId(companyId)
+  return users.find(({ id }) => id === userId)!.pis
+}
+
+let deviceId: string
+let lastNsr = 0
+
+const punch = async (
+  userId: string,
+  date: string,
+  ...times: string[]
+): Promise<void> => {
+  const pis = await findPis(userId)
+  await punchRecordModel.createManyExistentsInAfd(
+    times.map((time) => {
+      lastNsr += 1
+      return {
+        companyId,
+        deviceId,
+        pis,
+        datetime: new Date(`${date}T${time}:00Z`),
+        afdDatetime: new Date(`${date}T${time}:00Z`),
+        nsr: lastNsr,
+        registrationType: '3',
+        hexadecimalCheckDigit: 'abcd'
+      }
+    })
+  )
+}
+
+const findOddPunchKeys = async (): Promise<string[]> => {
+  const { open } = await pendingItemModel.findManyByCompanyId({
+    companyId,
+    canEdit: true
+  })
+  return getKeys(open).filter((key) => key.startsWith('odd-punches:'))
+}
 
 beforeAll(async () => {
   await orchestrator.waitForAllServices()
@@ -261,5 +309,55 @@ describe('pendingItemModel', () => {
     })
 
     expect(await findUserKeys()).toEqual([])
+  })
+
+  describe('odd punches', () => {
+    const today = daysAgo(0)
+    const yesterday = daysAgo(1)
+
+    beforeAll(async () => {
+      ;({ id: deviceId } = await orchestrator.createDevice({ companyId }))
+      await punch(scheduledUserId, yesterday, '07:00', '12:00', '13:00')
+      await punch(scheduledUserId, today, '07:00')
+      await punch(scheduledUserId, daysAgo(40), '07:00')
+      await punch(dismissedUserId, yesterday, '07:00')
+    })
+
+    test('Lists the days until yesterday with odd punches of the active employees', async () => {
+      expect(await findOddPunchKeys()).toEqual([
+        `odd-punches:${scheduledUserId}:${yesterday}`
+      ])
+    })
+
+    test('Reaches back to the start of the open hours bank period', async () => {
+      await hoursBankModel.start({ companyId, date: daysAgo(45) })
+
+      expect(await findOddPunchKeys()).toEqual([
+        `odd-punches:${scheduledUserId}:${daysAgo(40)}`,
+        `odd-punches:${scheduledUserId}:${yesterday}`
+      ])
+
+      const { lastClosing } = await hoursBankModel.generate({ companyId })
+      await hoursBankModel.reopen({ id: lastClosing!.id, companyId })
+    })
+
+    test('Leaves the day out once a punch is disregarded and the day is even', async () => {
+      const [record] = await punchRecordModel.findMany({
+        companyId,
+        pis: await findPis(scheduledUserId),
+        initialDate: yesterday,
+        finalDate: yesterday
+      })
+      const reasons = await punchReasonModel.findManyByCompanyId(companyId)
+      await punchRecordModel.disregard({
+        id: record.id,
+        companyId,
+        reasonId: reasons.find(({ disregard }) => disregard)!.id,
+        actorId: adminId,
+        actorName: ADMIN_NAME
+      })
+
+      expect(await findOddPunchKeys()).toEqual([])
+    })
   })
 })

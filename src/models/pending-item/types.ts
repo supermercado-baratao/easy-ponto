@@ -66,6 +66,12 @@ export type TPendingItem = { key: string } & (
       alert: TPunchAlert
     }
   | {
+      type: 'odd-punches'
+      user: TPendingItemUser & Pick<User, 'pis'>
+      date: string
+      punches: number
+    }
+  | {
       type: 'unmoved-rest'
       user: TPendingItemUser
       date: string
@@ -181,6 +187,9 @@ export type TPendingItemContext = {
   }[]
   // The alerts of the punches of the active employees, in the days of PUNCH_ALERT_DAYS
   punchAlerts: { userId: string; date: string; alerts: TPunchAlert[] }[]
+  // The calculated days of the active employees with odd punches, from the start of the open hours bank
+  // period (or the days of PUNCH_ALERT_DAYS without a closing) to the day before today
+  oddPunchDays: { userId: string; date: string; punches: number }[]
   isHoliday: (date: string) => boolean
   getHolidayName: (date: string) => string | null
 }
