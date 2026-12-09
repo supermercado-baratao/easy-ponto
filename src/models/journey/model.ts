@@ -23,6 +23,7 @@ import { holidayRepository } from '@/repositories/holiday-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
 import { nursingBreakPeriodRepository } from '@/repositories/nursing-break-period-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
+import { scheduleAcceptanceRepository } from '@/repositories/schedule-acceptance-repository'
 import { ungrantedBreakRepository } from '@/repositories/ungranted-break-repository'
 import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 
@@ -34,7 +35,9 @@ import type {
   TJourneyFindUserDaysParams,
   TJourneyRegimeVersion,
   TJourneyUser,
-  TJourneyUserDays
+  TJourneyUserDays,
+  TScheduleAcceptance,
+  TScheduleAcceptanceDay
 } from './types'
 import {
   calculateDay,
@@ -74,6 +77,14 @@ const isUnderContract = (
   ((!admissionDate || dayjs(admissionDate).format(DATE_FORMAT) <= date) &&
     (!dismissalDate || date <= dismissalDate))
 
+const getScheduleAcceptance = (
+  acceptances: TScheduleAcceptanceDay[],
+  date: string
+): TScheduleAcceptance | null => {
+  const acceptance = acceptances.find((day) => day.date === date)
+  return acceptance ? { note: acceptance.note } : null
+}
+
 const calculateDays = ({
   days,
   shiftDays,
@@ -84,6 +95,7 @@ const calculateDays = ({
   ungrantedBreakDates = [],
   nursingBreakPeriods = [],
   exceptionAbsenceDates = [],
+  scheduleAcceptances = [],
   user,
   employments = [],
   today = wallClockNow().format(DATE_FORMAT)
@@ -118,6 +130,10 @@ const calculateDays = ({
           !!regime?.exceptionBasis &&
           (!user || isUnderContract(user, employments, day.date)),
         exceptionAbsence: exceptionAbsenceDates.includes(day.date),
+        scheduleAcceptance: getScheduleAcceptance(
+          scheduleAcceptances,
+          day.date
+        ),
         overContract: overContract.get(day.date),
         // CLT art. 58-A, § 3º: the part-time overtime is paid with at least 50% more
         unbandedPercentage:
@@ -157,6 +173,7 @@ const findUserDays = async ({
     regimeVersions,
     ungrantedBreaks,
     exceptionAbsences,
+    scheduleAcceptances,
     nursingBreakPeriods,
     employments
   ] = await Promise.all([
@@ -180,6 +197,10 @@ const findUserDays = async ({
       userIds: [user.id],
       ...calculatedPeriod
     }),
+    scheduleAcceptanceRepository.findManyInPeriodByUserIds({
+      userIds: [user.id],
+      ...calculatedPeriod
+    }),
     nursingBreakPeriodRepository.findManyInPeriodByUserIds({
       userIds: [user.id],
       ...calculatedPeriod
@@ -199,6 +220,7 @@ const findUserDays = async ({
     ungrantedBreakDates: ungrantedBreaks.map(({ date }) => date),
     nursingBreakPeriods,
     exceptionAbsenceDates: exceptionAbsences.map(({ date }) => date),
+    scheduleAcceptances,
     user,
     employments
   }).filter(({ date }) => date >= initialDate)
@@ -239,6 +261,7 @@ const findCompanyDays = async ({
     holidays,
     ungrantedBreaks,
     exceptionAbsences,
+    scheduleAcceptances,
     nursingBreakPeriods,
     employments
   ] = await Promise.all([
@@ -262,6 +285,10 @@ const findCompanyDays = async ({
       ...withDaysBefore(period)
     }),
     exceptionAbsenceRepository.findManyInPeriodByUserIds({
+      userIds: users.map(({ id }) => id),
+      ...withDaysBefore(period)
+    }),
+    scheduleAcceptanceRepository.findManyInPeriodByUserIds({
       userIds: users.map(({ id }) => id),
       ...withDaysBefore(period)
     }),
@@ -302,6 +329,9 @@ const findCompanyDays = async ({
         exceptionAbsenceDates: exceptionAbsences
           .filter(({ userId }) => userId === user.id)
           .map(({ date }) => date),
+        scheduleAcceptances: scheduleAcceptances.filter(
+          ({ userId }) => userId === user.id
+        ),
         user,
         employments: employments.filter(({ userId }) => userId === user.id)
       }).filter(({ date }) => date >= period.initialDate)

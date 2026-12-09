@@ -22,7 +22,8 @@ export const getAlertLabel = (
     minRestBetweenJourneys,
     maxDailyOvertime,
     maxBreakShift,
-    maxPaidBreak
+    maxPaidBreak,
+    punchTolerance
   }: TAlertLimits
 ): string => {
   switch (alert) {
@@ -49,6 +50,9 @@ export const getAlertLabel = (
     }
     case 'long-overtime': {
       return `Mais de ${formatHours(maxDailyOvertime)} extras no dia`
+    }
+    case 'off-schedule-punch': {
+      return `Batida fora do horário da escala (mais de ${formatHours(punchTolerance)})`
     }
     case 'off-schedule-break': {
       return `Intervalo fora do horário da escala (mais de ${formatHours(maxBreakShift)})`

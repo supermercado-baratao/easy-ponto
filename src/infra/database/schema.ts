@@ -750,6 +750,30 @@ export const ungrantedBreaks = pgTable(
   ]
 )
 
+// The days whose punches out of the schedule the editor accepted, with the reason when it was justified, so the
+// alert leaves the day without changing its balance (#234)
+export const scheduleAcceptances = pgTable(
+  'schedule_acceptances',
+  {
+    id: id(),
+    date: dateOnly('date').notNull(),
+    userId: text('user_id').notNull(),
+    note: text('note'),
+    ...timestamps()
+  },
+  (table) => [
+    unique('schedule_acceptances_user_id_date_key').on(
+      table.userId,
+      table.date
+    ),
+    foreignKey({
+      name: 'schedule_acceptances_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
 // The absences of the days without punches under the records by exception, which would otherwise count as
 // worked by the schedule (#167)
 export const exceptionAbsences = pgTable(

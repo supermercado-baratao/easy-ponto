@@ -25,7 +25,8 @@ import { UserHeader } from './user-header/user-header'
 import {
   getBreakAction,
   getExceptionAction,
-  getRestBalanceOfDay
+  getRestBalanceOfDay,
+  getScheduleAction
 } from './utils'
 
 export const MainContent = ({
@@ -99,6 +100,7 @@ export const MainContent = ({
                         punchHistory={punchHistory[date] ?? []}
                         breakAction={getBreakAction(journey)}
                         exceptionAction={getExceptionAction(journey)}
+                        scheduleAction={getScheduleAction(journey)}
                         restBalance={getRestBalanceOfDay(
                           restBalances,
                           date,

@@ -56,7 +56,8 @@ const createContext = (
     minRestBetweenJourneys: 660,
     maxDailyOvertime: 120,
     maxBreakShift: 15,
-    maxPaidBreak: 20
+    maxPaidBreak: 20,
+    punchTolerance: 5
   },
   restRules: [],
   restDays: [],

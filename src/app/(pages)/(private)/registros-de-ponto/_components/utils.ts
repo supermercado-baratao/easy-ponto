@@ -23,6 +23,20 @@ export const getBreakAction = ({
   return preAssignedBreaks.length > 0 ? 'mark' : null
 }
 
+// An accepted day keeps its note, which the editor may change
+export type TScheduleAction =
+  { accepted: false } | { accepted: true; note: string | null }
+
+export const getScheduleAction = ({
+  alerts,
+  scheduleAcceptance
+}: TJourney): TScheduleAction | null => {
+  if (scheduleAcceptance) {
+    return { accepted: true, note: scheduleAcceptance.note }
+  }
+  return alerts.includes('off-schedule-punch') ? { accepted: false } : null
+}
+
 export type TExceptionAction = 'create' | 'remove'
 
 export const getExceptionAction = ({

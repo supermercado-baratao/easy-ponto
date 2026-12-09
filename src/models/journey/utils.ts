@@ -331,6 +331,41 @@ const getEarlyLeaveMinutes = (
   return total
 }
 
+// The deficit only shows a broken schedule when the day ends short, so the punches are checked against the
+// schedule whatever the balance (#234). Arriving earlier or leaving later is overtime, and a break taken at
+// another time with its length is the off-schedule-break alert (#192), so inside the journey only the time
+// missing past the breaks of the schedule counts
+const hasOffSchedulePunch = (
+  scheduled: TInterval[],
+  worked: TInterval[],
+  punchTolerance: number
+): boolean => {
+  if (scheduled.length === 0) return false
+  const scheduleStart = scheduled[0].start
+  const scheduleEnd = scheduled.at(-1)!.end
+  const inside = worked.filter(
+    (interval) => interval.start < scheduleEnd && interval.end > scheduleStart
+  )
+  if (inside.length === 0) return sumIntervals(scheduled) > punchTolerance
+  const firstWorked = Math.max(
+    scheduleStart,
+    Math.min(...inside.map(({ start }) => start))
+  )
+  const lastWorked = Math.min(
+    scheduleEnd,
+    Math.max(...inside.map(({ end }) => end))
+  )
+  const span = { start: firstWorked, end: lastWorked }
+  const sumInSpan = (intervals: TInterval[]): number =>
+    intervals.reduce((total, interval) => total + getOverlap(interval, span), 0)
+  const missing = sumInSpan(scheduled) - sumInSpan(inside)
+  return (
+    firstWorked - scheduleStart > punchTolerance ||
+    scheduleEnd - lastWorked > punchTolerance ||
+    missing > punchTolerance
+  )
+}
+
 const isWithinTolerance = (
   punchTimes: number[],
   scheduled: TInterval[],
@@ -501,6 +536,7 @@ const calculateJourney = ({
   nursingBreakTimes = [],
   exceptionRecords = false,
   exceptionAbsence = false,
+  scheduleAcceptance = null,
   overContract = 0,
   unbandedPercentage,
   today
@@ -553,6 +589,7 @@ const calculateJourney = ({
     holidayTreatment: null,
     holidayRest: 0,
     alerts: [],
+    scheduleAcceptance,
     suppressedBreak: 0,
     suppressedRest: 0,
     night: calculateNight({
@@ -706,8 +743,29 @@ const calculateJourney = ({
     deficit,
     getEarlyLeaveMinutes(dueIntervals, workedIntervals)
   )
+  // CLT art. 396: the nursing break agreed at the start or the end of the journey makes a later entry or an
+  // earlier exit that the law gives
+  const offSchedulePunch =
+    date < today &&
+    !journey.hasOddPunches &&
+    !scheduleAcceptance &&
+    hasOffSchedulePunch(
+      dueIntervals,
+      [
+        ...workedIntervals,
+        ...subtractIntervals(
+          nursingBreakTimes.map((start) => ({
+            start,
+            end: start + NURSING_BREAK_MINUTES
+          })),
+          workedIntervals
+        )
+      ],
+      rules.journeyRules.punchTolerance
+    )
   return {
     ...workdayJourney,
+    alerts: offSchedulePunch ? ['off-schedule-punch'] : [],
     expected: expected - nursing,
     nursing,
     compensation,
@@ -976,6 +1034,7 @@ export const calculateDay = (input: TJourneyDayInput): TJourney => {
       maxBreakShift: input.rules.journeyRules.maxBreakShift
     })
   const alerts: TPunchAlert[] = [
+    ...journey.alerts,
     ...legal.alerts,
     ...(offScheduleBreak ? ['off-schedule-break' as const] : []),
     ...(journey.hasOddPunches

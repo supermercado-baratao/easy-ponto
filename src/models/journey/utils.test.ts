@@ -903,13 +903,19 @@ describe('calculateDay with the limits of the CLT', () => {
       calculate({
         punchRecords: punches(MONDAY, '07:00', '11:00', '11:30', '15:30')
       })
-    ).toMatchObject({ alerts: ['short-meal-break'], suppressedBreak: 30 })
+    ).toMatchObject({
+      alerts: ['off-schedule-punch', 'short-meal-break'],
+      suppressedBreak: 30
+    })
   })
 
   test('Alerts a journey over 4 hours without a break of 15 minutes', () => {
     expect(
       calculate({ punchRecords: punches(MONDAY, '07:00', '12:00') })
-    ).toMatchObject({ alerts: ['short-rest-break'], suppressedBreak: 15 })
+    ).toMatchObject({
+      alerts: ['off-schedule-punch', 'short-rest-break'],
+      suppressedBreak: 15
+    })
   })
 
   test('Alerts less than 11 hours since the last exit of the day before and keeps the suppressed time', () => {
@@ -1385,7 +1391,7 @@ describe('calculateDay with the nursing breaks', () => {
       })
     ).toMatchObject({
       nursingBreaks: [],
-      alerts: ['short-meal-break'],
+      alerts: ['off-schedule-punch', 'short-meal-break'],
       suppressedBreak: 30
     })
   })
@@ -1445,7 +1451,7 @@ describe('calculateDay with the break off the schedule', () => {
 
   test('Compares each break of the schedule with the closest one punched', () => {
     expect(
-      calculateBreak(['07:00', '09:00', '09:15', '11:00', '13:00', '17:00'])
+      calculateBreak(['07:00', '09:00', '09:15', '11:15', '13:00', '17:00'])
         .alerts
     ).toEqual([])
   })
@@ -1491,6 +1497,84 @@ describe('calculateDay with the break off the schedule', () => {
         nursingBreakTimes: [timeToMinutes('11:00')]
       }).alerts
     ).toEqual([])
+  })
+})
+
+const isOffSchedule = (
+  times: string[],
+  input: Partial<TJourneyDayInput> = {}
+): boolean =>
+  calculate({
+    punchRecords: punches(MONDAY, ...times),
+    ...input
+  }).alerts.includes('off-schedule-punch')
+
+describe('calculateDay with the punches out of the schedule', () => {
+  test('Warns of a late entry made up by staying later, whatever the balance', () => {
+    const journey = calculate({
+      punchRecords: punches(MONDAY, '07:20', '11:00', '13:00', '17:20')
+    })
+    expect(journey.lateness).toBe(0)
+    expect(journey.alerts).toEqual(['off-schedule-punch'])
+  })
+
+  test('Warns of an early exit made up by arriving earlier', () => {
+    expect(isOffSchedule(['06:40', '11:00', '13:00', '16:40'])).toBe(true)
+  })
+
+  test('Warns of a break longer than the one of the schedule', () => {
+    expect(isOffSchedule(['07:00', '11:00', '13:30', '17:30'])).toBe(true)
+  })
+
+  test('Accepts a variation within the tolerance per punch', () => {
+    expect(isOffSchedule(['07:05', '11:00', '13:00', '17:00'])).toBe(false)
+    expect(isOffSchedule(['07:00', '11:00', '13:05', '17:00'])).toBe(false)
+    expect(isOffSchedule(['07:06', '11:00', '13:00', '17:00'])).toBe(true)
+  })
+
+  test('Accepts an earlier entry, a later exit and a break moved with its length', () => {
+    expect(isOffSchedule(['06:30', '11:00', '13:00', '17:30'])).toBe(false)
+    expect(isOffSchedule(['07:00', '11:15', '13:15', '17:00'])).toBe(false)
+  })
+
+  test('Leaves out the justified time of the schedule', () => {
+    expect(
+      isOffSchedule(['09:00', '11:00', '13:00', '17:00'], {
+        justifications: [justification('excuse', ['07:00', '09:00'])]
+      })
+    ).toBe(false)
+  })
+
+  test('Leaves out the nursing break agreed at the start of the journey', () => {
+    expect(
+      isOffSchedule(['07:30', '11:00', '13:00', '17:00'], {
+        nursingBreakTimes: [timeToMinutes('07:00')]
+      })
+    ).toBe(false)
+  })
+
+  test('Skips a day with odd punches, a day off and the day in progress', () => {
+    expect(isOffSchedule(['08:00', '11:00', '13:00'])).toBe(false)
+    expect(
+      isOffSchedule([], {
+        date: SUNDAY,
+        shiftDay: DAY_OFF,
+        punchRecords: punches(SUNDAY, '08:00', '12:00')
+      })
+    ).toBe(false)
+    expect(
+      isOffSchedule(['08:00', '11:00', '13:00', '17:00'], { today: MONDAY })
+    ).toBe(false)
+  })
+
+  test('Leaves the alert out of an accepted day, keeping its balance', () => {
+    const journey = calculate({
+      punchRecords: punches(MONDAY, '08:00', '11:00', '13:00', '17:00'),
+      scheduleAcceptance: { note: 'Consulta médica' }
+    })
+    expect(journey.alerts).toEqual([])
+    expect(journey.scheduleAcceptance).toEqual({ note: 'Consulta médica' })
+    expect(journey.lateness).toBe(60)
   })
 })
 
