@@ -14,8 +14,11 @@ import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
 import { isCountedPartTime } from '@/models/contract-limit/utils'
 import { journeyModel } from '@/models/journey/model'
-import type { TJourneyCalculationRules } from '@/models/journey/types'
-import { getOvertimePercentages } from '@/models/journey/utils'
+import type {
+  TJourneyCalculationRules,
+  TJourneyDay
+} from '@/models/journey/types'
+import { getOvertimePercentages, isOddPunchDay } from '@/models/journey/utils'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import {
   findExceptionStart,
@@ -64,6 +67,7 @@ import {
   updateAdjustmentSchema
 } from './schema'
 import type {
+  TCalculatedRows,
   THoursBankAdjustmentCreateData,
   THoursBankAdjustmentRemoveParams,
   THoursBankAdjustmentUpdateData,
@@ -81,6 +85,7 @@ import {
   findCloseIssue,
   getBalanceBeforeTransition,
   getNextStartDate,
+  getOddPunchWarning,
   isInClosedPeriod,
   runBankLedger,
   settleTermination,
@@ -202,8 +207,8 @@ const calculateRows = async ({
   adjustments: HoursBankAdjustment[]
   rules: TJourneyCalculationRules
   regimeVersions: JourneyRegimeVersion[]
-}): Promise<THoursBankRow[]> => {
-  if (contracts.length === 0) return []
+}): Promise<TCalculatedRows> => {
+  if (contracts.length === 0) return { rows: [], oddPunchUsers: [] }
 
   const byPeriod = Map.groupBy(
     contracts,
@@ -243,11 +248,13 @@ const calculateRows = async ({
     calculations.flatMap(({ standbyTotals }) => [...standbyTotals])
   )
 
-  return contracts.map((contract) => {
+  const findDays = ({ user }: TContract): TJourneyDay[] =>
+    companyDays.find(({ userId }) => userId === user.id)?.days ?? []
+
+  const rows = contracts.map((contract) => {
     const { user } = contract
     const contractPeriod = getContractPeriod(contract, period)
-    const days =
-      companyDays.find(({ userId }) => userId === user.id)?.days ?? []
+    const days = findDays(contract)
     const userAdjustments = adjustments.filter(
       ({ userId, date }) =>
         userId === user.id && date >= contractPeriod.initialDate
@@ -288,6 +295,16 @@ const calculateRows = async ({
       termination: null
     }
   })
+  return {
+    rows,
+    oddPunchUsers: contracts
+      .map((contract) => ({
+        name: contract.user.name,
+        days: findDays(contract).filter(({ journey }) => isOddPunchDay(journey))
+          .length
+      }))
+      .filter(({ days }) => days > 0)
+  }
 }
 
 // An employee under the records by exception may have no punch, so the bank also starts with their first
@@ -372,7 +389,7 @@ const calculateTermination = async ({
     journeyRulesModel.findByCompanyId(companyId),
     journeyRegimeModel.findManyByCompanyId(companyId)
   ])
-  const [row] = await calculateRows({
+  const { rows } = await calculateRows({
     companyId,
     contracts: [contract],
     period,
@@ -380,6 +397,7 @@ const calculateTermination = async ({
     rules,
     regimeVersions
   })
+  const [row] = rows
   const settlement = settleTermination({
     ledger: row,
     negativeBalanceTreatment: getTerminationNegativeBalance(
@@ -542,7 +560,7 @@ const buildRows = async ({
   users: User[]
   terminations: HoursBankTermination[]
   lastClosing: HoursBankClosing | null
-}): Promise<THoursBankRow[]> => {
+}): Promise<TCalculatedRows> => {
   // An employee outside the journey control (CLT art. 62) has no bank
   const trackedUsers = users.filter((user) => !isUntracked(user))
   const contracts = await loadContracts(trackedUsers)
@@ -565,7 +583,7 @@ const buildRows = async ({
   const periodTerminations = contractTerminations.filter(({ termination }) =>
     isInPeriod(termination.endDate, period)
   )
-  const [rows, statuses] = await Promise.all([
+  const [{ rows, oddPunchUsers }, statuses] = await Promise.all([
     calculateRows({
       companyId,
       contracts: activeContracts.filter((contract) =>
@@ -582,19 +600,22 @@ const buildRows = async ({
       lastClosing
     })
   ])
-  return [
-    ...rows,
-    ...periodTerminations.map(({ contract, termination }) =>
-      toTerminationRow(
-        contract.user,
-        termination,
-        statuses.some(
-          (status) =>
-            status.termination.id === termination.id && status.outdated
+  return {
+    rows: [
+      ...rows,
+      ...periodTerminations.map(({ contract, termination }) =>
+        toTerminationRow(
+          contract.user,
+          termination,
+          statuses.some(
+            (status) =>
+              status.termination.id === termination.id && status.outdated
+          )
         )
       )
-    )
-  ]
+    ],
+    oddPunchUsers
+  }
 }
 
 const getOutdatedTerminationIssue = (rows: THoursBankRow[]): string | null => {
@@ -636,8 +657,8 @@ const generate = async (
     journeyRegimeModel.findManyByCompanyId(companyId),
     hoursBankTerminationRepository.findManyByCompanyId(companyId)
   ])
-  const rows = closing
-    ? toSavedRows(closing, terminations)
+  const { rows, oddPunchUsers } = closing
+    ? { rows: toSavedRows(closing, terminations), oddPunchUsers: [] }
     : await buildRows({
         companyId,
         users,
@@ -657,6 +678,7 @@ const generate = async (
       ? null
       : (findCloseIssue({ period, lastClosing, today: today() }) ??
         getOutdatedTerminationIssue(rows)),
+    closeWarning: getOddPunchWarning(oddPunchUsers),
     rows: sortRows(rows, order),
     overtimePercentages: getOvertimePercentages({
       overtimeBands: rules.overtimeBands,
@@ -683,7 +705,7 @@ const close = async (
     userIds: users.map(({ id }) => id),
     ...period
   })
-  const rows = await buildRows({
+  const { rows } = await buildRows({
     companyId,
     users,
     period,

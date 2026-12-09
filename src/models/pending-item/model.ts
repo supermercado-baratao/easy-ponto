@@ -4,8 +4,9 @@ import { collectiveVacationModel } from '@/models/collective-vacation/model'
 import { companyModel } from '@/models/company/model'
 import { findHoliday } from '@/models/holiday/utils'
 import { hoursBankModel } from '@/models/hours-bank/model'
+import { getNextStartDate } from '@/models/hours-bank/utils'
 import { journeyModel } from '@/models/journey/model'
-import { SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
+import { isOddPunchDay, SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { restRestrictionModel } from '@/models/rest-restriction/model'
@@ -21,6 +22,7 @@ import { synchronizationModel } from '@/models/synchronization/model'
 import { isInactiveUser, isUntracked } from '@/models/user/utils'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
 import { holidayRepository } from '@/repositories/holiday-repository'
+import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import { pendingItemRepository } from '@/repositories/pending-item-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { userRepository } from '@/repositories/user-repository'
@@ -83,32 +85,54 @@ const loadPlannedDays = async (
     .toArray()
 }
 
-const loadPunchAlerts = async (
+// The odd punches reach back to the start of the open hours bank period, so none reaches the closing
+// untreated (#216)
+const loadPunchDays = async (
   companyId: string,
   today: string
-): Promise<TPendingItemContext['punchAlerts']> => {
+): Promise<Pick<TPendingItemContext, 'punchAlerts' | 'oddPunchDays'>> => {
   const [savedUsers, rules, regimeVersions] = await Promise.all([
     userRepository.findManyByCompanyId(companyId),
     journeyRulesModel.findByCompanyId(companyId),
     journeyRegimeModel.findManyByCompanyId(companyId)
   ])
+  const lastClosing = await hoursBankClosingRepository.findLast(companyId)
+  const alertStart = dayjs(today)
+    .subtract(PUNCH_ALERT_DAYS, 'day')
+    .format(DATE_FORMAT)
+  const bankStart = getNextStartDate(lastClosing) ?? alertStart
   const companyDays = await journeyModel.findCompanyDays({
     companyId,
     users: savedUsers.filter((user) => !isInactiveUser(user)),
     period: {
-      initialDate: dayjs(today)
-        .subtract(PUNCH_ALERT_DAYS, 'day')
-        .format(DATE_FORMAT),
+      initialDate: [bankStart, alertStart].toSorted((a, b) =>
+        a.localeCompare(b)
+      )[0],
       finalDate: dayjs(today).subtract(1, 'day').format(DATE_FORMAT)
     },
     rules,
     regimeVersions
   })
-  return companyDays.flatMap(({ userId, days }) =>
-    days
-      .filter(({ journey }) => journey.alerts.length > 0)
-      .map(({ date, journey }) => ({ userId, date, alerts: journey.alerts }))
-  )
+  return {
+    punchAlerts: companyDays.flatMap(({ userId, days }) =>
+      days
+        .filter(
+          ({ date, journey }) => date >= alertStart && journey.alerts.length > 0
+        )
+        .map(({ date, journey }) => ({ userId, date, alerts: journey.alerts }))
+    ),
+    oddPunchDays: companyDays.flatMap(({ userId, days }) =>
+      days
+        .filter(
+          ({ date, journey }) => date >= bankStart && isOddPunchDay(journey)
+        )
+        .map(({ date, punchRecords }) => ({
+          userId,
+          date,
+          punches: punchRecords.length
+        }))
+    )
+  }
 }
 
 const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
@@ -128,7 +152,7 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     regimeVersions,
     restAbsences,
     plannedDays,
-    punchAlerts,
+    punchDays,
     vacationDeadlines,
     collectiveVacations,
     outdatedTerminations,
@@ -157,7 +181,7 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     journeyRegimeModel.findManyByCompanyId(companyId),
     absenceModel.findCompanyRestAbsences(companyId),
     loadPlannedDays(companyId, today, plannedFinalDate),
-    loadPunchAlerts(companyId, today),
+    loadPunchDays(companyId, today),
     vacationPlanModel.findDeadlines(companyId),
     collectiveVacationModel.findChecks(companyId),
     hoursBankModel.findOutdatedTerminations(companyId),
@@ -218,7 +242,7 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
         endDate
       })
     ),
-    punchAlerts,
+    ...punchDays,
     isHoliday: (date) => !!findHoliday(date, holidays),
     getHolidayName: (date) => findHoliday(date, holidays)?.name ?? null
   }

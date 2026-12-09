@@ -28,6 +28,7 @@ const ClosingDialog = ({
   trigger,
   title,
   description,
+  warning,
   confirmLabel,
   successMessage,
   fields,
@@ -39,6 +40,7 @@ const ClosingDialog = ({
   trigger: string
   title: string
   description: string
+  warning?: string | null
   confirmLabel: string
   successMessage: string
   fields: Record<string, string>
@@ -72,14 +74,26 @@ const ClosingDialog = ({
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
         disabled={disabled}
-        render={<Button variant="outline" aria-describedby={describedBy} />}
+        render={
+          <Button
+            variant="outline"
+            focusableWhenDisabled
+            aria-describedby={describedBy}
+          />
+        }
       >
         {trigger}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogDescription
+            render={<div />}
+            className="flex flex-col gap-2"
+          >
+            <p>{description}</p>
+            {warning && <p>{warning}</p>}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
@@ -124,13 +138,19 @@ export const ClosingSection = ({
 }: {
   report: Pick<
     THoursBankReport,
-    'period' | 'order' | 'closing' | 'lastClosing' | 'closeIssue'
+    | 'period'
+    | 'order'
+    | 'closing'
+    | 'lastClosing'
+    | 'closeIssue'
+    | 'closeWarning'
   >
   canEdit: boolean
 }) => {
   const router = useRouter()
   const issueId = useId()
-  const { period, order, closing, lastClosing, closeIssue } = report
+  const { period, order, closing, lastClosing, closeIssue, closeWarning } =
+    report
 
   if (closing) {
     return (
@@ -174,6 +194,7 @@ export const ClosingSection = ({
           trigger="Fechar período"
           title="Fechar período?"
           description={`Os saldos de ${formatPeriod(period)} serão salvos e passam a ser o saldo anterior do próximo período.`}
+          warning={closeWarning}
           confirmLabel="Fechar"
           successMessage="Período fechado com sucesso!"
           fields={period}
@@ -193,6 +214,7 @@ export const ClosingSection = ({
       )}
       <div className="flex flex-col gap-1 text-sm text-muted-foreground">
         {canEdit && closeIssue && <p id={issueId}>{closeIssue}</p>}
+        {canEdit && closeWarning && <p>{closeWarning}</p>}
         {lastClosing && (
           <p>
             {lastClosing.initial

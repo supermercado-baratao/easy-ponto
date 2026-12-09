@@ -1444,3 +1444,52 @@ describe('Hours Bank Start', () => {
     expect(report.period).toEqual({ initialDate: date, finalDate: date })
   })
 })
+
+describe('Hours Bank Odd Punches', () => {
+  const PERIOD = { initialDate: '2026-10-05', finalDate: '2026-10-11' }
+
+  let oddCompanyId: string
+  let employee: User
+  let unscheduledEmployee: User
+
+  beforeAll(async () => {
+    oddCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(9, 11), oddCompanyId)
+    )
+    ;[employee, unscheduledEmployee] =
+      await userModel.findManyByCompanyId(oddCompanyId)
+    await orchestrator.createOvertimeBands(oddCompanyId)
+    await orchestrator.enableHoursBank(oddCompanyId)
+    await orchestrator.assignShift({
+      companyId: oddCompanyId,
+      userId: employee.id,
+      startDate: '2026-01-05',
+      days: [...Array.from({ length: 6 }, () => ['07:00', '11:00']), []]
+    })
+    companyId = oddCompanyId
+    await punch(employee.pis, '2026-10-05', '07:00')
+    await punch(employee.pis, '2026-10-06', '07:00', '11:00')
+    await punch(employee.pis, '2026-10-07', '07:00', '09:00', '09:15')
+    await punch(unscheduledEmployee.pis, '2026-10-05', '07:00')
+  })
+
+  test('Warns of the calculated days with odd punches, without blocking the closing', async () => {
+    const report = await hoursBankModel.generate({
+      companyId: oddCompanyId,
+      ...PERIOD
+    })
+
+    expect(report.closeIssue).toBeNull()
+    expect(report.closeWarning).toBe(
+      `Há dias com batidas ímpares no período: ${employee.name} (2 dias). O par sem a saída não conta como horas trabalhadas. Se o dia não estiver certo, trate as batidas em Registros de ponto antes de fechar.`
+    )
+
+    await hoursBankModel.close({ companyId: oddCompanyId, ...PERIOD })
+    const closed = await hoursBankModel.generate({
+      companyId: oddCompanyId,
+      ...PERIOD
+    })
+    expect(closed.closeWarning).toBeNull()
+  })
+})

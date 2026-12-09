@@ -73,6 +73,10 @@ export const PENDING_ITEM_GROUPS: Record<
     title: 'Alertas das batidas',
     description: `Dias até ontem, dentro dos últimos ${PUNCH_ALERT_DAYS}, em que as batidas passam dos limites da CLT das regras da jornada (o intervalo, o descanso entre jornadas e as horas extras do dia) ou dos limites do tipo de contrato e do menor de 18 anos.`
   },
+  'odd-punches': {
+    title: 'Batidas ímpares',
+    description: `Dias até ontem com um número ímpar de batidas, em geral uma batida esquecida, desde o início do período aberto do banco de horas (sem banco de horas, nos últimos ${PUNCH_ALERT_DAYS} dias): o par sem a saída não conta como horas trabalhadas. Inclua a batida que falta ou desconsidere a que sobra, ou dispense a pendência se o dia estiver certo.`
+  },
   'unmoved-rest': {
     title: 'Folgas não movidas',
     description:
@@ -188,6 +192,12 @@ export const getPendingItemLabel = (
       return {
         title: item.user.name,
         description: `${dayjs(item.date).format('ddd, DD/MM')} · ${getAlertLabel(item.alert, limits)}`
+      }
+    }
+    case 'odd-punches': {
+      return {
+        title: item.user.name,
+        description: `${dayjs(item.date).format('ddd, DD/MM')} · ${item.punches === 1 ? '1 batida' : `${item.punches} batidas`}`
       }
     }
     case 'unmoved-rest': {
@@ -335,6 +345,7 @@ export const getResolvePath = (item: TPendingItem): string => {
       return `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.user.id }).toString()}`
     }
     case 'punch-alert':
+    case 'odd-punches':
     case 'unjustified-absence': {
       const month = dayjs(item.date)
       return `/registros-de-ponto?${new URLSearchParams({

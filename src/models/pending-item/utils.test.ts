@@ -71,6 +71,7 @@ const createContext = (
   collectiveVacations: [],
   outdatedTerminations: [],
   punchAlerts: [],
+  oddPunchDays: [],
   isHoliday: () => false,
   getHolidayName: () => null,
   ...context
@@ -591,6 +592,39 @@ describe('detectPunchAlerts', () => {
       date: '2026-11-18',
       alert: 'short-rest-between-journeys'
     })
+  })
+})
+
+describe('detectOddPunches', () => {
+  test('Lists each day with odd punches, by date, for the saved employees only', () => {
+    const items = detectPendingItems(
+      createContext({
+        allUsers: [{ ...ana, pis: '000000000001' }],
+        oddPunchDays: [
+          { userId: 'ana', date: '2026-11-20', punches: 3 },
+          { userId: 'ana', date: '2026-11-18', punches: 1 },
+          { userId: 'removed', date: '2026-11-18', punches: 3 }
+        ]
+      })
+    ).filter(({ type }) => type === 'odd-punches')
+
+    expect(items).toEqual([
+      {
+        key: 'odd-punches:ana:2026-11-18',
+        type: 'odd-punches',
+        user: { ...ana, pis: '000000000001' },
+        date: '2026-11-18',
+        punches: 1
+      },
+      {
+        key: 'odd-punches:ana:2026-11-20',
+        type: 'odd-punches',
+        user: { ...ana, pis: '000000000001' },
+        date: '2026-11-20',
+        punches: 3
+      }
+    ])
+    expect(items.every((item) => isDismissible(item))).toBe(true)
   })
 })
 
