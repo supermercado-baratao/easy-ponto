@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { durationSchema, TIME_PATTERN, timeToMinutes } from '@/infra/time'
 import { UNBANDED_PERCENTAGE } from '@/models/journey/utils'
+import { MAX_PAID_BREAK } from '@/models/journey-rules/utils'
 import { DISMISSAL_REASONS } from '@/models/user/utils'
 
 import {
@@ -99,6 +100,16 @@ const parseNightPercentage = (value: string | undefined): number | null => {
     percentage >= 1 &&
     percentage <= MAX_NIGHT_PERCENTAGE
     ? percentage
+    : null
+}
+
+const parsePaidBreakMax = (value: string | undefined): number | null => {
+  const minutes = Number(value)
+  return value &&
+    Number.isSafeInteger(minutes) &&
+    minutes >= 1 &&
+    minutes <= MAX_PAID_BREAK
+    ? minutes
     : null
 }
 
@@ -223,7 +234,9 @@ const dataSchema = z
         error: 'Selecione a base do registro por exceção'
       })
       .default(NO_EXCEPTION)
-      .transform((basis) => (basis === NO_EXCEPTION ? null : basis))
+      .transform((basis) => (basis === NO_EXCEPTION ? null : basis)),
+    paidBreaks: z.stringbool().default(false),
+    paidBreakMax: z.string().trim().optional()
   })
   .refine(
     ({ dailyLimit, weeklyLimit }) =>
@@ -319,6 +332,14 @@ const dataSchema = z
       }
     }
 
+    if (data.paidBreaks && parsePaidBreakMax(data.paidBreakMax) === null) {
+      context.addIssue({
+        code: 'custom',
+        path: ['paidBreakMax'],
+        message: `Informe um número inteiro de minutos entre 1 e ${MAX_PAID_BREAK}`
+      })
+    }
+
     if (data.holidayTreatment !== 'rest') return
     if (HOLIDAY_REST_MODES.every((mode) => mode !== data.holidayRestMode)) {
       context.addIssue({
@@ -354,6 +375,8 @@ const dataSchema = z
       nightPercentage,
       nightExtension,
       discountedReasons,
+      paidBreaks,
+      paidBreakMax,
       ...data
     }) => {
       const restMode =
@@ -389,7 +412,8 @@ const dataSchema = z
           : null,
         nightExtension: data.nightWork ? nightExtension : null,
         terminationNegativeBalances:
-          toTerminationNegativeBalances(discountedReasons)
+          toTerminationNegativeBalances(discountedReasons),
+        paidBreakMax: paidBreaks ? parsePaidBreakMax(paidBreakMax) : null
       }
     }
   )

@@ -177,6 +177,26 @@ describe('User Model', () => {
       expect(cleared.sex).toBeNull()
     })
 
+    test('Saves the exemption from the paid breaks and clears it when it is unchecked', async () => {
+      const id = await createUser(companyId)
+
+      const exempt = await userModel.update({
+        id,
+        companyId,
+        status: 'registered',
+        paidBreakExempt: 'true'
+      })
+      const cleared = await userModel.update({
+        id,
+        companyId,
+        status: 'registered',
+        paidBreakExempt: 'false'
+      })
+
+      expect(exempt.paidBreakExempt).toBe(true)
+      expect(cleared.paidBreakExempt).toBe(false)
+    })
+
     test('Saves the contract type and the inciso of an employee outside the journey control', async () => {
       const id = await createUser(companyId)
 

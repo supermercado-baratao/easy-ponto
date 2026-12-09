@@ -1,9 +1,12 @@
 import { beforeAll, describe, expect, test } from 'vitest'
 
 import type { User } from '@/infra/database/types'
+import { minutesToTime } from '@/infra/time'
 import { companyModel } from '@/models/company/model'
 import { holidayModel } from '@/models/holiday/model'
 import { journeyModel } from '@/models/journey/model'
+import { journeyRegimeModel } from '@/models/journey-regime/model'
+import { getDiscountedReasons } from '@/models/journey-regime/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
@@ -97,7 +100,8 @@ describe('Journey Model', () => {
         minBreak: '01:00',
         minRestBetweenJourneys: '11:00',
         maxDailyOvertime: '02:00',
-        maxBreakShift: '15'
+        maxBreakShift: '15',
+        maxPaidBreak: '20'
       })
       await punchRecordModel.createManyNonExistentInAfd(
         [
@@ -228,6 +232,63 @@ describe('Journey Model', () => {
         expect(date).toBe(day)
         expect(journey.alerts).toEqual(['short-rest-between-journeys'])
       }
+    })
+
+    test('Counts the paid breaks of the regime and expects them from the employees not exempt', async () => {
+      const versions = await journeyRegimeModel.findManyByCompanyId(companyId)
+      const oldest = versions.at(-1)!
+      await journeyRegimeModel.update({
+        id: oldest.id,
+        companyId,
+        startDate: oldest.startDate,
+        dailyLimit: minutesToTime(oldest.dailyLimit),
+        weeklyLimit: minutesToTime(oldest.weeklyLimit),
+        weeklyLimitMode: oldest.weeklyLimitMode,
+        weeklyRests: String(oldest.weeklyRests),
+        weeklyRestMode: oldest.weeklyRestMode,
+        sundayRestInterval: String(oldest.sundayRestInterval),
+        womenSundayRestInterval: String(oldest.womenSundayRestInterval),
+        overtimeDestination: oldest.overtimeDestination,
+        absenceTreatment: oldest.absenceTreatment,
+        holidayTreatment: oldest.holidayTreatment,
+        discountedReasons: getDiscountedReasons(oldest),
+        paidBreaks: 'true',
+        paidBreakMax: '20'
+      })
+      await punchRecordModel.createManyNonExistentInAfd(
+        [
+          '2026-03-10T08:00',
+          '2026-03-10T10:00',
+          '2026-03-10T10:15',
+          '2026-03-10T12:00',
+          '2026-03-12T08:00',
+          '2026-03-12T12:00'
+        ].map((datetime) => ({
+          companyId,
+          pis: employee.pis,
+          datetime: new Date(`${datetime}:00.000Z`)
+        }))
+      )
+      const findDays = async (paidBreakExempt: boolean) => {
+        const { days } = await journeyModel.findUserDays({
+          companyId,
+          user: { ...employee, paidBreakExempt },
+          initialDate: '2026-03-10',
+          finalDate: '2026-03-12'
+        })
+        return days.filter(({ date }) => date !== '2026-03-11')
+      }
+
+      const [withBreak, withoutBreak] = await findDays(false)
+      expect(withBreak.journey).toMatchObject({
+        paidBreaks: [{ start: 600, end: 615 }],
+        worked: 240,
+        lateness: 0,
+        alerts: []
+      })
+      expect(withoutBreak.journey.alerts).toEqual(['missing-paid-break'])
+      const [, exempt] = await findDays(true)
+      expect(exempt.journey.alerts).toEqual([])
     })
   })
 })

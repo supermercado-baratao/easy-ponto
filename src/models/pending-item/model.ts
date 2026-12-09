@@ -261,7 +261,8 @@ const findManyByCompanyId = async (
     minBreak,
     minRestBetweenJourneys,
     maxDailyOvertime,
-    maxBreakShift
+    maxBreakShift,
+    maxPaidBreak
   } = context.limits
   return {
     open,
@@ -273,7 +274,8 @@ const findManyByCompanyId = async (
       minBreak,
       minRestBetweenJourneys,
       maxDailyOvertime,
-      maxBreakShift
+      maxBreakShift,
+      maxPaidBreak
     }
   }
 }

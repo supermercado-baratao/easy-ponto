@@ -84,6 +84,7 @@ export type TUserInputData = Omit<
   | 'contractVariant'
   | 'contractWeeklyMinutes'
   | 'birthDate'
+  | 'paidBreakExempt'
 > &
   Partial<
     Pick<
@@ -97,6 +98,7 @@ export type TUserInputData = Omit<
       | 'contractVariant'
       | 'contractWeeklyMinutes'
       | 'birthDate'
+      | 'paidBreakExempt'
     >
   >
 

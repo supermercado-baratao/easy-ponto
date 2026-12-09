@@ -213,6 +213,7 @@ export const UsersTable = ({
                           ? ''
                           : minutesToTime(user.contractWeeklyMinutes),
                       birthDate: user.birthDate ?? '',
+                      paidBreakExempt: String(user.paidBreakExempt),
                       position: user.position ?? '',
                       payrollPositionActive: String(user.payrollPositionActive),
                       groupIds: user.groupIds,

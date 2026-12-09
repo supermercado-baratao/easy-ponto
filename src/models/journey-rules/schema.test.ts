@@ -4,6 +4,7 @@ import { journeyRulesSchema, overtimeBandsSchema } from './schema'
 import {
   MAX_BREAK_SHIFT,
   MAX_OVERTIME_PERCENTAGE,
+  MAX_PAID_BREAK,
   MAX_TOLERANCE,
   MIN_OVERTIME_PERCENTAGE
 } from './utils'
@@ -20,7 +21,8 @@ const RULES = {
   minBreak: '01:00',
   minRestBetweenJourneys: '11:00',
   maxDailyOvertime: '02:00',
-  maxBreakShift: '15'
+  maxBreakShift: '15',
+  maxPaidBreak: '20'
 }
 
 const BANDS = {
@@ -54,7 +56,8 @@ describe('journeyRulesSchema', () => {
       minBreak: 60,
       minRestBetweenJourneys: 660,
       maxDailyOvertime: 120,
-      maxBreakShift: 15
+      maxBreakShift: 15,
+      maxPaidBreak: 20
     })
   })
 
@@ -86,7 +89,9 @@ describe('journeyRulesSchema', () => {
     ['minRestBetweenJourneys', '00:00'],
     ['maxDailyOvertime', ''],
     ['maxBreakShift', '0'],
-    ['maxBreakShift', String(MAX_BREAK_SHIFT + 1)]
+    ['maxBreakShift', String(MAX_BREAK_SHIFT + 1)],
+    ['maxPaidBreak', '0'],
+    ['maxPaidBreak', String(MAX_PAID_BREAK + 1)]
   ])('Refuses %s %j', (field, value) => {
     const result = journeyRulesSchema.safeParse({ ...RULES, [field]: value })
     expect(result.error?.issues.map(({ path }) => path.join('.'))).toEqual([

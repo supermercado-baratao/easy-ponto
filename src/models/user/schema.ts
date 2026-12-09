@@ -84,6 +84,7 @@ export const updateSchema = z
       ),
     position: optionalText,
     payrollPositionActive: z.stringbool().default(true),
+    paidBreakExempt: z.stringbool().default(false),
     department: optionalText,
     payrollNumber: optionalText,
     admissionDate: z

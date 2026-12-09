@@ -75,6 +75,7 @@ describe('Synchronization Model', () => {
       contractVariant: null,
       contractWeeklyMinutes: null,
       birthDate: null,
+      paidBreakExempt: false,
       dismissalDate: null,
       dismissalReason: null,
       department: null,

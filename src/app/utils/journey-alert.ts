@@ -21,7 +21,8 @@ export const getAlertLabel = (
     minBreak,
     minRestBetweenJourneys,
     maxDailyOvertime,
-    maxBreakShift
+    maxBreakShift,
+    maxPaidBreak
   }: TAlertLimits
 ): string => {
   switch (alert) {
@@ -51,6 +52,12 @@ export const getAlertLabel = (
     }
     case 'off-schedule-break': {
       return `Intervalo fora do horário da escala (mais de ${formatHours(maxBreakShift)})`
+    }
+    case 'long-paid-break': {
+      return `Pausa remunerada acima de ${formatHours(maxPaidBreak)}`
+    }
+    case 'missing-paid-break': {
+      return 'Pausa remunerada não batida'
     }
     case 'contract-daily-limit': {
       return 'Acima do limite diário do contrato'

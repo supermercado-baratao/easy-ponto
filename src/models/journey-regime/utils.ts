@@ -49,6 +49,8 @@ export const NO_EXCEPTION = 'none'
 
 export type TExceptionBasis = (typeof EXCEPTION_BASES)[number]
 
+export type TPaidBreakRegime = Pick<JourneyRegimeVersion, 'paidBreakMax'>
+
 // CLT, art. 59 only allows the hours bank on one of these agreements: collective, compensated in up to
 // 1 year (§ 2º), written individual, in up to 6 months (§ 5º), or individual, tacit or written, in the
 // same month (§ 6º). Easy Ponto doesn't check the agreement itself: the accountant confirms it exists
@@ -216,7 +218,8 @@ const LEGAL_VERSION = {
   nightPercentage: null,
   nightExtension: null,
   partTimeOvertimeDestination: 'pay',
-  exceptionBasis: null
+  exceptionBasis: null,
+  paidBreakMax: null
 } as const
 
 // CF/88 (44 hours and 1 rest) and EC 141/2026, art. 6º (42 hours and 2 rests from 16/12/2026, 40 hours

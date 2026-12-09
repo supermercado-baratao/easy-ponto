@@ -9,7 +9,8 @@ import {
   getHolidayTreatment,
   getNightWork,
   HOLIDAY_PAY_PERCENTAGE,
-  type TNightWork
+  type TNightWork,
+  type TPaidBreakRegime
 } from '@/models/journey-regime/utils'
 import type { TDayKind } from '@/models/journey-rules/utils'
 import { NURSING_BREAK_MINUTES } from '@/models/nursing-break-period/utils'
@@ -17,6 +18,7 @@ import { getMinutesFromDate } from '@/models/punch-record/utils'
 import {
   getBreaks,
   type TBreak,
+  type TResolvedDay,
   type TShiftPair
 } from '@/models/shift-assignment/utils'
 import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
@@ -113,15 +115,34 @@ const joinGaps = (pairs: TJourneyPair[], gaps: TInterval[]): TJourneyPair[] => {
   return joined
 }
 
+// Every punched break up to the duration of the regime is paid, even the one past the agreed time, which only
+// warns the company. A break at the time of a nursing break stays the nursing one (#169)
+const findPaidBreaks = (
+  pairs: TJourneyPair[],
+  paidBreakMax: number | null,
+  nursingGaps: TInterval[]
+): TBreak[] => {
+  if (paidBreakMax === null) return []
+  const gaps = pairs
+    .slice(1)
+    .map(({ entry }, index) => ({ start: pairs[index].exit, end: entry }))
+  return gaps.filter(
+    (gap): gap is TInterval =>
+      gap.start !== null &&
+      gap.end - gap.start <= paidBreakMax &&
+      nursingGaps.every(({ start }) => start !== gap.start)
+  )
+}
+
 // The punched break prevails over the pre-assigned one, so only a day with just the entry and the exit takes the
 // breaks, and only the ones between them: leaving before the end of a break takes none of it (#164). A nursing
-// break isn't the break of the journey, so the day still takes the others (#169)
+// or a paid break isn't the break of the journey, so the day still takes the others (#169, #200)
 const findPreAssignedBreaks = (
   pairs: TJourneyPair[],
   breaks: TBreak[],
-  nursingGaps: TInterval[]
+  workedGaps: TInterval[]
 ): TBreak[] => {
-  const joined = joinGaps(pairs, nursingGaps)
+  const joined = joinGaps(pairs, workedGaps)
   const [pair] = joined
   if (joined.length !== 1 || pair.exit === null) return []
   const { entry, exit } = pair
@@ -129,7 +150,7 @@ const findPreAssignedBreaks = (
     (pairBreak) =>
       entry < pairBreak.start &&
       pairBreak.end < exit &&
-      nursingGaps.every((gap) => getOverlap(gap, pairBreak) === 0)
+      workedGaps.every((gap) => getOverlap(gap, pairBreak) === 0)
   )
 }
 
@@ -410,6 +431,7 @@ const calculateJourney = ({
   holidayRegime,
   nightRegime,
   untracked,
+  paidBreakRegime = null,
   breakUngranted = false,
   nursingBreakTimes = [],
   exceptionRecords = false,
@@ -423,16 +445,23 @@ const calculateJourney = ({
     ? []
     : findNursingGaps(punchedPairs, nursingBreakTimes)
   const nursingBreaks = toNursingBreaks(nursingGaps)
-  const scheduledBreaks = untracked
+  const paidBreaks = untracked
     ? []
-    : findPreAssignedBreaks(
+    : findPaidBreaks(
         punchedPairs,
-        shiftDay?.preAssignedBreaks ?? [],
+        paidBreakRegime?.paidBreakMax ?? null,
         nursingGaps
       )
+  const scheduledBreaks = untracked
+    ? []
+    : findPreAssignedBreaks(punchedPairs, shiftDay?.preAssignedBreaks ?? [], [
+        ...nursingGaps,
+        ...paidBreaks
+      ])
   const preAssignedBreaks = breakUngranted ? [] : scheduledBreaks
   const pairs = splitByBreaks(punchedPairs, preAssignedBreaks)
-  const worked = sumIntervals(getWorkedIntervals(pairs))
+  const worked =
+    sumIntervals(getWorkedIntervals(pairs)) + sumIntervals(paidBreaks)
   const journey: TJourney = {
     kind: 'workday',
     holidayName: holiday?.name ?? null,
@@ -443,6 +472,7 @@ const calculateJourney = ({
     ungrantedBreaks: breakUngranted ? scheduledBreaks : [],
     nursing: 0,
     nursingBreaks,
+    paidBreaks,
     exception: null,
     hasOddPunches: punchRecords.length % 2 !== 0,
     expected: 0,
@@ -459,7 +489,7 @@ const calculateJourney = ({
     suppressedBreak: 0,
     suppressedRest: 0,
     night: calculateNight({
-      pairs: [...pairs, ...toPairs(nursingBreaks)],
+      pairs: [...pairs, ...toPairs(nursingBreaks), ...toPairs(paidBreaks)],
       shiftDay,
       nightRegime
     })
@@ -582,7 +612,8 @@ const calculateJourney = ({
     nursingBreakTimes.length * NURSING_BREAK_MINUTES,
     due
   )
-  const punchTimes = pairs
+  // The paid breaks are worked, so the tolerance checks the punches without them (#200)
+  const punchTimes = joinGaps(pairs, paidBreaks)
     .flatMap(({ entry, exit }) => [entry, exit])
     .filter((time) => time !== null)
   const balance =
@@ -701,19 +732,24 @@ const getBreakKind = (
   gap: TInterval,
   {
     preAssignedBreaks,
-    nursingBreaks
-  }: Pick<TJourney, 'preAssignedBreaks' | 'nursingBreaks'>
+    nursingBreaks,
+    paidBreaks
+  }: Pick<TJourney, 'preAssignedBreaks' | 'nursingBreaks' | 'paidBreaks'>
 ): TDayBreakKind => {
   if (preAssignedBreaks.some((item) => isSameBreak(item, gap))) {
     return 'pre-assigned'
   }
+  if (paidBreaks.some((item) => isSameBreak(item, gap))) return 'paid'
   return nursingBreaks.some((item) => getOverlap(item, gap) > 0)
     ? 'nursing'
     : 'punched'
 }
 
 export const getDayBreaks = (
-  journey: Pick<TJourney, 'pairs' | 'preAssignedBreaks' | 'nursingBreaks'>
+  journey: Pick<
+    TJourney,
+    'pairs' | 'preAssignedBreaks' | 'nursingBreaks' | 'paidBreaks'
+  >
 ): TDayBreak[] =>
   journey.pairs
     .slice(1)
@@ -747,6 +783,42 @@ export const hasOffScheduleBreak = ({
         ) > maxBreakShift
     )
   )
+}
+
+// The company expects a paid break in each pair of the schedule the employee worked, a coffee in the morning and
+// a snack in the afternoon (#200)
+const findPaidBreakAlerts = ({
+  journey,
+  shiftDay,
+  paidBreakRegime,
+  paidBreakExempt,
+  maxPaidBreak
+}: {
+  journey: TJourney
+  shiftDay: TResolvedDay | null
+  paidBreakRegime: TPaidBreakRegime | null
+  paidBreakExempt: boolean
+  maxPaidBreak: number
+}): TPunchAlert[] => {
+  const alerts: TPunchAlert[] = []
+  if (journey.paidBreaks.some(({ start, end }) => end - start > maxPaidBreak)) {
+    alerts.push('long-paid-break')
+  }
+  if (
+    paidBreakExempt ||
+    !paidBreakRegime ||
+    paidBreakRegime.paidBreakMax === null ||
+    journey.kind !== 'workday' ||
+    shiftDay?.kind !== 'work'
+  ) {
+    return alerts
+  }
+  const worked = getWorkedIntervals(journey.pairs)
+  const expected = toIntervals(shiftDay.pairs).filter((scheduled) =>
+    worked.some((interval) => getOverlap(interval, scheduled) > 0)
+  ).length
+  if (journey.paidBreaks.length < expected) alerts.push('missing-paid-break')
+  return alerts
 }
 
 export const getLastExit = (pairs: { exit: number | null }[]): number | null =>
@@ -796,7 +868,7 @@ export const calculateDay = (input: TJourneyDayInput): TJourney => {
   ) {
     return journey
   }
-  const { alerts, suppressedBreak, suppressedRest } = findLegalAlerts({
+  const legal = findLegalAlerts({
     intervals: journey.hasOddPunches
       ? []
       : getWorkedIntervals([
@@ -817,13 +889,24 @@ export const calculateDay = (input: TJourneyDayInput): TJourney => {
       scheduledBreaks: getBreaks(input.shiftDay.pairs),
       maxBreakShift: input.rules.journeyRules.maxBreakShift
     })
+  const alerts: TPunchAlert[] = [
+    ...legal.alerts,
+    ...(offScheduleBreak ? ['off-schedule-break' as const] : []),
+    ...(journey.hasOddPunches
+      ? []
+      : findPaidBreakAlerts({
+          journey,
+          shiftDay: input.shiftDay,
+          paidBreakRegime: input.paidBreakRegime ?? null,
+          paidBreakExempt: input.paidBreakExempt ?? false,
+          maxPaidBreak: input.rules.journeyRules.maxPaidBreak
+        }))
+  ]
   return {
     ...journey,
-    alerts: offScheduleBreak
-      ? [...alerts, 'off-schedule-break' satisfies TPunchAlert]
-      : alerts,
-    suppressedBreak,
-    suppressedRest
+    alerts,
+    suppressedBreak: legal.suppressedBreak,
+    suppressedRest: legal.suppressedRest
   }
 }
 

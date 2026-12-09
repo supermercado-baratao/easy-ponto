@@ -59,6 +59,7 @@ const find = async (params: TBreakMapFindParams): Promise<TBreakMap> => {
             pairs: [],
             preAssignedBreaks: [],
             nursingBreaks: [],
+            paidBreaks: [],
             exception: null,
             alerts: []
           },

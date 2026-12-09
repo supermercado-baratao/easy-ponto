@@ -50,6 +50,7 @@ const buildRow = ({
       pairs: punched,
       preAssignedBreaks: [],
       nursingBreaks: [],
+      paidBreaks: [],
       exception: null,
       alerts: [],
       ...journey

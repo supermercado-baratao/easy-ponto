@@ -34,6 +34,8 @@ export type TJourneyRegimeCreateData = { companyId: string } & Record<
     nightExtension?: string
     partTimeOvertimeDestination?: string
     exceptionBasis?: string
+    paidBreaks?: string
+    paidBreakMax?: string
     policyPercentages?: string[]
     policyRatios?: string[]
     paidPercentages?: string[]

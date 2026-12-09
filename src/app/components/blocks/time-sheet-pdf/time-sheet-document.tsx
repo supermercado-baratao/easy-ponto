@@ -9,7 +9,12 @@ import type { PunchRecord } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import type { TDayMark } from '@/models/journey/types'
-import { getDayMarks, isCalculated, sumOvertime } from '@/models/journey/utils'
+import {
+  getDayMarks,
+  isCalculated,
+  sumIntervals,
+  sumOvertime
+} from '@/models/journey/utils'
 import { isIncluded } from '@/models/punch-record/utils'
 import type { TShiftPair } from '@/models/shift-assignment/utils'
 import type {
@@ -84,6 +89,9 @@ const getDayNotes = ({ journey, justifications }: TTimeSheetDay): string =>
     journey.ungrantedBreaks.length > 0 ? 'Intervalo não concedido' : null,
     journey.nursing > 0
       ? `Amamentação ${minutesToTime(journey.nursing)}`
+      : null,
+    journey.paidBreaks.length > 0
+      ? `Pausa remunerada ${minutesToTime(sumIntervals(journey.paidBreaks))}`
       : null,
     journey.exception === 'schedule' ? 'Cumprido pela escala' : null,
     ...justifications.map((justification) =>

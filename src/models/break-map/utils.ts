@@ -34,7 +34,12 @@ export const buildBreakMapRow = ({
   shiftDay: Pick<TResolvedDay, 'kind' | 'pairs'> | null
   journey: Pick<
     TJourney,
-    'pairs' | 'preAssignedBreaks' | 'nursingBreaks' | 'exception' | 'alerts'
+    | 'pairs'
+    | 'preAssignedBreaks'
+    | 'nursingBreaks'
+    | 'paidBreaks'
+    | 'exception'
+    | 'alerts'
   >
   // The minutes from the day's midnight, only on the day in progress
   now: number | null
@@ -44,7 +49,7 @@ export const buildBreakMapRow = ({
   // A day of the records by exception has the pairs of the schedule, not punched ones
   const punched =
     journey.exception === 'schedule'
-      ? { pairs: [], preAssignedBreaks: [], nursingBreaks: [] }
+      ? { pairs: [], preAssignedBreaks: [], nursingBreaks: [], paidBreaks: [] }
       : journey
   const inProgress = findBreakInProgress(punched, scheduledBreaks, now)
   return {
