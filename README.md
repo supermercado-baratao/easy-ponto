@@ -151,7 +151,7 @@ As convenções completas estão no [`AGENTS.md`](./AGENTS.md), e o fluxo do pla
 - **Hooks do Husky:**
   - `pre-commit` roda o `lint-staged` (ESLint, Prettier e os testes unitários relacionados aos arquivos staged).
   - `commit-msg` adiciona o emoji do prefixo e roda o `commitlint`.
-  - `pre-push` roda o type-check e os testes de integração. Os testes end-to-end demoram minutos, então só o CI os roda.
+  - `pre-push` roda o type-check. Os testes de integração e end-to-end precisam dos serviços e demoram minutos, então só o CI os roda.
 - **Commits** em inglês, no imperativo e em minúsculas, com prefixo semântico, por exemplo `✨ feat: add punch records page`. Basta digitar `feat: ...`, já que o hook adiciona o emoji.
 - **Branches:** cada issue vai para uma branch nova chamada `<scope>/<title>#<issue>`, por exemplo `feat/punch-records-page#12`. Nada de uma issue é commitado direto na `main`.
 - **Issues** são criadas pelo template **Tarefa** (`.github/ISSUE_TEMPLATE/task.md`). Marque cada item concluído antes de fechar a issue.

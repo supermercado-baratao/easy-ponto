@@ -164,7 +164,7 @@ Easy Ponto is multi-company: each account belongs to one or more companies and s
 
 - `pre-commit`: runs `lint-staged` (`lint-staged.config.js`), which runs ESLint, Prettier and `vitest related --project unit --passWithNoTests` on the staged files, by type. Only the unit tests run there, so a commit never needs the services.
 - `commit-msg`: auto-prepends the emoji prefix from the Commit Rules below based on the leading word (e.g. `feat: ...` → `✨ feat: ...`), then runs `commitlint` (`commitlint-config-emoji-convention`). Type the plain word and let the hook add the emoji.
-- `pre-push`: runs `pnpm type-check` and `pnpm test:integration`. The E2E tests take minutes, so only CI runs them.
+- `pre-push`: runs `pnpm type-check`. The integration and E2E tests need the services and take minutes, so only CI runs them.
 - The `commit-msg` hook's `sed` matches `fixup!` as `fix` and produces an invalid type, so `git commit --fixup`/`--autosquash` don't work. To fix the commit you just made in the same task, use `--amend`.
 
 ### Testing
