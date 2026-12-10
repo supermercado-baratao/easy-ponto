@@ -25,6 +25,10 @@ Em **Espelho de Ponto**, escolha o período e o funcionário (ou todos) e clique
 
 O funcionário baixa o espelho do mês na página dele, em **Baixar espelho do mês**.
 
+## Conferindo o período com a evolução de horas
+
+Para conferir o mês de todos os funcionários de uma vez, escolha **Evolução de horas** no campo **Modelo** de **Espelho de Ponto** e clique em **Baixar evolução de horas**. O PDF, em paisagem, traz cada funcionário com os dias em colunas (de 16 em 16) e, nas linhas, as marcações que contam na jornada (as incluídas com `I`, as pré-assinaladas com `P` e as da escala no registro por exceção com `X`), a ocorrência do dia (folga, feriado ou justificativa), a carga, as horas trabalhadas, as faltas, os atrasos, as saídas antecipadas, as extras e o noturno por percentual, com o total do período no fim. É um relatório de conferência: ele não substitui o Espelho de Ponto, que é o documento que o funcionário assina.
+
 ## Gerando o AEJ
 
 O AEJ precisa de três coisas:
