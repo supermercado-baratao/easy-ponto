@@ -1,13 +1,7 @@
-import { CNPJ_LENGTH, CPF_LENGTH } from '@/constants/length'
 import { PROGRAM_NAME, PROGRAM_VERSION } from '@/constants/program'
-import type {
-  Device,
-  TCompanyWithDeviceCredentials,
-  User
-} from '@/infra/database/types'
+import type { Device, User } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
-import { normalizeLeftZeros } from '@/infra/normalize'
 import { companyModel } from '@/models/company/model'
 import { isCountedPartTime } from '@/models/contract-limit/utils'
 import { getBankMovements } from '@/models/hours-bank/utils'
@@ -40,26 +34,10 @@ import type {
   TAejFile,
   TAejRep,
   TTimeSheet,
-  TTimeSheetCompany,
   TTimeSheetEmployee,
   TTimeSheetFindParams
 } from './types'
-
-const toCompany = (
-  company: TCompanyWithDeviceCredentials
-): TTimeSheetCompany => {
-  // The device marks a CNPJ with 1 and a CPF with 0
-  const isCnpj = company.tipoDoc !== 0
-  return {
-    name: company.name,
-    documentType: isCnpj ? 'cnpj' : 'cpf',
-    document: normalizeLeftZeros(
-      company.cpfCnpj ?? '',
-      isCnpj ? CNPJ_LENGTH : CPF_LENGTH
-    ),
-    cei: company.cei || null
-  }
-}
+import { toTimeSheetCompany } from './utils'
 
 const findUsers = async (
   companyId: string,
@@ -158,7 +136,7 @@ const find = async (params: TTimeSheetFindParams): Promise<TTimeSheet> => {
   if (employees.length === 0) throw new TimeSheetEmptyError()
 
   return {
-    company: toCompany(company),
+    company: toTimeSheetCompany(company),
     period,
     issuedAt: wallClockNow().format('YYYY-MM-DDTHH:mm'),
     nightWork: getNightWork(

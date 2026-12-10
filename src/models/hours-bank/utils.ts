@@ -17,14 +17,18 @@ import {
   HOLIDAY_PAY_PERCENTAGE,
   MIN_COMPENSATION_RATIO,
   selectRegimeVersionInEffect,
-  type TTerminationNegativeBalance
+  type THoursBankUse,
+  type TTerminationNegativeBalance,
+  usesHoursBank
 } from '@/models/journey-regime/utils'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 import type {
   TBankLedger,
   TBankLot,
+  TBankMonth,
   TBankRegime,
+  TBankStatementTotals,
   THoursBankOrder,
   THoursBankRow,
   TOddPunchUser,
@@ -226,12 +230,42 @@ export const getBankMovements = ({
 const sumLots = (lots: TBankLot[]): number =>
   lots.reduce((total, { minutes }) => total + minutes, 0)
 
+export const splitIntoMonths = ({
+  initialDate,
+  finalDate
+}: TPunchRecordPeriod): TPunchRecordPeriod[] => {
+  const months: TPunchRecordPeriod[] = []
+  let start = initialDate
+  while (start <= finalDate) {
+    const monthEnd = dayjs(start).endOf('month').format(DATE_FORMAT)
+    const [end] = [monthEnd, finalDate].toSorted((a, b) => a.localeCompare(b))
+    months.push({ initialDate: start, finalDate: end })
+    start = dayjs(end).add(1, 'day').format(DATE_FORMAT)
+  }
+  return months
+}
+
+const toEmptyMonth = (
+  { initialDate, finalDate }: TPunchRecordPeriod,
+  balance: number
+): TBankMonth => ({
+  initialDate,
+  finalDate,
+  previousBalance: balance,
+  credit: 0,
+  debit: 0,
+  adjustment: 0,
+  expired: 0,
+  balance
+})
+
 export const runBankLedger = ({
   previousBalance,
   previousLots,
   days,
   adjustments,
   regimeVersions,
+  initialDate,
   finalDate,
   partTime = false
 }: {
@@ -240,6 +274,7 @@ export const runBankLedger = ({
   days: TBankDay[]
   adjustments: Pick<HoursBankAdjustment, 'date' | 'minutes'>[]
   regimeVersions: TBankRegime[]
+  initialDate: string
   finalDate: string
   partTime?: boolean
 }): TBankLedger => {
@@ -252,6 +287,11 @@ export const runBankLedger = ({
   let banked = 0
   let expired = 0
   let payable: TOvertime = []
+  const getBalance = (): number => sumLots(lots) + debt
+  const periodMonths = splitIntoMonths({ initialDate, finalDate })
+  const months =
+    periodMonths.length > 0 ? periodMonths : [{ initialDate, finalDate }]
+  let month = toEmptyMonth(months[0], getBalance())
 
   const expireBefore = (date: string): void => {
     lots = lots.filter((lot) => {
@@ -259,6 +299,7 @@ export const runBankLedger = ({
         lot.expiryDate ?? getBankExpiryDate(getRegime(lot.date), lot.date)
       if (expiryDate === null || expiryDate >= date) return true
       expired += lot.minutes
+      month.expired += lot.minutes
       payable = mergeByPercentage(payable, [
         {
           percentage: lot.percentage,
@@ -292,18 +333,19 @@ export const runBankLedger = ({
     }
   }
 
-  for (const {
+  const processEntry = ({
     date,
     overtime,
     paid,
     holidayRest,
     debit: debitMinutes,
     adjustment
-  } of toEntries(days, adjustments)) {
+  }: TBankEntry): void => {
     expireBefore(date)
     payable = mergeByPercentage(payable, paid)
     // An expired day off of a worked holiday is paid in double, like one never given
     if (holidayRest > 0) {
+      month.credit += holidayRest
       credit({
         date,
         percentage: HOLIDAY_PAY_PERCENTAGE,
@@ -324,6 +366,7 @@ export const runBankLedger = ({
       }
       const bankMinutes = Math.round(minutes * ratio)
       banked += bankMinutes
+      month.credit += bankMinutes
       credit({
         date,
         percentage,
@@ -332,6 +375,8 @@ export const runBankLedger = ({
         ...(expiryDate && { expiryDate })
       })
     }
+    month.adjustment += adjustment
+    month.debit += debitMinutes
     credit({
       date,
       percentage: UNBANDED_PERCENTAGE,
@@ -340,9 +385,35 @@ export const runBankLedger = ({
     })
     debit(debitMinutes)
   }
-  expireBefore(dayjs(finalDate).add(1, 'day').format(DATE_FORMAT))
 
-  return { banked, expired, payable, lots, balance: sumLots(lots) + debt }
+  const ledgerMonths: TBankMonth[] = []
+  // A lot leaves the balance in the month its deadline ends, like it leaves the period at its end
+  const closeMonth = (): void => {
+    expireBefore(dayjs(month.finalDate).add(1, 'day').format(DATE_FORMAT))
+    ledgerMonths.push({ ...month, balance: getBalance() })
+  }
+  // An entry outside the period goes to the closest month, so the months still sum to the period
+  const entriesByMonth = Map.groupBy(toEntries(days, adjustments), ({ date }) =>
+    Math.max(
+      months.findLastIndex(({ initialDate: start }) => start <= date),
+      0
+    )
+  )
+  for (const [index, monthPeriod] of months.entries()) {
+    if (index > 0) month = toEmptyMonth(monthPeriod, getBalance())
+    const monthEntries = entriesByMonth.get(index) ?? []
+    for (const entry of monthEntries) processEntry(entry)
+    closeMonth()
+  }
+
+  return {
+    banked,
+    expired,
+    payable,
+    lots,
+    balance: getBalance(),
+    months: ledgerMonths
+  }
 }
 
 // CLT art. 59, § 3º: the hours not compensated are paid at the termination, at the amount before the
@@ -427,3 +498,84 @@ export const isInClosedPeriod = (
   date: string,
   lastClosing: Pick<HoursBankClosing, 'endDate'> | null
 ): boolean => lastClosing !== null && date <= lastClosing.endDate
+
+// A closing saved before #219 has no months, so its period is a single row
+export const getStatementMonths = (
+  row: Pick<
+    THoursBankRow,
+    | 'months'
+    | 'previousBalance'
+    | 'banked'
+    | 'holidayRest'
+    | 'absence'
+    | 'lateness'
+    | 'earlyLeave'
+    | 'compensation'
+    | 'adjustment'
+    | 'expired'
+    | 'balance'
+    | 'termination'
+  >,
+  period: TPunchRecordPeriod
+): TBankMonth[] =>
+  row.months.length > 0
+    ? row.months
+    : [
+        {
+          initialDate: period.initialDate,
+          finalDate: row.termination?.date ?? period.finalDate,
+          previousBalance: row.previousBalance,
+          credit: row.banked + row.holidayRest,
+          debit: row.absence + row.lateness + row.earlyLeave + row.compensation,
+          adjustment: row.adjustment,
+          expired: row.expired,
+          balance: row.termination?.finalBalance ?? row.balance
+        }
+      ]
+
+export const sumStatementMonths = (
+  months: TBankMonth[]
+): TBankStatementTotals => ({
+  previousBalance: months[0]?.previousBalance ?? 0,
+  credit: months.reduce((total, { credit }) => total + credit, 0),
+  debit: months.reduce((total, { debit }) => total + debit, 0),
+  adjustment: months.reduce((total, { adjustment }) => total + adjustment, 0),
+  expired: months.reduce((total, { expired }) => total + expired, 0),
+  balance: months.at(-1)?.balance ?? 0
+})
+
+const hasMovement = (month: TBankMonth): boolean =>
+  [
+    month.previousBalance,
+    month.credit,
+    month.debit,
+    month.adjustment,
+    month.expired,
+    month.balance
+  ].some((minutes) => minutes !== 0)
+
+// A regime that pays everything leaves the bank empty, so the statement says there was no bank instead of zeros
+export const hasBankInPeriod = <
+  T extends THoursBankUse & { startDate: string }
+>({
+  regimeVersions,
+  period,
+  months
+}: {
+  regimeVersions: T[]
+  period: TPunchRecordPeriod
+  months: TBankMonth[]
+}): boolean => {
+  const first = selectRegimeVersionInEffect(regimeVersions, period.initialDate)
+  return (
+    months.some((month) => hasMovement(month)) ||
+    regimeVersions
+      .filter(
+        (version) =>
+          version === first ||
+          (version.startDate > period.initialDate &&
+            version.startDate <= period.finalDate)
+      )
+      .some((version) => usesHoursBank(version))
+  )
+}

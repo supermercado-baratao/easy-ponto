@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "b2b7d063-fd8d-4ac3-8e26-05aea56a1255",
+  "prevIds": [
+    "cb1f2007-0c2a-4f33-a75d-739ea8b37d38"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "months"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.months",
+        "n|col|public.hours_bank_balances.months",
+        "e|col|public.hours_bank_balances.months"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_terminations",
+        "months"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_terminations.months",
+        "n|col|public.hours_bank_terminations.months",
+        "e|col|public.hours_bank_terminations.months"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_terminations",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "months",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_terminations",
+        "name": "months",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

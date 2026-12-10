@@ -1,5 +1,7 @@
 import { requireMembership } from '@/entry/session'
 import type { TJustificationWithType } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
+import { hoursBankModel } from '@/models/hours-bank/model'
 import { journeyModel } from '@/models/journey/model'
 import type { TJourneyDay, TJourneyTotals } from '@/models/journey/types'
 import { sumDays } from '@/models/journey/utils'
@@ -17,6 +19,7 @@ type TEmployeeHomePageData = {
     totals: TJourneyTotals
     overtimePercentages: number[]
   } | null
+  bankClosings: { id: string; label: string }[]
 }
 
 export const getEmployeeHomePageData = async (searchParameters: {
@@ -34,16 +37,23 @@ export const getEmployeeHomePageData = async (searchParameters: {
     companyName: membership.company.name,
     month
   }
-  if (!user) return { ...header, journey: null }
+  if (!user) return { ...header, journey: null, bankClosings: [] }
 
-  const { days, justifications, overtimePercentages } =
-    await journeyModel.findUserDays({
-      companyId,
-      user,
-      ...punchRecordModel.getMonthPeriod(month)
-    })
+  const [{ days, justifications, overtimePercentages }, closings] =
+    await Promise.all([
+      journeyModel.findUserDays({
+        companyId,
+        user,
+        ...punchRecordModel.getMonthPeriod(month)
+      }),
+      hoursBankModel.findUserClosings({ companyId, userId: user.id })
+    ])
   return {
     ...header,
+    bankClosings: closings.map(({ id, startDate, endDate }) => ({
+      id,
+      label: `${dayjs(startDate).format('DD/MM/YYYY')} a ${dayjs(endDate).format('DD/MM/YYYY')}`
+    })),
     journey: {
       days,
       justifications,

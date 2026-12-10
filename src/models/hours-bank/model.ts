@@ -12,6 +12,7 @@ import type {
 } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
+import { companyModel } from '@/models/company/model'
 import { isCountedPartTime } from '@/models/contract-limit/utils'
 import { journeyModel } from '@/models/journey/model'
 import type {
@@ -31,9 +32,11 @@ import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { resolvePeriod } from '@/models/punch-record/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { standbyPeriodModel } from '@/models/standby-period/model'
+import { toTimeSheetCompany } from '@/models/time-sheet/utils'
 import {
   findTerminationContract,
   getContracts,
+  isInactiveUser,
   isUntracked,
   type TContract,
   type TDismissalReason
@@ -49,6 +52,7 @@ import { userEmploymentRepository } from '@/repositories/user-employment-reposit
 import { userRepository } from '@/repositories/user-repository'
 
 import {
+  BankStatementEmptyError,
   HoursBankAdjustmentClosedError,
   HoursBankCloseError,
   HoursBankReopenError,
@@ -63,10 +67,16 @@ import {
   removeAdjustmentSchema,
   reopenSchema,
   startSchema,
+  statementSchema,
   terminationSchema,
-  updateAdjustmentSchema
+  updateAdjustmentSchema,
+  userStatementSchema
 } from './schema'
 import type {
+  TBankStatement,
+  TBankStatementEmployee,
+  TBankStatementParams,
+  TBankStatementUser,
   TCalculatedRows,
   THoursBankAdjustmentCreateData,
   THoursBankAdjustmentRemoveParams,
@@ -79,13 +89,16 @@ import type {
   THoursBankRowTermination,
   THoursBankStartParams,
   THoursBankTerminationParams,
-  THoursBankTerminationStatus
+  THoursBankTerminationStatus,
+  TUserBankStatementParams
 } from './types'
 import {
   findCloseIssue,
   getBalanceBeforeTransition,
   getNextStartDate,
   getOddPunchWarning,
+  getStatementMonths,
+  hasBankInPeriod,
   isInClosedPeriod,
   runBankLedger,
   settleTermination,
@@ -147,6 +160,7 @@ const toSavedRows = (
       payable: balance.payable,
       lots: balance.lots,
       balance: balance.balance,
+      months: balance.months,
       balanceBeforeTransition: getBalanceBeforeTransition(balance.lots),
       termination: termination ? toRowTermination(termination, false) : null
     }
@@ -181,6 +195,7 @@ const toTerminationRow = (
   payable: termination.payable,
   lots: [],
   balance: 0,
+  months: termination.months,
   balanceBeforeTransition: 0,
   termination: toRowTermination(termination, outdated)
 })
@@ -278,6 +293,7 @@ const calculateRows = async ({
       days,
       adjustments: userAdjustments,
       regimeVersions,
+      initialDate: contractPeriod.initialDate,
       finalDate: period.finalDate,
       partTime: isCountedPartTime(user)
     })
@@ -432,6 +448,7 @@ const calculateTermination = async ({
     expired: row.expired,
     payable: settlement.payable,
     finalBalance: settlement.finalBalance,
+    months: row.months,
     discount: settlement.discount,
     negativeBalanceTreatment: settlement.negativeBalanceTreatment,
     dismissalReason: user.dismissalReason
@@ -752,7 +769,8 @@ const close = async (
       expired: row.expired,
       payable: row.payable,
       lots: row.lots,
-      balance: row.balance
+      balance: row.balance,
+      months: row.months
     }))
   })
 }
@@ -1024,6 +1042,131 @@ const keepTermination = async (
   return kept
 }
 
+const toStatementUser = ({
+  id,
+  name,
+  cpf,
+  pis,
+  admissionDate,
+  position
+}: User): TBankStatementUser => ({
+  id,
+  name,
+  cpf,
+  pis,
+  admissionDate,
+  position
+})
+
+const toNoBankEmployee = (user: User): TBankStatementEmployee => ({
+  user: toStatementUser(user),
+  months: null,
+  termination: null
+})
+
+// The statement comes from the same calculation as the hours report, so a closed period shows the saved values
+const findStatement = async (
+  params: TBankStatementParams
+): Promise<TBankStatement> => {
+  const { companyId, userId, initialDate, finalDate } =
+    statementSchema.parse(params)
+  const [report, company, users, regimeVersions] = await Promise.all([
+    generate({ companyId, initialDate, finalDate, order: 'name' }),
+    companyModel.findUniqueById(companyId),
+    userRepository.findManyByCompanyId(companyId),
+    journeyRegimeModel.findManyByCompanyId(companyId)
+  ])
+  const selectedUser = userId ? users.find(({ id }) => id === userId) : null
+  if (userId && !selectedUser) {
+    throw new NotFoundError({
+      message: 'O funcionário não foi encontrado.',
+      cause: `User ${userId} not found in company ${companyId}`
+    })
+  }
+  const usersById = new Map(users.map((user) => [user.id, user]))
+  const rowEmployees = report.rows
+    .filter((row) => !userId || row.userId === userId)
+    .flatMap((row): TBankStatementEmployee[] => {
+      const user = usersById.get(row.userId)
+      if (!user) return []
+      const months = getStatementMonths(row, report.period)
+      return [
+        {
+          user: toStatementUser(user),
+          months: hasBankInPeriod({
+            regimeVersions,
+            period: report.period,
+            months
+          })
+            ? months
+            : null,
+          termination: row.termination
+        }
+      ]
+    })
+  // An employee outside the journey control (CLT art. 62) has no row in the bank, which the statement says
+  const untrackedEmployees = users
+    .filter((user) =>
+      selectedUser
+        ? user.id === selectedUser.id && isUntracked(user)
+        : isUntracked(user) && !isInactiveUser(user)
+    )
+    .map((user) => toNoBankEmployee(user))
+  const employees = [...rowEmployees, ...untrackedEmployees]
+  if (selectedUser && employees.length === 0) {
+    employees.push(toNoBankEmployee(selectedUser))
+  }
+  if (employees.length === 0) throw new BankStatementEmptyError()
+
+  return {
+    company: toTimeSheetCompany(company),
+    period: report.period,
+    closed: report.closing !== null,
+    issuedAt: wallClockNow().format('YYYY-MM-DDTHH:mm'),
+    // A readmitted employee's previous contract comes before the current one
+    employees: employees.toSorted(
+      (first, second) =>
+        first.user.name.localeCompare(second.user.name) ||
+        Number(!first.termination) - Number(!second.termination)
+    )
+  }
+}
+
+// The employee reaches only the closed periods, whose balance the company already checked
+const findUserClosings = async ({
+  companyId,
+  userId
+}: {
+  companyId: string
+  userId: string
+}): Promise<HoursBankClosing[]> =>
+  await hoursBankClosingRepository.findManyWithUserBalance({
+    companyId,
+    userId
+  })
+
+const findUserStatement = async (
+  params: TUserBankStatementParams
+): Promise<TBankStatement> => {
+  const { companyId, userId, closingId } = userStatementSchema.parse(params)
+  const closing = await hoursBankClosingRepository.findUniqueById({
+    id: closingId,
+    companyId
+  })
+  if (!closing || closing.initial) {
+    throw new NotFoundError({
+      message: 'O período fechado não foi encontrado.',
+      cause: `HoursBankClosing ${closingId} not found in company ${companyId}`
+    })
+  }
+  return await findStatement({
+    companyId,
+    userId,
+    initialDate: closing.startDate,
+    finalDate: closing.endDate
+  })
+}
+
 export const hoursBankModel = {
   generate,
   close,
@@ -1036,5 +1179,8 @@ export const hoursBankModel = {
   assertTerminationOpen,
   findOutdatedTerminations,
   recalculateTermination,
-  keepTermination
+  keepTermination,
+  findStatement,
+  findUserClosings,
+  findUserStatement
 }

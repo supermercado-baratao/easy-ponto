@@ -7,10 +7,14 @@ import {
   findCloseIssue,
   getBalanceBeforeTransition,
   getBankMovements,
+  getStatementMonths,
+  hasBankInPeriod,
   runBankLedger,
   settleTermination,
   sortRows,
-  sumJourneys
+  splitIntoMonths,
+  sumJourneys,
+  sumStatementMonths
 } from './utils'
 
 const day = (journey: Partial<TJourney>): TJourneyDay =>
@@ -111,6 +115,7 @@ const ledger = (
     days: [],
     adjustments: [],
     regimeVersions: [REGIME],
+    initialDate: '2026-11-01',
     finalDate: '2026-11-30',
     ...input
   })
@@ -460,6 +465,242 @@ describe('runBankLedger', () => {
       lots: [{ date: '2026-12-10', percentage: 50, ratio: 1, minutes: 60 }],
       balance: 60
     })
+  })
+})
+
+describe('splitIntoMonths', () => {
+  test('Cuts the calendar months at the limits of the period', () => {
+    expect(
+      splitIntoMonths({ initialDate: '2026-10-21', finalDate: '2026-12-20' })
+    ).toEqual([
+      { initialDate: '2026-10-21', finalDate: '2026-10-31' },
+      { initialDate: '2026-11-01', finalDate: '2026-11-30' },
+      { initialDate: '2026-12-01', finalDate: '2026-12-20' }
+    ])
+  })
+})
+
+describe('runBankLedger months', () => {
+  test('Splits the movements by calendar month, each starting from the balance of the one before', () => {
+    const result = ledger({
+      previousBalance: 30,
+      previousLots: [
+        { date: '2026-10-01', percentage: 50, ratio: 1, minutes: 30 }
+      ],
+      regimeVersions: [
+        {
+          ...REGIME,
+          overtimePolicies: [{ percentage: 50, paid: false, ratio: 1.5 }]
+        }
+      ],
+      initialDate: '2026-10-21',
+      finalDate: '2026-11-20',
+      days: [
+        bankDay('2026-10-22', {
+          overtime: [{ percentage: 50, minutes: 60 }],
+          lateness: 10
+        }),
+        bankDay('2026-11-03', { absence: 440, holidayRest: 480 }),
+        bankDay('2026-11-04', { earlyLeave: 20, compensation: 60 })
+      ],
+      adjustments: [{ date: '2026-11-10', minutes: -15 }]
+    })
+
+    expect(result.months).toEqual([
+      {
+        initialDate: '2026-10-21',
+        finalDate: '2026-10-31',
+        previousBalance: 30,
+        credit: 90,
+        debit: 10,
+        adjustment: 0,
+        expired: 0,
+        balance: 110
+      },
+      {
+        initialDate: '2026-11-01',
+        finalDate: '2026-11-20',
+        previousBalance: 110,
+        credit: 480,
+        debit: 520,
+        adjustment: -15,
+        expired: 0,
+        balance: 55
+      }
+    ])
+    expect(result.balance).toBe(55)
+  })
+
+  test('Takes the expired hours out in the month their deadline ends, even without a day after it', () => {
+    const result = ledger({
+      regimeVersions: [{ ...REGIME, bankDeadlineMode: 'same-month' }],
+      initialDate: '2026-10-01',
+      finalDate: '2026-11-30',
+      days: [
+        bankDay('2026-10-10', { overtime: [{ percentage: 50, minutes: 60 }] }),
+        bankDay('2026-10-20', { lateness: 15 })
+      ]
+    })
+
+    expect(result.months).toMatchObject([
+      { credit: 60, debit: 15, expired: 45, balance: 0 },
+      { previousBalance: 0, credit: 0, debit: 0, expired: 0, balance: 0 }
+    ])
+    expect(result).toMatchObject({ expired: 45, balance: 0 })
+  })
+
+  test('Keeps a negative balance from one month to the next', () => {
+    const result = ledger({
+      initialDate: '2026-10-01',
+      finalDate: '2026-11-30',
+      days: [
+        bankDay('2026-10-10', { absence: 120 }),
+        bankDay('2026-11-10', { overtime: [{ percentage: 50, minutes: 60 }] })
+      ]
+    })
+
+    expect(result.months).toMatchObject([
+      { previousBalance: 0, debit: 120, balance: -120 },
+      { previousBalance: -120, credit: 60, balance: -60 }
+    ])
+  })
+})
+
+describe('getStatementMonths', () => {
+  const row = {
+    months: [],
+    previousBalance: 100,
+    banked: 90,
+    holidayRest: 480,
+    absence: 440,
+    lateness: 10,
+    earlyLeave: 20,
+    compensation: 60,
+    adjustment: -15,
+    expired: 30,
+    balance: 95,
+    termination: null
+  }
+  const period = { initialDate: '2026-10-21', finalDate: '2026-11-20' }
+
+  test('Makes a single month of a closing saved without the months', () => {
+    expect(getStatementMonths(row, period)).toEqual([
+      {
+        initialDate: '2026-10-21',
+        finalDate: '2026-11-20',
+        previousBalance: 100,
+        credit: 570,
+        debit: 530,
+        adjustment: -15,
+        expired: 30,
+        balance: 95
+      }
+    ])
+  })
+
+  test('Ends the single month of a termination on the dismissal, with the balance before the settlement', () => {
+    expect(
+      getStatementMonths(
+        {
+          ...row,
+          balance: 0,
+          termination: {
+            date: '2026-11-05',
+            finalBalance: 95,
+            discount: 0,
+            negativeBalanceTreatment: null,
+            dismissalReason: 'resignation',
+            outdated: false
+          }
+        },
+        period
+      )
+    ).toMatchObject([{ finalDate: '2026-11-05', balance: 95 }])
+  })
+})
+
+describe('sumStatementMonths', () => {
+  test('Sums the movements and keeps the balance of the first and the last month', () => {
+    expect(
+      sumStatementMonths([
+        {
+          initialDate: '2026-10-21',
+          finalDate: '2026-10-31',
+          previousBalance: 30,
+          credit: 90,
+          debit: 10,
+          adjustment: 0,
+          expired: 0,
+          balance: 110
+        },
+        {
+          initialDate: '2026-11-01',
+          finalDate: '2026-11-20',
+          previousBalance: 110,
+          credit: 480,
+          debit: 520,
+          adjustment: -15,
+          expired: 0,
+          balance: 55
+        }
+      ])
+    ).toEqual({
+      previousBalance: 30,
+      credit: 570,
+      debit: 530,
+      adjustment: -15,
+      expired: 0,
+      balance: 55
+    })
+  })
+})
+
+describe('hasBankInPeriod', () => {
+  const period = { initialDate: '2026-11-01', finalDate: '2026-11-30' }
+  const PAY: Parameters<typeof hasBankInPeriod>[0]['regimeVersions'][number] = {
+    startDate: '2026-01-01',
+    overtimeDestination: 'pay',
+    absenceTreatment: 'salary',
+    absenceFallback: null,
+    holidayTreatment: 'pay'
+  }
+  const emptyMonth = {
+    ...period,
+    previousBalance: 0,
+    credit: 0,
+    debit: 0,
+    adjustment: 0,
+    expired: 0,
+    balance: 0
+  }
+
+  test('Has no bank without any movement under a regime that pays everything', () => {
+    expect(
+      hasBankInPeriod({ regimeVersions: [PAY], period, months: [emptyMonth] })
+    ).toBe(false)
+  })
+
+  test('Has a bank when a version in effect in the period uses it', () => {
+    expect(
+      hasBankInPeriod({
+        regimeVersions: [
+          PAY,
+          { ...PAY, startDate: '2026-11-16', overtimeDestination: 'bank' }
+        ],
+        period,
+        months: [emptyMonth]
+      })
+    ).toBe(true)
+  })
+
+  test('Has a bank while a movement reaches it, whatever the regime', () => {
+    expect(
+      hasBankInPeriod({
+        regimeVersions: [PAY],
+        period,
+        months: [{ ...emptyMonth, debit: 10, balance: -10 }]
+      })
+    ).toBe(true)
   })
 })
 
