@@ -160,7 +160,8 @@ export const Select = ({
   className,
   ...props
 }: {
-  name: string
+  // A select only read on the client (e.g. one that picks the URL the form posts to) sends no field
+  name?: string
   disabled?: boolean
   defaultValue?: string | null
   onValueChange?: (value: string | null) => void

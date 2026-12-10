@@ -8,6 +8,9 @@ import { createTestPfx } from '@/tests/_utils/signing-certificate'
 import orchestrator from '@/tests/orchestrator'
 
 const PERIOD = { inicio: '2025-10-01', fim: '2025-10-31' }
+// The company's AEJ lists only whoever punched or had a workday, so it takes a month of the mocked punches
+// instead of depending on the schedules other test files link
+const AEJ_PERIOD = { inicio: '2026-10-01', fim: '2026-10-31' }
 
 let user: User
 
@@ -24,7 +27,7 @@ test.describe('Time sheet', () => {
     await page.goto('/espelho-de-ponto')
     await page.getByLabel('Início').fill(PERIOD.inicio)
     await page.getByLabel('Fim').fill(PERIOD.fim)
-    await page.getByRole('combobox', { name: 'Funcionário do espelho' }).click()
+    await page.getByRole('combobox', { name: 'Funcionário' }).click()
     await page.getByRole('option', { name: user.name, exact: true }).click()
 
     const downloadPromise = page.waitForEvent('download')
@@ -36,6 +39,31 @@ test.describe('Time sheet', () => {
     )
     const content = await readFile((await download.path())!)
     expect(content.subarray(0, 4).toString()).toBe('%PDF')
+  })
+
+  test('Downloads the hours evolution of an employee as a PDF', async ({
+    page
+  }) => {
+    await page.goto('/espelho-de-ponto')
+    await page.getByLabel('Início').fill(PERIOD.inicio)
+    await page.getByLabel('Fim').fill(PERIOD.fim)
+    await page.getByRole('combobox', { name: 'Modelo' }).click()
+    await page.getByRole('option', { name: 'Evolução de horas' }).click()
+    await page.getByRole('combobox', { name: 'Funcionário' }).click()
+    await page.getByRole('option', { name: user.name, exact: true }).click()
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Baixar evolução de horas' }).click()
+    const download = await downloadPromise
+
+    expect(download.suggestedFilename()).toMatch(
+      /^evolucao-de-horas_.+_2025-10-01_2025-10-31\.pdf$/
+    )
+    const content = await readFile((await download.path())!)
+    expect(content.subarray(0, 4).toString()).toBe('%PDF')
+    if (process.env.HOURS_EVOLUTION_PREVIEW) {
+      await download.saveAs(process.env.HOURS_EVOLUTION_PREVIEW)
+    }
   })
 
   test('Asks for the certificate before the AEJ, and for the CPF of the employees after it', async ({
@@ -80,8 +108,8 @@ test.describe('Time sheet', () => {
     await expect(card.getByText('11.222.333/0001-81')).toBeVisible()
 
     await page.goto('/espelho-de-ponto')
-    await page.getByLabel('Início').fill(PERIOD.inicio)
-    await page.getByLabel('Fim').fill(PERIOD.fim)
+    await page.getByLabel('Início').fill(AEJ_PERIOD.inicio)
+    await page.getByLabel('Fim').fill(AEJ_PERIOD.fim)
     await page.getByRole('button', { name: 'Baixar AEJ' }).click()
     // The mocked employees come from the device, which has no CPF
     await expect(

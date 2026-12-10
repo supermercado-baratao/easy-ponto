@@ -1,14 +1,13 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 import { getContractTypeLabel } from '@/app/utils/contract-type'
-import { formatCnpj, formatCpf } from '@/app/utils/document'
+import { formatCpf } from '@/app/utils/document'
 import { getJustificationShortLabel } from '@/app/utils/justification'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import { getPunchRecordTime } from '@/app/utils/punch-record'
 import type { PunchRecord } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
-import type { TDayMark } from '@/models/journey/types'
 import {
   getDayMarks,
   isCalculated,
@@ -16,13 +15,23 @@ import {
   sumOvertime
 } from '@/models/journey/utils'
 import { isIncluded } from '@/models/punch-record/utils'
-import type { TShiftPair } from '@/models/shift-assignment/utils'
 import type {
   TTimeSheet,
   TTimeSheetDay,
   TTimeSheetEmployee
 } from '@/models/time-sheet/types'
 import { getContractualSchedules } from '@/models/time-sheet/utils'
+
+import {
+  CompanyFields,
+  DATE_FORMAT,
+  Field,
+  formatMinutes,
+  formatPairs,
+  formatPeriod,
+  formatRecord,
+  getMarkCode
+} from './utils'
 
 const styles = StyleSheet.create({
   page: { padding: 24, fontSize: 8, fontFamily: 'Helvetica' },
@@ -52,19 +61,6 @@ const styles = StyleSheet.create({
     paddingTop: 2
   }
 })
-
-const DATE_FORMAT = 'DD/MM/YYYY'
-
-const formatPairs = (pairs: TShiftPair[]): string =>
-  pairs
-    .map(
-      ({ entry, exit }) =>
-        `${minutesToTime(entry % 1440)}–${minutesToTime(exit % 1440)}`
-    )
-    .join(' ')
-
-const formatMinutes = (minutes: number): string =>
-  minutes > 0 ? minutesToTime(minutes) : ''
 
 const sumMinutes = (items: { minutes: number }[]): number =>
   items.reduce((total, { minutes }) => total + minutes, 0)
@@ -107,16 +103,6 @@ const getDayNotes = ({ journey, justifications }: TTimeSheetDay): string =>
 const sortByTime = (records: PunchRecord[]): PunchRecord[] =>
   records.toSorted((a, b) => a.datetime.getTime() - b.datetime.getTime())
 
-const formatRecord = (
-  record: Pick<PunchRecord, 'datetime'>,
-  date: string
-): string => {
-  const time = getPunchRecordTime(record)
-  return dayjs(record.datetime).format('YYYY-MM-DD') === date
-    ? time
-    : `${time}(+1)`
-}
-
 // Portaria 671, art. 84, V: the punches of the REP and the treated ones (included and disregarded) apart
 const getDevicePunches = ({
   date,
@@ -127,11 +113,6 @@ const getDevicePunches = ({
     .filter((record) => !isIncluded(record))
     .map((record) => formatRecord(record, date))
     .join(' ')
-
-const getMarkCode = ({ record, bySchedule }: TDayMark): 'I' | 'P' | 'X' => {
-  if (record) return 'I'
-  return bySchedule ? 'X' : 'P'
-}
 
 const getTreatedPunches = (day: TTimeSheetDay): string => {
   const { date, disregardedRecords } = day
@@ -159,13 +140,6 @@ const getTreatments = (
     }))
   ])
 
-const Field = ({ label, value }: { label: string; value: string }) => (
-  <Text>
-    <Text style={styles.label}>{`${label}: `}</Text>
-    {value}
-  </Text>
-)
-
 const EmployeePage = ({
   sheet,
   employee: { user, days, totals }
@@ -185,18 +159,7 @@ const EmployeePage = ({
     <Page size="A4" orientation="landscape" style={styles.page}>
       <Text style={styles.title}>Espelho de Ponto</Text>
       <View style={styles.section}>
-        <View style={styles.row}>
-          <Field label="Empregador" value={company.name} />
-          <Field
-            label={company.documentType === 'cnpj' ? 'CNPJ' : 'CPF'}
-            value={
-              company.documentType === 'cnpj'
-                ? formatCnpj(company.document)
-                : formatCpf(company.document)
-            }
-          />
-          {company.cei && <Field label="CEI" value={company.cei} />}
-        </View>
+        <CompanyFields company={company} />
         <View style={styles.row}>
           <Field label="Trabalhador" value={user.name} />
           <Field label="CPF" value={user.cpf ? formatCpf(user.cpf) : '—'} />
@@ -212,10 +175,7 @@ const EmployeePage = ({
           <Field label="Contrato" value={getContractTypeLabel(user)} />
         </View>
         <View style={styles.row}>
-          <Field
-            label="Período"
-            value={`${dayjs(period.initialDate).format(DATE_FORMAT)} a ${dayjs(period.finalDate).format(DATE_FORMAT)}`}
-          />
+          <Field label="Período" value={formatPeriod({ period })} />
           <Field
             label="Emissão"
             value={dayjs(issuedAt).format('DD/MM/YYYY HH:mm')}
