@@ -63,3 +63,13 @@ export class HoursBankStartError extends ValidationError {
     this.name = 'HoursBankStartError'
   }
 }
+
+export class BankStatementEmptyError extends ValidationError {
+  constructor() {
+    super({
+      message: 'Não há funcionários no banco de horas do período.',
+      action: 'Escolha outro período.'
+    })
+    this.name = 'BankStatementEmptyError'
+  }
+}

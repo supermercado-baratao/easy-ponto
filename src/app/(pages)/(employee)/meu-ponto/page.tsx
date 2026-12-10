@@ -6,15 +6,17 @@ import { Typography } from '@/app/components/ui/custom/typography'
 import { buttonVariants } from '@/app/components/ui/shadcn/button'
 import { CHANGE_PASSWORD_PATH, EMPLOYEE_HOME_PATH } from '@/entry/session'
 
+import { BankStatementButton } from './_components/bank-statement-button/bank-statement-button'
 import { MonthTotals } from './_components/month-totals'
 import { TimeSheetButton } from './_components/time-sheet-button/time-sheet-button'
 import { getEmployeeHomePageData } from './data'
 
 const EmployeeHome = async ({ searchParams }: PageProps<'/meu-ponto'>) => {
   const { mes } = await searchParams
-  const { name, companyName, month, journey } = await getEmployeeHomePageData({
-    month: Array.isArray(mes) ? mes[0] : mes
-  })
+  const { name, companyName, month, journey, bankClosings } =
+    await getEmployeeHomePageData({
+      month: Array.isArray(mes) ? mes[0] : mes
+    })
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
@@ -56,6 +58,17 @@ const EmployeeHome = async ({ searchParams }: PageProps<'/meu-ponto'>) => {
               labelledBy="month-records-title"
             />
           </section>
+          {bankClosings.length > 0 && (
+            <section
+              aria-labelledby="bank-statement-title"
+              className="flex flex-col gap-3"
+            >
+              <h3 id="bank-statement-title" className="text-base font-medium">
+                Extrato do banco de horas
+              </h3>
+              <BankStatementButton closings={bankClosings} />
+            </section>
+          )}
         </>
       ) : (
         <div>

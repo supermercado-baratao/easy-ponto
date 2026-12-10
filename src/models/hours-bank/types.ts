@@ -11,6 +11,7 @@ import type {
 import type { TMinutesByPercentage, TOvertime } from '@/models/journey/types'
 import type { TTerminationNegativeBalance } from '@/models/journey-regime/utils'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
+import type { TTimeSheetCompany } from '@/models/time-sheet/types'
 import type { TDismissalReason } from '@/models/user/utils'
 
 import {
@@ -20,8 +21,10 @@ import {
   removeAdjustmentSchema,
   reopenSchema,
   startSchema,
+  statementSchema,
   terminationSchema,
-  updateAdjustmentSchema
+  updateAdjustmentSchema,
+  userStatementSchema
 } from './schema'
 import { HOURS_BANK_ORDERS } from './utils'
 
@@ -39,12 +42,15 @@ export type TBankRegime = Pick<
   | 'partTimeOvertimeDestination'
 >
 
+export type TBankMonth = HoursBankBalance['months'][number]
+
 export type TBankLedger = {
   banked: number
   expired: number
   payable: TOvertime
   lots: TBankLot[]
   balance: number
+  months: TBankMonth[]
 }
 
 export type TTerminationSettlement = Pick<
@@ -142,3 +148,34 @@ export type THoursBankAdjustmentRemoveParams = z.infer<
 >
 
 export type THoursBankStartParams = z.input<typeof startSchema>
+
+export type TBankStatementParams = z.input<typeof statementSchema>
+
+export type TUserBankStatementParams = z.infer<typeof userStatementSchema>
+
+export type TBankStatementUser = Pick<
+  User,
+  'id' | 'name' | 'cpf' | 'pis' | 'admissionDate' | 'position'
+>
+
+export type TBankStatementEmployee = {
+  user: TBankStatementUser
+  // Null for an employee without a bank in the period: outside the journey control or under a regime that pays
+  // everything
+  months: TBankMonth[] | null
+  termination: THoursBankRowTermination | null
+}
+
+export type TBankStatementTotals = Pick<
+  TBankMonth,
+  'previousBalance' | 'credit' | 'debit' | 'adjustment' | 'expired' | 'balance'
+>
+
+export type TBankStatement = {
+  company: TTimeSheetCompany
+  period: TPunchRecordPeriod
+  closed: boolean
+  // The store's wall-clock time of the issue, like every other date of the app
+  issuedAt: string
+  employees: TBankStatementEmployee[]
+}

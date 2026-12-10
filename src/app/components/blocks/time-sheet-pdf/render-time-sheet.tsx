@@ -1,7 +1,9 @@
 import { renderToBuffer } from '@react-pdf/renderer'
 
+import type { TBankStatement } from '@/models/hours-bank/types'
 import type { TTimeSheet } from '@/models/time-sheet/types'
 
+import { BankStatementDocument } from './bank-statement-document'
 import { HoursEvolutionDocument } from './hours-evolution-document'
 import { TimeSheetDocument } from './time-sheet-document'
 
@@ -13,9 +15,19 @@ export const renderHoursEvolutionPdf = async (
 ): Promise<Buffer> =>
   await renderToBuffer(<HoursEvolutionDocument sheet={sheet} />)
 
+export const renderBankStatementPdf = async (
+  statement: TBankStatement
+): Promise<Buffer> =>
+  await renderToBuffer(<BankStatementDocument statement={statement} />)
+
 const getFileName = (
   prefix: string,
-  { period, employees }: TTimeSheet
+  {
+    period,
+    employees
+  }: Pick<TTimeSheet | TBankStatement, 'period'> & {
+    employees: { user: { name: string } }[]
+  }
 ): string =>
   [
     prefix,
@@ -36,3 +48,6 @@ export const getTimeSheetFileName = (sheet: TTimeSheet): string =>
 
 export const getHoursEvolutionFileName = (sheet: TTimeSheet): string =>
   getFileName('evolucao-de-horas', sheet)
+
+export const getBankStatementFileName = (statement: TBankStatement): string =>
+  getFileName('extrato-do-banco-de-horas', statement)

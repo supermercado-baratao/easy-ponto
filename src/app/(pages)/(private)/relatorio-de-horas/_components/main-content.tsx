@@ -7,11 +7,12 @@ import { buttonVariants } from '@/app/components/ui/shadcn/button'
 import type { THoursBankReport } from '@/models/hours-bank/types'
 
 import { AdjustmentProvider } from './adjustment/adjustment-provider'
+import { BankStatementForm } from './bank-statement/bank-statement-form'
 import { ClosingSection } from './closing/closing-section'
 import { HoursReportTable } from './hours-report-table/hours-report-table'
 import { PeriodFilter } from './period-filter/period-filter'
 import { OutdatedTerminations } from './termination/outdated-terminations'
-import { formatPeriod, getHoursReportHref } from './utils'
+import { formatPeriod, getHoursReportHref, getStatementUsers } from './utils'
 
 const ORDER_LINKS = [
   { order: 'balance', label: 'Saldo' },
@@ -47,7 +48,15 @@ export const MainContent = ({
   <>
     <Header title="Relatório de Horas" />
     <_MainContent className="flex flex-col gap-6">
-      <PeriodFilter period={report.period} order={report.order} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <PeriodFilter period={report.period} order={report.order} />
+        {report.rows.length > 0 && (
+          <BankStatementForm
+            period={report.period}
+            users={getStatementUsers(report.rows)}
+          />
+        )}
+      </div>
       <ClosingSection report={report} canEdit={canEdit} />
       {report.closing === null && (
         <OutdatedTerminations rows={report.rows} canEdit={canEdit} />

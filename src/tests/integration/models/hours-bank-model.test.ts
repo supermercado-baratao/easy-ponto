@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import type { User } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
+import { NotFoundError } from '@/infra/errors'
 import { companyModel } from '@/models/company/model'
 import { holidayModel } from '@/models/holiday/model'
 import {
@@ -85,6 +86,7 @@ const createSeptemberClosing = async (
         ],
         adjustments: [],
         regimeVersions: [],
+        initialDate: date,
         finalDate: date
       })
     }))
@@ -203,6 +205,17 @@ describe('Hours Bank Model', () => {
       payable: [],
       lots: [],
       balance: -390,
+      months: [
+        {
+          ...FIRST_PERIOD,
+          previousBalance: 0,
+          credit: 60,
+          debit: 510,
+          adjustment: 60,
+          expired: 0,
+          balance: -390
+        }
+      ],
       balanceBeforeTransition: 0,
       termination: null
     })
@@ -922,6 +935,37 @@ describe('Hours Bank Termination', () => {
     expect(report.payablePercentages).toEqual([50, 60])
   })
 
+  test('Ends the statement on the dismissal, in the middle of the month, with the balance settled', async () => {
+    const statement = await hoursBankModel.findStatement({
+      companyId: terminationCompanyId,
+      userId: positive.id,
+      ...OCTOBER
+    })
+
+    expect(statement.employees).toEqual([
+      {
+        user: expect.objectContaining({ id: positive.id }),
+        months: [
+          {
+            initialDate: '2026-10-01',
+            finalDate: DISMISSAL_DATE,
+            previousBalance: 120,
+            credit: 180,
+            debit: 0,
+            adjustment: 0,
+            expired: 0,
+            balance: 300
+          }
+        ],
+        termination: expect.objectContaining({
+          date: DISMISSAL_DATE,
+          finalBalance: 300,
+          discount: 0
+        })
+      }
+    ])
+  })
+
   test('Removes the termination when the employee is no longer dismissed', async () => {
     await dismiss(reverted, DISMISSAL_DATE)
     expect(await findOctoberRow(reverted.id)).toMatchObject({
@@ -1444,6 +1488,158 @@ describe('Hours Bank Start', () => {
     const report = await hoursBankModel.generate({ companyId: startCompanyId })
 
     expect(report.period).toEqual({ initialDate: date, finalDate: date })
+  })
+})
+
+const findEmployee = (
+  statement: Awaited<ReturnType<typeof hoursBankModel.findStatement>>,
+  userId: string
+) => statement.employees.find(({ user }) => user.id === userId)
+
+describe('Hours Bank Statement', () => {
+  const PERIOD = { initialDate: '2026-09-21', finalDate: '2026-10-20' }
+  const SEPTEMBER = {
+    initialDate: '2026-09-21',
+    finalDate: '2026-09-30',
+    previousBalance: 0,
+    credit: 60,
+    debit: 0,
+    adjustment: 0,
+    expired: 0,
+    balance: 60
+  }
+  const OCTOBER = {
+    initialDate: '2026-10-01',
+    finalDate: '2026-10-20',
+    previousBalance: 60,
+    credit: 0,
+    debit: 30,
+    adjustment: 30,
+    expired: 0,
+    balance: 60
+  }
+
+  let statementCompanyId: string
+  let worker: User
+  let outside: User
+
+  beforeAll(async () => {
+    statementCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(11, 13), statementCompanyId)
+    )
+    ;[worker, outside] = await userModel.findManyByCompanyId(statementCompanyId)
+    await orchestrator.createOvertimeBands(statementCompanyId)
+    await orchestrator.enableHoursBank(statementCompanyId)
+    await orchestrator.assignShift({
+      companyId: statementCompanyId,
+      userId: worker.id,
+      startDate: '2026-01-05',
+      days: [['07:00', '11:00'], [], [], [], [], [], []]
+    })
+    await userModel.update({
+      id: outside.id,
+      companyId: statementCompanyId,
+      status: 'registered',
+      contractType: 'untracked',
+      untrackedReason: 'external'
+    })
+    await hoursBankModel.createAdjustment({
+      companyId: statementCompanyId,
+      userId: worker.id,
+      date: '2026-10-14',
+      minutes: '00:30',
+      reason: 'Reunião fora do horário'
+    })
+    companyId = statementCompanyId
+    await punch(worker.pis, '2026-09-21', '07:00', '11:00')
+    await punch(worker.pis, '2026-09-28', '07:00', '12:00')
+    await punch(worker.pis, '2026-10-05', '07:30', '11:00')
+    await punch(worker.pis, '2026-10-12', '07:00', '11:00')
+    await punch(worker.pis, '2026-10-19', '07:00', '11:00')
+  })
+
+  test('Splits the balance of the period by calendar month and says who has no bank', async () => {
+    const statement = await hoursBankModel.findStatement({
+      companyId: statementCompanyId,
+      ...PERIOD
+    })
+
+    expect(statement).toMatchObject({ period: PERIOD, closed: false })
+    expect(findEmployee(statement, worker.id)).toEqual({
+      user: expect.objectContaining({ id: worker.id, name: worker.name }),
+      months: [SEPTEMBER, OCTOBER],
+      termination: null
+    })
+    expect(findEmployee(statement, outside.id)).toMatchObject({
+      months: null
+    })
+  })
+
+  test('Shows the months saved by the closing, even when the data changes after it', async () => {
+    const closing = await hoursBankModel.close({
+      companyId: statementCompanyId,
+      ...PERIOD
+    })
+    await punch(worker.pis, '2026-10-13', '07:00', '11:00')
+
+    const statement = await hoursBankModel.findStatement({
+      companyId: statementCompanyId,
+      userId: worker.id,
+      ...PERIOD
+    })
+    expect(statement.closed).toBe(true)
+    expect(statement.employees).toEqual([
+      {
+        user: expect.objectContaining({ id: worker.id }),
+        months: [SEPTEMBER, OCTOBER],
+        termination: null
+      }
+    ])
+
+    expect(
+      await hoursBankModel.findUserClosings({
+        companyId: statementCompanyId,
+        userId: worker.id
+      })
+    ).toEqual([expect.objectContaining({ id: closing.id })])
+    expect(
+      await hoursBankModel.findUserStatement({
+        companyId: statementCompanyId,
+        userId: worker.id,
+        closingId: closing.id
+      })
+    ).toMatchObject({ period: PERIOD, employees: statement.employees })
+  })
+
+  test('Gives the employee only the closings with their balance, in their own company', async () => {
+    expect(
+      await hoursBankModel.findUserClosings({
+        companyId: statementCompanyId,
+        userId: outside.id
+      })
+    ).toEqual([])
+    const [closing] = await hoursBankModel.findUserClosings({
+      companyId: statementCompanyId,
+      userId: worker.id
+    })
+    await expect(
+      hoursBankModel.findUserStatement({
+        companyId: otherCompanyId,
+        userId: worker.id,
+        closingId: closing.id
+      })
+    ).rejects.toBeInstanceOf(NotFoundError)
+  })
+
+  test('Refuses an employee of another company', async () => {
+    await expect(
+      hoursBankModel.findStatement({
+        companyId: statementCompanyId,
+        userId: otherUser.id,
+        ...PERIOD
+      })
+    ).rejects.toBeInstanceOf(NotFoundError)
   })
 })
 

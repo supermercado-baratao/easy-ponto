@@ -33,6 +33,29 @@ export const hoursBankClosingRepository = {
       orderBy: { endDate: 'desc' }
     })) ?? null,
 
+  findManyWithUserBalance: async ({
+    companyId,
+    userId
+  }: {
+    companyId: string
+    userId: string
+  }): Promise<HoursBankClosing[]> =>
+    await database.query.hoursBankClosings.findMany({
+      where: { companyId, initial: false, balances: { userId } },
+      orderBy: { endDate: 'desc' }
+    }),
+
+  findUniqueById: async ({
+    id,
+    companyId
+  }: {
+    id: string
+    companyId: string
+  }): Promise<HoursBankClosing | null> =>
+    (await database.query.hoursBankClosings.findFirst({
+      where: { id, companyId }
+    })) ?? null,
+
   // The start of the bank saves no balance, so only a real closing counts
   existsInPeriod: async ({
     companyId,

@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+
 import { expect, test } from '@playwright/test'
 
 import type { User } from '@/infra/database/types'
@@ -58,6 +60,19 @@ test.describe('Hours report', () => {
     await expect(
       row.getByRole('button', { name: `Ações de ${user.name}` })
     ).toBeHidden()
+
+    await page.getByRole('combobox', { name: 'Funcionário do extrato' }).click()
+    await page.getByRole('option', { name: user.name, exact: true }).click()
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Extrato do banco' }).click()
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toMatch(
+      new RegExp(
+        String.raw`^extrato-do-banco-de-horas_.+_${PERIOD.inicio}_${PERIOD.fim}\.pdf$`
+      )
+    )
+    const content = await readFile((await download.path())!)
+    expect(content.subarray(0, 5).toString()).toBe('%PDF-')
 
     await page.getByRole('button', { name: 'Reabrir período' }).click()
     await page

@@ -1,11 +1,34 @@
+import { CNPJ_LENGTH, CPF_LENGTH } from '@/constants/length'
+import type { TCompanyWithDeviceCredentials } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import { normalizeLeftZeros } from '@/infra/normalize'
 import { minutesToTime } from '@/infra/time'
 import { getNightMinutes } from '@/models/journey/utils'
 import type { TNightWork } from '@/models/journey-regime/utils'
 import type { TResolvedDay, TShiftPair } from '@/models/shift-assignment/utils'
 import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
 
-import type { TContractualSchedule, TTimeSheetDay } from './types'
+import type {
+  TContractualSchedule,
+  TTimeSheetCompany,
+  TTimeSheetDay
+} from './types'
+
+export const toTimeSheetCompany = (
+  company: TCompanyWithDeviceCredentials
+): TTimeSheetCompany => {
+  // The device marks a CNPJ with 1 and a CPF with 0
+  const isCnpj = company.tipoDoc !== 0
+  return {
+    name: company.name,
+    documentType: isCnpj ? 'cnpj' : 'cpf',
+    document: normalizeLeftZeros(
+      company.cpfCnpj ?? '',
+      isCnpj ? CNPJ_LENGTH : CPF_LENGTH
+    ),
+    cei: company.cei || null
+  }
+}
 
 // Brazil has no daylight saving time since 2019 (Decreto 9.772/2019), so the store is always 3 hours behind UTC
 export const STORE_UTC_OFFSET = '-0300'

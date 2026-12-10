@@ -72,6 +72,19 @@ export const reopenSchema = z.object({
   companyId: z.uuidv4()
 })
 
+export const statementSchema = z.object({
+  companyId: z.uuidv4(),
+  userId: z.uuidv4().optional(),
+  initialDate: z.string().optional(),
+  finalDate: z.string().optional()
+})
+
+export const userStatementSchema = z.object({
+  companyId: z.uuidv4(),
+  userId: z.uuidv4(),
+  closingId: z.uuidv4()
+})
+
 export const startSchema = z.object({
   companyId: z.uuidv4(),
   date: z.iso.date({ error: 'Informe uma data válida' })

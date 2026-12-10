@@ -1095,6 +1095,23 @@ export const hoursBankBalances = pgTable(
       .$type<{ percentage: number; minutes: number }[]>()
       .notNull()
       .default([]),
+    // The calendar months of the period, saved since a closing may end in the middle of one and the bank statement
+    // shows the closed values (#219)
+    months: jsonb('months')
+      .$type<
+        {
+          initialDate: string
+          finalDate: string
+          previousBalance: number
+          credit: number
+          debit: number
+          adjustment: number
+          expired: number
+          balance: number
+        }[]
+      >()
+      .notNull()
+      .default([]),
     balance: integer('balance').notNull(),
     // The end of the termination this balance copies, so a period holding a readmission keeps the termination of
     // the previous contract apart from the balance of the new one (#182)
@@ -1155,6 +1172,21 @@ export const hoursBankTerminations = pgTable(
     payable: jsonb('payable')
       .$type<{ percentage: number; minutes: number }[]>()
       .notNull(),
+    months: jsonb('months')
+      .$type<
+        {
+          initialDate: string
+          finalDate: string
+          previousBalance: number
+          credit: number
+          debit: number
+          adjustment: number
+          expired: number
+          balance: number
+        }[]
+      >()
+      .notNull()
+      .default([]),
     // The balance before the settlement: the positive one goes to `payable`, the negative one to `discount`
     finalBalance: integer('final_balance').notNull(),
     discount: integer('discount').notNull(),

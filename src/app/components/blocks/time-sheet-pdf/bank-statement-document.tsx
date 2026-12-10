@@ -1,0 +1,226 @@
+import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+
+import { getDismissalReasonLabel } from '@/app/utils/dismissal'
+import { formatCpf } from '@/app/utils/document'
+import { dayjs } from '@/infra/dayjs'
+import { minutesToTime } from '@/infra/time'
+import type {
+  TBankMonth,
+  TBankStatement,
+  TBankStatementEmployee,
+  TBankStatementTotals,
+  THoursBankRowTermination
+} from '@/models/hours-bank/types'
+import { sumStatementMonths } from '@/models/hours-bank/utils'
+
+import { CompanyFields, DATE_FORMAT, Field, formatPeriod } from './utils'
+
+const styles = StyleSheet.create({
+  page: { padding: 32, fontSize: 9, fontFamily: 'Helvetica' },
+  title: { fontSize: 13, fontFamily: 'Helvetica-Bold', marginBottom: 8 },
+  section: { marginBottom: 10, gap: 2 },
+  row: { flexDirection: 'row', gap: 16 },
+  label: { fontFamily: 'Helvetica-Bold' },
+  table: { borderTop: '1pt solid #999', marginBottom: 10 },
+  tableRow: {
+    flexDirection: 'row',
+    borderBottom: '0.5pt solid #ccc',
+    paddingVertical: 3
+  },
+  tableHeader: { fontFamily: 'Helvetica-Bold', borderBottom: '1pt solid #999' },
+  totalRow: { fontFamily: 'Helvetica-Bold', borderBottom: '1pt solid #999' },
+  month: { width: '22%' },
+  value: { width: '13%', textAlign: 'right' },
+  declaration: { marginTop: 8, marginBottom: 8 },
+  signature: {
+    marginTop: 32,
+    width: 220,
+    borderTop: '0.5pt solid #000',
+    paddingTop: 2
+  }
+})
+
+// The standard Helvetica of the PDF has no minus sign (U+2212), so the hyphen marks a negative balance
+const formatBalance = (minutes: number): string =>
+  `${minutes < 0 ? '-' : ''}${minutesToTime(Math.abs(minutes))}`
+
+const formatMonth = ({ initialDate, finalDate }: TBankMonth): string => {
+  const start = dayjs(initialDate)
+  return start.date() === 1 &&
+    dayjs(finalDate).isSame(start.endOf('month'), 'day')
+    ? start.format('MM/YYYY')
+    : `${start.format('DD/MM')} a ${dayjs(finalDate).format(DATE_FORMAT)}`
+}
+
+const COLUMNS: {
+  key: keyof TBankStatementTotals
+  label: string
+  format: (minutes: number) => string
+}[] = [
+  { key: 'previousBalance', label: 'Saldo anterior', format: formatBalance },
+  { key: 'credit', label: 'Crédito', format: minutesToTime },
+  { key: 'debit', label: 'Débito', format: minutesToTime },
+  { key: 'adjustment', label: 'Ajuste', format: formatBalance },
+  { key: 'expired', label: 'Vencidas', format: minutesToTime },
+  { key: 'balance', label: 'Saldo', format: formatBalance }
+]
+
+const Values = ({ values }: { values: TBankStatementTotals }) =>
+  COLUMNS.map(({ key, format }) => (
+    <Text key={key} style={styles.value}>
+      {format(values[key])}
+    </Text>
+  ))
+
+const getSettlementLabel = ({
+  finalBalance,
+  discount
+}: THoursBankRowTermination): string => {
+  if (finalBalance > 0) return 'Saldo pago na rescisão'
+  if (discount > 0) return 'Saldo descontado na rescisão'
+  return 'Saldo perdoado na rescisão'
+}
+
+const Termination = ({
+  termination
+}: {
+  termination: THoursBankRowTermination
+}) => (
+  <View style={styles.section} wrap={false}>
+    <Field
+      label="Desligamento"
+      value={[
+        dayjs(termination.date).format(DATE_FORMAT),
+        termination.dismissalReason
+          ? getDismissalReasonLabel(termination.dismissalReason)
+          : null
+      ]
+        .filter(Boolean)
+        .join(', ')}
+    />
+    {termination.finalBalance !== 0 && (
+      <Field
+        label={getSettlementLabel(termination)}
+        value={minutesToTime(Math.abs(termination.finalBalance))}
+      />
+    )}
+    <Field label="Saldo final" value={formatBalance(0)} />
+  </View>
+)
+
+const MonthsTable = ({ months }: { months: TBankMonth[] }) => (
+  <View style={styles.table}>
+    <View style={[styles.tableRow, styles.tableHeader]} fixed>
+      <Text style={styles.month}>Mês</Text>
+      {COLUMNS.map(({ key, label }) => (
+        <Text key={key} style={styles.value}>
+          {label}
+        </Text>
+      ))}
+    </View>
+    {months.map((month) => (
+      <View key={month.initialDate} style={styles.tableRow} wrap={false}>
+        <Text style={styles.month}>{formatMonth(month)}</Text>
+        <Values values={month} />
+      </View>
+    ))}
+    <View style={[styles.tableRow, styles.totalRow]} wrap={false}>
+      <Text style={styles.month}>Total do período</Text>
+      <Values values={sumStatementMonths(months)} />
+    </View>
+  </View>
+)
+
+const EmployeePage = ({
+  statement: { company, period, closed, issuedAt },
+  employee: { user, months, termination }
+}: {
+  statement: TBankStatement
+  employee: TBankStatementEmployee
+}) => (
+  <Page size="A4" style={styles.page}>
+    <Text style={styles.title}>Extrato do Banco de Horas</Text>
+    <View style={styles.section}>
+      <CompanyFields company={company} />
+      <View style={styles.row}>
+        <Field label="Trabalhador" value={user.name} />
+        <Field label="CPF" value={user.cpf ? formatCpf(user.cpf) : '—'} />
+      </View>
+      <View style={styles.row}>
+        <Field
+          label="Admissão"
+          value={
+            user.admissionDate
+              ? dayjs(user.admissionDate).format(DATE_FORMAT)
+              : '—'
+          }
+        />
+        <Field label="Cargo" value={user.position ?? '—'} />
+      </View>
+      <View style={styles.row}>
+        <Field label="Período" value={formatPeriod({ period })} />
+        <Field
+          label="Emissão"
+          value={dayjs(issuedAt).format('DD/MM/YYYY HH:mm')}
+        />
+      </View>
+      {!closed && (
+        <Text>
+          Período aberto: os valores podem mudar até o fechamento do banco de
+          horas.
+        </Text>
+      )}
+    </View>
+
+    {months ? (
+      <>
+        <MonthsTable months={months} />
+        {termination && <Termination termination={termination} />}
+        <View style={styles.section}>
+          <Text>
+            Crédito: horas extras levadas ao banco, já com a proporção do
+            regime, e folgas de feriado trabalhado.
+          </Text>
+          <Text>
+            Débito: faltas, atrasos, saídas antecipadas e compensações.
+          </Text>
+          <Text>
+            Vencidas: horas que passaram do prazo do banco, saíram do saldo e
+            são pagas como horas extras.
+          </Text>
+        </View>
+      </>
+    ) : (
+      <Text style={[styles.section, styles.label]}>
+        Sem banco de horas no período.
+      </Text>
+    )}
+
+    <View wrap={false}>
+      <Text style={styles.declaration}>
+        Declaro que conferi os lançamentos deste extrato e que o saldo do banco
+        de horas está correto.
+      </Text>
+      <View style={styles.row}>
+        <Text style={styles.signature}>Assinatura do trabalhador</Text>
+        <Text style={styles.signature}>Assinatura do RH</Text>
+      </View>
+    </View>
+  </Page>
+)
+
+export const BankStatementDocument = ({
+  statement
+}: {
+  statement: TBankStatement
+}) => (
+  <Document title="Extrato do Banco de Horas" author={statement.company.name}>
+    {statement.employees.map((employee) => (
+      <EmployeePage
+        key={`${employee.user.id}-${employee.termination?.date ?? ''}`}
+        statement={statement}
+        employee={employee}
+      />
+    ))}
+  </Document>
+)
