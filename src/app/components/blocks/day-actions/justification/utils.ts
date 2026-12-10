@@ -3,8 +3,6 @@ import { minutesToTime } from '@/infra/time'
 
 import type { TJustificationFormValues } from './types'
 
-export const getDayActionsId = (date: string): string => `day-actions-${date}`
-
 export const getJustificationFormValues = (
   justification: TJustificationWithType
 ): TJustificationFormValues => ({

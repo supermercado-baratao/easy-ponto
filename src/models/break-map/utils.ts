@@ -13,7 +13,7 @@ import type { TBreakMapRow, TBreakSlot } from './types'
 export const BREAK_SLOT_MINUTES = 30
 
 // The last exit after the last entry of the schedule is the end of the day, not a break
-const findBreakInProgress = (
+export const findBreakInProgress = (
   journey: Pick<TJourney, 'pairs'>,
   scheduledBreaks: TBreak[],
   now: number | null

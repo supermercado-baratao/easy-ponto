@@ -4,14 +4,28 @@ import {
   type TRestBalance
 } from '@/models/absence/utils'
 import type { TJourney } from '@/models/journey/types'
-import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
-export const getPunchRecordsHref = ({
-  pis,
-  initialDate,
-  finalDate
-}: TPunchRecordPeriod & { pis: string }): string =>
-  `/registros-de-ponto?${new URLSearchParams({ pis, inicio: initialDate, fim: finalDate })}`
+// One page may list the same date of several employees (#220)
+export const getDayActionsId = (userId: string, date: string): string =>
+  `day-actions-${userId}-${date}`
+
+export const DAY_ACTIONS_FALLBACK_FOCUS = 'data-day-actions-fallback-focus'
+
+// A page filtered by the situation of the day hides the row an action took out of the filter, so the focus goes
+// to the element the page marks instead (#220)
+export const getDayActionsFinalFocus = (
+  userId: string,
+  date: string
+): HTMLElement | null => {
+  const trigger = document.querySelector<HTMLElement>(
+    `#${getDayActionsId(userId, date)}`
+  )
+  return trigger?.checkVisibility()
+    ? trigger
+    : document.querySelector<HTMLElement>(
+        `[${CSS.escape(DAY_ACTIONS_FALLBACK_FOCUS)}]`
+      )
+}
 
 export type TBreakAction = 'mark' | 'unmark'
 

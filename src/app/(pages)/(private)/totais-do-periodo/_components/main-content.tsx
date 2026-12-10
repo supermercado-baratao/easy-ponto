@@ -24,6 +24,7 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import { formatPeriod, getValueColumns } from '@/app/utils/period-totals'
 import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
+import { getPunchRecordsHref } from '@/app/utils/punch-record'
 
 import { SpreadsheetButton } from './spreadsheet-button/spreadsheet-button'
 import type { TPeriodTotalsPageData } from './types'
@@ -117,7 +118,10 @@ export const MainContent = ({
                   <TableRow key={row.userId}>
                     <TableHead scope="row" className="font-normal">
                       <Link
-                        href={`/registros-de-ponto?${new URLSearchParams({ pis: row.pis, inicio: report.period.initialDate, fim: report.period.finalDate })}`}
+                        href={getPunchRecordsHref({
+                          pis: row.pis,
+                          ...report.period
+                        })}
                         className="underline-offset-4 hover:underline"
                       >
                         <span className="sr-only">Registros de ponto de </span>

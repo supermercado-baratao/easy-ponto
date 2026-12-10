@@ -109,7 +109,7 @@ export const treatmentReferenceSchema =
 
 export const findHistoryParamsSchema = z.object({
   companyId: z.uuidv4(),
-  pis: pisSchema,
+  pisList: z.array(pisSchema),
   recordIds: z.array(z.string()),
   initialDate: dateSchema,
   finalDate: dateSchema

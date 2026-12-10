@@ -173,13 +173,13 @@ export const punchRecordRepository = {
   // A removed punch is in no day of the period, so its events are found by the time it had when removed (#197)
   findEvents: async ({
     companyId,
-    pis,
+    pisList,
     recordIds,
     initialDate,
     finalDate
   }: {
     companyId: string
-    pis: string
+    pisList: string[]
     recordIds: string[]
     initialDate: Date
     finalDate: Date
@@ -190,7 +190,7 @@ export const punchRecordRepository = {
       .where(
         and(
           eq(punchRecordEvents.companyId, companyId),
-          eq(punchRecordEvents.pis, pis),
+          inArray(punchRecordEvents.pis, pisList),
           eq(punchRecordEvents.action, 'remove'),
           gte(punchRecordEvents.previousDatetime, initialDate),
           lte(punchRecordEvents.previousDatetime, finalDate)
@@ -206,7 +206,7 @@ export const punchRecordRepository = {
       .where(
         and(
           eq(punchRecordEvents.companyId, companyId),
-          eq(punchRecordEvents.pis, pis),
+          inArray(punchRecordEvents.pis, pisList),
           ofRecords
         )
       )

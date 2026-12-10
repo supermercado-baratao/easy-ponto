@@ -1643,7 +1643,7 @@ describe('Synchronization Model', () => {
       expect(
         await punchRecordModel.findHistory({
           companyId: data.company.id,
-          pis: user.pis,
+          pisList: [user.pis],
           recordIds: records.map(({ id }) => id),
           initialDate: '2025-10-01',
           finalDate: '2025-10-01'
@@ -1736,7 +1736,7 @@ describe('Synchronization Model', () => {
       })
       const history = await punchRecordModel.findHistory({
         companyId: data.company.id,
-        pis: deviceUser.pis,
+        pisList: [deviceUser.pis],
         recordIds: records.map(({ id }) => id),
         initialDate: '2025-10-01',
         finalDate: '2025-10-01'

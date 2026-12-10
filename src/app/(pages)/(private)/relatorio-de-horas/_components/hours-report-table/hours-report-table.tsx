@@ -10,6 +10,7 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { getOvertimeLabel } from '@/app/utils/overtime'
+import { getPunchRecordsHref } from '@/app/utils/punch-record'
 import type { HoursBankAdjustment } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { THoursBankRow } from '@/models/hours-bank/types'
@@ -22,7 +23,6 @@ import {
   filterRowAdjustments,
   formatDate,
   formatSignedMinutes,
-  getPunchRecordsHref,
   getRowActionsId,
   getRowKey,
   hasSharedRow

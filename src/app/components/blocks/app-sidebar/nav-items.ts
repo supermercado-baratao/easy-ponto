@@ -22,6 +22,7 @@ import {
   Settings,
   Sigma,
   TreePalm,
+  UserCheck,
   UserCog,
   Users
 } from 'lucide-react'
@@ -57,6 +58,11 @@ export const navItems: TNavItem[] = [
             path: '/pendencias',
             icon: CircleAlert,
             showsPendingItemsCount: true
+          },
+          {
+            title: 'Ponto Diário',
+            path: '/ponto-diario',
+            icon: UserCheck
           },
           {
             title: 'Registros de Ponto',

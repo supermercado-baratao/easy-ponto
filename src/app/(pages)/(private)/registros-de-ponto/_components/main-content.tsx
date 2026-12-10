@@ -1,3 +1,12 @@
+import { DayActionsMenu } from '@/app/components/blocks/day-actions/day-actions-menu'
+import { JustificationProvider } from '@/app/components/blocks/day-actions/justification/justification-provider'
+import type { TPunchReasonOption } from '@/app/components/blocks/day-actions/punch-record/types'
+import {
+  getBreakAction,
+  getExceptionAction,
+  getRestBalanceOfDay,
+  getScheduleAction
+} from '@/app/components/blocks/day-actions/utils'
 import { Header } from '@/app/components/blocks/header'
 import { PunchRecordsTable } from '@/app/components/blocks/punch-records-table'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
@@ -15,19 +24,10 @@ import type {
 } from '@/models/punch-record/types'
 import type { TSynchronizationSummary } from '@/models/synchronization/types'
 
-import { DayActionsMenu } from './justification/day-actions-menu'
-import { JustificationProvider } from './justification/justification-provider'
 import { PeriodFilter } from './period-filter/period-filter'
-import type { TPunchReasonOption } from './punch-record/types'
 import { SynchronizationButton } from './synchronization-button/synchronization-button'
 import { SynchronizationStatus } from './synchronization-status'
 import { UserHeader } from './user-header/user-header'
-import {
-  getBreakAction,
-  getExceptionAction,
-  getRestBalanceOfDay,
-  getScheduleAction
-} from './utils'
 
 export const MainContent = ({
   hasDevice,
@@ -75,10 +75,7 @@ export const MainContent = ({
         <>
           <UserHeader users={users} user={user} period={period} />
           <PeriodFilter pis={user.pis} period={period} />
-          <JustificationProvider
-            user={{ id: user.id, name: user.name }}
-            types={justificationTypes}
-          >
+          <JustificationProvider types={justificationTypes}>
             <PunchRecordsTable
               days={days}
               justifications={justifications}

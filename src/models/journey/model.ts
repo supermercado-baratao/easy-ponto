@@ -17,7 +17,7 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { getSurroundingPeriod, groupByDay } from '@/models/punch-record/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
-import { isUntracked, type TEmploymentDates } from '@/models/user/utils'
+import { isUnderContract, isUntracked } from '@/models/user/utils'
 import { exceptionAbsenceRepository } from '@/repositories/exception-absence-repository'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
@@ -28,7 +28,6 @@ import { ungrantedBreakRepository } from '@/repositories/ungranted-break-reposit
 import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 
 import type {
-  TEmploymentUser,
   TJourneyCalculateDaysParams,
   TJourneyCalculationRules,
   TJourneyDay,
@@ -61,21 +60,6 @@ const withDaysBefore = ({
   ].toSorted((a, b) => a.localeCompare(b))[0],
   finalDate
 })
-
-// The links may outlast the contract, and a day out of it is never worked by the schedule (#167), the days
-// between two contracts included (#182)
-const isUnderContract = (
-  { admissionDate, dismissalDate }: TEmploymentUser,
-  employments: TEmploymentDates[],
-  date: string
-): boolean =>
-  employments.some(
-    (employment) =>
-      (!employment.admissionDate || employment.admissionDate <= date) &&
-      date <= employment.dismissalDate
-  ) ||
-  ((!admissionDate || dayjs(admissionDate).format(DATE_FORMAT) <= date) &&
-    (!dismissalDate || date <= dismissalDate))
 
 const getScheduleAcceptance = (
   acceptances: TScheduleAcceptanceDay[],

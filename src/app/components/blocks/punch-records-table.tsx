@@ -48,25 +48,42 @@ const MIN_PUNCH_COLUMNS = 4
 const STICKY_COLUMN_CLASS_NAME =
   'sticky left-0 z-10 bg-background shadow-[inset_-1px_0_0_var(--color-border)] in-[tr:is(:hover,:has([aria-expanded=true]))]:bg-linear-to-r in-[tr:is(:hover,:has([aria-expanded=true]))]:from-muted/50 in-[tr:is(:hover,:has([aria-expanded=true]))]:to-muted/50'
 
-const isNextDay = ({ datetime }: TDayMark, date: string): boolean =>
+export const isNextDay = ({ datetime }: TDayMark, date: string): boolean =>
   dayjs(datetime).format('YYYY-MM-DD') !== date
 
 const PRE_ASSIGNED_LABEL = 'Intervalo pré-assinalado'
 
 const BY_SCHEDULE_LABEL = 'Cumprido pela escala, sem batida'
 
-const PunchRecordCell = ({ mark, date }: { mark?: TDayMark; date: string }) => {
-  if (!mark) return <TableCell />
+// Shared with the daily punch page (#220), which lists the marks of each employee in one cell
+export const PunchMarksLegendItems = ({
+  included,
+  preAssigned,
+  bySchedule,
+  nextDay
+}: {
+  included: boolean
+  preAssigned: boolean
+  bySchedule: boolean
+  nextDay: boolean
+}) => (
+  <>
+    {included && <li>* Batida incluída manualmente</li>}
+    {preAssigned && <li>{`† ${PRE_ASSIGNED_LABEL}`}</li>}
+    {bySchedule && <li>{`‡ ${BY_SCHEDULE_LABEL}`}</li>}
+    {nextDay && (
+      <li>
+        <sup>+1</sup> Batida do dia seguinte
+      </li>
+    )}
+  </>
+)
 
+export const PunchMark = ({ mark, date }: { mark: TDayMark; date: string }) => {
   const { datetime, record, bySchedule } = mark
   const unpunchedLabel = bySchedule ? BY_SCHEDULE_LABEL : PRE_ASSIGNED_LABEL
   return (
-    <TableCell
-      className={cn(
-        'font-mono tabular-nums',
-        !record && 'text-muted-foreground'
-      )}
-    >
+    <>
       {dayjs(datetime).format('HH:mm')}
       {isNextDay(mark, date) && (
         <>
@@ -92,6 +109,21 @@ const PunchRecordCell = ({ mark, date }: { mark?: TDayMark; date: string }) => {
           </span>
         </>
       )}
+    </>
+  )
+}
+
+const PunchRecordCell = ({ mark, date }: { mark?: TDayMark; date: string }) => {
+  if (!mark) return <TableCell />
+
+  return (
+    <TableCell
+      className={cn(
+        'font-mono tabular-nums',
+        !mark.record && 'text-muted-foreground'
+      )}
+    >
+      <PunchMark mark={mark} date={date} />
     </TableCell>
   )
 }
@@ -360,14 +392,12 @@ export const PunchRecordsTable = ({
         hasOddPunchDays) && (
         <TableCaption className="text-left">
           <ul className="flex flex-col gap-1">
-            {hasManualRecords && <li>* Batida incluída manualmente</li>}
-            {hasPreAssignedBreaks && <li>{`† ${PRE_ASSIGNED_LABEL}`}</li>}
-            {hasScheduleDays && <li>{`‡ ${BY_SCHEDULE_LABEL}`}</li>}
-            {hasNextDayRecords && (
-              <li>
-                <sup>+1</sup> Batida do dia seguinte
-              </li>
-            )}
+            <PunchMarksLegendItems
+              included={hasManualRecords}
+              preAssigned={hasPreAssignedBreaks}
+              bySchedule={hasScheduleDays}
+              nextDay={hasNextDayRecords}
+            />
             {hasOddPunchDays && (
               <li className="flex items-center gap-1">
                 <TriangleAlert

@@ -210,6 +210,24 @@ export const READMISSION_DAYS = 60
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
+// The links may outlast the contract, and a day out of it is never worked by the schedule (#167), the days
+// between two contracts included (#182)
+export const isUnderContract = (
+  {
+    admissionDate,
+    dismissalDate
+  }: Pick<User, 'admissionDate' | 'dismissalDate'>,
+  employments: TEmploymentDates[],
+  date: string
+): boolean =>
+  employments.some(
+    (employment) =>
+      (!employment.admissionDate || employment.admissionDate <= date) &&
+      date <= employment.dismissalDate
+  ) ||
+  ((!admissionDate || dayjs(admissionDate).format(DATE_FORMAT) <= date) &&
+    (!dismissalDate || date <= dismissalDate))
+
 export const formatAdmissionDate = ({
   admissionDate
 }: Pick<User, 'admissionDate'>): string | null =>

@@ -415,11 +415,12 @@ const restore = async (
 const findHistory = async (
   params: TPunchRecordFindHistoryParams
 ): Promise<PunchRecordEvent[]> => {
-  const { companyId, pis, recordIds, initialDate, finalDate } =
+  const { companyId, pisList, recordIds, initialDate, finalDate } =
     findHistoryParamsSchema.parse(params)
+  if (pisList.length === 0) return []
   return await punchRecordRepository.findEvents({
     companyId,
-    pis,
+    pisList,
     recordIds,
     initialDate: dayjs(initialDate).startOf('day').toDate(),
     finalDate: dayjs(finalDate).endOf('day').toDate()
