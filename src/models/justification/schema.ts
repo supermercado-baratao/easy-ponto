@@ -16,7 +16,12 @@ const dataSchema = z.object({
 type TData = z.infer<typeof dataSchema>
 
 const validatePeriod = (
-  { startDate, endDate, startTime, endTime }: TData,
+  {
+    startDate,
+    endDate,
+    startTime,
+    endTime
+  }: Pick<TData, 'startDate' | 'endDate' | 'startTime' | 'endTime'>,
   context: z.RefinementCtx
 ): void => {
   if (endDate < startDate) {
@@ -62,7 +67,9 @@ const validatePeriod = (
   }
 }
 
-const toPersistedData = <T extends TData>({
+const toPersistedData = <
+  T extends Pick<TData, 'startTime' | 'endTime' | 'note'>
+>({
   startTime,
   endTime,
   note,
@@ -84,6 +91,18 @@ export const createSchema = dataSchema
 
 export const updateSchema = dataSchema
   .safeExtend({ id: z.uuidv4() })
+  .superRefine(validatePeriod)
+  .transform(toPersistedData)
+
+export const bulkSchema = dataSchema
+  .omit({ userId: true })
+  .safeExtend({
+    userIds: z
+      .array(z.uuidv4())
+      .min(1, { error: 'Marque pelo menos um funcionário' })
+      // No box checked sends no field, and the list still must say so
+      .prefault([])
+  })
   .superRefine(validatePeriod)
   .transform(toPersistedData)
 

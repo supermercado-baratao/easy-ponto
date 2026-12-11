@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker'
 import { describe, expect, test } from 'vitest'
 
-import { createSchema } from './schema'
+import { bulkSchema, createSchema } from './schema'
 
 const data = {
   companyId: faker.string.uuid(),
@@ -66,5 +66,32 @@ describe('createSchema', () => {
         message: 'O horário de fim deve ser depois do de início'
       }
     ])
+  })
+})
+
+describe('bulkSchema', () => {
+  const bulkData = {
+    companyId: data.companyId,
+    typeId: data.typeId,
+    startDate: data.startDate,
+    endDate: data.endDate
+  }
+
+  test('Asks for an employee when no box was checked', () => {
+    expect(bulkSchema.safeParse(bulkData).error?.issues).toMatchObject([
+      { path: ['userIds'], message: 'Marque pelo menos um funcionário' }
+    ])
+  })
+
+  test('Checks the period as a single justification does', () => {
+    expect(
+      bulkSchema.safeParse({
+        ...bulkData,
+        userIds: [faker.string.uuid()],
+        endDate: '2026-11-11',
+        startTime: '08:00',
+        endTime: '12:00'
+      }).error?.issues
+    ).toMatchObject([{ path: ['startTime'] }])
   })
 })

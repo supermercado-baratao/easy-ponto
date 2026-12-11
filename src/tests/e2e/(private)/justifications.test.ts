@@ -2,7 +2,10 @@ import { expect, test } from '@playwright/test'
 
 import type { User } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import { justificationModel } from '@/models/justification/model'
+import { justificationTypeModel } from '@/models/justification-type/model'
 import { userModel } from '@/models/user/model'
+import { isInactiveUser } from '@/models/user/utils'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
 import orchestrator from '@/tests/orchestrator'
 
@@ -245,5 +248,89 @@ test.describe('Justifications', () => {
         .getByRole('cell')
         .nth(-2)
     ).toHaveAccessibleName('Declaração de horas, 08/07/2030 a 31/07/2030')
+  })
+
+  test('Justifies the same day for several employees, leaving out who already has a justification', async ({
+    page
+  }) => {
+    const companyId = await orchestrator.findMockedCompanyId()
+    const users = await userModel.findManyByCompanyId(companyId)
+    const [justified, other] = users.filter(
+      (item) => item.id !== user.id && !isInactiveUser(item)
+    )
+    const types = await justificationTypeModel.findManyByCompanyId(companyId)
+    await justificationModel.create({
+      companyId,
+      userId: justified.id,
+      typeId: types.find(({ name }) => name === 'Atestado médico')!.id,
+      startDate: '2031-02-17',
+      endDate: '2031-02-17'
+    })
+
+    await page.goto('/registros-de-ponto')
+    await page.getByRole('button', { name: 'Justificar vários' }).click()
+    const sheet = page.getByRole('dialog', {
+      name: 'Justificar vários funcionários'
+    })
+    const employees = sheet.getByRole('group', { name: 'Funcionários' })
+    await employees.getByRole('button', { name: 'Desmarcar todos' }).click()
+    await sheet.getByRole('button', { name: 'Ver prévia' }).click()
+    await expect(
+      sheet.getByText('Marque pelo menos um funcionário')
+    ).toBeVisible()
+
+    await employees.getByLabel('Nome').fill(user.name)
+    await employees.getByRole('button', { name: 'Filtrar' }).click()
+    await expect(employees.getByRole('checkbox')).toHaveCount(1)
+    await expect(
+      employees.getByRole('checkbox', { name: user.name })
+    ).toBeChecked()
+    await employees.getByLabel('Nome').fill('')
+    await employees.getByRole('button', { name: 'Filtrar' }).click()
+    await employees.getByRole('button', { name: 'Desmarcar todos' }).click()
+    for (const { name } of [user, justified]) {
+      await employees.getByRole('checkbox', { name }).check()
+    }
+    await expect(employees.getByText(/^2 de \d+ marcados$/)).toBeVisible()
+
+    await sheet.getByRole('combobox', { name: 'Tipo' }).click()
+    await page.getByRole('option', { name: 'Abono' }).click()
+    await sheet.getByLabel('Data inicial').fill('2031-02-17')
+    await sheet.getByLabel('Data final').fill('2031-02-17')
+    await sheet.getByLabel('Observação').fill('Inventário')
+    await sheet.getByRole('button', { name: 'Ver prévia' }).click()
+    const preview = sheet.getByRole('group', { name: 'Prévia' })
+    await expect(preview).toBeFocused()
+    await expect(
+      preview.getByText(
+        '1 funcionário recebe a justificativa e 1 fica de fora.'
+      )
+    ).toBeVisible()
+    await expect(
+      preview.getByRole('listitem').filter({ hasText: justified.name })
+    ).toHaveText(
+      `${justified.name}: Já tem uma justificativa nessas datas: Atestado médico (17/02/2031)`
+    )
+    await expect(
+      preview.getByRole('listitem').filter({ hasText: other.name })
+    ).toHaveCount(0)
+
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(sheet).toBeHidden()
+    await expect(
+      page.getByText('Justificativa salva para 1 funcionário, 1 ficou de fora!')
+    ).toBeVisible()
+
+    await page.goto(
+      `/registros-de-ponto?${new URLSearchParams({ pis: user.pis, inicio: '2031-02-17', fim: '2031-02-17' })}`
+    )
+    await expect(
+      page
+        .getByRole('table', { name: 'Registros de ponto' })
+        .getByRole('row')
+        .filter({ hasText: '17/02/2031' })
+        .getByRole('cell')
+        .nth(-2)
+    ).toHaveAccessibleName('Abono, 17/02/2031, Inventário')
   })
 })

@@ -5,6 +5,11 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { z } from 'zod'
 
 import { companyModel } from '@/models/company/model'
+import { hoursBankModel } from '@/models/hours-bank/model'
+import {
+  BulkJustificationClosedError,
+  BulkJustificationEmptyError
+} from '@/models/justification/errors'
 import { justificationModel } from '@/models/justification/model'
 import { JustificationTypeInUseError } from '@/models/justification-type/errors'
 import { justificationTypeModel } from '@/models/justification-type/model'
@@ -14,9 +19,10 @@ import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import orchestrator from '@/tests/orchestrator'
 
-const createCompanyWithUser = async (
-  deviceUserIndex: number
-): Promise<{ companyId: string; userId: string }> => {
+const createCompanyWithUsers = async (
+  deviceUserIndex: number,
+  count: number
+): Promise<{ companyId: string; userIds: string[] }> => {
   const { id: companyId } = await companyModel.create({
     name: faker.company.name(),
     address: faker.location.streetAddress(),
@@ -28,12 +34,22 @@ const createCompanyWithUser = async (
   })
   await userModel.createMany(
     mapDeviceUserToUser(
-      deviceUsers.slice(deviceUserIndex, deviceUserIndex + 1),
+      deviceUsers.slice(deviceUserIndex, deviceUserIndex + count),
       companyId
     )
   )
-  const [{ id: userId }] = await userModel.findManyByCompanyId(companyId)
-  return { companyId, userId }
+  const users = await userModel.findManyByCompanyId(companyId)
+  return { companyId, userIds: users.map(({ id }) => id) }
+}
+
+const createCompanyWithUser = async (
+  deviceUserIndex: number
+): Promise<{ companyId: string; userId: string }> => {
+  const { companyId, userIds } = await createCompanyWithUsers(
+    deviceUserIndex,
+    1
+  )
+  return { companyId, userId: userIds[0] }
 }
 
 let companyId: string
@@ -319,5 +335,142 @@ describe('Justification Model', () => {
     ).rejects.toMatchObject({
       cause: `JustificationType ${otherType.id} not found in company ${companyId}`
     })
+  })
+})
+
+describe('Bulk justification', () => {
+  let bulkCompanyId: string
+  let bulkTypeId: string
+  let available: string
+  let justified: string
+  let dismissed: string
+
+  const justifyMany = (
+    data: Partial<Parameters<typeof justificationModel.createMany>[0]>
+  ) =>
+    justificationModel.createMany({
+      companyId: bulkCompanyId,
+      typeId: bulkTypeId,
+      userIds: [available, justified, dismissed],
+      startDate: '2026-11-16',
+      endDate: '2026-11-16',
+      note: 'Inventário',
+      ...data
+    })
+
+  beforeAll(async () => {
+    const created = await createCompanyWithUsers(2, 3)
+    bulkCompanyId = created.companyId
+    ;[available, justified, dismissed] = created.userIds
+    ;[{ id: bulkTypeId }] =
+      await justificationTypeModel.findManyByCompanyId(bulkCompanyId)
+    await justificationModel.create({
+      companyId: bulkCompanyId,
+      userId: justified,
+      typeId: bulkTypeId,
+      startDate: '2026-11-16',
+      endDate: '2026-11-16',
+      startTime: '08:00',
+      endTime: '10:00'
+    })
+    await hoursBankModel.start({ companyId: bulkCompanyId, date: '2026-11-01' })
+    await userModel.update({
+      id: dismissed,
+      companyId: bulkCompanyId,
+      status: 'dismissed',
+      dismissalDate: '2026-11-20',
+      dismissalReason: 'without-cause'
+    })
+  })
+
+  test('Previews who is left out without saving anything', async () => {
+    const preview = await justificationModel.previewMany({
+      companyId: bulkCompanyId,
+      typeId: bulkTypeId,
+      userIds: [available, justified, dismissed],
+      startDate: '2026-11-16',
+      endDate: '2026-11-16'
+    })
+
+    expect(preview.users.map(({ id }) => id)).toEqual([available])
+    expect(preview.excluded).toEqual(
+      expect.arrayContaining([
+        {
+          user: expect.objectContaining({ id: justified }),
+          reason: 'overlap',
+          justification: expect.objectContaining({ startDate: '2026-11-16' })
+        },
+        {
+          user: expect.objectContaining({ id: dismissed }),
+          reason: 'closed',
+          endDate: '2026-11-20'
+        }
+      ])
+    )
+    expect(
+      await justificationModel.findManyInPeriod({
+        userId: available,
+        initialDate: '2026-11-16',
+        finalDate: '2026-11-16'
+      })
+    ).toEqual([])
+  })
+
+  test('Saves the justification only for whoever was not left out', async () => {
+    const plan = await justifyMany({})
+    expect(plan.users.map(({ id }) => id)).toEqual([available])
+
+    const [saved] = await justificationModel.findManyInPeriod({
+      userId: available,
+      initialDate: '2026-11-16',
+      finalDate: '2026-11-16'
+    })
+    expect(saved).toMatchObject({
+      typeId: bulkTypeId,
+      startTime: null,
+      note: 'Inventário'
+    })
+    const [kept] = await justificationModel.findManyInPeriod({
+      userId: justified,
+      initialDate: '2026-11-16',
+      finalDate: '2026-11-16'
+    })
+    expect(kept).toMatchObject({ startTime: 480, endTime: 600 })
+  })
+
+  test('Refuses to save when everyone is left out', async () => {
+    await expect(justifyMany({})).rejects.toBeInstanceOf(
+      BulkJustificationEmptyError
+    )
+  })
+
+  test('Refuses dates in the closed period of the company', async () => {
+    await expect(
+      justifyMany({ startDate: '2026-10-31', endDate: '2026-11-02' })
+    ).rejects.toBeInstanceOf(BulkJustificationClosedError)
+  })
+
+  test('Refuses an employee or a type of another company', async () => {
+    await expect(
+      justifyMany({
+        userIds: [available, otherUserId],
+        startDate: '2026-11-25',
+        endDate: '2026-11-25'
+      })
+    ).rejects.toMatchObject({
+      cause: `User ${otherUserId} not found in company ${bulkCompanyId}`
+    })
+    await expect(
+      justifyMany({ typeId, startDate: '2026-11-25', endDate: '2026-11-25' })
+    ).rejects.toMatchObject({
+      cause: `JustificationType ${typeId} not found in company ${bulkCompanyId}`
+    })
+    expect(
+      await justificationModel.findManyInPeriod({
+        userId: available,
+        initialDate: '2026-11-25',
+        finalDate: '2026-11-25'
+      })
+    ).toEqual([])
   })
 })

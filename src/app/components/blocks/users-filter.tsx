@@ -43,15 +43,37 @@ export type TUsersFilterValues = {
   jobFunction: string | null
 }
 
+const readFilters = (formData: FormData): TUsersFilterValues => {
+  const read = (name: string): string | null => {
+    const value = formData.get(name)
+    return typeof value === 'string' && value.trim() ? value.trim() : null
+  }
+  return {
+    name: read('nome') ?? '',
+    position: read('cargo'),
+    status: read('situacao'),
+    contractType: read('contrato'),
+    group: read('grupo'),
+    jobFunction: read('funcao')
+  }
+}
+
+// `path` filters through the URL, and `onFilter` without it, inside a sheet that keeps its own state
 export const UsersFilter = <T extends TUsersFilterValues>({
   path,
+  onFilter,
+  idPrefix = '',
   positions,
   groups,
   jobFunctions,
   filters,
   children
-}: {
-  path: string
+}: (
+  | { path: string; onFilter?: never }
+  | { path?: never; onFilter: (filters: TUsersFilterValues) => void }
+) & {
+  // The ids must differ when the page's filter and a sheet's are both on the page
+  idPrefix?: string
   positions: string[]
   groups: UserGroup[]
   jobFunctions: JobFunction[]
@@ -64,8 +86,12 @@ export const UsersFilter = <T extends TUsersFilterValues>({
   // The native GET puts every field in the URL, even the empty ones and the defaults
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    const parameters = new URLSearchParams()
     const formData = new FormData(event.currentTarget)
+    if (onFilter) {
+      onFilter(readFilters(formData))
+      return
+    }
+    const parameters = new URLSearchParams()
     for (const [key, value] of formData) {
       if (typeof value === 'string' && value.trim()) {
         parameters.set(key, value.trim())
@@ -79,9 +105,10 @@ export const UsersFilter = <T extends TUsersFilterValues>({
 
   return (
     <>
-      {/* The key resets the uncontrolled fields when the filters change through a link or the history */}
+      {/* The key resets the uncontrolled fields when the filters change through a link or the history. Without
+      the URL the fields already hold what was submitted, and a new key would take the focus away */}
       <form
-        key={JSON.stringify(filters)}
+        key={path ? JSON.stringify(filters) : undefined}
         action={path}
         role="search"
         aria-label="Filtros"
@@ -89,9 +116,9 @@ export const UsersFilter = <T extends TUsersFilterValues>({
         className="flex flex-wrap items-end gap-4"
       >
         <div className="grid gap-3">
-          <Label htmlFor="nome">Nome</Label>
+          <Label htmlFor={`${idPrefix}nome`}>Nome</Label>
           <Input
-            id="nome"
+            id={`${idPrefix}nome`}
             name="nome"
             type="search"
             defaultValue={filters.name}
@@ -99,7 +126,7 @@ export const UsersFilter = <T extends TUsersFilterValues>({
           />
         </div>
         <Select
-          id="cargo"
+          id={`${idPrefix}cargo`}
           name="cargo"
           label="Cargo na folha"
           placeholder="Cargo na folha"
@@ -115,7 +142,7 @@ export const UsersFilter = <T extends TUsersFilterValues>({
         />
         {jobFunctions.length > 0 && (
           <Select
-            id="funcao"
+            id={`${idPrefix}funcao`}
             name="funcao"
             label="Função"
             placeholder="Função"
@@ -129,7 +156,7 @@ export const UsersFilter = <T extends TUsersFilterValues>({
         )}
         {groups.length > 0 && (
           <Select
-            id="grupo"
+            id={`${idPrefix}grupo`}
             name="grupo"
             label="Grupo"
             placeholder="Grupo"
@@ -145,7 +172,7 @@ export const UsersFilter = <T extends TUsersFilterValues>({
           />
         )}
         <Select
-          id="situacao"
+          id={`${idPrefix}situacao`}
           name="situacao"
           label="Situação"
           placeholder="Situação"
@@ -154,7 +181,7 @@ export const UsersFilter = <T extends TUsersFilterValues>({
           className="w-44"
         />
         <Select
-          id="contrato"
+          id={`${idPrefix}contrato`}
           name="contrato"
           label="Contrato"
           placeholder="Contrato"

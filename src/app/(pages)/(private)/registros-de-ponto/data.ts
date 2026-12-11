@@ -1,11 +1,15 @@
 import { redirect } from 'next/navigation'
 
+import type { TBulkJustificationUser } from '@/app/components/blocks/bulk-justification/types'
+import { toBulkJustificationUsers } from '@/app/components/blocks/bulk-justification/utils'
 import { requireCompany } from '@/entry/session'
 import type {
+  JobFunction,
   JustificationType,
   PunchReason,
   TJustificationWithType,
-  User
+  User,
+  UserGroup
 } from '@/infra/database/types'
 import { absenceModel } from '@/models/absence/model'
 import {
@@ -28,7 +32,15 @@ import { groupEventsByDay } from '@/models/punch-record/utils'
 import { synchronizationModel } from '@/models/synchronization/model'
 import type { TSynchronizationSummary } from '@/models/synchronization/types'
 import { userModel } from '@/models/user/model'
-import { isInactiveUser } from '@/models/user/utils'
+import { getPositions, isInactiveUser } from '@/models/user/utils'
+
+// Only an editor justifies several employees, so only their page reads the groups and the functions
+type TBulkJustificationData = {
+  users: TBulkJustificationUser[]
+  positions: string[]
+  groups: UserGroup[]
+  jobFunctions: JobFunction[]
+}
 
 type TPunchRecordsPageData = {
   hasDevice: boolean
@@ -44,6 +56,7 @@ type TPunchRecordsPageData = {
   alertLimits: TAlertLimits | null
   restBalances: TRestBalance[]
   punchHistory: Record<string, TPunchRecordHistoryEvent[]>
+  bulkJustification: TBulkJustificationData | null
   canEdit: boolean
 }
 
@@ -69,7 +82,11 @@ export const getPunchRecordsPageData = async ({
   }
   // The synchronization saves the former employees of the AFD (#30), who would otherwise be mixed
   // among the active ones and could be the one the page opens on
-  const savedUsers = await userModel.findManyByCompanyId(company.id)
+  const organization = canEdit
+    ? await userModel.findManyWithOrganization(company.id)
+    : null
+  const savedUsers =
+    organization?.users ?? (await userModel.findManyByCompanyId(company.id))
   const users = savedUsers.toSorted(
     (a, b) => Number(isInactiveUser(a)) - Number(isInactiveUser(b))
   )
@@ -137,6 +154,12 @@ export const getPunchRecordsPageData = async ({
     alertLimits,
     restBalances,
     punchHistory,
+    bulkJustification: organization && {
+      users: toBulkJustificationUsers(organization.users),
+      positions: getPositions(organization.users),
+      groups: organization.groups,
+      jobFunctions: organization.jobFunctions
+    },
     canEdit
   }
 }
