@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 import { Header } from '@/app/components/blocks/header'
+import { PrintButton } from '@/app/components/blocks/print-button'
 import {
   type TUsersFilterValues,
   UsersFilter
@@ -15,14 +16,18 @@ import type {
   UserEmployment,
   UserGroup
 } from '@/infra/database/types'
+import type { TEmployeeListRow } from '@/models/employee-list/types'
 import type { TRecordRetention } from '@/models/record-retention/types'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
 import type { TUserWithOrganization } from '@/models/user/types'
 
+import { EmployeeListPrint } from './employee-list-print'
+import { SpreadsheetButton } from './spreadsheet-button/spreadsheet-button'
 import { UsersTable } from './users-table'
 
 export const MainContent = ({
   users,
+  employeeList,
   total,
   positions,
   groups,
@@ -38,6 +43,7 @@ export const MainContent = ({
   canEdit
 }: {
   users: TUserWithOrganization[]
+  employeeList: TEmployeeListRow[]
   total: number
   positions: string[]
   groups: UserGroup[]
@@ -53,31 +59,45 @@ export const MainContent = ({
   canEdit: boolean
 }) => (
   <>
-    <Header title="Funcionários" />
+    <Header title="Funcionários">
+      {users.length > 0 && (
+        <div className="flex gap-2">
+          <SpreadsheetButton filters={filters} />
+          <PrintButton iconOnlyOnPhones />
+        </div>
+      )}
+    </Header>
     <_MainContent className="flex flex-col gap-6">
       {total > 0 ? (
         <>
-          <UsersFilter
-            path="/funcionarios"
-            positions={positions}
-            groups={groups}
-            jobFunctions={jobFunctions}
-            filters={filters}
-          />
-          {users.length > 0 ? (
-            <UsersTable
-              users={users}
+          <div className="print:hidden">
+            <UsersFilter
+              path="/funcionarios"
+              positions={positions}
               groups={groups}
               jobFunctions={jobFunctions}
-              shiftPatterns={shiftPatterns}
-              assignments={assignments}
-              restBreaks={restBreaks}
-              nursingBreakPeriods={nursingBreakPeriods}
-              employments={employments}
-              retentions={retentions}
-              today={today}
-              canEdit={canEdit}
+              filters={filters}
             />
+          </div>
+          {users.length > 0 ? (
+            <>
+              <EmployeeListPrint rows={employeeList} />
+              <div className="print:hidden">
+                <UsersTable
+                  users={users}
+                  groups={groups}
+                  jobFunctions={jobFunctions}
+                  shiftPatterns={shiftPatterns}
+                  assignments={assignments}
+                  restBreaks={restBreaks}
+                  nursingBreakPeriods={nursingBreakPeriods}
+                  employments={employments}
+                  retentions={retentions}
+                  today={today}
+                  canEdit={canEdit}
+                />
+              </div>
+            </>
           ) : (
             <p className="text-sm text-muted-foreground">
               Nenhum funcionário encontrado com esses filtros

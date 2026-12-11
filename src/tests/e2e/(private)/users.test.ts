@@ -1,4 +1,7 @@
+import { readFile } from 'node:fs/promises'
+
 import { expect, test } from '@playwright/test'
+import * as xlsx from 'xlsx'
 
 import type { User } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
@@ -144,6 +147,41 @@ test.describe('Users', () => {
     await expect(
       page.getByText('Nenhum funcionário encontrado com esses filtros')
     ).toBeVisible()
+  })
+
+  test('Warns of the personal data and downloads the spreadsheet of the filtered employees', async ({
+    page
+  }) => {
+    const { name: listedName, pis } = deviceUsers[0]
+    await page.goto(
+      `/funcionarios?${new URLSearchParams({ nome: listedName })}`
+    )
+    const button = page.getByRole('button', { name: 'Baixar planilha' })
+    const dialog = page.getByRole('alertdialog', {
+      name: 'Baixar a planilha de funcionários?'
+    })
+
+    await button.click()
+    await expect(dialog).toContainText('LGPD')
+    await dialog.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(dialog).toBeHidden()
+
+    await button.click()
+    const downloadPromise = page.waitForEvent('download')
+    await dialog.getByRole('button', { name: 'Baixar planilha' }).click()
+    const download = await downloadPromise
+    await expect(dialog).toBeHidden()
+    expect(download.suggestedFilename()).toBe(
+      `funcionarios_${wallClockNow().format('YYYY-MM-DD')}.xlsx`
+    )
+    const workbook = xlsx.read(await readFile(await download.path()))
+    const [header, ...rows] = xlsx.utils.sheet_to_json<string[]>(
+      workbook.Sheets[workbook.SheetNames[0]],
+      { header: 1 }
+    )
+    expect(rows).toHaveLength(1)
+    expect(rows[0][header.indexOf('Nome')]).toBe(listedName)
+    expect(rows[0][header.indexOf('PIS')]).toBe(pis)
   })
 })
 
