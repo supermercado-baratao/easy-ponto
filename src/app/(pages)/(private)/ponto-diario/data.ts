@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import type { TBulkJustificationUser } from '@/app/components/blocks/bulk-justification/types'
+import { toBulkJustificationUsers } from '@/app/components/blocks/bulk-justification/utils'
 import type { TPunchReasonOption } from '@/app/components/blocks/day-actions/punch-record/types'
 import { getRestBalanceOfDay } from '@/app/components/blocks/day-actions/utils'
 import {
@@ -56,6 +58,8 @@ type TDailyAttendancePageData = {
   today: string
   justificationTypes: JustificationType[]
   punchReasons: TPunchReasonOption[]
+  // Only an editor justifies several employees
+  bulkJustificationUsers: TBulkJustificationUser[]
   canEdit: boolean
 }
 
@@ -175,6 +179,7 @@ export const getDailyAttendancePageData = async (searchParameters: {
     today,
     justificationTypes,
     punchReasons,
+    bulkJustificationUsers: canEdit ? toBulkJustificationUsers(allUsers) : [],
     canEdit
   }
 }

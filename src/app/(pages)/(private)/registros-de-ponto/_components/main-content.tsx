@@ -1,3 +1,5 @@
+import { BulkJustificationSheet } from '@/app/components/blocks/bulk-justification/bulk-justification-sheet'
+import type { TBulkJustificationUser } from '@/app/components/blocks/bulk-justification/types'
 import { DayActionsMenu } from '@/app/components/blocks/day-actions/day-actions-menu'
 import { JustificationProvider } from '@/app/components/blocks/day-actions/justification/justification-provider'
 import type { TPunchReasonOption } from '@/app/components/blocks/day-actions/punch-record/types'
@@ -12,9 +14,11 @@ import { PunchRecordsTable } from '@/app/components/blocks/punch-records-table'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import { Typography } from '@/app/components/ui/custom/typography'
 import type {
+  JobFunction,
   JustificationType,
   TJustificationWithType,
-  User
+  User,
+  UserGroup
 } from '@/infra/database/types'
 import type { TRestBalance } from '@/models/absence/utils'
 import type { TAlertLimits, TJourneyDay } from '@/models/journey/types'
@@ -43,6 +47,7 @@ export const MainContent = ({
   alertLimits,
   restBalances,
   punchHistory,
+  bulkJustification,
   canEdit
 }: {
   hasDevice: boolean
@@ -58,11 +63,25 @@ export const MainContent = ({
   alertLimits: TAlertLimits | null
   restBalances: TRestBalance[]
   punchHistory: Record<string, TPunchRecordHistoryEvent[]>
+  bulkJustification: {
+    users: TBulkJustificationUser[]
+    positions: string[]
+    groups: UserGroup[]
+    jobFunctions: JobFunction[]
+  } | null
   canEdit: boolean
 }) => (
   <>
     <Header title="Registros de Ponto">
-      {canEdit && hasDevice && <SynchronizationButton />}
+      <div className="flex gap-2">
+        {bulkJustification && bulkJustification.users.length > 0 && (
+          <BulkJustificationSheet
+            {...bulkJustification}
+            types={justificationTypes}
+          />
+        )}
+        {canEdit && hasDevice && <SynchronizationButton />}
+      </div>
     </Header>
     <_MainContent className="flex flex-col gap-6">
       {synchronization && (

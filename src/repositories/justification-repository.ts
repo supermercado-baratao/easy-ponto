@@ -73,6 +73,12 @@ export const justificationRepository = {
     return justification
   },
 
+  // A single insert, so either every justification is saved or none is
+  createMany: async (
+    data: TInputData<Justification>[]
+  ): Promise<Justification[]> =>
+    await database.insert(justifications).values(data).returning(),
+
   update: async ({
     id,
     ...data

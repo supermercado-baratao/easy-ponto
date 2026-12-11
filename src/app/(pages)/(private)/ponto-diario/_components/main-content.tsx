@@ -1,5 +1,7 @@
 import Link from 'next/link'
 
+import { BulkJustificationSheet } from '@/app/components/blocks/bulk-justification/bulk-justification-sheet'
+import type { TBulkJustificationUser } from '@/app/components/blocks/bulk-justification/types'
 import { JustificationProvider } from '@/app/components/blocks/day-actions/justification/justification-provider'
 import type { TPunchReasonOption } from '@/app/components/blocks/day-actions/punch-record/types'
 import { DAY_ACTIONS_FALLBACK_FOCUS } from '@/app/components/blocks/day-actions/utils'
@@ -54,6 +56,7 @@ export const MainContent = ({
   today,
   justificationTypes,
   punchReasons,
+  bulkJustificationUsers,
   canEdit
 }: {
   rows: TDailyRow[]
@@ -67,10 +70,30 @@ export const MainContent = ({
   today: string
   justificationTypes: JustificationType[]
   punchReasons: TPunchReasonOption[]
+  bulkJustificationUsers: TBulkJustificationUser[]
   canEdit: boolean
 }) => (
   <>
-    <Header title="Ponto Diário" />
+    <Header title="Ponto Diário">
+      {bulkJustificationUsers.length > 0 && (
+        <BulkJustificationSheet
+          users={bulkJustificationUsers}
+          positions={positions}
+          groups={groups}
+          jobFunctions={jobFunctions}
+          types={justificationTypes}
+          defaultFilters={{
+            name: filters.name,
+            position: filters.position,
+            status: filters.status,
+            contractType: filters.contractType,
+            group: filters.group,
+            jobFunction: filters.jobFunction
+          }}
+          defaultValues={{ startDate: filters.date, endDate: filters.date }}
+        />
+      )}
+    </Header>
     <_MainContent className="flex flex-col gap-6">
       {total > 0 ? (
         <>
