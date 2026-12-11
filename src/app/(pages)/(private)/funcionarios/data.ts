@@ -14,6 +14,8 @@ import type {
   UserGroup
 } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
+import type { TEmployeeListRow } from '@/models/employee-list/types'
+import { buildEmployeeListRows } from '@/models/employee-list/utils'
 import { nursingBreakPeriodModel } from '@/models/nursing-break-period/model'
 import { recordRetentionModel } from '@/models/record-retention/model'
 import type { TRecordRetention } from '@/models/record-retention/types'
@@ -32,6 +34,7 @@ import {
 
 type TUsersPageData = {
   users: TUserWithOrganization[]
+  employeeList: TEmployeeListRow[]
   total: number
   positions: string[]
   groups: UserGroup[]
@@ -85,17 +88,27 @@ export const getUsersPageData = async (searchParameters: {
     organization,
     searchParameters
   )
+  const users = filterUsersByOrganization(
+    filterUsers(allUsers, {
+      name,
+      position: position ?? undefined,
+      status,
+      contractType
+    }),
+    organizationFilters,
+    organization
+  )
+  const today = wallClockNow().format('YYYY-MM-DD')
   return {
-    users: filterUsersByOrganization(
-      filterUsers(allUsers, {
-        name,
-        position: position ?? undefined,
-        status,
-        contractType
-      }),
-      organizationFilters,
-      organization
-    ),
+    users,
+    employeeList: buildEmployeeListRows({
+      users,
+      groups,
+      jobFunctions,
+      shiftPatterns,
+      assignments,
+      today
+    }),
     total: allUsers.length,
     positions: getPositions(allUsers),
     groups,
@@ -135,7 +148,7 @@ export const getUsersPageData = async (searchParameters: {
     nursingBreakPeriods,
     employments,
     retentions,
-    today: wallClockNow().format('YYYY-MM-DD'),
+    today,
     canEdit
   }
 }
