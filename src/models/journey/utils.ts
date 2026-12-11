@@ -262,7 +262,7 @@ const getScheduleIntervals = (
     ? []
     : subtractIntervals(scheduled, toJustifiedIntervals(justifications))
 
-const toJustifiedIntervals = (
+export const toJustifiedIntervals = (
   justifications: TJustificationWithType[]
 ): TInterval[] =>
   justifications

@@ -11,6 +11,7 @@ import {
   TableRow
 } from '@/app/components/ui/shadcn/table'
 import { getAlertLabel } from '@/app/utils/journey-alert'
+import { getPunchRecordsHref } from '@/app/utils/punch-record'
 import type { TBreakMapRow } from '@/models/break-map/types'
 import type { TAlertLimits, TDayBreakKind } from '@/models/journey/types'
 import { formatCycleTime } from '@/models/shift-pattern/utils'
@@ -289,7 +290,11 @@ export const BreaksTable = ({
           >
             <TableHead scope="row" className="py-2 font-normal">
               <Link
-                href={`/registros-de-ponto?${new URLSearchParams({ pis: row.user.pis, inicio: date, fim: date })}`}
+                href={getPunchRecordsHref({
+                  pis: row.user.pis,
+                  initialDate: date,
+                  finalDate: date
+                })}
                 className="underline-offset-4 hover:underline"
               >
                 <span className="sr-only">Registros de ponto de </span>

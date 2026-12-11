@@ -11,9 +11,8 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/app/components/ui/shadcn/select'
+import { getPunchRecordsHref } from '@/app/utils/punch-record'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
-
-import { getPunchRecordsHref } from '../utils'
 
 export const UserSelect = ({
   options,

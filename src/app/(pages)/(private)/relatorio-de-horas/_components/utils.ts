@@ -74,13 +74,6 @@ export const filterRowAdjustments = <
   )
 }
 
-export const getPunchRecordsHref = ({
-  pis,
-  initialDate,
-  finalDate
-}: TPunchRecordPeriod & { pis: string }): string =>
-  `/registros-de-ponto?${new URLSearchParams({ pis, inicio: initialDate, fim: finalDate })}`
-
 // A readmitted employee has a row per contract in the period, and the statement of the employee holds both. The
 // row of the current contract has no termination, so an employee is inactive only when every row has one
 export const getStatementUsers = (

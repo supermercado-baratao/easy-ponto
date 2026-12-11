@@ -115,7 +115,7 @@ export const getPunchRecordsPageData = async ({
           days,
           await punchRecordModel.findHistory({
             companyId: company.id,
-            pis: user.pis,
+            pisList: [user.pis],
             recordIds: days.flatMap(({ punchRecords, disregardedRecords }) =>
               [...punchRecords, ...disregardedRecords].map(({ id }) => id)
             ),

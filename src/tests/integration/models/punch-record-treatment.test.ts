@@ -62,7 +62,7 @@ const toTimes = (records: { datetime: Date }[]): string[] =>
 const findHistory = async (date: string, recordIds: string[] = []) =>
   await punchRecordModel.findHistory({
     companyId,
-    pis: user.pis,
+    pisList: [user.pis],
     recordIds,
     initialDate: date,
     finalDate: date
@@ -420,7 +420,7 @@ describe('Punch record treatment', () => {
       expect(
         await punchRecordModel.findHistory({
           companyId: otherCompanyId,
-          pis: user.pis,
+          pisList: [user.pis],
           recordIds: [record.id],
           initialDate: '2026-11-16',
           finalDate: '2026-11-16'

@@ -3,13 +3,13 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import Link from 'next/link'
 
 import { buttonVariants } from '@/app/components/ui/shadcn/button'
+import { getPunchRecordsHref } from '@/app/utils/punch-record'
 import { getStatusLabel } from '@/app/utils/user-status'
 import type { User } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import { isInactiveUser } from '@/models/user/utils'
 
-import { getPunchRecordsHref } from '../utils'
 import { UserSelect } from './user-select'
 
 const NavigationLink = ({

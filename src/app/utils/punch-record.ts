@@ -1,7 +1,17 @@
 import type { PunchRecord } from '@/infra/database/types'
 import { dayjs, toWallClock } from '@/infra/dayjs'
-import type { TPunchRecordHistoryEvent } from '@/models/punch-record/types'
+import type {
+  TPunchRecordHistoryEvent,
+  TPunchRecordPeriod
+} from '@/models/punch-record/types'
 import { isDisregarded, isIncluded } from '@/models/punch-record/utils'
+
+export const getPunchRecordsHref = ({
+  pis,
+  initialDate,
+  finalDate
+}: TPunchRecordPeriod & { pis: string }): string =>
+  `/registros-de-ponto?${new URLSearchParams({ pis, inicio: initialDate, fim: finalDate })}`
 
 export const getPunchRecordTime = ({
   datetime

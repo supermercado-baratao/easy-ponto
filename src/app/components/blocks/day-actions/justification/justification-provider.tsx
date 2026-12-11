@@ -38,12 +38,17 @@ import type {
   User
 } from '@/infra/database/types'
 
+import { getDayActionsFinalFocus } from '../utils'
 import { removeJustification } from './actions'
 import { JustificationForm } from './justification-form'
 import type { TRemoveJustificationState } from './types'
-import { getDayActionsId, getJustificationFormValues } from './utils'
+import { getJustificationFormValues } from './utils'
 
-type TTarget = { date: string; justification?: TJustificationWithType }
+type TTarget = {
+  user: Pick<User, 'id' | 'name'>
+  date: string
+  justification?: TJustificationWithType
+}
 
 type TJustificationActions = {
   openForm: (target: TTarget) => void
@@ -64,9 +69,8 @@ export const useJustificationActions = (): TJustificationActions => {
   return actions
 }
 
-const getDayActionsTrigger = (target: TTarget | null): HTMLElement | null =>
-  target &&
-  document.querySelector<HTMLElement>(`#${getDayActionsId(target.date)}`)
+const getFinalFocus = (target: TTarget | null): HTMLElement | null =>
+  target && getDayActionsFinalFocus(target.user.id, target.date)
 
 const RemoveJustificationDialog = ({
   open,
@@ -103,7 +107,7 @@ const RemoveJustificationDialog = ({
         if (!open) onClose()
       }}
     >
-      <AlertDialogContent finalFocus={() => getDayActionsTrigger(target)}>
+      <AlertDialogContent finalFocus={() => getFinalFocus(target)}>
         <AlertDialogHeader>
           <AlertDialogTitle>Remover justificativa?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -136,11 +140,9 @@ const RemoveJustificationDialog = ({
 }
 
 export const JustificationProvider = ({
-  user,
   types,
   children
 }: {
-  user: Pick<User, 'id' | 'name'>
   types: JustificationType[]
   children: ReactNode
 }) => {
@@ -174,17 +176,17 @@ export const JustificationProvider = ({
       <Sheet open={formOpen} onOpenChange={setFormOpen}>
         <SheetContent
           className="data-[side=right]:w-full data-[side=right]:sm:max-w-md"
-          finalFocus={() => getDayActionsTrigger(formTarget)}
+          finalFocus={() => getFinalFocus(formTarget)}
         >
           <SheetHeader>
             <SheetTitle>{title}</SheetTitle>
-            <SheetDescription>{user.name}</SheetDescription>
+            <SheetDescription>{formTarget?.user.name}</SheetDescription>
           </SheetHeader>
           {types.length > 0 ? (
             formTarget && (
               <JustificationForm
-                key={`${formTarget.date}-${formTarget.justification?.id}`}
-                userId={user.id}
+                key={`${formTarget.user.id}-${formTarget.date}-${formTarget.justification?.id}`}
+                userId={formTarget.user.id}
                 types={types}
                 defaultValues={
                   formTarget.justification

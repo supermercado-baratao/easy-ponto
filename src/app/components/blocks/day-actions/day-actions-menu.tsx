@@ -25,16 +25,21 @@ import { dayjs } from '@/infra/dayjs'
 import type { TRestBalance } from '@/models/absence/utils'
 import type { TPunchRecordHistoryEvent } from '@/models/punch-record/types'
 
-import { AbsenceRestDialog } from '../absence-rest/absence-rest-dialog'
-import { ExceptionAbsenceMenuItem } from '../exception-absence/exception-absence-menu-item'
-import { PunchRecordsSheet } from '../punch-record/punch-records-sheet'
-import type { TPunchReasonOption } from '../punch-record/types'
-import { RemoveScheduleAcceptanceMenuItem } from '../schedule-acceptance/remove-schedule-acceptance-menu-item'
-import { ScheduleAcceptanceDialog } from '../schedule-acceptance/schedule-acceptance-dialog'
-import { UngrantedBreakMenuItem } from '../ungranted-break/ungranted-break-menu-item'
-import type { TBreakAction, TExceptionAction, TScheduleAction } from '../utils'
-import { useJustificationActions } from './justification-provider'
-import { getDayActionsId } from './utils'
+import { AbsenceRestDialog } from './absence-rest/absence-rest-dialog'
+import { ExceptionAbsenceMenuItem } from './exception-absence/exception-absence-menu-item'
+import { useJustificationActions } from './justification/justification-provider'
+import { PunchRecordsSheet } from './punch-record/punch-records-sheet'
+import type { TPunchReasonOption } from './punch-record/types'
+import { RemoveScheduleAcceptanceMenuItem } from './schedule-acceptance/remove-schedule-acceptance-menu-item'
+import { ScheduleAcceptanceDialog } from './schedule-acceptance/schedule-acceptance-dialog'
+import { UngrantedBreakMenuItem } from './ungranted-break/ungranted-break-menu-item'
+import {
+  getDayActionsFinalFocus,
+  getDayActionsId,
+  type TBreakAction,
+  type TExceptionAction,
+  type TScheduleAction
+} from './utils'
 
 export const DayActionsMenu = ({
   userId,
@@ -47,7 +52,8 @@ export const DayActionsMenu = ({
   breakAction,
   exceptionAction,
   scheduleAction,
-  restBalance
+  restBalance,
+  triggerSubject
 }: {
   userId: string
   userName: string
@@ -66,6 +72,8 @@ export const DayActionsMenu = ({
   // Only an absence a day off may replace, in a month with one still to come, gets the balance, so the menu
   // offers the swap only then
   restBalance: TRestBalance | null
+  // /ponto-diario lists the same date for several employees, so it names the employee instead of the date
+  triggerSubject?: string
 }) => {
   const { openForm, openRemoval } = useJustificationActions()
   const [restOpen, setRestOpen] = useState(false)
@@ -81,7 +89,8 @@ export const DayActionsMenu = ({
   const [scheduleCount, setScheduleCount] = useState(0)
   // The menu unmounts its items when it closes, so the pending state stays here (#180)
   const [pending, startTransition] = useTransition()
-  const triggerId = getDayActionsId(date)
+  const triggerId = getDayActionsId(userId, date)
+  const user = { id: userId, name: userName }
 
   return (
     <>
@@ -94,7 +103,7 @@ export const DayActionsMenu = ({
               size="icon"
               disabled={pending}
               focusableWhenDisabled
-              aria-label={`Ações de ${dayjs(date).format('DD/MM/YYYY')}`}
+              aria-label={`Ações de ${triggerSubject ?? dayjs(date).format('DD/MM/YYYY')}`}
             />
           }
         >
@@ -104,7 +113,7 @@ export const DayActionsMenu = ({
           <DropdownMenuItem onClick={() => setPunchesOpen(true)}>
             Tratar batidas
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => openForm({ date })}>
+          <DropdownMenuItem onClick={() => openForm({ user, date })}>
             Justificar
           </DropdownMenuItem>
           {breakAction && (
@@ -166,13 +175,13 @@ export const DayActionsMenu = ({
                     {getJustificationLabel(justification)}
                   </DropdownMenuLabel>
                   <DropdownMenuItem
-                    onClick={() => openForm({ date, justification })}
+                    onClick={() => openForm({ user, date, justification })}
                   >
                     Editar {label}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     variant="destructive"
-                    onClick={() => openRemoval({ date, justification })}
+                    onClick={() => openRemoval({ user, date, justification })}
                   >
                     Remover {label}
                   </DropdownMenuItem>
@@ -191,7 +200,7 @@ export const DayActionsMenu = ({
         records={punchRecords}
         reasons={punchReasons}
         history={punchHistory}
-        finalFocus={() => document.querySelector(`#${triggerId}`)}
+        finalFocus={() => getDayActionsFinalFocus(userId, date)}
       />
       {openedNote !== undefined && (
         <ScheduleAcceptanceDialog
@@ -201,7 +210,7 @@ export const DayActionsMenu = ({
           userId={userId}
           date={date}
           note={openedNote}
-          finalFocus={() => document.querySelector(`#${triggerId}`)}
+          finalFocus={() => getDayActionsFinalFocus(userId, date)}
         />
       )}
       {openedBalance && (
@@ -212,7 +221,7 @@ export const DayActionsMenu = ({
           userId={userId}
           date={date}
           balance={openedBalance}
-          finalFocus={() => document.querySelector(`#${triggerId}`)}
+          finalFocus={() => getDayActionsFinalFocus(userId, date)}
         />
       )}
     </>
