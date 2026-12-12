@@ -81,6 +81,9 @@ test.describe('Justifications', () => {
     await editSheet
       .getByRole('checkbox', { name: 'Conta como ausência no absenteísmo' })
       .click()
+    await editSheet
+      .getByRole('checkbox', { name: 'Liberado para solicitação' })
+      .click()
     await editSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(editSheet).toBeHidden()
     await expect(
@@ -90,6 +93,7 @@ test.describe('Justifications', () => {
       'Abona',
       'Licença remunerada',
       'Conta como ausência',
+      'Liberado',
       ''
     ])
 

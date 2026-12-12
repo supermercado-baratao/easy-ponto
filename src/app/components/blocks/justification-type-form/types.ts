@@ -9,7 +9,8 @@ export type TJustificationTypeFormValues = Partial<
     | 'description'
     | 'effect'
     | 'vacationEffect'
-    | 'countsAsAbsence',
+    | 'countsAsAbsence'
+    | 'requestable',
     string
   >
 >

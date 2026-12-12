@@ -140,6 +140,26 @@ export const JustificationTypeForm = ({
             compensações e abonos costumam ficar de fora.
           </p>
         </div>
+        <div className="grid gap-3">
+          <Label className="font-normal">
+            <Checkbox
+              key={values.requestable}
+              name="requestable"
+              value="true"
+              uncheckedValue="false"
+              defaultChecked={values.requestable === 'true'}
+              aria-describedby={`${id}-requestable-description`}
+            />
+            Liberado para solicitação
+          </Label>
+          <p
+            id={`${id}-requestable-description`}
+            className="-mt-1 text-sm text-muted-foreground"
+          >
+            O funcionário pode pedir essa justificativa em Meu Ponto, e quem
+            edita aprova ou recusa em Solicitações.
+          </p>
+        </div>
       </form>
       {renderFooter(
         <Button

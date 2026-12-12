@@ -25,9 +25,13 @@ export const PUNCH_RECORD_EVENT_ACTIONS = [
   'restore'
 ] as const
 
-// The report import also includes and disregards punches, so the history tells it apart from a treatment in
-// /registros-de-ponto (#197)
-export const PUNCH_RECORD_EVENT_SOURCES = ['manual', 'import'] as const
+// The report import also includes and disregards punches, and approving an employee's request includes one (#227),
+// so the history tells them apart from a treatment in /registros-de-ponto (#197)
+export const PUNCH_RECORD_EVENT_SOURCES = [
+  'manual',
+  'import',
+  'request'
+] as const
 
 // Anexo VI of Portaria 671: the reason of an included or disregarded punch has up to 150 characters
 export const REASON_MAX_LENGTH = 150

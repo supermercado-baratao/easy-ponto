@@ -19,6 +19,7 @@ import {
   Hourglass,
   LayoutDashboard,
   LucideIcon,
+  MessageSquareText,
   PhoneCall,
   Settings,
   Sigma,
@@ -29,6 +30,8 @@ import {
   UserX
 } from 'lucide-react'
 
+import type { TSidebarCounts } from './types'
+
 type TNavItem = {
   section: 'primary' | 'secondary'
   groups: {
@@ -38,7 +41,7 @@ type TNavItem = {
       path: string
       icon: LucideIcon
       editOnly?: boolean
-      showsPendingItemsCount?: boolean
+      count?: keyof TSidebarCounts
     }[]
   }[]
 }
@@ -59,7 +62,13 @@ export const navItems: TNavItem[] = [
             title: 'Pendências',
             path: '/pendencias',
             icon: CircleAlert,
-            showsPendingItemsCount: true
+            count: 'pendingItems'
+          },
+          {
+            title: 'Solicitações',
+            path: '/solicitacoes',
+            icon: MessageSquareText,
+            count: 'employeeRequests'
           },
           {
             title: 'Ponto Diário',

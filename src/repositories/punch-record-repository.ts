@@ -85,9 +85,10 @@ export const punchRecordRepository = {
 
   createTreated: async (
     data: TPunchRecordInsert,
-    event: TPunchRecordEventInsert
+    event: TPunchRecordEventInsert,
+    transaction?: TTransaction
   ): Promise<PunchRecord> =>
-    await database.transaction(async (tx) => {
+    await runInTransaction(transaction, async (tx) => {
       const [record] = await tx.insert(punchRecords).values(data).returning()
       await insertEvents(tx, [{ ...event, record }])
       return record

@@ -1,13 +1,23 @@
+import { getEmployeeRequestSubject } from '@/app/utils/employee-request'
 import { requireMembership } from '@/entry/session'
 import type { TJustificationWithType } from '@/infra/database/types'
-import { dayjs } from '@/infra/dayjs'
+import { dayjs, toWallClock, wallClockNow } from '@/infra/dayjs'
+import { employeeRequestModel } from '@/models/employee-request/model'
 import { hoursBankModel } from '@/models/hours-bank/model'
 import { journeyModel } from '@/models/journey/model'
 import type { TJourneyDay, TJourneyTotals } from '@/models/journey/types'
 import { sumDays } from '@/models/journey/utils'
+import { justificationTypeModel } from '@/models/justification-type/model'
+import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { userModel } from '@/models/user/model'
 import { workloadCalendarModel } from '@/models/workload-calendar/model'
+
+import type {
+  TMyRequest,
+  TRequestJustificationType,
+  TRequestPunchReason
+} from './_components/employee-requests/types'
 
 type TEmployeeHomePageData = {
   name: string
@@ -20,7 +30,17 @@ type TEmployeeHomePageData = {
     overtimePercentages: number[]
   } | null
   bankClosings: { id: string; label: string }[]
+  requests: {
+    canRequest: boolean
+    today: string
+    punchReasons: TRequestPunchReason[]
+    justificationTypes: TRequestJustificationType[]
+    mine: TMyRequest[]
+  } | null
 }
+
+const formatInstant = (instant: Date): string =>
+  toWallClock(instant).format('DD/MM/YYYY [às] HH:mm')
 
 export const getEmployeeHomePageData = async (searchParameters: {
   month?: string
@@ -37,18 +57,62 @@ export const getEmployeeHomePageData = async (searchParameters: {
     companyName: membership.company.name,
     month
   }
-  if (!user) return { ...header, journey: null, bankClosings: [] }
+  if (!user) {
+    return { ...header, journey: null, bankClosings: [], requests: null }
+  }
 
-  const [{ days, justifications, overtimePercentages }, closings] =
-    await Promise.all([
-      journeyModel.findUserDays({
-        companyId,
-        user,
-        ...punchRecordModel.getMonthPeriod(month)
-      }),
-      hoursBankModel.findUserClosings({ companyId, userId: user.id })
-    ])
+  const [
+    { days, justifications, overtimePercentages },
+    closings,
+    punchReasons,
+    justificationTypes,
+    requests
+  ] = await Promise.all([
+    journeyModel.findUserDays({
+      companyId,
+      user,
+      ...punchRecordModel.getMonthPeriod(month)
+    }),
+    hoursBankModel.findUserClosings({ companyId, userId: user.id }),
+    punchReasonModel.findManyByCompanyId(companyId),
+    justificationTypeModel.findManyByCompanyId(companyId),
+    employeeRequestModel.findManyByUser({ companyId, userId: user.id })
+  ])
+  const inclusionReasons = punchReasons
+    .filter(({ inclusion }) => inclusion)
+    .map(({ id, name }) => ({ id, name }))
+  const requestableTypes = justificationTypes
+    .filter(({ requestable }) => requestable)
+    .map(({ id, name, description }) => ({ id, name, description }))
   return {
+    requests: {
+      canRequest: inclusionReasons.length > 0 || requestableTypes.length > 0,
+      today: wallClockNow().format('YYYY-MM-DD'),
+      punchReasons: inclusionReasons,
+      justificationTypes: requestableTypes,
+      mine: requests.map((request) => ({
+        id: request.id,
+        type: request.type,
+        status: request.status,
+        subject: getEmployeeRequestSubject({
+          ...request,
+          justificationTypeName: request.justificationType?.name ?? null
+        }),
+        detail: request.punchReason && `Motivo: ${request.punchReason}`,
+        note: request.note,
+        createdAt: formatInstant(request.createdAt),
+        review:
+          request.status === 'approved' || request.status === 'refused'
+            ? {
+                reviewerName: request.reviewerName,
+                reviewedAt: request.reviewedAt
+                  ? formatInstant(request.reviewedAt)
+                  : null,
+                note: request.reviewNote
+              }
+            : null
+      }))
+    },
     ...header,
     bankClosings: closings.map(({ id, startDate, endDate }) => ({
       id,

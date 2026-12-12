@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 
-import { database } from '@/infra/database/client'
+import { database, type TTransaction } from '@/infra/database/client'
 import { justifications } from '@/infra/database/schema'
 import type {
   Justification,
@@ -73,10 +73,11 @@ export const justificationRepository = {
 
   create: async (
     data: TInputData<Justification>,
-    audit?: TAuditBuild<Justification>
+    audit?: TAuditBuild<Justification>,
+    transaction?: TTransaction
   ): Promise<Justification> =>
     await writeAudited(
-      undefined,
+      transaction,
       async (tx) => {
         const [justification] = await tx
           .insert(justifications)

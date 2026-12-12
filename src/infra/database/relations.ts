@@ -84,6 +84,17 @@ export const relations = defineRelations(schema, (r) => ({
       optional: false
     })
   },
+  employeeRequests: {
+    user: r.one.users({
+      from: r.employeeRequests.userId,
+      to: r.users.id,
+      optional: false
+    }),
+    justificationType: r.one.justificationTypes({
+      from: r.employeeRequests.justificationTypeId,
+      to: r.justificationTypes.id
+    })
+  },
   justifications: {
     type: r.one.justificationTypes({
       from: r.justifications.typeId,
