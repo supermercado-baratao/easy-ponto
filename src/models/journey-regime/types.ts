@@ -22,6 +22,8 @@ export type TJourneyRegimeCreateData = { companyId: string } & Record<
     bankBasis?: string
     bankDeadlineMode?: string
     bankDeadlineMonths?: string
+    bankCeiling?: string
+    bankFloor?: string
     absenceFallback?: string
     holidayRestMode?: string
     holidayRestMinutes?: string

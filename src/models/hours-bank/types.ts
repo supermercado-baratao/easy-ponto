@@ -39,6 +39,8 @@ export type TBankRegime = Pick<
   | 'overtimePolicies'
   | 'bankDeadlineMode'
   | 'bankDeadlineMonths'
+  | 'bankCeiling'
+  | 'bankFloor'
   | 'partTimeOvertimeDestination'
 >
 
@@ -47,6 +49,10 @@ export type TBankMonth = HoursBankBalance['months'][number]
 export type TBankLedger = {
   banked: number
   expired: number
+  // The hours over the ceiling are paid as overtime and the ones under the floor discounted from the salary, apart
+  // from the absences and without losing the weekly rest (#224)
+  overCeiling: number
+  underFloor: number
   payable: TOvertime
   lots: TBankLot[]
   balance: number
@@ -169,7 +175,8 @@ export type TBankStatementEmployee = {
 export type TBankStatementTotals = Pick<
   TBankMonth,
   'previousBalance' | 'credit' | 'debit' | 'adjustment' | 'expired' | 'balance'
->
+> &
+  Required<Pick<TBankMonth, 'overCeiling' | 'underFloor'>>
 
 export type TBankStatement = {
   company: TTimeSheetCompany

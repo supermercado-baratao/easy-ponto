@@ -72,6 +72,9 @@ export const MAX_BANK_DEADLINE_MONTHS: Record<TBankBasis, number> = {
   'same-month': 0
 }
 
+// The hh:mm of the form takes up to 3 digits of hours
+export const MAX_BANK_BALANCE_LIMIT = 999 * 60
+
 export const getBankDeadlineModes = (
   basis: TBankBasis
 ): readonly TBankDeadlineMode[] =>
@@ -204,6 +207,8 @@ const LEGAL_VERSION = {
   bankBasis: null,
   bankDeadlineMode: null,
   bankDeadlineMonths: null,
+  bankCeiling: null,
+  bankFloor: null,
   absenceTreatment: 'salary',
   absenceFallback: null,
   holidayTreatment: 'pay',

@@ -98,6 +98,8 @@ const DEFAULT_BANK_REGIME: Omit<TBankRegime, 'startDate'> = {
   overtimePolicies: [],
   bankDeadlineMode: null,
   bankDeadlineMonths: null,
+  bankCeiling: null,
+  bankFloor: null,
   partTimeOvertimeDestination: 'pay'
 }
 
@@ -248,7 +250,7 @@ export const splitIntoMonths = ({
 const toEmptyMonth = (
   { initialDate, finalDate }: TPunchRecordPeriod,
   balance: number
-): TBankMonth => ({
+): Required<TBankMonth> => ({
   initialDate,
   finalDate,
   previousBalance: balance,
@@ -256,6 +258,8 @@ const toEmptyMonth = (
   debit: 0,
   adjustment: 0,
   expired: 0,
+  overCeiling: 0,
+  underFloor: 0,
   balance
 })
 
@@ -286,6 +290,8 @@ export const runBankLedger = ({
   let debt = Math.min(previousBalance - sumLots(lots), 0)
   let banked = 0
   let expired = 0
+  let overCeiling = 0
+  let underFloor = 0
   let payable: TOvertime = []
   const getBalance = (): number => sumLots(lots) + debt
   const periodMonths = splitIntoMonths({ initialDate, finalDate })
@@ -331,6 +337,31 @@ export const runBankLedger = ({
     if (lot.minutes > paidDebt) {
       lots.push({ ...lot, minutes: lot.minutes - paidDebt })
     }
+  }
+
+  // Like the expired lots, the hours over the ceiling are paid at the amount before the ratio, the newest ones
+  // first, since the oldest ones are the first to be compensated (#224)
+  const applyCeiling = (ceiling: number): void => {
+    let excess = getBalance() - ceiling
+    while (excess > 0 && lots.length > 0) {
+      const lot = lots.at(-1)!
+      const used = Math.min(lot.minutes, excess)
+      lot.minutes -= used
+      excess -= used
+      overCeiling += used
+      month.overCeiling += used
+      payable = mergeByPercentage(payable, [
+        { percentage: lot.percentage, minutes: Math.round(used / lot.ratio) }
+      ])
+      if (lot.minutes === 0) lots.pop()
+    }
+  }
+
+  const applyFloor = (floor: number): void => {
+    if (debt >= -floor) return
+    underFloor += -floor - debt
+    month.underFloor += -floor - debt
+    debt = -floor
   }
 
   const processEntry = ({
@@ -384,6 +415,9 @@ export const runBankLedger = ({
       minutes: adjustment
     })
     debit(debitMinutes)
+    const { bankCeiling, bankFloor } = getRegime(date)
+    if (bankCeiling !== null) applyCeiling(bankCeiling)
+    if (bankFloor !== null) applyFloor(bankFloor)
   }
 
   const ledgerMonths: TBankMonth[] = []
@@ -409,6 +443,8 @@ export const runBankLedger = ({
   return {
     banked,
     expired,
+    overCeiling,
+    underFloor,
     payable,
     lots,
     balance: getBalance(),
@@ -513,6 +549,8 @@ export const getStatementMonths = (
     | 'compensation'
     | 'adjustment'
     | 'expired'
+    | 'overCeiling'
+    | 'underFloor'
     | 'balance'
     | 'termination'
   >,
@@ -529,6 +567,8 @@ export const getStatementMonths = (
           debit: row.absence + row.lateness + row.earlyLeave + row.compensation,
           adjustment: row.adjustment,
           expired: row.expired,
+          overCeiling: row.overCeiling,
+          underFloor: row.underFloor,
           balance: row.termination?.finalBalance ?? row.balance
         }
       ]
@@ -541,6 +581,14 @@ export const sumStatementMonths = (
   debit: months.reduce((total, { debit }) => total + debit, 0),
   adjustment: months.reduce((total, { adjustment }) => total + adjustment, 0),
   expired: months.reduce((total, { expired }) => total + expired, 0),
+  overCeiling: months.reduce(
+    (total, { overCeiling = 0 }) => total + overCeiling,
+    0
+  ),
+  underFloor: months.reduce(
+    (total, { underFloor = 0 }) => total + underFloor,
+    0
+  ),
   balance: months.at(-1)?.balance ?? 0
 })
 
@@ -551,6 +599,8 @@ const hasMovement = (month: TBankMonth): boolean =>
     month.debit,
     month.adjustment,
     month.expired,
+    month.overCeiling ?? 0,
+    month.underFloor ?? 0,
     month.balance
   ].some((minutes) => minutes !== 0)
 

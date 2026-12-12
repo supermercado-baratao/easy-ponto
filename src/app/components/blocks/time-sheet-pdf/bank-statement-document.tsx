@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
   tableHeader: { fontFamily: 'Helvetica-Bold', borderBottom: '1pt solid #999' },
   totalRow: { fontFamily: 'Helvetica-Bold', borderBottom: '1pt solid #999' },
   month: { width: '22%' },
-  value: { width: '13%', textAlign: 'right' },
+  value: { flex: 1, textAlign: 'right' },
   declaration: { marginTop: 8, marginBottom: 8 },
   signature: {
     marginTop: 32,
@@ -62,13 +62,33 @@ const COLUMNS: {
   { key: 'debit', label: 'Débito', format: minutesToTime },
   { key: 'adjustment', label: 'Ajuste', format: formatBalance },
   { key: 'expired', label: 'Vencidas', format: minutesToTime },
+  { key: 'overCeiling', label: 'Extras acima do teto', format: minutesToTime },
+  {
+    key: 'underFloor',
+    label: 'Desconto abaixo do piso',
+    format: minutesToTime
+  },
   { key: 'balance', label: 'Saldo', format: formatBalance }
 ]
 
-const Values = ({ values }: { values: TBankStatementTotals }) =>
-  COLUMNS.map(({ key, format }) => (
+type TColumn = (typeof COLUMNS)[number]
+
+// The limits of the balance depend on the agreement (#224), so their columns only show when they were reached
+const LIMIT_COLUMNS = new Set<TColumn['key']>(['overCeiling', 'underFloor'])
+
+const getColumns = (totals: TBankStatementTotals): TColumn[] =>
+  COLUMNS.filter(({ key }) => !LIMIT_COLUMNS.has(key) || totals[key] !== 0)
+
+const Values = ({
+  columns,
+  values
+}: {
+  columns: TColumn[]
+  values: Partial<Record<TColumn['key'], number>>
+}) =>
+  columns.map(({ key, format }) => (
     <Text key={key} style={styles.value}>
-      {format(values[key])}
+      {format(values[key] ?? 0)}
     </Text>
   ))
 
@@ -108,28 +128,76 @@ const Termination = ({
   </View>
 )
 
-const MonthsTable = ({ months }: { months: TBankMonth[] }) => (
-  <View style={styles.table}>
-    <View style={[styles.tableRow, styles.tableHeader]} fixed>
-      <Text style={styles.month}>Mês</Text>
-      {COLUMNS.map(({ key, label }) => (
-        <Text key={key} style={styles.value}>
-          {label}
-        </Text>
-      ))}
-    </View>
-    {months.map((month) => (
-      <View key={month.initialDate} style={styles.tableRow} wrap={false}>
-        <Text style={styles.month}>{formatMonth(month)}</Text>
-        <Values values={month} />
+const MonthsTable = ({
+  months,
+  totals
+}: {
+  months: TBankMonth[]
+  totals: TBankStatementTotals
+}) => {
+  const columns = getColumns(totals)
+  return (
+    <View style={styles.table}>
+      <View style={[styles.tableRow, styles.tableHeader]} fixed>
+        <Text style={styles.month}>Mês</Text>
+        {columns.map(({ key, label }) => (
+          <Text key={key} style={styles.value}>
+            {label}
+          </Text>
+        ))}
       </View>
-    ))}
-    <View style={[styles.tableRow, styles.totalRow]} wrap={false}>
-      <Text style={styles.month}>Total do período</Text>
-      <Values values={sumStatementMonths(months)} />
+      {months.map((month) => (
+        <View key={month.initialDate} style={styles.tableRow} wrap={false}>
+          <Text style={styles.month}>{formatMonth(month)}</Text>
+          <Values columns={columns} values={month} />
+        </View>
+      ))}
+      <View style={[styles.tableRow, styles.totalRow]} wrap={false}>
+        <Text style={styles.month}>Total do período</Text>
+        <Values columns={columns} values={totals} />
+      </View>
     </View>
-  </View>
-)
+  )
+}
+
+const Months = ({
+  months,
+  termination
+}: {
+  months: TBankMonth[]
+  termination: THoursBankRowTermination | null
+}) => {
+  const totals = sumStatementMonths(months)
+  return (
+    <>
+      <MonthsTable months={months} totals={totals} />
+      {termination && <Termination termination={termination} />}
+      <View style={styles.section}>
+        <Text>
+          Crédito: horas extras levadas ao banco, já com a proporção do regime,
+          e folgas de feriado trabalhado.
+        </Text>
+        <Text>Débito: faltas, atrasos, saídas antecipadas e compensações.</Text>
+        <Text>
+          Vencidas: horas que passaram do prazo do banco, saíram do saldo e são
+          pagas como horas extras.
+        </Text>
+        {totals.overCeiling !== 0 && (
+          <Text>
+            Extras acima do teto: horas que passaram do saldo máximo do banco,
+            saíram do saldo e são pagas como horas extras.
+          </Text>
+        )}
+        {totals.underFloor !== 0 && (
+          <Text>
+            Desconto abaixo do piso: horas que passaram do saldo negativo máximo
+            do banco, saíram do saldo e são descontadas do salário.
+          </Text>
+        )}
+      </View>
+    </>
+  )
+}
 
 const EmployeePage = ({
   statement: { company, period, closed, issuedAt },
@@ -173,23 +241,7 @@ const EmployeePage = ({
     </View>
 
     {months ? (
-      <>
-        <MonthsTable months={months} />
-        {termination && <Termination termination={termination} />}
-        <View style={styles.section}>
-          <Text>
-            Crédito: horas extras levadas ao banco, já com a proporção do
-            regime, e folgas de feriado trabalhado.
-          </Text>
-          <Text>
-            Débito: faltas, atrasos, saídas antecipadas e compensações.
-          </Text>
-          <Text>
-            Vencidas: horas que passaram do prazo do banco, saíram do saldo e
-            são pagas como horas extras.
-          </Text>
-        </View>
-      </>
+      <Months months={months} termination={termination} />
     ) : (
       <Text style={[styles.section, styles.label]}>
         Sem banco de horas no período.

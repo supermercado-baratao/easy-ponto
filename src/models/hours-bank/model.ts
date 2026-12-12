@@ -157,6 +157,8 @@ const toSavedRows = (
       adjustment: balance.adjustment,
       banked: balance.banked,
       expired: balance.expired,
+      overCeiling: balance.overCeiling,
+      underFloor: balance.underFloor,
       payable: balance.payable,
       lots: balance.lots,
       balance: balance.balance,
@@ -192,6 +194,8 @@ const toTerminationRow = (
   adjustment: termination.adjustment,
   banked: termination.banked,
   expired: termination.expired,
+  overCeiling: termination.overCeiling,
+  underFloor: termination.underFloor,
   payable: termination.payable,
   lots: [],
   balance: 0,
@@ -446,6 +450,8 @@ const calculateTermination = async ({
     adjustment: row.adjustment,
     banked: row.banked,
     expired: row.expired,
+    overCeiling: row.overCeiling,
+    underFloor: row.underFloor,
     payable: settlement.payable,
     finalBalance: settlement.finalBalance,
     months: row.months,
@@ -497,7 +503,11 @@ const getTerminationHash = (
           ? [termination.onCall, termination.standby]
           : []),
         // Left out while there is none, so the hashes kept before #217 still match
-        ...(termination.earlyLeave ? [termination.earlyLeave] : [])
+        ...(termination.earlyLeave ? [termination.earlyLeave] : []),
+        // Left out while there are none, so the hashes kept before #224 still match
+        ...(termination.overCeiling || termination.underFloor
+          ? [termination.overCeiling, termination.underFloor]
+          : [])
       ])
     )
     .digest('hex')
@@ -767,6 +777,8 @@ const close = async (
       adjustment: row.adjustment,
       banked: row.banked,
       expired: row.expired,
+      overCeiling: row.overCeiling,
+      underFloor: row.underFloor,
       payable: row.payable,
       lots: row.lots,
       balance: row.balance,

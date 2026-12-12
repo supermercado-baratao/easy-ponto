@@ -99,6 +99,8 @@ const regimeVersion = (
   bankBasis: 'collective',
   bankDeadlineMode: 'months',
   bankDeadlineMonths: 12,
+  bankCeiling: null,
+  bankFloor: null,
   absenceTreatment: 'bank',
   absenceFallback: null,
   holidayTreatment: 'overtime',

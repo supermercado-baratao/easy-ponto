@@ -41,6 +41,8 @@ describe('createSchema', () => {
       womenSundayRestInterval: 2,
       overtimePolicies: [],
       bankDeadlineMonths: 12,
+      bankCeiling: null,
+      bankFloor: null,
       absenceFallback: null,
       holidayRestMode: null,
       holidayRestMinutes: null,
@@ -56,6 +58,35 @@ describe('createSchema', () => {
       paidBreakMax: null,
       terminationNegativeBalances: toTerminationNegativeBalances([])
     })
+  })
+
+  test('Keeps the limits of the balance only for a version that uses the bank', () => {
+    expect(
+      createSchema.parse({ ...DATA, bankCeiling: '40:00', bankFloor: '120:30' })
+    ).toMatchObject({ bankCeiling: 2400, bankFloor: 7230 })
+    expect(
+      createSchema.parse({
+        ...DATA,
+        overtimeDestination: 'pay',
+        absenceTreatment: 'salary',
+        holidayTreatment: 'pay',
+        bankCeiling: '40:00',
+        bankFloor: '20:00'
+      })
+    ).toMatchObject({ bankCeiling: null, bankFloor: null })
+    expect(
+      getPaths({
+        overtimeDestination: 'pay',
+        absenceTreatment: 'salary',
+        holidayTreatment: 'pay',
+        bankCeiling: '40',
+        bankFloor: '00:00'
+      })
+    ).toBeUndefined()
+    expect(getPaths({ bankCeiling: '40', bankFloor: '00:00' })).toEqual([
+      'bankCeiling',
+      'bankFloor'
+    ])
   })
 
   test('Keeps the duration of the paid breaks only when they are turned on', () => {
