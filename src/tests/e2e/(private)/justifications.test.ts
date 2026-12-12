@@ -7,6 +7,7 @@ import { justificationTypeModel } from '@/models/justification-type/model'
 import { userModel } from '@/models/user/model'
 import { isInactiveUser } from '@/models/user/utils'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const PERIOD = { inicio: '2025-10-01', fim: '2025-10-31' }
@@ -268,13 +269,16 @@ test.describe('Justifications', () => {
       (item) => item.id !== user.id && !isInactiveUser(item)
     )
     const types = await justificationTypeModel.findManyByCompanyId(companyId)
-    await justificationModel.create({
-      companyId,
-      userId: justified.id,
-      typeId: types.find(({ name }) => name === 'Atestado médico')!.id,
-      startDate: '2031-02-17',
-      endDate: '2031-02-17'
-    })
+    await justificationModel.create(
+      {
+        companyId,
+        userId: justified.id,
+        typeId: types.find(({ name }) => name === 'Atestado médico')!.id,
+        startDate: '2031-02-17',
+        endDate: '2031-02-17'
+      },
+      TEST_ACTOR
+    )
 
     await page.goto('/registros-de-ponto')
     await page.getByRole('button', { name: 'Justificar vários' }).click()

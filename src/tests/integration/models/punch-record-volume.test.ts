@@ -23,6 +23,7 @@ import { parseAfd } from '@/models/synchronization/_utils/afd'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import { parsedAfd } from '@/tests/_mocks/parsed-afd'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import {
   startSynchronization,
   synchronizeDevice
@@ -43,13 +44,16 @@ const createAfd = (total: number): string =>
 
 const populate = async () => {
   const company = await companyModel.create(orchestrator.createCompanyData())
-  await deviceCredentialsModel.upsert({
-    model: DEFAULT_DEVICE_MODEL,
-    companyId: company.id,
-    ip: faker.internet.ipv4(),
-    login: faker.internet.username(),
-    password: faker.internet.password()
-  })
+  await deviceCredentialsModel.upsert(
+    {
+      model: DEFAULT_DEVICE_MODEL,
+      companyId: company.id,
+      ip: faker.internet.ipv4(),
+      login: faker.internet.username(),
+      password: faker.internet.password()
+    },
+    TEST_ACTOR
+  )
   await startSynchronization(company.id)
   return { companyId: company.id }
 }

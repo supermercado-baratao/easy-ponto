@@ -11,6 +11,7 @@ import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { userGroupModel } from '@/models/user-group/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 // Monday to Friday, with the week's rests on the weekend
@@ -36,12 +37,15 @@ const punch = async (pis: string, date: string, ...times: string[]) => {
 }
 
 const updateGroups = async (user: User, groupIds: string[]) => {
-  await userModel.update({
-    id: user.id,
-    companyId,
-    status: 'registered',
-    groupIds
-  })
+  await userModel.update(
+    {
+      id: user.id,
+      companyId,
+      status: 'registered',
+      groupIds
+    },
+    TEST_ACTOR
+  )
 }
 
 beforeAll(async () => {
@@ -54,13 +58,16 @@ beforeAll(async () => {
     mapDeviceUserToUser(deviceUsers.slice(0, 3), companyId)
   )
   ;[late, onLeave, untracked] = await userModel.findManyByCompanyId(companyId)
-  await userModel.update({
-    id: untracked.id,
-    companyId,
-    status: 'registered',
-    contractType: 'untracked',
-    untrackedReason: 'management'
-  })
+  await userModel.update(
+    {
+      id: untracked.id,
+      companyId,
+      status: 'registered',
+      contractType: 'untracked',
+      untrackedReason: 'management'
+    },
+    TEST_ACTOR
+  )
   ;({ id: storeId } = await userGroupModel.create({ companyId, name: 'Loja' }))
   ;({ id: cashierId } = await userGroupModel.create({
     companyId,
@@ -89,29 +96,38 @@ beforeAll(async () => {
   const types = await justificationTypeModel.findManyByCompanyId(companyId)
   medicalTypeId = types.find(({ name }) => name === 'Atestado médico')!.id
   vacationTypeId = types.find(({ name }) => name === 'Férias')!.id
-  await justificationModel.create({
-    companyId,
-    userId: onLeave.id,
-    typeId: medicalTypeId,
-    startDate: '2026-11-02',
-    endDate: '2026-11-03'
-  })
-  await justificationModel.create({
-    companyId,
-    userId: onLeave.id,
-    typeId: vacationTypeId,
-    startDate: '2026-11-04',
-    endDate: '2026-11-04',
-    startTime: '07:00',
-    endTime: '11:00'
-  })
-  await holidayModel.create({
-    companyId,
-    date: '2026-11-05',
-    name: 'Feriado municipal',
-    scope: 'municipal',
-    recurrence: 'once'
-  })
+  await justificationModel.create(
+    {
+      companyId,
+      userId: onLeave.id,
+      typeId: medicalTypeId,
+      startDate: '2026-11-02',
+      endDate: '2026-11-03'
+    },
+    TEST_ACTOR
+  )
+  await justificationModel.create(
+    {
+      companyId,
+      userId: onLeave.id,
+      typeId: vacationTypeId,
+      startDate: '2026-11-04',
+      endDate: '2026-11-04',
+      startTime: '07:00',
+      endTime: '11:00'
+    },
+    TEST_ACTOR
+  )
+  await holidayModel.create(
+    {
+      companyId,
+      date: '2026-11-05',
+      name: 'Feriado municipal',
+      scope: 'municipal',
+      recurrence: 'once'
+    },
+    TEST_ACTOR
+  )
 
   for (const date of ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-06']) {
     await punch(late.pis, date, '07:30', '11:00', '13:00', '17:00')

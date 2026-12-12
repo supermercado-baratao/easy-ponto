@@ -13,14 +13,18 @@ const runTerminationAction = async (
   formData: FormData
 ): Promise<TTerminationState> => {
   const {
-    company: { id: companyId }
+    company: { id: companyId },
+    actor
   } = await requireEditor()
   return await handleAction(async () => {
-    await action({
-      companyId,
-      userId: formData.get('userId') as string,
-      date: formData.get('date') as string
-    })
+    await action(
+      {
+        companyId,
+        userId: formData.get('userId') as string,
+        date: formData.get('date') as string
+      },
+      actor
+    )
     refresh()
     return null
   })

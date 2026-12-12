@@ -12,6 +12,7 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const MONDAY = '2026-03-02'
@@ -90,19 +91,22 @@ describe('Journey Model', () => {
     })
 
     test('Follows the tolerances and the overtime bands of the company', async () => {
-      await journeyRulesModel.saveRules({
-        companyId,
-        punchTolerance: '0',
-        dailyTolerance: '0',
-        maxLunch: '02:00',
-        maxDailyJourney: '08:00',
-        maxContinuousWork: '06:00',
-        minBreak: '01:00',
-        minRestBetweenJourneys: '11:00',
-        maxDailyOvertime: '02:00',
-        maxBreakShift: '15',
-        maxPaidBreak: '20'
-      })
+      await journeyRulesModel.saveRules(
+        {
+          companyId,
+          punchTolerance: '0',
+          dailyTolerance: '0',
+          maxLunch: '02:00',
+          maxDailyJourney: '08:00',
+          maxContinuousWork: '06:00',
+          minBreak: '01:00',
+          minRestBetweenJourneys: '11:00',
+          maxDailyOvertime: '02:00',
+          maxBreakShift: '15',
+          maxPaidBreak: '20'
+        },
+        TEST_ACTOR
+      )
       await punchRecordModel.createManyNonExistentInAfd(
         [
           `${TUESDAY}T08:00`,
@@ -131,14 +135,17 @@ describe('Journey Model', () => {
     })
 
     test('Calculates an optional holiday as a day of the schedule', async () => {
-      await holidayModel.create({
-        companyId,
-        date: FRIDAY,
-        name: 'Ponto facultativo da cidade',
-        scope: 'municipal',
-        recurrence: 'once',
-        optional: 'true'
-      })
+      await holidayModel.create(
+        {
+          companyId,
+          date: FRIDAY,
+          name: 'Ponto facultativo da cidade',
+          scope: 'municipal',
+          recurrence: 'once',
+          optional: 'true'
+        },
+        TEST_ACTOR
+      )
 
       const { days } = await journeyModel.findUserDays({
         companyId,
@@ -237,24 +244,27 @@ describe('Journey Model', () => {
     test('Counts the paid breaks of the regime and expects them from the employees not exempt', async () => {
       const versions = await journeyRegimeModel.findManyByCompanyId(companyId)
       const oldest = versions.at(-1)!
-      await journeyRegimeModel.update({
-        id: oldest.id,
-        companyId,
-        startDate: oldest.startDate,
-        dailyLimit: minutesToTime(oldest.dailyLimit),
-        weeklyLimit: minutesToTime(oldest.weeklyLimit),
-        weeklyLimitMode: oldest.weeklyLimitMode,
-        weeklyRests: String(oldest.weeklyRests),
-        weeklyRestMode: oldest.weeklyRestMode,
-        sundayRestInterval: String(oldest.sundayRestInterval),
-        womenSundayRestInterval: String(oldest.womenSundayRestInterval),
-        overtimeDestination: oldest.overtimeDestination,
-        absenceTreatment: oldest.absenceTreatment,
-        holidayTreatment: oldest.holidayTreatment,
-        discountedReasons: getDiscountedReasons(oldest),
-        paidBreaks: 'true',
-        paidBreakMax: '20'
-      })
+      await journeyRegimeModel.update(
+        {
+          id: oldest.id,
+          companyId,
+          startDate: oldest.startDate,
+          dailyLimit: minutesToTime(oldest.dailyLimit),
+          weeklyLimit: minutesToTime(oldest.weeklyLimit),
+          weeklyLimitMode: oldest.weeklyLimitMode,
+          weeklyRests: String(oldest.weeklyRests),
+          weeklyRestMode: oldest.weeklyRestMode,
+          sundayRestInterval: String(oldest.sundayRestInterval),
+          womenSundayRestInterval: String(oldest.womenSundayRestInterval),
+          overtimeDestination: oldest.overtimeDestination,
+          absenceTreatment: oldest.absenceTreatment,
+          holidayTreatment: oldest.holidayTreatment,
+          discountedReasons: getDiscountedReasons(oldest),
+          paidBreaks: 'true',
+          paidBreakMax: '20'
+        },
+        TEST_ACTOR
+      )
       await punchRecordModel.createManyNonExistentInAfd(
         [
           '2026-03-10T08:00',

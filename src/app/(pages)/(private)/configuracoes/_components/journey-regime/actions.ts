@@ -3,7 +3,7 @@
 import { refresh } from 'next/cache'
 
 import { handleAction } from '@/entry/action'
-import { handleFormAction } from '@/entry/form-action'
+import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 
@@ -29,12 +29,20 @@ export const save = async (
   state: TRegimeVersionFormState,
   formData: FormData
 ): Promise<TRegimeVersionFormState> => {
-  const { company } = await requireEditor()
+  const { company, actor } = await requireEditor()
   const values = getValues(formData)
   formData.set('companyId', company.id)
   const { success, errors, fatalError, message, action } = formData.get('id')
-    ? await handleFormAction(journeyRegimeModel.update, state, formData)
-    : await handleFormAction(journeyRegimeModel.create, state, formData)
+    ? await handleFormAction(
+        withActor(journeyRegimeModel.update, actor),
+        state,
+        formData
+      )
+    : await handleFormAction(
+        withActor(journeyRegimeModel.create, actor),
+        state,
+        formData
+      )
   if (success) refresh()
   // React resets the form after the action, so the typed values come back as the defaults on an error (#56)
   return {
@@ -52,13 +60,17 @@ export const remove = async (
   formData: FormData
 ): Promise<TRemoveRegimeVersionState> => {
   const {
-    company: { id: companyId }
+    company: { id: companyId },
+    actor
   } = await requireEditor()
   return await handleAction(async () => {
-    await journeyRegimeModel.remove({
-      id: formData.get('id') as string,
-      companyId
-    })
+    await journeyRegimeModel.remove(
+      {
+        id: formData.get('id') as string,
+        companyId
+      },
+      actor
+    )
     refresh()
     return null
   })

@@ -2,7 +2,7 @@
 
 import { refresh } from 'next/cache'
 
-import { handleFormAction } from '@/entry/form-action'
+import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
 import { justificationModel } from '@/models/justification/model'
 
@@ -34,10 +34,10 @@ export const saveBulkJustification = async (
   _state: TSaveState,
   formData: FormData
 ): Promise<TSaveState> => {
-  const { company } = await requireEditor()
+  const { company, actor } = await requireEditor()
   formData.set('companyId', company.id)
   const result = await handleFormAction(
-    justificationModel.createMany,
+    withActor(justificationModel.createMany, actor),
     {},
     formData
   )

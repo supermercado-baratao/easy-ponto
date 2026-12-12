@@ -31,6 +31,7 @@ import type {
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import { hoursBankTerminationRepository } from '@/repositories/hours-bank-termination-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const FIRST_PERIOD = { initialDate: '2026-10-05', finalDate: '2026-10-10' }
@@ -150,13 +151,16 @@ beforeAll(async () => {
     name: 'Folga',
     effect: 'deduct'
   })
-  await justificationModel.create({
-    companyId,
-    userId: scheduled.id,
-    typeId: compensationType.id,
-    startDate: '2026-10-07',
-    endDate: '2026-10-07'
-  })
+  await justificationModel.create(
+    {
+      companyId,
+      userId: scheduled.id,
+      typeId: compensationType.id,
+      startDate: '2026-10-07',
+      endDate: '2026-10-07'
+    },
+    TEST_ACTOR
+  )
 
   await punch(scheduled.pis, '2026-10-05', '07:00', '11:00')
   await punch(scheduled.pis, '2026-10-06', '07:00', '12:00')
@@ -166,13 +170,16 @@ beforeAll(async () => {
 
 describe('Hours Bank Model', () => {
   test('Sums the journey of each day of the period by employee', async () => {
-    const adjustment = await hoursBankModel.createAdjustment({
-      companyId,
-      userId: scheduled.id,
-      date: '2026-10-06',
-      minutes: '01:00',
-      reason: 'Reunião fora do horário'
-    })
+    const adjustment = await hoursBankModel.createAdjustment(
+      {
+        companyId,
+        userId: scheduled.id,
+        date: '2026-10-06',
+        minutes: '01:00',
+        reason: 'Reunião fora do horário'
+      },
+      TEST_ACTOR
+    )
     adjustmentId = adjustment.id
 
     const report = await hoursBankModel.generate({ companyId, ...FIRST_PERIOD })
@@ -252,7 +259,10 @@ describe('Hours Bank Model', () => {
   })
 
   test('Keeps the saved balances of a closed period', async () => {
-    const closing = await hoursBankModel.close({ companyId, ...FIRST_PERIOD })
+    const closing = await hoursBankModel.close(
+      { companyId, ...FIRST_PERIOD },
+      TEST_ACTOR
+    )
     firstClosingId = closing.id
     await punch(scheduled.pis, '2026-10-08', '07:00', '11:00')
 
@@ -279,59 +289,77 @@ describe('Hours Bank Model', () => {
 
   test('Rejects closing a period that does not follow the last closing or ends after today', async () => {
     await expect(
-      hoursBankModel.close({
-        companyId,
-        initialDate: '2026-10-12',
-        finalDate: SECOND_PERIOD.finalDate
-      })
+      hoursBankModel.close(
+        {
+          companyId,
+          initialDate: '2026-10-12',
+          finalDate: SECOND_PERIOD.finalDate
+        },
+        TEST_ACTOR
+      )
     ).rejects.toBeInstanceOf(HoursBankCloseError)
     await expect(
-      hoursBankModel.close({
-        companyId,
-        initialDate: SECOND_PERIOD.initialDate,
-        finalDate: '2100-01-01'
-      })
+      hoursBankModel.close(
+        {
+          companyId,
+          initialDate: SECOND_PERIOD.initialDate,
+          finalDate: '2100-01-01'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toBeInstanceOf(HoursBankCloseError)
   })
 
   test('Keeps the adjustments of a closed period from changing', async () => {
-    const promise = hoursBankModel.createAdjustment({
-      companyId,
-      userId: scheduled.id,
-      date: FIRST_PERIOD.finalDate,
-      minutes: '-00:30',
-      reason: 'Correção'
-    })
+    const promise = hoursBankModel.createAdjustment(
+      {
+        companyId,
+        userId: scheduled.id,
+        date: FIRST_PERIOD.finalDate,
+        minutes: '-00:30',
+        reason: 'Correção'
+      },
+      TEST_ACTOR
+    )
     await expect(promise).rejects.toBeInstanceOf(z.ZodError)
     await expect(promise).rejects.toMatchObject({
       issues: [{ path: ['date'] }]
     })
     await expect(
-      hoursBankModel.removeAdjustment({ id: adjustmentId, companyId })
+      hoursBankModel.removeAdjustment(
+        { id: adjustmentId, companyId },
+        TEST_ACTOR
+      )
     ).rejects.toBeInstanceOf(HoursBankAdjustmentClosedError)
     await expect(
-      hoursBankModel.updateAdjustment({
-        id: adjustmentId,
-        companyId,
-        userId: scheduled.id,
-        date: SECOND_PERIOD.initialDate,
-        minutes: '01:00',
-        reason: 'Reunião fora do horário'
-      })
+      hoursBankModel.updateAdjustment(
+        {
+          id: adjustmentId,
+          companyId,
+          userId: scheduled.id,
+          date: SECOND_PERIOD.initialDate,
+          minutes: '01:00',
+          reason: 'Reunião fora do horário'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toBeInstanceOf(HoursBankAdjustmentClosedError)
   })
 
   test('Reopens only the last closed period', async () => {
-    const secondClosing = await hoursBankModel.close({
-      companyId,
-      ...SECOND_PERIOD
-    })
+    const secondClosing = await hoursBankModel.close(
+      {
+        companyId,
+        ...SECOND_PERIOD
+      },
+      TEST_ACTOR
+    )
     secondClosingId = secondClosing.id
 
     await expect(
-      hoursBankModel.reopen({ id: firstClosingId, companyId })
+      hoursBankModel.reopen({ id: firstClosingId, companyId }, TEST_ACTOR)
     ).rejects.toBeInstanceOf(HoursBankReopenError)
-    await hoursBankModel.reopen({ id: secondClosingId, companyId })
+    await hoursBankModel.reopen({ id: secondClosingId, companyId }, TEST_ACTOR)
 
     const report = await hoursBankModel.generate({
       companyId,
@@ -383,29 +411,38 @@ describe('Hours Bank Model', () => {
 
 describe('Hours Bank Adjustments', () => {
   test('Saves a negative adjustment and updates and removes it', async () => {
-    const adjustment = await hoursBankModel.createAdjustment({
-      companyId,
-      userId: scheduled.id,
-      date: SECOND_PERIOD.initialDate,
-      minutes: '-01:30',
-      reason: 'Saída antecipada autorizada'
-    })
+    const adjustment = await hoursBankModel.createAdjustment(
+      {
+        companyId,
+        userId: scheduled.id,
+        date: SECOND_PERIOD.initialDate,
+        minutes: '-01:30',
+        reason: 'Saída antecipada autorizada'
+      },
+      TEST_ACTOR
+    )
     expect(adjustment.minutes).toBe(-90)
 
-    const updated = await hoursBankModel.updateAdjustment({
-      id: adjustment.id,
-      companyId,
-      userId: scheduled.id,
-      date: SECOND_PERIOD.finalDate,
-      minutes: '+02:15',
-      reason: 'Saída antecipada autorizada'
-    })
+    const updated = await hoursBankModel.updateAdjustment(
+      {
+        id: adjustment.id,
+        companyId,
+        userId: scheduled.id,
+        date: SECOND_PERIOD.finalDate,
+        minutes: '+02:15',
+        reason: 'Saída antecipada autorizada'
+      },
+      TEST_ACTOR
+    )
     expect(updated).toMatchObject({
       date: SECOND_PERIOD.finalDate,
       minutes: 135
     })
 
-    await hoursBankModel.removeAdjustment({ id: adjustment.id, companyId })
+    await hoursBankModel.removeAdjustment(
+      { id: adjustment.id, companyId },
+      TEST_ACTOR
+    )
     const report = await hoursBankModel.generate({
       companyId,
       ...SECOND_PERIOD
@@ -414,13 +451,16 @@ describe('Hours Bank Adjustments', () => {
   })
 
   test('Rejects an empty adjustment or one of an employee of another company', async () => {
-    const promise = hoursBankModel.createAdjustment({
-      companyId,
-      userId: scheduled.id,
-      date: SECOND_PERIOD.initialDate,
-      minutes: '00:00',
-      reason: ' '
-    })
+    const promise = hoursBankModel.createAdjustment(
+      {
+        companyId,
+        userId: scheduled.id,
+        date: SECOND_PERIOD.initialDate,
+        minutes: '00:00',
+        reason: ' '
+      },
+      TEST_ACTOR
+    )
     await expect(promise).rejects.toBeInstanceOf(z.ZodError)
     await expect(promise).rejects.toMatchObject({
       issues: [
@@ -429,13 +469,16 @@ describe('Hours Bank Adjustments', () => {
       ]
     })
     await expect(
-      hoursBankModel.createAdjustment({
-        companyId,
-        userId: otherUser.id,
-        date: SECOND_PERIOD.initialDate,
-        minutes: '01:00',
-        reason: 'Correção'
-      })
+      hoursBankModel.createAdjustment(
+        {
+          companyId,
+          userId: otherUser.id,
+          date: SECOND_PERIOD.initialDate,
+          minutes: '01:00',
+          reason: 'Correção'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({
       cause: expect.stringMatching(/not found in company/)
     })
@@ -462,26 +505,29 @@ describe('Hours Bank Overtime Destination', () => {
     const versions =
       await journeyRegimeModel.findManyByCompanyId(destinationCompanyId)
     const oldest = versions.at(-1)!
-    await journeyRegimeModel.update({
-      id: oldest.id,
-      companyId: destinationCompanyId,
-      startDate: oldest.startDate,
-      dailyLimit: '08:00',
-      weeklyLimit: '44:00',
-      weeklyLimitMode: 'week',
-      weeklyRests: '1',
-      weeklyRestMode: 'week',
-      sundayRestInterval: '3',
-      womenSundayRestInterval: '2',
-      overtimeDestination: 'mixed',
-      policyPercentages: ['50', '100'],
-      policyRatios: ['1,5', '1'],
-      paidPercentages: ['100'],
-      bankBasis: 'collective',
-      bankDeadlineMode: 'same-month',
-      absenceTreatment: 'bank',
-      holidayTreatment: 'overtime'
-    })
+    await journeyRegimeModel.update(
+      {
+        id: oldest.id,
+        companyId: destinationCompanyId,
+        startDate: oldest.startDate,
+        dailyLimit: '08:00',
+        weeklyLimit: '44:00',
+        weeklyLimitMode: 'week',
+        weeklyRests: '1',
+        weeklyRestMode: 'week',
+        sundayRestInterval: '3',
+        womenSundayRestInterval: '2',
+        overtimeDestination: 'mixed',
+        policyPercentages: ['50', '100'],
+        policyRatios: ['1,5', '1'],
+        paidPercentages: ['100'],
+        bankBasis: 'collective',
+        bankDeadlineMode: 'same-month',
+        absenceTreatment: 'bank',
+        holidayTreatment: 'overtime'
+      },
+      TEST_ACTOR
+    )
     await createSeptemberClosing(destinationCompanyId, [
       { userId: employee.id, overtime: [{ percentage: 60, minutes: 120 }] }
     ])
@@ -519,7 +565,10 @@ describe('Hours Bank Overtime Destination', () => {
       balanceBeforeTransition: 270
     })
 
-    await hoursBankModel.close({ companyId: destinationCompanyId, ...period })
+    await hoursBankModel.close(
+      { companyId: destinationCompanyId, ...period },
+      TEST_ACTOR
+    )
     const closed = await hoursBankModel.generate({
       companyId: destinationCompanyId,
       ...period
@@ -573,26 +622,29 @@ describe('Hours Bank Balance Limits', () => {
     const versions =
       await journeyRegimeModel.findManyByCompanyId(limitsCompanyId)
     const oldest = versions.at(-1)!
-    await journeyRegimeModel.update({
-      id: oldest.id,
-      companyId: limitsCompanyId,
-      startDate: oldest.startDate,
-      dailyLimit: '08:00',
-      weeklyLimit: '44:00',
-      weeklyLimitMode: 'week',
-      weeklyRests: '1',
-      weeklyRestMode: 'week',
-      sundayRestInterval: '3',
-      womenSundayRestInterval: '2',
-      overtimeDestination: 'bank',
-      bankBasis: 'collective',
-      bankDeadlineMode: 'months',
-      bankDeadlineMonths: '12',
-      bankCeiling: '01:00',
-      bankFloor: '02:00',
-      absenceTreatment: 'bank',
-      holidayTreatment: 'overtime'
-    })
+    await journeyRegimeModel.update(
+      {
+        id: oldest.id,
+        companyId: limitsCompanyId,
+        startDate: oldest.startDate,
+        dailyLimit: '08:00',
+        weeklyLimit: '44:00',
+        weeklyLimitMode: 'week',
+        weeklyRests: '1',
+        weeklyRestMode: 'week',
+        sundayRestInterval: '3',
+        womenSundayRestInterval: '2',
+        overtimeDestination: 'bank',
+        bankBasis: 'collective',
+        bankDeadlineMode: 'months',
+        bankDeadlineMonths: '12',
+        bankCeiling: '01:00',
+        bankFloor: '02:00',
+        absenceTreatment: 'bank',
+        holidayTreatment: 'overtime'
+      },
+      TEST_ACTOR
+    )
 
     companyId = limitsCompanyId
     await punch(creditor.pis, '2026-10-05', '07:00', '14:00')
@@ -624,7 +676,10 @@ describe('Hours Bank Balance Limits', () => {
     expect(findRow(report.rows, creditor.id)).toMatchObject(expected.creditor)
     expect(findRow(report.rows, debtor.id)).toMatchObject(expected.debtor)
 
-    await hoursBankModel.close({ companyId: limitsCompanyId, ...period })
+    await hoursBankModel.close(
+      { companyId: limitsCompanyId, ...period },
+      TEST_ACTOR
+    )
     const closed = await hoursBankModel.generate({
       companyId: limitsCompanyId,
       ...period
@@ -656,35 +711,41 @@ describe('Hours Bank Worked Holiday', () => {
       startDate: '2026-01-05',
       days: [workday, workday, workday, workday, workday, [], []]
     })
-    await holidayModel.create({
-      companyId: holidayCompanyId,
-      date: HOLIDAY,
-      name: 'Finados',
-      scope: 'national',
-      recurrence: 'once'
-    })
+    await holidayModel.create(
+      {
+        companyId: holidayCompanyId,
+        date: HOLIDAY,
+        name: 'Finados',
+        scope: 'national',
+        recurrence: 'once'
+      },
+      TEST_ACTOR
+    )
     const versions =
       await journeyRegimeModel.findManyByCompanyId(holidayCompanyId)
     const oldest = versions.at(-1)!
-    await journeyRegimeModel.update({
-      id: oldest.id,
-      companyId: holidayCompanyId,
-      startDate: oldest.startDate,
-      dailyLimit: '08:00',
-      weeklyLimit: '44:00',
-      weeklyLimitMode: 'week',
-      weeklyRests: '1',
-      weeklyRestMode: 'week',
-      sundayRestInterval: '3',
-      womenSundayRestInterval: '2',
-      overtimeDestination: 'bank',
-      bankBasis: 'collective',
-      bankDeadlineMode: 'months',
-      bankDeadlineMonths: '12',
-      absenceTreatment: 'bank',
-      holidayTreatment: 'rest',
-      holidayRestMode: 'schedule'
-    })
+    await journeyRegimeModel.update(
+      {
+        id: oldest.id,
+        companyId: holidayCompanyId,
+        startDate: oldest.startDate,
+        dailyLimit: '08:00',
+        weeklyLimit: '44:00',
+        weeklyLimitMode: 'week',
+        weeklyRests: '1',
+        weeklyRestMode: 'week',
+        sundayRestInterval: '3',
+        womenSundayRestInterval: '2',
+        overtimeDestination: 'bank',
+        bankBasis: 'collective',
+        bankDeadlineMode: 'months',
+        bankDeadlineMonths: '12',
+        absenceTreatment: 'bank',
+        holidayTreatment: 'rest',
+        holidayRestMode: 'schedule'
+      },
+      TEST_ACTOR
+    )
 
     companyId = holidayCompanyId
     await punch(employee.pis, HOLIDAY, '07:00', '11:00')
@@ -705,7 +766,10 @@ describe('Hours Bank Worked Holiday', () => {
     })
     expect(findRow(report.rows, employee.id)).toMatchObject(expected)
 
-    await hoursBankModel.close({ companyId: holidayCompanyId, ...PERIOD })
+    await hoursBankModel.close(
+      { companyId: holidayCompanyId, ...PERIOD },
+      TEST_ACTOR
+    )
     const closed = await hoursBankModel.generate({
       companyId: holidayCompanyId,
       ...PERIOD
@@ -758,7 +822,10 @@ describe('Hours Bank Suppressed Break and Rest', () => {
       balance: 0
     })
 
-    await hoursBankModel.close({ companyId: breakCompanyId, ...PERIOD })
+    await hoursBankModel.close(
+      { companyId: breakCompanyId, ...PERIOD },
+      TEST_ACTOR
+    )
     const closed = await hoursBankModel.generate({
       companyId: breakCompanyId,
       ...PERIOD
@@ -794,30 +861,33 @@ describe('Hours Bank Night Work', () => {
     const versions =
       await journeyRegimeModel.findManyByCompanyId(nightCompanyId)
     const oldest = versions.at(-1)!
-    await journeyRegimeModel.update({
-      id: oldest.id,
-      companyId: nightCompanyId,
-      startDate: oldest.startDate,
-      dailyLimit: '08:00',
-      weeklyLimit: '44:00',
-      weeklyLimitMode: 'week',
-      weeklyRests: '1',
-      weeklyRestMode: 'week',
-      sundayRestInterval: '3',
-      womenSundayRestInterval: '2',
-      overtimeDestination: 'bank',
-      bankBasis: 'collective',
-      bankDeadlineMode: 'months',
-      bankDeadlineMonths: '12',
-      absenceTreatment: 'bank',
-      holidayTreatment: 'overtime',
-      nightWork: 'true',
-      nightStart: '22:00',
-      nightEnd: '05:00',
-      nightReducedHour: 'true',
-      nightPercentage: '20',
-      nightExtension: 'true'
-    })
+    await journeyRegimeModel.update(
+      {
+        id: oldest.id,
+        companyId: nightCompanyId,
+        startDate: oldest.startDate,
+        dailyLimit: '08:00',
+        weeklyLimit: '44:00',
+        weeklyLimitMode: 'week',
+        weeklyRests: '1',
+        weeklyRestMode: 'week',
+        sundayRestInterval: '3',
+        womenSundayRestInterval: '2',
+        overtimeDestination: 'bank',
+        bankBasis: 'collective',
+        bankDeadlineMode: 'months',
+        bankDeadlineMonths: '12',
+        absenceTreatment: 'bank',
+        holidayTreatment: 'overtime',
+        nightWork: 'true',
+        nightStart: '22:00',
+        nightEnd: '05:00',
+        nightReducedHour: 'true',
+        nightPercentage: '20',
+        nightExtension: 'true'
+      },
+      TEST_ACTOR
+    )
 
     companyId = nightCompanyId
     await punch(employee.pis, '2026-11-02', '22:00')
@@ -836,7 +906,10 @@ describe('Hours Bank Night Work', () => {
     })
     expect(findRow(report.rows, employee.id)).toMatchObject(expected)
 
-    await hoursBankModel.close({ companyId: nightCompanyId, ...PERIOD })
+    await hoursBankModel.close(
+      { companyId: nightCompanyId, ...PERIOD },
+      TEST_ACTOR
+    )
     const closed = await hoursBankModel.generate({
       companyId: nightCompanyId,
       ...PERIOD
@@ -853,14 +926,17 @@ describe('Hours Bank Part-Time', () => {
     )
     const [employee] = await userModel.findManyByCompanyId(partTimeCompanyId)
     await orchestrator.createOvertimeBands(partTimeCompanyId)
-    await userModel.update({
-      id: employee.id,
-      companyId: partTimeCompanyId,
-      status: 'registered',
-      contractType: 'part-time',
-      contractVariant: 'with-overtime',
-      contractWeeklyMinutes: '10:00'
-    })
+    await userModel.update(
+      {
+        id: employee.id,
+        companyId: partTimeCompanyId,
+        status: 'registered',
+        contractType: 'part-time',
+        contractVariant: 'with-overtime',
+        contractWeeklyMinutes: '10:00'
+      },
+      TEST_ACTOR
+    )
     const workday = ['08:00', '12:00']
     await orchestrator.assignShift({
       companyId: partTimeCompanyId,
@@ -903,27 +979,30 @@ describe('Hours Bank Termination', () => {
     const versions =
       await journeyRegimeModel.findManyByCompanyId(terminationCompanyId)
     const oldest = versions.at(-1)!
-    await journeyRegimeModel.update({
-      id: oldest.id,
-      companyId: terminationCompanyId,
-      startDate: oldest.startDate,
-      dailyLimit: '08:00',
-      weeklyLimit: '44:00',
-      weeklyLimitMode: 'week',
-      weeklyRests: '1',
-      weeklyRestMode: 'week',
-      sundayRestInterval: '3',
-      womenSundayRestInterval: '2',
-      overtimeDestination: 'bank',
-      policyPercentages: ['50'],
-      policyRatios: ['1,5'],
-      bankBasis: 'collective',
-      bankDeadlineMode: 'months',
-      bankDeadlineMonths: '12',
-      absenceTreatment: 'bank',
-      holidayTreatment: 'overtime',
-      discountedReasons
-    })
+    await journeyRegimeModel.update(
+      {
+        id: oldest.id,
+        companyId: terminationCompanyId,
+        startDate: oldest.startDate,
+        dailyLimit: '08:00',
+        weeklyLimit: '44:00',
+        weeklyLimitMode: 'week',
+        weeklyRests: '1',
+        weeklyRestMode: 'week',
+        sundayRestInterval: '3',
+        womenSundayRestInterval: '2',
+        overtimeDestination: 'bank',
+        policyPercentages: ['50'],
+        policyRatios: ['1,5'],
+        bankBasis: 'collective',
+        bankDeadlineMode: 'months',
+        bankDeadlineMonths: '12',
+        absenceTreatment: 'bank',
+        holidayTreatment: 'overtime',
+        discountedReasons
+      },
+      TEST_ACTOR
+    )
   }
 
   const dismiss = async (
@@ -931,13 +1010,16 @@ describe('Hours Bank Termination', () => {
     dismissalDate?: string,
     dismissalReason: TUserUpdateData['dismissalReason'] = 'without-cause'
   ) =>
-    await userModel.update({
-      id: user.id,
-      companyId: terminationCompanyId,
-      status: 'dismissed',
-      dismissalDate,
-      dismissalReason
-    })
+    await userModel.update(
+      {
+        id: user.id,
+        companyId: terminationCompanyId,
+        status: 'dismissed',
+        dismissalDate,
+        dismissalReason
+      },
+      TEST_ACTOR
+    )
 
   const generateOctober = async () =>
     await hoursBankModel.generate({
@@ -1066,12 +1148,15 @@ describe('Hours Bank Termination', () => {
       termination: { date: DISMISSAL_DATE }
     })
 
-    const user = await userModel.update({
-      id: reverted.id,
-      companyId: terminationCompanyId,
-      status: 'registered',
-      dismissalDate: DISMISSAL_DATE
-    })
+    const user = await userModel.update(
+      {
+        id: reverted.id,
+        companyId: terminationCompanyId,
+        status: 'registered',
+        dismissalDate: DISMISSAL_DATE
+      },
+      TEST_ACTOR
+    )
 
     expect(user).toMatchObject({ dismissalDate: null, dismissalReason: null })
     expect(await findOctoberRow(reverted.id)).toMatchObject({
@@ -1083,14 +1168,17 @@ describe('Hours Bank Termination', () => {
     const update = async (
       data: Pick<TUserUpdateData, 'status' | 'contractType'>
     ) =>
-      await userModel.update({
-        id: reverted.id,
-        companyId: terminationCompanyId,
-        untrackedReason: 'external',
-        dismissalDate: DISMISSAL_DATE,
-        dismissalReason: 'resignation',
-        ...data
-      })
+      await userModel.update(
+        {
+          id: reverted.id,
+          companyId: terminationCompanyId,
+          untrackedReason: 'external',
+          dismissalDate: DISMISSAL_DATE,
+          dismissalReason: 'resignation',
+          ...data
+        },
+        TEST_ACTOR
+      )
 
     await update({ status: 'dismissed', contractType: 'full-time' })
     expect(
@@ -1150,23 +1238,32 @@ describe('Hours Bank Termination', () => {
       await hoursBankModel.findOutdatedTerminations(terminationCompanyId)
     ).toMatchObject([{ user: { id: negative.id } }])
     await expect(
-      hoursBankModel.close({ companyId: terminationCompanyId, ...OCTOBER })
+      hoursBankModel.close(
+        { companyId: terminationCompanyId, ...OCTOBER },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({ name: 'HoursBankTerminationOutdatedError' })
 
-    await hoursBankModel.keepTermination({
-      companyId: terminationCompanyId,
-      userId: negative.id,
-      date: DISMISSAL_DATE
-    })
+    await hoursBankModel.keepTermination(
+      {
+        companyId: terminationCompanyId,
+        userId: negative.id,
+        date: DISMISSAL_DATE
+      },
+      TEST_ACTOR
+    )
     expect(await findOctoberRow(negative.id)).toMatchObject({
       termination: { discount: 0, outdated: false }
     })
 
-    await hoursBankModel.recalculateTermination({
-      companyId: terminationCompanyId,
-      userId: negative.id,
-      date: DISMISSAL_DATE
-    })
+    await hoursBankModel.recalculateTermination(
+      {
+        companyId: terminationCompanyId,
+        userId: negative.id,
+        date: DISMISSAL_DATE
+      },
+      TEST_ACTOR
+    )
     expect(await findOctoberRow(negative.id)).toMatchObject({
       termination: {
         date: DISMISSAL_DATE,
@@ -1202,7 +1299,10 @@ describe('Hours Bank Termination', () => {
   })
 
   test('Keeps the termination in the closing and leaves the employee out of the next periods', async () => {
-    await hoursBankModel.close({ companyId: terminationCompanyId, ...OCTOBER })
+    await hoursBankModel.close(
+      { companyId: terminationCompanyId, ...OCTOBER },
+      TEST_ACTOR
+    )
 
     const closed = await generateOctober()
     expect(findRow(closed.rows, positive.id)).toMatchObject({
@@ -1221,18 +1321,24 @@ describe('Hours Bank Termination', () => {
     expect(next.rows.map(({ userId }) => userId)).toEqual([reverted.id])
 
     await expect(
-      userModel.update({
-        id: positive.id,
-        companyId: terminationCompanyId,
-        status: 'registered'
-      })
+      userModel.update(
+        {
+          id: positive.id,
+          companyId: terminationCompanyId,
+          status: 'registered'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({ name: 'HoursBankTerminationClosedError' })
     await expect(
-      hoursBankModel.recalculateTermination({
-        companyId: terminationCompanyId,
-        userId: positive.id,
-        date: DISMISSAL_DATE
-      })
+      hoursBankModel.recalculateTermination(
+        {
+          companyId: terminationCompanyId,
+          userId: positive.id,
+          date: DISMISSAL_DATE
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({ name: 'HoursBankTerminationClosedError' })
   })
 })
@@ -1250,21 +1356,27 @@ describe('Hours Bank Readmission', () => {
     dismissalDate: string,
     admissionDate = '2026-01-05'
   ) =>
-    await userModel.update({
-      id: user.id,
-      companyId: readmissionCompanyId,
-      status: 'dismissed',
-      admissionDate,
-      dismissalDate,
-      dismissalReason: 'without-cause'
-    })
+    await userModel.update(
+      {
+        id: user.id,
+        companyId: readmissionCompanyId,
+        status: 'dismissed',
+        admissionDate,
+        dismissalDate,
+        dismissalReason: 'without-cause'
+      },
+      TEST_ACTOR
+    )
 
   const readmit = async (user: User, admissionDate: string) =>
-    await userModel.readmit({
-      id: user.id,
-      companyId: readmissionCompanyId,
-      admissionDate
-    })
+    await userModel.readmit(
+      {
+        id: user.id,
+        companyId: readmissionCompanyId,
+        admissionDate
+      },
+      TEST_ACTOR
+    )
 
   const findRows = async (
     userId: string,
@@ -1356,12 +1468,15 @@ describe('Hours Bank Readmission', () => {
 
   test('Refuses an admission before the previous dismissal', async () => {
     await expect(
-      userModel.update({
-        id: readmitted.id,
-        companyId: readmissionCompanyId,
-        status: 'registered',
-        admissionDate: '2026-10-01'
-      })
+      userModel.update(
+        {
+          id: readmitted.id,
+          companyId: readmissionCompanyId,
+          status: 'registered',
+          admissionDate: '2026-10-01'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({
       issues: [expect.objectContaining({ path: ['admissionDate'] })]
     })
@@ -1372,29 +1487,38 @@ describe('Hours Bank Readmission', () => {
     await readmit(undone, '2026-10-13')
     await dismiss(undone, '2026-10-20', '2026-10-13')
     await expect(
-      userModel.undoReadmission({
-        id: undone.id,
-        companyId: readmissionCompanyId
-      })
+      userModel.undoReadmission(
+        {
+          id: undone.id,
+          companyId: readmissionCompanyId
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({ name: 'ReadmissionDismissedError' })
     expect(
       await hoursBankTerminationRepository.findManyByUserId(undone.id)
     ).toHaveLength(2)
 
-    await userModel.update({
-      id: undone.id,
-      companyId: readmissionCompanyId,
-      status: 'registered',
-      admissionDate: '2026-10-13'
-    })
+    await userModel.update(
+      {
+        id: undone.id,
+        companyId: readmissionCompanyId,
+        status: 'registered',
+        admissionDate: '2026-10-13'
+      },
+      TEST_ACTOR
+    )
     expect(
       await hoursBankTerminationRepository.findManyByUserId(undone.id)
     ).toMatchObject([{ endDate: DISMISSAL_DATE }])
 
-    const user = await userModel.undoReadmission({
-      id: undone.id,
-      companyId: readmissionCompanyId
-    })
+    const user = await userModel.undoReadmission(
+      {
+        id: undone.id,
+        companyId: readmissionCompanyId
+      },
+      TEST_ACTOR
+    )
     expect(user).toMatchObject({
       status: 'dismissed',
       dismissalDate: DISMISSAL_DATE,
@@ -1415,24 +1539,30 @@ describe('Hours Bank Readmission', () => {
     const update = async (
       dismissalReason: TUserEmploymentUpdateData['dismissalReason']
     ) =>
-      await userModel.updateEmployment({
-        id: employment.id,
-        userId: readmitted.id,
-        companyId: readmissionCompanyId,
-        admissionDate: '2026-01-05',
-        dismissalDate: DISMISSAL_DATE,
-        dismissalReason
-      })
+      await userModel.updateEmployment(
+        {
+          id: employment.id,
+          userId: readmitted.id,
+          companyId: readmissionCompanyId,
+          admissionDate: '2026-01-05',
+          dismissalDate: DISMISSAL_DATE,
+          dismissalReason
+        },
+        TEST_ACTOR
+      )
 
     await expect(
-      userModel.updateEmployment({
-        id: employment.id,
-        userId: readmitted.id,
-        companyId: readmissionCompanyId,
-        admissionDate: '2026-01-05',
-        dismissalDate: READMISSION_DATE,
-        dismissalReason: 'resignation'
-      })
+      userModel.updateEmployment(
+        {
+          id: employment.id,
+          userId: readmitted.id,
+          companyId: readmissionCompanyId,
+          admissionDate: '2026-01-05',
+          dismissalDate: READMISSION_DATE,
+          dismissalReason: 'resignation'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({
       issues: [expect.objectContaining({ path: ['dismissalDate'] })]
     })
@@ -1450,10 +1580,13 @@ describe('Hours Bank Readmission', () => {
   test('Closes the termination and the new contract apart, and the next periods follow the new one', async () => {
     const openRows = await findRows(readmitted.id)
     const open = openRows.find(({ termination }) => !termination)!
-    await hoursBankModel.close({
-      companyId: readmissionCompanyId,
-      ...OCTOBER
-    })
+    await hoursBankModel.close(
+      {
+        companyId: readmissionCompanyId,
+        ...OCTOBER
+      },
+      TEST_ACTOR
+    )
 
     const closed = await findRows(readmitted.id)
     expect(closed).toHaveLength(2)
@@ -1476,23 +1609,29 @@ describe('Hours Bank Readmission', () => {
     ).toMatchObject([{ previousBalance: open.balance, termination: null }])
 
     await expect(
-      userModel.undoReadmission({
-        id: readmitted.id,
-        companyId: readmissionCompanyId
-      })
+      userModel.undoReadmission(
+        {
+          id: readmitted.id,
+          companyId: readmissionCompanyId
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({ name: 'ReadmissionClosedError' })
     const [employment] = await userModel.findEmployments({
       userIds: [readmitted.id]
     })
     await expect(
-      userModel.updateEmployment({
-        id: employment.id,
-        userId: readmitted.id,
-        companyId: readmissionCompanyId,
-        admissionDate: '2026-01-05',
-        dismissalDate: DISMISSAL_DATE,
-        dismissalReason: 'with-cause'
-      })
+      userModel.updateEmployment(
+        {
+          id: employment.id,
+          userId: readmitted.id,
+          companyId: readmissionCompanyId,
+          admissionDate: '2026-01-05',
+          dismissalDate: DISMISSAL_DATE,
+          dismissalReason: 'with-cause'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({ name: 'HoursBankTerminationClosedError' })
   })
 })
@@ -1521,10 +1660,13 @@ describe('Hours Bank Start', () => {
   })
 
   test('Starts the bank from zero on the date, leaving the days before it out', async () => {
-    const closing = await hoursBankModel.start({
-      companyId: startCompanyId,
-      date: '2026-10-12'
-    })
+    const closing = await hoursBankModel.start(
+      {
+        companyId: startCompanyId,
+        date: '2026-10-12'
+      },
+      TEST_ACTOR
+    )
     expect(closing).toMatchObject({
       startDate: '2026-10-11',
       endDate: '2026-10-11',
@@ -1542,13 +1684,16 @@ describe('Hours Bank Start', () => {
       balance: 60
     })
     await expect(
-      hoursBankModel.createAdjustment({
-        companyId: startCompanyId,
-        userId: employee.id,
-        date: '2026-10-05',
-        minutes: '01:00',
-        reason: 'Antes do início do banco'
-      })
+      hoursBankModel.createAdjustment(
+        {
+          companyId: startCompanyId,
+          userId: employee.id,
+          date: '2026-10-05',
+          minutes: '01:00',
+          reason: 'Antes do início do banco'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({
       name: z.ZodError.name,
       issues: [expect.objectContaining({ path: ['date'] })]
@@ -1557,16 +1702,22 @@ describe('Hours Bank Start', () => {
 
   test('Refuses another start until the first one is discarded', async () => {
     await expect(
-      hoursBankModel.start({ companyId: startCompanyId, date: '2026-10-19' })
+      hoursBankModel.start(
+        { companyId: startCompanyId, date: '2026-10-19' },
+        TEST_ACTOR
+      )
     ).rejects.toBeInstanceOf(HoursBankStartError)
 
     const { lastClosing } = await hoursBankModel.generate({
       companyId: startCompanyId
     })
-    await hoursBankModel.reopen({
-      id: lastClosing!.id,
-      companyId: startCompanyId
-    })
+    await hoursBankModel.reopen(
+      {
+        id: lastClosing!.id,
+        companyId: startCompanyId
+      },
+      TEST_ACTOR
+    )
     const report = await hoursBankModel.generate({
       companyId: startCompanyId,
       initialDate: '2026-10-05',
@@ -1577,7 +1728,7 @@ describe('Hours Bank Start', () => {
 
   test('Opens the first period on the start date when the bank starts after today', async () => {
     const date = wallClockNow().add(10, 'day').format('YYYY-MM-DD')
-    await hoursBankModel.start({ companyId: startCompanyId, date })
+    await hoursBankModel.start({ companyId: startCompanyId, date }, TEST_ACTOR)
 
     const report = await hoursBankModel.generate({ companyId: startCompanyId })
 
@@ -1635,20 +1786,26 @@ describe('Hours Bank Statement', () => {
       startDate: '2026-01-05',
       days: [['07:00', '11:00'], [], [], [], [], [], []]
     })
-    await userModel.update({
-      id: outside.id,
-      companyId: statementCompanyId,
-      status: 'registered',
-      contractType: 'untracked',
-      untrackedReason: 'external'
-    })
-    await hoursBankModel.createAdjustment({
-      companyId: statementCompanyId,
-      userId: worker.id,
-      date: '2026-10-14',
-      minutes: '00:30',
-      reason: 'Reunião fora do horário'
-    })
+    await userModel.update(
+      {
+        id: outside.id,
+        companyId: statementCompanyId,
+        status: 'registered',
+        contractType: 'untracked',
+        untrackedReason: 'external'
+      },
+      TEST_ACTOR
+    )
+    await hoursBankModel.createAdjustment(
+      {
+        companyId: statementCompanyId,
+        userId: worker.id,
+        date: '2026-10-14',
+        minutes: '00:30',
+        reason: 'Reunião fora do horário'
+      },
+      TEST_ACTOR
+    )
     companyId = statementCompanyId
     await punch(worker.pis, '2026-09-21', '07:00', '11:00')
     await punch(worker.pis, '2026-09-28', '07:00', '12:00')
@@ -1675,10 +1832,13 @@ describe('Hours Bank Statement', () => {
   })
 
   test('Shows the months saved by the closing, even when the data changes after it', async () => {
-    const closing = await hoursBankModel.close({
-      companyId: statementCompanyId,
-      ...PERIOD
-    })
+    const closing = await hoursBankModel.close(
+      {
+        companyId: statementCompanyId,
+        ...PERIOD
+      },
+      TEST_ACTOR
+    )
     await punch(worker.pis, '2026-10-13', '07:00', '11:00')
 
     const statement = await hoursBankModel.findStatement({
@@ -1781,7 +1941,10 @@ describe('Hours Bank Odd Punches', () => {
       `Há dias com batidas ímpares no período: ${employee.name} (2 dias). O par sem a saída não conta como horas trabalhadas. Se o dia não estiver certo, trate as batidas em Registros de ponto antes de fechar.`
     )
 
-    await hoursBankModel.close({ companyId: oddCompanyId, ...PERIOD })
+    await hoursBankModel.close(
+      { companyId: oddCompanyId, ...PERIOD },
+      TEST_ACTOR
+    )
     const closed = await hoursBankModel.generate({
       companyId: oddCompanyId,
       ...PERIOD

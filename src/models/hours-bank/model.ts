@@ -12,6 +12,14 @@ import type {
 } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
+import {
+  buildAuditEvent,
+  formatAuditDate,
+  formatAuditPeriod,
+  type TAuditAction,
+  type TAuditActor,
+  type TAuditSnapshot
+} from '@/models/audit-event/utils'
 import { companyModel } from '@/models/company/model'
 import { isCountedPartTime } from '@/models/contract-limit/utils'
 import { journeyModel } from '@/models/journey/model'
@@ -41,6 +49,7 @@ import {
   type TContract,
   type TDismissalReason
 } from '@/models/user/utils'
+import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import {
@@ -735,8 +744,106 @@ const generate = async (
   }
 }
 
+const toClosingSnapshot = (closing: HoursBankClosing): TAuditSnapshot =>
+  closing.initial
+    ? {
+        initial: true,
+        startDate: dayjs(closing.endDate).add(1, 'day').format(DATE_FORMAT)
+      }
+    : { initial: false, startDate: closing.startDate, endDate: closing.endDate }
+
+const buildClosingEvent = (
+  actor: TAuditActor,
+  action: TAuditAction,
+  closing: HoursBankClosing
+): TAuditEventInsert | null => {
+  const snapshot = toClosingSnapshot(closing)
+  return buildAuditEvent({
+    actor,
+    companyId: closing.companyId,
+    entityType: 'hours-bank-closing',
+    entityId: closing.id,
+    action,
+    summary: closing.initial
+      ? `Início do banco de horas em ${formatAuditDate(snapshot.startDate as string)}`
+      : `Fechamento de ${formatAuditPeriod(closing.startDate, closing.endDate)}`,
+    ...(action === 'remove' ? { before: snapshot } : { after: snapshot })
+  })
+}
+
+const toTerminationSnapshot = (
+  termination: HoursBankTermination
+): TAuditSnapshot => ({
+  startDate: termination.startDate,
+  endDate: termination.endDate,
+  dismissalReason: termination.dismissalReason,
+  finalBalance: termination.finalBalance,
+  discount: termination.discount,
+  negativeBalanceTreatment: termination.negativeBalanceTreatment,
+  kept: termination.keptHash !== null
+})
+
+export const buildTerminationEvent = ({
+  actor,
+  before,
+  after
+}: {
+  actor: TAuditActor
+  before?: HoursBankTermination | null
+  after?: HoursBankTermination | null
+}): TAuditEventInsert | null => {
+  const termination = (after ?? before)!
+  return buildAuditEvent({
+    actor,
+    companyId: termination.companyId,
+    entityType: 'hours-bank-termination',
+    entityId: termination.id,
+    action: before ? (after ? 'update' : 'remove') : 'create',
+    summary: `Rescisão em ${formatAuditDate(termination.endDate)}`,
+    before: before && toTerminationSnapshot(before),
+    after: after && toTerminationSnapshot(after),
+    userId: termination.userId
+  })
+}
+
+const toAdjustmentSnapshot = (
+  adjustment: HoursBankAdjustment
+): TAuditSnapshot => ({
+  date: adjustment.date,
+  minutes: adjustment.minutes,
+  reason: adjustment.reason
+})
+
+const buildAdjustmentEvent = ({
+  actor,
+  companyId,
+  action,
+  before,
+  after
+}: {
+  actor: TAuditActor
+  companyId: string
+  action: TAuditAction
+  before?: HoursBankAdjustment
+  after?: HoursBankAdjustment
+}): TAuditEventInsert | null => {
+  const adjustment = (after ?? before)!
+  return buildAuditEvent({
+    actor,
+    companyId,
+    entityType: 'hours-bank-adjustment',
+    entityId: adjustment.id,
+    action,
+    summary: `Ajuste de saldo em ${formatAuditDate(adjustment.date)}`,
+    before: before && toAdjustmentSnapshot(before),
+    after: after && toAdjustmentSnapshot(after),
+    userId: adjustment.userId
+  })
+}
+
 const close = async (
-  params: THoursBankCloseParams
+  params: THoursBankCloseParams,
+  actor: TAuditActor
 ): Promise<HoursBankClosing> => {
   const { companyId, ...period } = closeSchema.parse(params)
   const lastClosing = await hoursBankClosingRepository.findLast(companyId)
@@ -762,69 +869,74 @@ const close = async (
   const outdatedIssue = getOutdatedTerminationIssue(rows)
   if (outdatedIssue) throw new HoursBankTerminationOutdatedError(outdatedIssue)
 
-  return await hoursBankClosingRepository.create({
-    companyId,
-    startDate: period.initialDate,
-    endDate: period.finalDate,
-    initial: false,
-    balances: rows.map((row) => ({
-      userId: row.userId,
-      terminationEndDate: row.termination?.date ?? null,
-      previousBalance: row.previousBalance,
-      absence: row.absence,
-      salaryAbsence: row.salaryAbsence,
-      salaryAbsenceDays: row.salaryAbsenceDays,
-      lostWeeklyRests: row.lostWeeklyRests,
-      lostHolidays: row.lostHolidays,
-      holidayRest: row.holidayRest,
-      suppressedBreak: row.suppressedBreak,
-      suppressedRest: row.suppressedRest,
-      onCall: row.onCall,
-      standby: row.standby,
-      night: row.night,
-      lateness: row.lateness,
-      earlyLeave: row.earlyLeave,
-      compensation: row.compensation,
-      overtime: row.overtime,
-      adjustment: row.adjustment,
-      banked: row.banked,
-      expired: row.expired,
-      overCeiling: row.overCeiling,
-      underFloor: row.underFloor,
-      payable: row.payable,
-      lots: row.lots,
-      balance: row.balance,
-      months: row.months
-    }))
-  })
+  return await hoursBankClosingRepository.create(
+    {
+      companyId,
+      startDate: period.initialDate,
+      endDate: period.finalDate,
+      initial: false,
+      balances: rows.map((row) => ({
+        userId: row.userId,
+        terminationEndDate: row.termination?.date ?? null,
+        previousBalance: row.previousBalance,
+        absence: row.absence,
+        salaryAbsence: row.salaryAbsence,
+        salaryAbsenceDays: row.salaryAbsenceDays,
+        lostWeeklyRests: row.lostWeeklyRests,
+        lostHolidays: row.lostHolidays,
+        holidayRest: row.holidayRest,
+        suppressedBreak: row.suppressedBreak,
+        suppressedRest: row.suppressedRest,
+        onCall: row.onCall,
+        standby: row.standby,
+        night: row.night,
+        lateness: row.lateness,
+        earlyLeave: row.earlyLeave,
+        compensation: row.compensation,
+        overtime: row.overtime,
+        adjustment: row.adjustment,
+        banked: row.banked,
+        expired: row.expired,
+        overCeiling: row.overCeiling,
+        underFloor: row.underFloor,
+        payable: row.payable,
+        lots: row.lots,
+        balance: row.balance,
+        months: row.months
+      }))
+    },
+    (closing) => buildClosingEvent(actor, 'create', closing)
+  )
 }
 
 // The bank starts from zero on the date, so a closing without balances ends the day before it, and
 // the next period, the closed dates and the termination start follow it like any other closing (#144)
 const start = async (
-  params: THoursBankStartParams
+  params: THoursBankStartParams,
+  actor: TAuditActor
 ): Promise<HoursBankClosing> => {
   const { companyId, date } = startSchema.parse(params)
   const lastClosing = await hoursBankClosingRepository.findLast(companyId)
   if (lastClosing) throw new HoursBankStartError()
 
   const endDate = dayjs(date).subtract(1, 'day').format(DATE_FORMAT)
-  return await hoursBankClosingRepository.create({
-    companyId,
-    startDate: endDate,
-    endDate,
-    initial: true,
-    balances: []
-  })
+  return await hoursBankClosingRepository.create(
+    { companyId, startDate: endDate, endDate, initial: true, balances: [] },
+    (closing) => buildClosingEvent(actor, 'create', closing)
+  )
 }
 
 const reopen = async (
-  params: THoursBankReopenParams
+  params: THoursBankReopenParams,
+  actor: TAuditActor
 ): Promise<HoursBankClosing> => {
   const { id, companyId } = reopenSchema.parse(params)
   const lastClosing = await hoursBankClosingRepository.findLast(companyId)
   if (lastClosing?.id !== id) throw new HoursBankReopenError()
-  const closing = await hoursBankClosingRepository.remove({ id, companyId })
+  const closing = await hoursBankClosingRepository.remove(
+    { id, companyId },
+    (removed) => buildClosingEvent(actor, 'remove', removed)
+  )
   if (!closing) {
     throw new NotFoundError({
       message: 'O fechamento do banco de horas não foi encontrado.',
@@ -893,23 +1005,37 @@ const assertOpenAdjustment = async (
 }
 
 const createAdjustment = async (
-  data: THoursBankAdjustmentCreateData
+  data: THoursBankAdjustmentCreateData,
+  actor: TAuditActor
 ): Promise<HoursBankAdjustment> => {
   const { companyId, ...validData } = createAdjustmentSchema.parse(data)
   await assertUserInCompany(validData.userId, companyId)
   await assertOpenDate(validData.date, companyId)
-  return await hoursBankAdjustmentRepository.create(validData)
+  return await hoursBankAdjustmentRepository.create(validData, (row) =>
+    buildAdjustmentEvent({ actor, companyId, action: 'create', after: row })
+  )
 }
 
 const updateAdjustment = async (
-  data: THoursBankAdjustmentUpdateData
+  data: THoursBankAdjustmentUpdateData,
+  actor: TAuditActor
 ): Promise<HoursBankAdjustment> => {
   const { companyId, ...validData } = updateAdjustmentSchema.parse(data)
   const saved = await findOwnedAdjustment({ id: validData.id, companyId })
   await assertOpenAdjustment(saved, companyId)
   await assertUserInCompany(validData.userId, companyId)
   await assertOpenDate(validData.date, companyId)
-  const adjustment = await hoursBankAdjustmentRepository.update(validData)
+  const adjustment = await hoursBankAdjustmentRepository.update(
+    validData,
+    (row) =>
+      buildAdjustmentEvent({
+        actor,
+        companyId,
+        action: 'update',
+        before: saved,
+        after: row
+      })
+  )
   if (!adjustment) {
     throw new NotFoundError({
       message: 'O ajuste do banco de horas não foi encontrado.',
@@ -920,12 +1046,20 @@ const updateAdjustment = async (
 }
 
 const removeAdjustment = async (
-  params: THoursBankAdjustmentRemoveParams
+  params: THoursBankAdjustmentRemoveParams,
+  actor: TAuditActor
 ): Promise<HoursBankAdjustment> => {
   const { id, companyId } = removeAdjustmentSchema.parse(params)
   const adjustment = await findOwnedAdjustment({ id, companyId })
   await assertOpenAdjustment(adjustment, companyId)
-  await hoursBankAdjustmentRepository.remove(id)
+  await hoursBankAdjustmentRepository.remove(id, () =>
+    buildAdjustmentEvent({
+      actor,
+      companyId,
+      action: 'remove',
+      before: adjustment
+    })
+  )
   return adjustment
 }
 
@@ -1026,7 +1160,8 @@ const findOutdatedTerminations = async (
 }
 
 const recalculateTermination = async (
-  params: THoursBankTerminationParams
+  params: THoursBankTerminationParams,
+  actor: TAuditActor
 ): Promise<HoursBankTermination> => {
   const validParams = terminationSchema.parse(params)
   const { contract, termination } = await findTermination(validParams)
@@ -1036,27 +1171,33 @@ const recalculateTermination = async (
       companyId: validParams.companyId,
       contract,
       dismissalDate: termination.endDate
-    })
+    }),
+    undefined,
+    (row) => buildTerminationEvent({ actor, before: termination, after: row })
   )
 }
 
 const keepTermination = async (
-  params: THoursBankTerminationParams
+  params: THoursBankTerminationParams,
+  actor: TAuditActor
 ): Promise<HoursBankTermination> => {
   const validParams = terminationSchema.parse(params)
   const { contract, termination } = await findTermination(validParams)
   await assertTerminationOpen(termination)
-  const kept = await hoursBankTerminationRepository.updateKeptHash({
-    id: termination.id,
-    companyId: validParams.companyId,
-    keptHash: getTerminationHash(
-      await calculateTermination({
-        companyId: validParams.companyId,
-        contract,
-        dismissalDate: termination.endDate
-      })
-    )
-  })
+  const kept = await hoursBankTerminationRepository.updateKeptHash(
+    {
+      id: termination.id,
+      companyId: validParams.companyId,
+      keptHash: getTerminationHash(
+        await calculateTermination({
+          companyId: validParams.companyId,
+          contract,
+          dismissalDate: termination.endDate
+        })
+      )
+    },
+    (row) => buildTerminationEvent({ actor, before: termination, after: row })
+  )
   if (!kept) {
     throw new NotFoundError({
       message: 'A rescisão do funcionário não foi encontrada.',

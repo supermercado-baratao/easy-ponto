@@ -4,18 +4,20 @@ import { refresh } from 'next/cache'
 
 import { handleAction } from '@/entry/action'
 import { requireEditor } from '@/entry/session'
+import type { TAuditActor } from '@/models/audit-event/utils'
 import { hoursBankModel } from '@/models/hours-bank/model'
 
 import type { TClosingState } from './types'
 
 const runClosingAction = async (
-  action: (companyId: string) => Promise<unknown>
+  action: (companyId: string, actor: TAuditActor) => Promise<unknown>
 ): Promise<TClosingState> => {
   const {
-    company: { id: companyId }
+    company: { id: companyId },
+    actor
   } = await requireEditor()
   return await handleAction(async () => {
-    await action(companyId)
+    await action(companyId, actor)
     refresh()
     return null
   })
@@ -26,12 +28,15 @@ export const closePeriod = async (
   formData: FormData
 ): Promise<TClosingState> =>
   await runClosingAction(
-    async (companyId) =>
-      await hoursBankModel.close({
-        companyId,
-        initialDate: formData.get('initialDate') as string,
-        finalDate: formData.get('finalDate') as string
-      })
+    async (companyId, actor) =>
+      await hoursBankModel.close(
+        {
+          companyId,
+          initialDate: formData.get('initialDate') as string,
+          finalDate: formData.get('finalDate') as string
+        },
+        actor
+      )
   )
 
 export const reopenPeriod = async (
@@ -39,9 +44,12 @@ export const reopenPeriod = async (
   formData: FormData
 ): Promise<TClosingState> =>
   await runClosingAction(
-    async (companyId) =>
-      await hoursBankModel.reopen({
-        id: formData.get('id') as string,
-        companyId
-      })
+    async (companyId, actor) =>
+      await hoursBankModel.reopen(
+        {
+          id: formData.get('id') as string,
+          companyId
+        },
+        actor
+      )
   )

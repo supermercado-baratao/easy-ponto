@@ -15,6 +15,7 @@ import { userModel } from '@/models/user/model'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
 import type { TVacationAcquisition } from '@/models/vacation-plan/types'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const TODAY = '2027-01-15'
@@ -45,38 +46,44 @@ const setUser = async (
   status: 'registered' | 'dismissed',
   admissionDate: string
 ): Promise<void> => {
-  await userModel.update({
-    id: user.id,
-    companyId,
-    status,
-    admissionDate,
-    dismissalDate: status === 'dismissed' ? '2026-11-02' : '',
-    dismissalReason: status === 'dismissed' ? 'without-cause' : ''
-  })
+  await userModel.update(
+    {
+      id: user.id,
+      companyId,
+      status,
+      admissionDate,
+      dismissalDate: status === 'dismissed' ? '2026-11-02' : '',
+      dismissalReason: status === 'dismissed' ? 'without-cause' : ''
+    },
+    TEST_ACTOR
+  )
 }
 
 const sendAbsencesToSalary = async (): Promise<void> => {
   const versions = await journeyRegimeModel.findManyByCompanyId(companyId)
   for (const version of versions) {
-    await journeyRegimeModel.update({
-      id: version.id,
-      companyId,
-      startDate: version.startDate,
-      dailyLimit: minutesToTime(version.dailyLimit),
-      weeklyLimit: minutesToTime(version.weeklyLimit),
-      weeklyLimitMode: version.weeklyLimitMode,
-      weeklyRests: String(version.weeklyRests),
-      weeklyRestMode: version.weeklyRestMode,
-      sundayRestInterval: String(version.sundayRestInterval),
-      womenSundayRestInterval: String(version.womenSundayRestInterval),
-      overtimeDestination: version.overtimeDestination,
-      bankBasis: version.bankBasis ?? undefined,
-      bankDeadlineMode: version.bankDeadlineMode ?? undefined,
-      bankDeadlineMonths: version.bankDeadlineMonths?.toString(),
-      absenceTreatment: 'salary',
-      holidayTreatment: version.holidayTreatment,
-      discountedReasons: getDiscountedReasons(version)
-    })
+    await journeyRegimeModel.update(
+      {
+        id: version.id,
+        companyId,
+        startDate: version.startDate,
+        dailyLimit: minutesToTime(version.dailyLimit),
+        weeklyLimit: minutesToTime(version.weeklyLimit),
+        weeklyLimitMode: version.weeklyLimitMode,
+        weeklyRests: String(version.weeklyRests),
+        weeklyRestMode: version.weeklyRestMode,
+        sundayRestInterval: String(version.sundayRestInterval),
+        womenSundayRestInterval: String(version.womenSundayRestInterval),
+        overtimeDestination: version.overtimeDestination,
+        bankBasis: version.bankBasis ?? undefined,
+        bankDeadlineMode: version.bankDeadlineMode ?? undefined,
+        bankDeadlineMonths: version.bankDeadlineMonths?.toString(),
+        absenceTreatment: 'salary',
+        holidayTreatment: version.holidayTreatment,
+        discountedReasons: getDiscountedReasons(version)
+      },
+      TEST_ACTOR
+    )
   }
 }
 
@@ -153,13 +160,16 @@ beforeAll(async () => {
       []
     ]
   })
-  await holidayModel.create({
-    companyId,
-    date: '2027-02-10',
-    name: 'Feriado municipal',
-    scope: 'municipal',
-    recurrence: 'once'
-  })
+  await holidayModel.create(
+    {
+      companyId,
+      date: '2027-02-10',
+      name: 'Feriado municipal',
+      scope: 'municipal',
+      recurrence: 'once'
+    },
+    TEST_ACTOR
+  )
   const types = await justificationTypeModel.findManyByCompanyId(companyId)
   typeId = types.find(({ name }) => name === 'Férias')!.id
 })
@@ -232,13 +242,16 @@ describe('Vacation Plan Model', () => {
   // CLT art. 134, § 3º speaks of the holiday, not of the schedule, so a 12x36 that covers it still blocks the
   // start (#195)
   test('Rejects a vacation that starts in the 2 days before a holiday the 12x36 covers or not', async () => {
-    await holidayModel.create({
-      companyId,
-      date: '2027-06-10',
-      name: 'Feriado estadual',
-      scope: 'state',
-      recurrence: 'once'
-    })
+    await holidayModel.create(
+      {
+        companyId,
+        date: '2027-06-10',
+        name: 'Feriado estadual',
+        scope: 'state',
+        recurrence: 'once'
+      },
+      TEST_ACTOR
+    )
     const twelveByThirtySix = [['07:00', '19:00'], []]
     for (const [startDate, compensatedHolidays] of [
       ['2027-02-01', true],
@@ -361,12 +374,15 @@ describe('Vacation Plan Model', () => {
 
   test('Registers the vacation as a justification and keeps it until the justification is removed', async () => {
     const [vacation] = await findBrunoVacations()
-    const justification = await vacationPlanModel.registerJustification({
-      companyId,
-      id: vacation.id,
-      typeId,
-      note: ''
-    })
+    const justification = await vacationPlanModel.registerJustification(
+      {
+        companyId,
+        id: vacation.id,
+        typeId,
+        note: ''
+      },
+      TEST_ACTOR
+    )
     expect(justification).toMatchObject({
       userId: bruno.id,
       startDate: '2027-03-01',
@@ -379,12 +395,15 @@ describe('Vacation Plan Model', () => {
     ])
 
     await expect(
-      vacationPlanModel.registerJustification({
-        companyId,
-        id: vacation.id,
-        typeId,
-        note: ''
-      })
+      vacationPlanModel.registerJustification(
+        {
+          companyId,
+          id: vacation.id,
+          typeId,
+          note: ''
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({
       cause: `VacationPeriod ${vacation.id} is already registered`
     })
@@ -403,7 +422,10 @@ describe('Vacation Plan Model', () => {
       })
     }
 
-    await justificationModel.remove({ id: justification.id, companyId })
+    await justificationModel.remove(
+      { id: justification.id, companyId },
+      TEST_ACTOR
+    )
     await vacationPlanModel.remove({ companyId, id: vacation.id })
     expect(await findBrunoVacations()).toEqual([])
   })
@@ -441,16 +463,19 @@ describe('Vacation Plan Model', () => {
       startDate: '2028-03-06',
       endDate: '2028-03-29'
     })
-    const justification = await justificationModel.create({
-      companyId,
-      userId: bruno.id,
-      typeId: benefit.id,
-      startDate: '2026-03-01',
-      endDate: '2026-09-30',
-      startTime: '',
-      endTime: '',
-      note: ''
-    })
+    const justification = await justificationModel.create(
+      {
+        companyId,
+        userId: bruno.id,
+        typeId: benefit.id,
+        startDate: '2026-03-01',
+        endDate: '2026-09-30',
+        startTime: '',
+        endTime: '',
+        note: ''
+      },
+      TEST_ACTOR
+    )
 
     const [lost, restarted] = (await findAcquisitions(bruno))!
     expect(lost).toMatchObject({
@@ -478,19 +503,25 @@ describe('Vacation Plan Model', () => {
       issues: [{ message: 'O período aquisitivo não dá direito a férias' }]
     })
     await expect(
-      vacationPlanModel.registerJustification({
-        companyId,
-        id: planned.id,
-        typeId,
-        note: ''
-      })
+      vacationPlanModel.registerJustification(
+        {
+          companyId,
+          id: planned.id,
+          typeId,
+          note: ''
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({
       cause: `VacationPeriod ${planned.id} belongs to a lost acquisition period`
     })
 
     await vacationPlanModel.remove({ companyId, id: planned.id })
     await vacationPlanModel.remove({ companyId, id: next.id })
-    await justificationModel.remove({ id: justification.id, companyId })
+    await justificationModel.remove(
+      { id: justification.id, companyId },
+      TEST_ACTOR
+    )
   })
 
   test('Never counts a registered vacation as a leave', async () => {
@@ -501,27 +532,36 @@ describe('Vacation Plan Model', () => {
       vacationEffect: 'paid-leave'
     })
     const vacation = await createBrunoVacation('2027-03-01', '2027-03-24')
-    await justificationModel.create({
-      companyId,
-      userId: bruno.id,
-      typeId: leaveTypeId,
-      startDate: '2027-03-25',
-      endDate: '2027-04-13',
-      startTime: '',
-      endTime: '',
-      note: ''
-    })
-    const justification = await vacationPlanModel.registerJustification({
-      companyId,
-      id: vacation.id,
-      typeId: leaveTypeId,
-      note: ''
-    })
+    await justificationModel.create(
+      {
+        companyId,
+        userId: bruno.id,
+        typeId: leaveTypeId,
+        startDate: '2027-03-25',
+        endDate: '2027-04-13',
+        startTime: '',
+        endTime: '',
+        note: ''
+      },
+      TEST_ACTOR
+    )
+    const justification = await vacationPlanModel.registerJustification(
+      {
+        companyId,
+        id: vacation.id,
+        typeId: leaveTypeId,
+        note: ''
+      },
+      TEST_ACTOR
+    )
 
     const acquisitions = await findAcquisitions(bruno, 2028)
     expect(acquisitions?.every(({ loss }) => loss === null)).toBe(true)
 
-    await justificationModel.remove({ id: justification.id, companyId })
+    await justificationModel.remove(
+      { id: justification.id, companyId },
+      TEST_ACTOR
+    )
     await vacationPlanModel.remove({ companyId, id: vacation.id })
   })
 
@@ -580,19 +620,25 @@ describe('Vacation Plan Readmission', () => {
     admissionDate: string,
     readmissionDate: string
   ): Promise<void> => {
-    await userModel.update({
-      id: user.id,
-      companyId: readmissionCompanyId,
-      status: 'dismissed',
-      admissionDate,
-      dismissalDate: '2025-08-31',
-      dismissalReason: 'resignation'
-    })
-    await userModel.readmit({
-      id: user.id,
-      companyId: readmissionCompanyId,
-      admissionDate: readmissionDate
-    })
+    await userModel.update(
+      {
+        id: user.id,
+        companyId: readmissionCompanyId,
+        status: 'dismissed',
+        admissionDate,
+        dismissalDate: '2025-08-31',
+        dismissalReason: 'resignation'
+      },
+      TEST_ACTOR
+    )
+    await userModel.readmit(
+      {
+        id: user.id,
+        companyId: readmissionCompanyId,
+        admissionDate: readmissionDate
+      },
+      TEST_ACTOR
+    )
   }
 
   const findUserAcquisitions = async (
@@ -689,20 +735,26 @@ describe('Vacation Plan Readmission', () => {
     })
 
     await expect(
-      userModel.undoReadmission({
-        id: elisa.id,
-        companyId: readmissionCompanyId
-      })
+      userModel.undoReadmission(
+        {
+          id: elisa.id,
+          companyId: readmissionCompanyId
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({ name: 'ReadmissionVacationError' })
     await expectFieldError(
-      userModel.update({
-        id: elisa.id,
-        companyId: readmissionCompanyId,
-        status: 'dismissed',
-        admissionDate: '2025-11-15',
-        dismissalDate: '2027-01-10',
-        dismissalReason: 'resignation'
-      }),
+      userModel.update(
+        {
+          id: elisa.id,
+          companyId: readmissionCompanyId,
+          status: 'dismissed',
+          admissionDate: '2025-11-15',
+          dismissalDate: '2027-01-10',
+          dismissalReason: 'resignation'
+        },
+        TEST_ACTOR
+      ),
       'dismissalDate',
       'O funcionário tem férias planejadas depois do desligamento: remova-as em Férias'
     )

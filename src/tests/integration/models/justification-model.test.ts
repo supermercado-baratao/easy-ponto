@@ -17,6 +17,7 @@ import { DEFAULT_JUSTIFICATION_TYPES } from '@/models/justification-type/utils'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const createCompanyWithUsers = async (
@@ -175,25 +176,31 @@ describe('Justification Type Model', () => {
 
 describe('Justification Model', () => {
   test('Creates, updates and removes a justification of the employee', async () => {
-    const justification = await justificationModel.create({
-      companyId,
-      userId,
-      typeId,
-      startDate: '2026-11-10',
-      endDate: '2026-11-10',
-      startTime: '14:00',
-      endTime: '15:40',
-      note: 'Consulta'
-    })
+    const justification = await justificationModel.create(
+      {
+        companyId,
+        userId,
+        typeId,
+        startDate: '2026-11-10',
+        endDate: '2026-11-10',
+        startTime: '14:00',
+        endTime: '15:40',
+        note: 'Consulta'
+      },
+      TEST_ACTOR
+    )
 
-    const updated = await justificationModel.update({
-      id: justification.id,
-      companyId,
-      userId,
-      typeId,
-      startDate: '2026-11-10',
-      endDate: '2026-11-12'
-    })
+    const updated = await justificationModel.update(
+      {
+        id: justification.id,
+        companyId,
+        userId,
+        typeId,
+        startDate: '2026-11-10',
+        endDate: '2026-11-12'
+      },
+      TEST_ACTOR
+    )
     expect(updated).toMatchObject({
       startDate: '2026-11-10',
       endDate: '2026-11-12',
@@ -211,7 +218,10 @@ describe('Justification Model', () => {
       { id: justification.id, type: { name: 'Declaração de comparecimento' } }
     ])
 
-    await justificationModel.remove({ id: justification.id, companyId })
+    await justificationModel.remove(
+      { id: justification.id, companyId },
+      TEST_ACTOR
+    )
     expect(
       await justificationModel.findManyInPeriod({
         userId,
@@ -222,34 +232,43 @@ describe('Justification Model', () => {
   })
 
   test('Rejects a justification that overlaps another one of the employee', async () => {
-    const morning = await justificationModel.create({
-      companyId,
-      userId,
-      typeId,
-      startDate: '2026-12-01',
-      endDate: '2026-12-01',
-      startTime: '07:00',
-      endTime: '11:00'
-    })
-    await expect(
-      justificationModel.create({
+    const morning = await justificationModel.create(
+      {
         companyId,
         userId,
         typeId,
         startDate: '2026-12-01',
         endDate: '2026-12-01',
-        startTime: '13:00',
-        endTime: '16:20'
-      })
+        startTime: '07:00',
+        endTime: '11:00'
+      },
+      TEST_ACTOR
+    )
+    await expect(
+      justificationModel.create(
+        {
+          companyId,
+          userId,
+          typeId,
+          startDate: '2026-12-01',
+          endDate: '2026-12-01',
+          startTime: '13:00',
+          endTime: '16:20'
+        },
+        TEST_ACTOR
+      )
     ).resolves.toBeDefined()
 
-    const promise = justificationModel.create({
-      companyId,
-      userId,
-      typeId,
-      startDate: '2026-11-30',
-      endDate: '2026-12-02'
-    })
+    const promise = justificationModel.create(
+      {
+        companyId,
+        userId,
+        typeId,
+        startDate: '2026-11-30',
+        endDate: '2026-12-02'
+      },
+      TEST_ACTOR
+    )
     await expect(promise).rejects.toBeInstanceOf(z.ZodError)
     await expect(promise).rejects.toMatchObject({
       issues: [
@@ -262,16 +281,19 @@ describe('Justification Model', () => {
     })
 
     await expect(
-      justificationModel.update({
-        id: morning.id,
-        companyId,
-        userId,
-        typeId,
-        startDate: '2026-12-01',
-        endDate: '2026-12-01',
-        startTime: '08:00',
-        endTime: '11:00'
-      })
+      justificationModel.update(
+        {
+          id: morning.id,
+          companyId,
+          userId,
+          typeId,
+          startDate: '2026-12-01',
+          endDate: '2026-12-01',
+          startTime: '08:00',
+          endTime: '11:00'
+        },
+        TEST_ACTOR
+      )
     ).resolves.toMatchObject({ startTime: 480 })
   })
 
@@ -293,38 +315,50 @@ describe('Justification Model', () => {
   test('Does not use or change the data of another company', async () => {
     const [otherType] =
       await justificationTypeModel.findManyByCompanyId(otherCompanyId)
-    const otherJustification = await justificationModel.create({
-      companyId: otherCompanyId,
-      userId: otherUserId,
-      typeId: otherType.id,
-      startDate: '2026-11-10',
-      endDate: '2026-11-10'
-    })
+    const otherJustification = await justificationModel.create(
+      {
+        companyId: otherCompanyId,
+        userId: otherUserId,
+        typeId: otherType.id,
+        startDate: '2026-11-10',
+        endDate: '2026-11-10'
+      },
+      TEST_ACTOR
+    )
 
     await expect(
-      justificationModel.create({
-        companyId,
-        userId: otherUserId,
-        typeId,
-        startDate: '2026-11-20',
-        endDate: '2026-11-20'
-      })
+      justificationModel.create(
+        {
+          companyId,
+          userId: otherUserId,
+          typeId,
+          startDate: '2026-11-20',
+          endDate: '2026-11-20'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({
       cause: `User ${otherUserId} not found in company ${companyId}`
     })
     await expect(
-      justificationModel.create({
-        companyId,
-        userId,
-        typeId: otherType.id,
-        startDate: '2026-11-20',
-        endDate: '2026-11-20'
-      })
+      justificationModel.create(
+        {
+          companyId,
+          userId,
+          typeId: otherType.id,
+          startDate: '2026-11-20',
+          endDate: '2026-11-20'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({
       cause: `JustificationType ${otherType.id} not found in company ${companyId}`
     })
     await expect(
-      justificationModel.remove({ id: otherJustification.id, companyId })
+      justificationModel.remove(
+        { id: otherJustification.id, companyId },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({
       cause: `Justification ${otherJustification.id} not found in company ${companyId}`
     })
@@ -351,15 +385,18 @@ describe('Bulk justification', () => {
   const justifyMany = (
     data: Partial<Parameters<typeof justificationModel.createMany>[0]>
   ) =>
-    justificationModel.createMany({
-      companyId: bulkCompanyId,
-      typeId: bulkTypeId,
-      userIds: [available, justified, dismissed],
-      startDate: '2026-11-16',
-      endDate: '2026-11-16',
-      note: 'Inventário',
-      ...data
-    })
+    justificationModel.createMany(
+      {
+        companyId: bulkCompanyId,
+        typeId: bulkTypeId,
+        userIds: [available, justified, dismissed],
+        startDate: '2026-11-16',
+        endDate: '2026-11-16',
+        note: 'Inventário',
+        ...data
+      },
+      TEST_ACTOR
+    )
 
   beforeAll(async () => {
     const created = await createCompanyWithUsers(2, 3)
@@ -367,23 +404,32 @@ describe('Bulk justification', () => {
     ;[available, justified, dismissed] = created.userIds
     ;[{ id: bulkTypeId }] =
       await justificationTypeModel.findManyByCompanyId(bulkCompanyId)
-    await justificationModel.create({
-      companyId: bulkCompanyId,
-      userId: justified,
-      typeId: bulkTypeId,
-      startDate: '2026-11-16',
-      endDate: '2026-11-16',
-      startTime: '08:00',
-      endTime: '10:00'
-    })
-    await hoursBankModel.start({ companyId: bulkCompanyId, date: '2026-11-01' })
-    await userModel.update({
-      id: dismissed,
-      companyId: bulkCompanyId,
-      status: 'dismissed',
-      dismissalDate: '2026-11-20',
-      dismissalReason: 'without-cause'
-    })
+    await justificationModel.create(
+      {
+        companyId: bulkCompanyId,
+        userId: justified,
+        typeId: bulkTypeId,
+        startDate: '2026-11-16',
+        endDate: '2026-11-16',
+        startTime: '08:00',
+        endTime: '10:00'
+      },
+      TEST_ACTOR
+    )
+    await hoursBankModel.start(
+      { companyId: bulkCompanyId, date: '2026-11-01' },
+      TEST_ACTOR
+    )
+    await userModel.update(
+      {
+        id: dismissed,
+        companyId: bulkCompanyId,
+        status: 'dismissed',
+        dismissalDate: '2026-11-20',
+        dismissalReason: 'without-cause'
+      },
+      TEST_ACTOR
+    )
   })
 
   test('Previews who is left out without saving anything', async () => {

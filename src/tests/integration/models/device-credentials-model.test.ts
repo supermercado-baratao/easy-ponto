@@ -5,6 +5,7 @@ import { ZodError } from 'zod'
 import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 beforeAll(async () => {
@@ -29,10 +30,13 @@ describe('Device Credentials Model', () => {
         orchestrator.createCompanyData()
       )
 
-      const credentials = await deviceCredentialsModel.upsert({
-        companyId,
-        ...createCredentials()
-      })
+      const credentials = await deviceCredentialsModel.upsert(
+        {
+          companyId,
+          ...createCredentials()
+        },
+        TEST_ACTOR
+      )
 
       const company = await companyModel.findUniqueById(companyId)
       expect(company.deviceCredentialsId).toBe(credentials.id)
@@ -42,16 +46,22 @@ describe('Device Credentials Model', () => {
       const { id: companyId } = await companyModel.create(
         orchestrator.createCompanyData()
       )
-      const saved = await deviceCredentialsModel.upsert({
-        companyId,
-        ...createCredentials()
-      })
+      const saved = await deviceCredentialsModel.upsert(
+        {
+          companyId,
+          ...createCredentials()
+        },
+        TEST_ACTOR
+      )
       const changes = createCredentials()
 
-      const updated = await deviceCredentialsModel.upsert({
-        companyId,
-        ...changes
-      })
+      const updated = await deviceCredentialsModel.upsert(
+        {
+          companyId,
+          ...changes
+        },
+        TEST_ACTOR
+      )
 
       expect(updated).toMatchObject({ id: saved.id, ...changes })
     })
@@ -60,19 +70,25 @@ describe('Device Credentials Model', () => {
       const { id: companyId } = await companyModel.create(
         orchestrator.createCompanyData()
       )
-      const saved = await deviceCredentialsModel.upsert({
-        companyId,
-        ...createCredentials()
-      })
+      const saved = await deviceCredentialsModel.upsert(
+        {
+          companyId,
+          ...createCredentials()
+        },
+        TEST_ACTOR
+      )
       const { model, ip, login } = createCredentials()
 
-      const updated = await deviceCredentialsModel.upsert({
-        companyId,
-        model,
-        ip,
-        login,
-        password: ''
-      })
+      const updated = await deviceCredentialsModel.upsert(
+        {
+          companyId,
+          model,
+          ip,
+          login,
+          password: ''
+        },
+        TEST_ACTOR
+      )
 
       expect(updated).toMatchObject({ ip, login, password: saved.password })
     })
@@ -84,13 +100,16 @@ describe('Device Credentials Model', () => {
       const { model, ip, login } = createCredentials()
 
       await expect(
-        deviceCredentialsModel.upsert({
-          companyId,
-          model,
-          ip,
-          login,
-          password: ''
-        })
+        deviceCredentialsModel.upsert(
+          {
+            companyId,
+            model,
+            ip,
+            login,
+            password: ''
+          },
+          TEST_ACTOR
+        )
       ).rejects.toThrow(ZodError)
     })
   })

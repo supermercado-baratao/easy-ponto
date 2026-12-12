@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { companyModel } from '@/models/company/model'
 import { holidayModel } from '@/models/holiday/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const createCompany = async (): Promise<string> => {
@@ -33,7 +34,9 @@ beforeAll(async () => {
 
 describe('Holiday Model', () => {
   test('Adds the national holidays, with the moveable ones in every year and the optional days off marked as optional', async () => {
-    expect(await holidayModel.addNationalHolidays(companyId)).toBe(13)
+    expect(await holidayModel.addNationalHolidays(companyId, TEST_ACTOR)).toBe(
+      13
+    )
 
     const holidays = await holidayModel.findManyByYear({
       companyId,
@@ -63,17 +66,22 @@ describe('Holiday Model', () => {
   })
 
   test('Adds only the national holidays not saved yet', async () => {
-    expect(await holidayModel.addNationalHolidays(companyId)).toBe(0)
+    expect(await holidayModel.addNationalHolidays(companyId, TEST_ACTOR)).toBe(
+      0
+    )
   })
 
   test('Rejects a holiday on a day that already has one', async () => {
-    const promise = holidayModel.create({
-      companyId,
-      date: '2030-12-25',
-      name: 'Natal',
-      scope: 'national',
-      recurrence: 'once'
-    })
+    const promise = holidayModel.create(
+      {
+        companyId,
+        date: '2030-12-25',
+        name: 'Natal',
+        scope: 'national',
+        recurrence: 'once'
+      },
+      TEST_ACTOR
+    )
 
     await expect(promise).rejects.toBeInstanceOf(z.ZodError)
     await expect(promise).rejects.toMatchObject({
@@ -82,14 +90,17 @@ describe('Holiday Model', () => {
       ]
     })
     await expect(
-      holidayModel.create({
-        companyId,
-        name: 'Sexta-feira Santa',
-        scope: 'national',
-        recurrence: 'easter',
-        easterDays: 2,
-        easterSide: 'before'
-      })
+      holidayModel.create(
+        {
+          companyId,
+          name: 'Sexta-feira Santa',
+          scope: 'national',
+          recurrence: 'easter',
+          easterDays: 2,
+          easterSide: 'before'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({
       issues: [
         {
@@ -101,14 +112,17 @@ describe('Holiday Model', () => {
   })
 
   test('Accepts a moveable holiday that falls on a fixed one in some year', async () => {
-    const holiday = await holidayModel.create({
-      companyId,
-      name: 'Festa da cidade',
-      scope: 'municipal',
-      recurrence: 'easter',
-      easterDays: 18,
-      easterSide: 'after'
-    })
+    const holiday = await holidayModel.create(
+      {
+        companyId,
+        name: 'Festa da cidade',
+        scope: 'municipal',
+        recurrence: 'easter',
+        easterDays: 18,
+        easterSide: 'after'
+      },
+      TEST_ACTOR
+    )
 
     const holidays = await holidayModel.findManyByYear({
       companyId,
@@ -119,29 +133,35 @@ describe('Holiday Model', () => {
         .filter(({ dateInYear }) => dateInYear === '2031-05-01')
         .map(({ name }) => name)
     ).toEqual(['Dia do Trabalho', 'Festa da cidade'])
-    await holidayModel.remove({ id: holiday.id, companyId })
+    await holidayModel.remove({ id: holiday.id, companyId }, TEST_ACTOR)
   })
 
   test('Creates, updates and removes a holiday of the company', async () => {
-    const holiday = await holidayModel.create({
-      companyId,
-      date: '2026-01-25',
-      name: 'Aniversário da cidade',
-      scope: 'municipal',
-      recurrence: 'yearly'
-    })
+    const holiday = await holidayModel.create(
+      {
+        companyId,
+        date: '2026-01-25',
+        name: 'Aniversário da cidade',
+        scope: 'municipal',
+        recurrence: 'yearly'
+      },
+      TEST_ACTOR
+    )
     expect(holiday.optional).toBe(false)
 
-    const updated = await holidayModel.update({
-      id: holiday.id,
-      companyId,
-      date: '2026-01-26',
-      name: 'Aniversário do município',
-      scope: 'municipal',
-      recurrence: 'once',
-      optional: 'true',
-      fromYear: 'all'
-    })
+    const updated = await holidayModel.update(
+      {
+        id: holiday.id,
+        companyId,
+        date: '2026-01-26',
+        name: 'Aniversário do município',
+        scope: 'municipal',
+        recurrence: 'once',
+        optional: 'true',
+        fromYear: 'all'
+      },
+      TEST_ACTOR
+    )
     expect(updated).toMatchObject({
       date: '2026-01-26',
       name: 'Aniversário do município',
@@ -149,7 +169,7 @@ describe('Holiday Model', () => {
       optional: true
     })
 
-    await holidayModel.remove({ id: holiday.id, companyId })
+    await holidayModel.remove({ id: holiday.id, companyId }, TEST_ACTOR)
     const holidays = await holidayModel.findManyByYear({
       companyId,
       year: 2026
@@ -158,23 +178,29 @@ describe('Holiday Model', () => {
   })
 
   test('Changes the date of a holiday from a year on, keeping the earlier years', async () => {
-    const holiday = await holidayModel.create({
-      companyId,
-      date: '2026-08-15',
-      name: 'Padroeira da cidade',
-      scope: 'municipal',
-      recurrence: 'yearly'
-    })
+    const holiday = await holidayModel.create(
+      {
+        companyId,
+        date: '2026-08-15',
+        name: 'Padroeira da cidade',
+        scope: 'municipal',
+        recurrence: 'yearly'
+      },
+      TEST_ACTOR
+    )
 
-    const moved = await holidayModel.update({
-      id: holiday.id,
-      companyId,
-      date: '2028-08-16',
-      name: 'Padroeira da cidade',
-      scope: 'municipal',
-      recurrence: 'yearly',
-      fromYear: 2028
-    })
+    const moved = await holidayModel.update(
+      {
+        id: holiday.id,
+        companyId,
+        date: '2028-08-16',
+        name: 'Padroeira da cidade',
+        scope: 'municipal',
+        recurrence: 'yearly',
+        fromYear: 2028
+      },
+      TEST_ACTOR
+    )
     expect(moved).toMatchObject({ firstYear: 2028, lastYear: null })
     expect(moved.id).not.toBe(holiday.id)
 
@@ -187,35 +213,47 @@ describe('Holiday Model', () => {
     expect(await findDate(2027)).toEqual(['2027-08-15'])
     expect(await findDate(2028)).toEqual(['2028-08-16'])
 
-    await holidayModel.remove({ id: moved.id, companyId, fromYear: 2030 })
+    await holidayModel.remove(
+      { id: moved.id, companyId, fromYear: 2030 },
+      TEST_ACTOR
+    )
     expect(await findDate(2029)).toEqual(['2029-08-16'])
     expect(await findDate(2030)).toEqual([])
     expect(await findDate(2020)).toEqual(['2020-08-15'])
   })
 
   test('Updates a holiday in place when it starts in the year of the change', async () => {
-    const holiday = await holidayModel.create({
-      companyId,
-      date: '2026-09-10',
-      name: 'Emancipação',
-      scope: 'municipal',
-      recurrence: 'yearly',
-      firstYear: 2026
-    })
+    const holiday = await holidayModel.create(
+      {
+        companyId,
+        date: '2026-09-10',
+        name: 'Emancipação',
+        scope: 'municipal',
+        recurrence: 'yearly',
+        firstYear: 2026
+      },
+      TEST_ACTOR
+    )
 
-    const updated = await holidayModel.update({
-      id: holiday.id,
-      companyId,
-      date: '2026-09-11',
-      name: 'Emancipação',
-      scope: 'municipal',
-      recurrence: 'yearly',
-      firstYear: 2026,
-      fromYear: 2026
-    })
+    const updated = await holidayModel.update(
+      {
+        id: holiday.id,
+        companyId,
+        date: '2026-09-11',
+        name: 'Emancipação',
+        scope: 'municipal',
+        recurrence: 'yearly',
+        firstYear: 2026,
+        fromYear: 2026
+      },
+      TEST_ACTOR
+    )
     expect(updated).toMatchObject({ id: holiday.id, date: '2026-09-11' })
 
-    await holidayModel.remove({ id: holiday.id, companyId, fromYear: 2026 })
+    await holidayModel.remove(
+      { id: holiday.id, companyId, fromYear: 2026 },
+      TEST_ACTOR
+    )
     const holidays = await holidayModel.findManyByCompanyId(companyId)
     expect(holidays.map(({ id }) => id)).not.toContain(holiday.id)
   })
@@ -228,40 +266,49 @@ describe('Holiday Model', () => {
     const christmas = holidays.find(({ name }) => name === 'Natal')!
 
     await expect(
-      holidayModel.update({
-        id: christmas.id,
-        companyId,
-        date: '2028-12-25',
-        name: 'Natal',
-        scope: 'national',
-        recurrence: 'yearly'
-      })
+      holidayModel.update(
+        {
+          id: christmas.id,
+          companyId,
+          date: '2028-12-25',
+          name: 'Natal',
+          scope: 'national',
+          recurrence: 'yearly'
+        },
+        TEST_ACTOR
+      )
     ).resolves.toMatchObject({ id: christmas.id, date: '2028-12-25' })
   })
 
   test('Does not change a holiday of another company', async () => {
-    const holiday = await holidayModel.create({
-      companyId: otherCompanyId,
-      date: '2026-07-09',
-      name: 'Revolução Constitucionalista',
-      scope: 'state',
-      recurrence: 'yearly'
-    })
-
-    await expect(
-      holidayModel.update({
-        id: holiday.id,
-        companyId,
+    const holiday = await holidayModel.create(
+      {
+        companyId: otherCompanyId,
         date: '2026-07-09',
-        name: 'Outro nome',
+        name: 'Revolução Constitucionalista',
         scope: 'state',
         recurrence: 'yearly'
-      })
+      },
+      TEST_ACTOR
+    )
+
+    await expect(
+      holidayModel.update(
+        {
+          id: holiday.id,
+          companyId,
+          date: '2026-07-09',
+          name: 'Outro nome',
+          scope: 'state',
+          recurrence: 'yearly'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toMatchObject({
       cause: `Holiday ${holiday.id} not found in company ${companyId}`
     })
     await expect(
-      holidayModel.remove({ id: holiday.id, companyId })
+      holidayModel.remove({ id: holiday.id, companyId }, TEST_ACTOR)
     ).rejects.toMatchObject({
       cause: `Holiday ${holiday.id} not found in company ${companyId}`
     })

@@ -8,6 +8,7 @@ import type {
 } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError, ValidationError } from '@/infra/errors'
+import type { TAuditActor } from '@/models/audit-event/utils'
 import { yearSchema } from '@/models/holiday/schema'
 import { findHoliday } from '@/models/holiday/utils'
 import { journeyModel } from '@/models/journey/model'
@@ -704,7 +705,8 @@ const setSale = async (data: TVacationSaleSetData): Promise<void> => {
 }
 
 const registerJustification = async (
-  data: TVacationRegisterJustificationData
+  data: TVacationRegisterJustificationData,
+  actor: TAuditActor
 ): Promise<Justification> => {
   const { companyId, id, typeId, note } =
     registerJustificationSchema.parse(data)
@@ -729,16 +731,19 @@ const registerJustification = async (
     })
   }
 
-  const justification = await justificationModel.create({
-    companyId,
-    userId: period.userId,
-    typeId,
-    startDate: period.startDate,
-    endDate: period.endDate,
-    startTime: '',
-    endTime: '',
-    note
-  })
+  const justification = await justificationModel.create(
+    {
+      companyId,
+      userId: period.userId,
+      typeId,
+      startDate: period.startDate,
+      endDate: period.endDate,
+      startTime: '',
+      endTime: '',
+      note
+    },
+    actor
+  )
   await vacationPlanRepository.updatePeriod({
     id,
     justificationId: justification.id

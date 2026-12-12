@@ -14,6 +14,7 @@ import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const createCompany = async (): Promise<string> => {
@@ -40,13 +41,16 @@ const createSixByOne = async (
       [`day${day}Exit1`, '16:00']
     ])
   )
-  const { id } = await shiftPatternModel.create({
-    companyId,
-    name,
-    startDate: '2027-01-01',
-    cycleLength: '7',
-    ...times
-  })
+  const { id } = await shiftPatternModel.create(
+    {
+      companyId,
+      name,
+      startDate: '2027-01-01',
+      cycleLength: '7',
+      ...times
+    },
+    TEST_ACTOR
+  )
   return id
 }
 
@@ -107,13 +111,16 @@ beforeAll(async () => {
   patternId = await createSixByOne(companyId, '6x1')
   otherPatternId = await createSixByOne(companyId, '6x1 tarde')
   // The cycle starts on Monday, March 1, 2027, so the days off are the Sundays
-  await shiftAssignmentModel.create({
-    companyId,
-    userId,
-    shiftPatternId: patternId,
-    startDate: '2027-03-01',
-    cycleStartDay: '1'
-  })
+  await shiftAssignmentModel.create(
+    {
+      companyId,
+      userId,
+      shiftPatternId: patternId,
+      startDate: '2027-03-01',
+      cycleStartDay: '1'
+    },
+    TEST_ACTOR
+  )
 })
 
 describe('Rest Rule Model', () => {
@@ -208,13 +215,16 @@ describe('Rest Rule Model', () => {
       ;({ id: ruleId } = await restRuleModel.create(
         ruleData({ windowStartDay: '10', noHolidayLevel: 'required' })
       ))
-      await holidayModel.create({
-        companyId,
-        date: '2027-03-11',
-        name: 'Feriado municipal',
-        scope: 'municipal',
-        recurrence: 'once'
-      })
+      await holidayModel.create(
+        {
+          companyId,
+          date: '2027-03-11',
+          name: 'Feriado municipal',
+          scope: 'municipal',
+          recurrence: 'once'
+        },
+        TEST_ACTOR
+      )
     })
 
     test('Previews the moves without saving them', async () => {
@@ -238,9 +248,12 @@ describe('Rest Rule Model', () => {
 
     test('Saves the moves as adjustments of the rule and replaces them when generated again', async () => {
       expect(
-        await restRuleModel.generate({ companyId, month: '2027-03' })
+        await restRuleModel.generate(
+          { companyId, month: '2027-03' },
+          TEST_ACTOR
+        )
       ).toEqual({ moved: 2, unmoved: 0 })
-      await restRuleModel.generate({ companyId, month: '2027-03' })
+      await restRuleModel.generate({ companyId, month: '2027-03' }, TEST_ACTOR)
 
       expect(await findAdjustments()).toEqual([
         { date: '2027-03-07', kind: 'work', origin: 'rule' },
@@ -251,17 +264,23 @@ describe('Rest Rule Model', () => {
     })
 
     test('Keeps the manual adjustments, which weigh more than the rule', async () => {
-      await shiftAssignmentModel.saveAdjustment({
-        companyId,
-        userId,
-        date: '2027-03-13',
-        kind: 'custom',
-        entry1: '08:00',
-        exit1: '12:00'
-      })
+      await shiftAssignmentModel.saveAdjustment(
+        {
+          companyId,
+          userId,
+          date: '2027-03-13',
+          kind: 'custom',
+          entry1: '08:00',
+          exit1: '12:00'
+        },
+        TEST_ACTOR
+      )
 
       expect(
-        await restRuleModel.generate({ companyId, month: '2027-03' })
+        await restRuleModel.generate(
+          { companyId, month: '2027-03' },
+          TEST_ACTOR
+        )
       ).toEqual({ moved: 1, unmoved: 1 })
       expect(await findAdjustments()).toEqual([
         { date: '2027-03-13', kind: 'custom', origin: 'manual' },

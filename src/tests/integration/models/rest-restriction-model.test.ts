@@ -16,6 +16,7 @@ import { userModel } from '@/models/user/model'
 import { UserGroupInRestrictionError } from '@/models/user-group/errors'
 import { userGroupModel } from '@/models/user-group/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const DATE_FORMAT = 'YYYY-MM-DD'
@@ -79,27 +80,33 @@ beforeAll(async () => {
   const otherUsers = await userModel.findManyByCompanyId(otherCompanyId)
   otherUserId = otherUsers[0].id
   // Monday to Saturday from 08:00 to 16:00, with Sunday off
-  const { id: patternId } = await shiftPatternModel.create({
-    companyId,
-    name: '6x1',
-    startDate: '2026-01-05',
-    cycleLength: '7',
-    ...Object.fromEntries(
-      [1, 2, 3, 4, 5, 6].flatMap((day) => [
-        [`day${day}Entry1`, '08:00'],
-        [`day${day}Exit1`, '16:00']
-      ])
-    )
-  })
+  const { id: patternId } = await shiftPatternModel.create(
+    {
+      companyId,
+      name: '6x1',
+      startDate: '2026-01-05',
+      cycleLength: '7',
+      ...Object.fromEntries(
+        [1, 2, 3, 4, 5, 6].flatMap((day) => [
+          [`day${day}Entry1`, '08:00'],
+          [`day${day}Exit1`, '16:00']
+        ])
+      )
+    },
+    TEST_ACTOR
+  )
   assignmentIds = []
   for (const userId of userIds) {
-    const { id } = await shiftAssignmentModel.create({
-      companyId,
-      userId,
-      shiftPatternId: patternId,
-      startDate: linkStart,
-      cycleStartDay: '1'
-    })
+    const { id } = await shiftAssignmentModel.create(
+      {
+        companyId,
+        userId,
+        shiftPatternId: patternId,
+        startDate: linkStart,
+        cycleStartDay: '1'
+      },
+      TEST_ACTOR
+    )
     assignmentIds.push(id)
   }
   ;({ id: groupId } = await userGroupModel.create({ companyId, name: 'Caixa' }))
@@ -255,13 +262,16 @@ describe('Rest Restriction Model', () => {
       .add(1, 'day')
       .day(7)
       .format(DATE_FORMAT)
-    const adjustment = await shiftAssignmentModel.saveAdjustment({
-      companyId,
-      userId: userIds[1],
-      date: nextSunday,
-      kind: 'work',
-      shiftAssignmentId: assignmentIds[1]
-    })
+    const adjustment = await shiftAssignmentModel.saveAdjustment(
+      {
+        companyId,
+        userId: userIds[1],
+        date: nextSunday,
+        kind: 'work',
+        shiftAssignmentId: assignmentIds[1]
+      },
+      TEST_ACTOR
+    )
 
     const breaks = await restRestrictionModel.findAssignmentBreaks(companyId)
 
@@ -278,10 +288,13 @@ describe('Rest Restriction Model', () => {
     })
     expect(breaks[assignmentIds[2]]).toBeUndefined()
 
-    await shiftAssignmentModel.removeAdjustment({
-      id: adjustment.id,
-      companyId
-    })
+    await shiftAssignmentModel.removeAdjustment(
+      {
+        id: adjustment.id,
+        companyId
+      },
+      TEST_ACTOR
+    )
     await restRestrictionModel.remove({ id: restriction.id, companyId })
   })
 

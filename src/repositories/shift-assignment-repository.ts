@@ -17,6 +17,12 @@ import type {
   TShiftAssignmentWithPattern
 } from '@/infra/database/types'
 
+import {
+  insertAuditEvents,
+  type TAuditBuild,
+  writeAudited
+} from './audit-event-repository'
+
 type TAssignmentUpdateData = Pick<
   ShiftAssignment,
   'id' | 'shiftPatternId' | 'startDate' | 'endDate' | 'cycleStartDay'
@@ -91,29 +97,53 @@ export const shiftAssignmentRepository = {
 
   create: async (
     data: TInputData<ShiftAssignment>,
-    tx: TTransaction | typeof database = database
-  ): Promise<ShiftAssignment> => {
-    const [assignment] = await tx
-      .insert(shiftAssignments)
-      .values(data)
-      .returning()
-    return assignment
-  },
+    audit?: TAuditBuild<ShiftAssignment>,
+    transaction?: TTransaction
+  ): Promise<ShiftAssignment> =>
+    await writeAudited(
+      transaction,
+      async (tx) => {
+        const [assignment] = await tx
+          .insert(shiftAssignments)
+          .values(data)
+          .returning()
+        return assignment
+      },
+      audit
+    ),
 
-  update: async ({
-    id,
-    ...data
-  }: TAssignmentUpdateData): Promise<ShiftAssignment> => {
-    const [assignment] = await database
-      .update(shiftAssignments)
-      .set(data)
-      .where(eq(shiftAssignments.id, id))
-      .returning()
-    return assignment
-  },
+  update: async (
+    { id, ...data }: TAssignmentUpdateData,
+    audit?: TAuditBuild<ShiftAssignment>
+  ): Promise<ShiftAssignment> =>
+    await writeAudited(
+      undefined,
+      async (tx) => {
+        const [assignment] = await tx
+          .update(shiftAssignments)
+          .set(data)
+          .where(eq(shiftAssignments.id, id))
+          .returning()
+        return assignment
+      },
+      audit
+    ),
 
-  remove: async (id: string): Promise<void> => {
-    await database.delete(shiftAssignments).where(eq(shiftAssignments.id, id))
+  remove: async (
+    id: string,
+    audit?: TAuditBuild<ShiftAssignment>
+  ): Promise<void> => {
+    await writeAudited(
+      undefined,
+      async (tx) => {
+        const [assignment] = await tx
+          .delete(shiftAssignments)
+          .where(eq(shiftAssignments.id, id))
+          .returning()
+        return assignment
+      },
+      audit
+    )
   },
 
   // The imported schedule replaces the links from the first day of the report on
@@ -123,30 +153,54 @@ export const shiftAssignmentRepository = {
       startDate,
       endDate
     }: { userId: string; startDate: string; endDate: string },
-    transaction?: TTransaction
+    transaction?: TTransaction,
+    audit?: TAuditBuild<{
+      removed: ShiftAssignment[]
+      ended: { before: ShiftAssignment; after: ShiftAssignment }[]
+    }>
   ): Promise<void> =>
     await runInTransaction(transaction, async (tx) => {
       const assignments = await findManyByUserIds([userId], tx)
-      const removedIds = assignments
-        .filter((assignment) => assignment.startDate >= startDate)
-        .map(({ id }) => id)
-      if (removedIds.length > 0) {
-        await tx
-          .delete(shiftAssignments)
-          .where(inArray(shiftAssignments.id, removedIds))
-      }
-      const endedIds = assignments
-        .filter(
-          (assignment) =>
-            assignment.startDate < startDate &&
-            (assignment.endDate === null || assignment.endDate > endDate)
+      const removed = assignments.filter(
+        (assignment) => assignment.startDate >= startDate
+      )
+      if (removed.length > 0) {
+        await tx.delete(shiftAssignments).where(
+          inArray(
+            shiftAssignments.id,
+            removed.map(({ id }) => id)
+          )
         )
-        .map(({ id }) => id)
-      if (endedIds.length > 0) {
+      }
+      const ended = assignments.filter(
+        (assignment) =>
+          assignment.startDate < startDate &&
+          (assignment.endDate === null || assignment.endDate > endDate)
+      )
+      if (ended.length > 0) {
         await tx
           .update(shiftAssignments)
           .set({ endDate })
-          .where(inArray(shiftAssignments.id, endedIds))
+          .where(
+            inArray(
+              shiftAssignments.id,
+              ended.map(({ id }) => id)
+            )
+          )
+      }
+      if (audit) {
+        await insertAuditEvents(
+          tx,
+          [
+            audit({
+              removed,
+              ended: ended.map((before) => ({
+                before,
+                after: { ...before, endDate }
+              }))
+            })
+          ].flat()
+        )
       }
     }),
 
@@ -203,7 +257,8 @@ export const shiftAssignmentRepository = {
   },
 
   saveAdjustment: async (
-    data: TInputData<ShiftAdjustment>
+    data: TInputData<ShiftAdjustment>,
+    audit?: TAuditBuild<ShiftAdjustment>
   ): Promise<ShiftAdjustment> => {
     const {
       kind,
@@ -217,41 +272,56 @@ export const shiftAssignmentRepository = {
       entry3,
       exit3
     } = data
-    const [adjustment] = await database
-      .insert(shiftAdjustments)
-      .values(data)
-      .onConflictDoUpdate({
-        target: [shiftAdjustments.userId, shiftAdjustments.date],
-        set: {
-          kind,
-          shiftAssignmentId,
-          origin,
-          linkedDate,
-          entry1,
-          exit1,
-          entry2,
-          exit2,
-          entry3,
-          exit3
-        }
-      })
-      .returning()
-    return adjustment
+    return await writeAudited(
+      undefined,
+      async (tx) => {
+        const [adjustment] = await tx
+          .insert(shiftAdjustments)
+          .values(data)
+          .onConflictDoUpdate({
+            target: [shiftAdjustments.userId, shiftAdjustments.date],
+            set: {
+              kind,
+              shiftAssignmentId,
+              origin,
+              linkedDate,
+              entry1,
+              exit1,
+              entry2,
+              exit2,
+              entry3,
+              exit3
+            }
+          })
+          .returning()
+        return adjustment
+      },
+      audit
+    )
   },
 
   // The two days an absence swaps are saved together, so the month keeps its number of days off
-  saveAbsenceRest: async ({
-    userId,
-    absenceDate,
-    restDate,
-    shiftAssignmentId
-  }: {
-    userId: string
-    absenceDate: string
-    restDate: string
-    shiftAssignmentId: string
-  }): Promise<ShiftAdjustment[]> =>
+  saveAbsenceRest: async (
+    {
+      userId,
+      absenceDate,
+      restDate,
+      shiftAssignmentId
+    }: {
+      userId: string
+      absenceDate: string
+      restDate: string
+      shiftAssignmentId: string
+    },
+    audit?: TAuditBuild<{
+      saved: ShiftAdjustment[]
+      replaced: ShiftAdjustment[]
+    }>
+  ): Promise<ShiftAdjustment[]> =>
     await database.transaction(async (tx) => {
+      const replaced = await tx.query.shiftAdjustments.findMany({
+        where: { userId, date: { in: [absenceDate, restDate] } }
+      })
       const days = [
         {
           date: absenceDate,
@@ -289,31 +359,44 @@ export const shiftAssignmentRepository = {
           .returning()
         saved.push(adjustment)
       }
+      if (audit) {
+        await insertAuditEvents(tx, [audit({ saved, replaced })].flat())
+      }
       return saved
     }),
 
-  removeAdjustment: async ({
-    id,
-    userId,
-    date,
-    origin,
-    linkedDate
-  }: Pick<
-    ShiftAdjustment,
-    'id' | 'userId' | 'date' | 'origin' | 'linkedDate'
-  >): Promise<void> =>
+  removeAdjustment: async (
+    {
+      id,
+      userId,
+      date,
+      origin,
+      linkedDate
+    }: Pick<
+      ShiftAdjustment,
+      'id' | 'userId' | 'date' | 'origin' | 'linkedDate'
+    >,
+    audit?: TAuditBuild<ShiftAdjustment[]>
+  ): Promise<void> =>
     await database.transaction(async (tx) => {
-      await tx.delete(shiftAdjustments).where(eq(shiftAdjustments.id, id))
-      if (origin !== 'absence' || linkedDate === null) return
-      await tx
+      const removed = await tx
         .delete(shiftAdjustments)
-        .where(
-          and(
-            eq(shiftAdjustments.userId, userId),
-            eq(shiftAdjustments.date, linkedDate),
-            eq(shiftAdjustments.origin, 'absence'),
-            eq(shiftAdjustments.linkedDate, date)
+        .where(eq(shiftAdjustments.id, id))
+        .returning()
+      if (origin === 'absence' && linkedDate !== null) {
+        const linked = await tx
+          .delete(shiftAdjustments)
+          .where(
+            and(
+              eq(shiftAdjustments.userId, userId),
+              eq(shiftAdjustments.date, linkedDate),
+              eq(shiftAdjustments.origin, 'absence'),
+              eq(shiftAdjustments.linkedDate, date)
+            )
           )
-        )
+          .returning()
+        removed.push(...linked)
+      }
+      if (audit) await insertAuditEvents(tx, [audit(removed)].flat())
     })
 }

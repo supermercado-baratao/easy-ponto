@@ -8,6 +8,8 @@ import type {
   TInputData
 } from '@/infra/database/types'
 
+import { type TAuditBuild, writeAudited } from './audit-event-repository'
+
 export const journeyRulesRepository = {
   findByCompanyId: async (companyId: string): Promise<JourneyRules | null> =>
     (await database.query.journeyRules.findFirst({ where: { companyId } })) ??
@@ -22,44 +24,59 @@ export const journeyRulesRepository = {
       orderBy: { dayKind: 'asc', upTo: 'asc' }
     }),
 
-  save: async (data: TInputData<JourneyRules>): Promise<JourneyRules> => {
-    const [saved] = await database
-      .insert(journeyRules)
-      .values(data)
-      .onConflictDoUpdate({
-        target: journeyRules.companyId,
-        set: {
-          punchTolerance: data.punchTolerance,
-          dailyTolerance: data.dailyTolerance,
-          maxLunch: data.maxLunch,
-          maxDailyJourney: data.maxDailyJourney,
-          maxContinuousWork: data.maxContinuousWork,
-          minBreak: data.minBreak,
-          minRestBetweenJourneys: data.minRestBetweenJourneys,
-          maxDailyOvertime: data.maxDailyOvertime,
-          maxBreakShift: data.maxBreakShift,
-          maxPaidBreak: data.maxPaidBreak,
-          updatedAt: new Date()
-        }
-      })
-      .returning()
-    return saved
-  },
+  save: async (
+    data: TInputData<JourneyRules>,
+    audit?: TAuditBuild<JourneyRules>
+  ): Promise<JourneyRules> =>
+    await writeAudited(
+      undefined,
+      async (tx) => {
+        const [saved] = await tx
+          .insert(journeyRules)
+          .values(data)
+          .onConflictDoUpdate({
+            target: journeyRules.companyId,
+            set: {
+              punchTolerance: data.punchTolerance,
+              dailyTolerance: data.dailyTolerance,
+              maxLunch: data.maxLunch,
+              maxDailyJourney: data.maxDailyJourney,
+              maxContinuousWork: data.maxContinuousWork,
+              minBreak: data.minBreak,
+              minRestBetweenJourneys: data.minRestBetweenJourneys,
+              maxDailyOvertime: data.maxDailyOvertime,
+              maxBreakShift: data.maxBreakShift,
+              maxPaidBreak: data.maxPaidBreak,
+              updatedAt: new Date()
+            }
+          })
+          .returning()
+        return saved
+      },
+      audit
+    ),
 
-  replaceOvertimeBands: async ({
-    companyId,
-    overtimeBands: bands
-  }: {
-    companyId: string
-    overtimeBands: Omit<TInputData<OvertimeBand>, 'companyId'>[]
-  }): Promise<OvertimeBand[]> =>
-    await database.transaction(async (tx) => {
-      await tx
-        .delete(overtimeBands)
-        .where(eq(overtimeBands.companyId, companyId))
-      return await tx
-        .insert(overtimeBands)
-        .values(bands.map((band) => ({ ...band, companyId })))
-        .returning()
-    })
+  replaceOvertimeBands: async (
+    {
+      companyId,
+      overtimeBands: bands
+    }: {
+      companyId: string
+      overtimeBands: Omit<TInputData<OvertimeBand>, 'companyId'>[]
+    },
+    audit?: TAuditBuild<OvertimeBand[]>
+  ): Promise<OvertimeBand[]> =>
+    await writeAudited(
+      undefined,
+      async (tx) => {
+        await tx
+          .delete(overtimeBands)
+          .where(eq(overtimeBands.companyId, companyId))
+        return await tx
+          .insert(overtimeBands)
+          .values(bands.map((band) => ({ ...band, companyId })))
+          .returning()
+      },
+      audit
+    )
 }

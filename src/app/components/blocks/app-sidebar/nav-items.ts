@@ -15,6 +15,7 @@ import {
   FileClock,
   FolderTree,
   HelpCircle,
+  History,
   Hourglass,
   LayoutDashboard,
   LucideIcon,
@@ -184,6 +185,12 @@ export const navItems: TNavItem[] = [
             title: 'Membros',
             path: '/membros',
             icon: UserCog,
+            editOnly: true
+          },
+          {
+            title: 'Atividades',
+            path: '/atividades',
+            icon: History,
             editOnly: true
           },
           {

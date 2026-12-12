@@ -9,6 +9,7 @@ import { NotFoundError } from '@/infra/errors'
 import { companyModel } from '@/models/company/model'
 import { LastShiftPatternVersionError } from '@/models/shift-pattern/errors'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const createCompany = async (): Promise<string> => {
@@ -71,12 +72,15 @@ beforeAll(async () => {
 
 describe('Shift Pattern Model', () => {
   test('Creates a pattern with its first version', async () => {
-    shiftPattern = await shiftPatternModel.create({
-      companyId,
-      name: '12x36 noturno',
-      startDate: '2026-01-01',
-      ...TWELVE_BY_THIRTY_SIX
-    })
+    shiftPattern = await shiftPatternModel.create(
+      {
+        companyId,
+        name: '12x36 noturno',
+        startDate: '2026-01-01',
+        ...TWELVE_BY_THIRTY_SIX
+      },
+      TEST_ACTOR
+    )
 
     expect(shiftPattern.versions).toHaveLength(1)
     expect(shiftPattern.versions[0]).toMatchObject({
@@ -98,33 +102,42 @@ describe('Shift Pattern Model', () => {
   test('Refuses a name already used in the company, whatever the case', async () => {
     expect(
       await getFieldErrors(
-        shiftPatternModel.create({
-          companyId,
-          name: '12X36 Noturno',
-          startDate: '2026-01-01',
-          ...TWELVE_BY_THIRTY_SIX
-        })
+        shiftPatternModel.create(
+          {
+            companyId,
+            name: '12X36 Noturno',
+            startDate: '2026-01-01',
+            ...TWELVE_BY_THIRTY_SIX
+          },
+          TEST_ACTOR
+        )
       )
     ).toEqual([{ path: 'name', message: 'Já existe uma escala com esse nome' }])
 
-    const other = await shiftPatternModel.create({
-      companyId: otherCompanyId,
-      name: '12x36 noturno',
-      startDate: '2026-01-01',
-      ...TWELVE_BY_THIRTY_SIX
-    })
+    const other = await shiftPatternModel.create(
+      {
+        companyId: otherCompanyId,
+        name: '12x36 noturno',
+        startDate: '2026-01-01',
+        ...TWELVE_BY_THIRTY_SIX
+      },
+      TEST_ACTOR
+    )
     expect(other.companyId).toBe(otherCompanyId)
   })
 
   test('Adds a version from a date and keeps the previous one', async () => {
-    shiftPattern = await shiftPatternModel.update({
-      id: shiftPattern.id,
-      companyId,
-      name: 'Escala da loja',
-      startDate: '2026-03-01',
-      preAssignedBreak: 'true',
-      ...SIX_BY_ONE
-    })
+    shiftPattern = await shiftPatternModel.update(
+      {
+        id: shiftPattern.id,
+        companyId,
+        name: 'Escala da loja',
+        startDate: '2026-03-01',
+        preAssignedBreak: 'true',
+        ...SIX_BY_ONE
+      },
+      TEST_ACTOR
+    )
 
     expect(shiftPattern.name).toBe('Escala da loja')
     expect(
@@ -144,14 +157,17 @@ describe('Shift Pattern Model', () => {
 
   test('Edits a version, replacing its days', async () => {
     const [latest, previous] = shiftPattern.versions
-    shiftPattern = await shiftPatternModel.update({
-      id: shiftPattern.id,
-      versionId: latest.id,
-      companyId,
-      name: 'Escala da loja',
-      startDate: '2026-04-01',
-      ...TWELVE_BY_THIRTY_SIX
-    })
+    shiftPattern = await shiftPatternModel.update(
+      {
+        id: shiftPattern.id,
+        versionId: latest.id,
+        companyId,
+        name: 'Escala da loja',
+        startDate: '2026-04-01',
+        ...TWELVE_BY_THIRTY_SIX
+      },
+      TEST_ACTOR
+    )
 
     expect(
       shiftPattern.versions.map(({ id, startDate, preAssignedBreak, days }) => [
@@ -169,13 +185,16 @@ describe('Shift Pattern Model', () => {
   test('Refuses two versions with the same start date', async () => {
     expect(
       await getFieldErrors(
-        shiftPatternModel.update({
-          id: shiftPattern.id,
-          companyId,
-          name: 'Escala da loja',
-          startDate: '2026-01-01',
-          ...SIX_BY_ONE
-        })
+        shiftPatternModel.update(
+          {
+            id: shiftPattern.id,
+            companyId,
+            name: 'Escala da loja',
+            startDate: '2026-01-01',
+            ...SIX_BY_ONE
+          },
+          TEST_ACTOR
+        )
       )
     ).toEqual([
       { path: 'startDate', message: 'Já existe uma versão com essa data' }
@@ -184,49 +203,67 @@ describe('Shift Pattern Model', () => {
 
   test('Refuses a pattern or a version of another company', async () => {
     await expect(
-      shiftPatternModel.update({
-        id: shiftPattern.id,
-        companyId: otherCompanyId,
-        name: 'Escala da loja',
-        startDate: '2026-05-01',
-        ...SIX_BY_ONE
-      })
+      shiftPatternModel.update(
+        {
+          id: shiftPattern.id,
+          companyId: otherCompanyId,
+          name: 'Escala da loja',
+          startDate: '2026-05-01',
+          ...SIX_BY_ONE
+        },
+        TEST_ACTOR
+      )
     ).rejects.toBeInstanceOf(NotFoundError)
 
     const [other] = await shiftPatternModel.findManyByCompanyId(otherCompanyId)
     await expect(
-      shiftPatternModel.update({
-        id: shiftPattern.id,
-        versionId: other.versions[0].id,
-        companyId,
-        name: 'Escala da loja',
-        startDate: '2026-05-01',
-        ...SIX_BY_ONE
-      })
+      shiftPatternModel.update(
+        {
+          id: shiftPattern.id,
+          versionId: other.versions[0].id,
+          companyId,
+          name: 'Escala da loja',
+          startDate: '2026-05-01',
+          ...SIX_BY_ONE
+        },
+        TEST_ACTOR
+      )
     ).rejects.toBeInstanceOf(NotFoundError)
     await expect(
-      shiftPatternModel.removeVersion({ id: other.versions[0].id, companyId })
+      shiftPatternModel.removeVersion(
+        { id: other.versions[0].id, companyId },
+        TEST_ACTOR
+      )
     ).rejects.toBeInstanceOf(NotFoundError)
     await expect(
-      shiftPatternModel.remove({ id: other.id, companyId })
+      shiftPatternModel.remove({ id: other.id, companyId }, TEST_ACTOR)
     ).rejects.toBeInstanceOf(NotFoundError)
   })
 
   test('Removes a version but never the last one', async () => {
     const [latest, previous] = shiftPattern.versions
-    shiftPattern = await shiftPatternModel.removeVersion({
-      id: latest.id,
-      companyId
-    })
+    shiftPattern = await shiftPatternModel.removeVersion(
+      {
+        id: latest.id,
+        companyId
+      },
+      TEST_ACTOR
+    )
     expect(shiftPattern.versions.map(({ id }) => id)).toEqual([previous.id])
 
     await expect(
-      shiftPatternModel.removeVersion({ id: previous.id, companyId })
+      shiftPatternModel.removeVersion(
+        { id: previous.id, companyId },
+        TEST_ACTOR
+      )
     ).rejects.toBeInstanceOf(LastShiftPatternVersionError)
   })
 
   test('Removes a pattern with its versions', async () => {
-    await shiftPatternModel.remove({ id: shiftPattern.id, companyId })
+    await shiftPatternModel.remove(
+      { id: shiftPattern.id, companyId },
+      TEST_ACTOR
+    )
 
     expect(await shiftPatternModel.findManyByCompanyId(companyId)).toEqual([])
     expect(

@@ -1,5 +1,6 @@
 import type * as schema from './schema'
 
+export type AuditEvent = typeof schema.auditEvents.$inferSelect
 export type AuthUser = typeof schema.authUsers.$inferSelect
 export type Company = typeof schema.companies.$inferSelect
 export type Device = typeof schema.devices.$inferSelect

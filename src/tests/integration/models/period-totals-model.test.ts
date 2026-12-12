@@ -11,6 +11,7 @@ import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 // Monday to Friday, with the week's rests on the weekend
@@ -41,13 +42,16 @@ beforeAll(async () => {
     mapDeviceUserToUser(deviceUsers.slice(0, 2), companyId)
   )
   ;[tracked, untracked] = await userModel.findManyByCompanyId(companyId)
-  await userModel.update({
-    id: untracked.id,
-    companyId,
-    status: 'registered',
-    contractType: 'untracked',
-    untrackedReason: 'management'
-  })
+  await userModel.update(
+    {
+      id: untracked.id,
+      companyId,
+      status: 'registered',
+      contractType: 'untracked',
+      untrackedReason: 'management'
+    },
+    TEST_ACTOR
+  )
   for (const user of [tracked, untracked]) {
     await orchestrator.assignShift({
       companyId,
@@ -70,13 +74,16 @@ beforeAll(async () => {
     name: 'Consulta',
     effect: 'excuse'
   }))
-  await justificationModel.create({
-    companyId,
-    userId: tracked.id,
-    typeId: excuseTypeId,
-    startDate: '2026-11-04',
-    endDate: '2026-11-04'
-  })
+  await justificationModel.create(
+    {
+      companyId,
+      userId: tracked.id,
+      typeId: excuseTypeId,
+      startDate: '2026-11-04',
+      endDate: '2026-11-04'
+    },
+    TEST_ACTOR
+  )
 
   await punch(tracked.pis, '2026-11-02', '07:20', '11:00', '13:00', '16:50')
   await punch(tracked.pis, '2026-11-05', '07:00', '11:00', '13:00', '18:00')

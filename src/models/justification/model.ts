@@ -2,11 +2,22 @@ import { z } from 'zod'
 
 import type {
   Justification,
+  JustificationType,
   TJustificationWithType
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
+import {
+  buildAuditEvent,
+  formatAuditPeriod,
+  formatAuditTime,
+  type TAuditAction,
+  type TAuditActor,
+  type TAuditSnapshot,
+  type TAuditSource
+} from '@/models/audit-event/utils'
 import { isInClosedPeriod } from '@/models/hours-bank/utils'
+import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import { hoursBankTerminationRepository } from '@/repositories/hours-bank-termination-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
@@ -36,6 +47,50 @@ import { findOverlappingJustification, planBulkJustification } from './utils'
 
 type TValidData = z.infer<typeof createSchema> & { id?: string }
 
+const toSnapshot = (
+  justification: Justification,
+  typeName: string
+): TAuditSnapshot => ({
+  type: typeName,
+  startDate: justification.startDate,
+  endDate: justification.endDate,
+  startTime: formatAuditTime(justification.startTime),
+  endTime: formatAuditTime(justification.endTime),
+  note: justification.note || null
+})
+
+export const buildJustificationEvent = ({
+  actor,
+  companyId,
+  action,
+  typeName,
+  before,
+  after,
+  source
+}: {
+  actor: TAuditActor
+  companyId: string
+  action: TAuditAction
+  typeName: string
+  before?: { justification: Justification; typeName: string }
+  after?: Justification
+  source?: TAuditSource
+}): TAuditEventInsert | null => {
+  const justification = after ?? before!.justification
+  return buildAuditEvent({
+    actor,
+    companyId,
+    entityType: 'justification',
+    entityId: justification.id,
+    action,
+    summary: `${typeName}, ${formatAuditPeriod(justification.startDate, justification.endDate)}`,
+    before: before && toSnapshot(before.justification, before.typeName),
+    after: after && toSnapshot(after, typeName),
+    userId: justification.userId,
+    source
+  })
+}
+
 const assertUserInCompany = async (
   userId: string,
   companyId: string
@@ -55,10 +110,12 @@ const assertType = async ({
 }: {
   typeId: string
   companyId: string
-}): Promise<void> => {
-  if (await justificationTypeRepository.findUnique({ id: typeId, companyId })) {
-    return
-  }
+}): Promise<JustificationType> => {
+  const type = await justificationTypeRepository.findUnique({
+    id: typeId,
+    companyId
+  })
+  if (type) return type
   throw new NotFoundError({
     message: 'O tipo de justificativa não foi encontrado.',
     cause: `JustificationType ${typeId} not found in company ${companyId}`
@@ -69,9 +126,9 @@ const assertSavable = async ({
   id,
   companyId,
   ...justification
-}: TValidData): Promise<void> => {
+}: TValidData): Promise<JustificationType> => {
   await assertUserInCompany(justification.userId, companyId)
-  await assertType({ typeId: justification.typeId, companyId })
+  const type = await assertType({ typeId: justification.typeId, companyId })
 
   const justifications = await justificationRepository.findManyInPeriod({
     userId: justification.userId,
@@ -82,7 +139,7 @@ const assertSavable = async ({
     justification,
     justifications.filter((other) => other.id !== id)
   )
-  if (!overlapping) return
+  if (!overlapping) return type
 
   throw new z.ZodError([
     {
@@ -162,7 +219,8 @@ const previewMany = async (
 
 // Planned again, since the employees may have changed since the preview
 const createMany = async (
-  data: TBulkJustificationData
+  data: TBulkJustificationData,
+  actor: TAuditActor
 ): Promise<TBulkJustificationPreview> => {
   const { companyId, userIds, ...justification } = bulkSchema.parse(data)
   const plan = await planBulk({ companyId, userIds, ...justification })
@@ -171,8 +229,19 @@ const createMany = async (
       `All of the ${userIds.length} users were left out`
     )
   }
+  const type = await assertType({ typeId: justification.typeId, companyId })
   await justificationRepository.createMany(
-    plan.users.map(({ id }) => ({ ...justification, userId: id }))
+    plan.users.map(({ id }) => ({ ...justification, userId: id })),
+    (rows) =>
+      rows.map((row) =>
+        buildJustificationEvent({
+          actor,
+          companyId,
+          action: 'create',
+          typeName: type.name,
+          after: row
+        })
+      )
   )
   return plan
 }
@@ -202,21 +271,55 @@ const findManyInPeriod = async (
     findManyInPeriodSchema.parse(params)
   )
 
+const findTypeName = async (
+  typeId: string,
+  companyId: string
+): Promise<string> => {
+  const type = await justificationTypeRepository.findUnique({
+    id: typeId,
+    companyId
+  })
+  return type?.name ?? ''
+}
+
 const create = async (
-  data: TJustificationCreateData
+  data: TJustificationCreateData,
+  actor: TAuditActor
 ): Promise<Justification> => {
   const { companyId, ...validData } = createSchema.parse(data)
-  await assertSavable({ companyId, ...validData })
-  return await justificationRepository.create(validData)
+  const type = await assertSavable({ companyId, ...validData })
+  return await justificationRepository.create(validData, (row) =>
+    buildJustificationEvent({
+      actor,
+      companyId,
+      action: 'create',
+      typeName: type.name,
+      after: row
+    })
+  )
 }
 
 const update = async (
-  data: TJustificationUpdateData
+  data: TJustificationUpdateData,
+  actor: TAuditActor
 ): Promise<Justification> => {
   const { companyId, ...validData } = updateSchema.parse(data)
-  await findOwned({ id: validData.id, companyId })
-  await assertSavable({ companyId, ...validData })
-  const justification = await justificationRepository.update(validData)
+  const previous = await findOwned({ id: validData.id, companyId })
+  const type = await assertSavable({ companyId, ...validData })
+  const previousTypeName =
+    previous.typeId === type.id
+      ? type.name
+      : await findTypeName(previous.typeId, companyId)
+  const justification = await justificationRepository.update(validData, (row) =>
+    buildJustificationEvent({
+      actor,
+      companyId,
+      action: 'update',
+      typeName: type.name,
+      before: { justification: previous, typeName: previousTypeName },
+      after: row
+    })
+  )
   if (!justification) {
     throw new NotFoundError({
       message: 'A justificativa não foi encontrada.',
@@ -227,10 +330,21 @@ const update = async (
 }
 
 const remove = async (
-  params: TJustificationRemoveParams
+  params: TJustificationRemoveParams,
+  actor: TAuditActor
 ): Promise<Justification> => {
-  const justification = await findOwned(removeSchema.parse(params))
-  await justificationRepository.remove(justification.id)
+  const { companyId, ...rest } = removeSchema.parse(params)
+  const justification = await findOwned({ companyId, ...rest })
+  const typeName = await findTypeName(justification.typeId, companyId)
+  await justificationRepository.remove(justification.id, () =>
+    buildJustificationEvent({
+      actor,
+      companyId,
+      action: 'remove',
+      typeName,
+      before: { justification, typeName }
+    })
+  )
   return justification
 }
 

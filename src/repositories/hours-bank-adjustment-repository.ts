@@ -4,6 +4,12 @@ import { database } from '@/infra/database/client'
 import { hoursBankAdjustments } from '@/infra/database/schema'
 import type { HoursBankAdjustment, TInputData } from '@/infra/database/types'
 
+import {
+  auditFirst,
+  type TAuditBuild,
+  writeAudited
+} from './audit-event-repository'
+
 export const hoursBankAdjustmentRepository = {
   findUniqueById: async (id: string): Promise<HoursBankAdjustment | null> =>
     (await database.query.hoursBankAdjustments.findFirst({ where: { id } })) ??
@@ -27,34 +33,51 @@ export const hoursBankAdjustmentRepository = {
     }),
 
   create: async (
-    data: TInputData<HoursBankAdjustment>
-  ): Promise<HoursBankAdjustment> => {
-    const [adjustment] = await database
-      .insert(hoursBankAdjustments)
-      .values(data)
-      .returning()
+    data: TInputData<HoursBankAdjustment>,
+    audit?: TAuditBuild<HoursBankAdjustment>
+  ): Promise<HoursBankAdjustment> =>
+    await writeAudited(
+      undefined,
+      async (tx) => {
+        const [adjustment] = await tx
+          .insert(hoursBankAdjustments)
+          .values(data)
+          .returning()
+        return adjustment
+      },
+      audit
+    ),
+
+  update: async (
+    { id, ...data }: TInputData<HoursBankAdjustment> & { id: string },
+    audit?: TAuditBuild<HoursBankAdjustment>
+  ): Promise<HoursBankAdjustment | null> => {
+    const [adjustment = null] = await writeAudited(
+      undefined,
+      async (tx) =>
+        await tx
+          .update(hoursBankAdjustments)
+          .set(data)
+          .where(eq(hoursBankAdjustments.id, id))
+          .returning(),
+      auditFirst(audit)
+    )
     return adjustment
   },
 
-  update: async ({
-    id,
-    ...data
-  }: TInputData<HoursBankAdjustment> & {
-    id: string
-  }): Promise<HoursBankAdjustment | null> => {
-    const [adjustment = null] = await database
-      .update(hoursBankAdjustments)
-      .set(data)
-      .where(eq(hoursBankAdjustments.id, id))
-      .returning()
-    return adjustment
-  },
-
-  remove: async (id: string): Promise<HoursBankAdjustment | null> => {
-    const [adjustment = null] = await database
-      .delete(hoursBankAdjustments)
-      .where(eq(hoursBankAdjustments.id, id))
-      .returning()
+  remove: async (
+    id: string,
+    audit?: TAuditBuild<HoursBankAdjustment>
+  ): Promise<HoursBankAdjustment | null> => {
+    const [adjustment = null] = await writeAudited(
+      undefined,
+      async (tx) =>
+        await tx
+          .delete(hoursBankAdjustments)
+          .where(eq(hoursBankAdjustments.id, id))
+          .returning(),
+      auditFirst(audit)
+    )
     return adjustment
   }
 }

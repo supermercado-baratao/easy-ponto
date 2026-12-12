@@ -3,7 +3,7 @@
 import { refresh } from 'next/cache'
 
 import { handleAction } from '@/entry/action'
-import { handleFormAction } from '@/entry/form-action'
+import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
 import { synchronizationModel } from '@/models/synchronization/model'
 import { synchronizationTokenModel } from '@/models/synchronization-token/model'
@@ -22,11 +22,15 @@ export const saveStartDate = async (
   state: TStartDateFormState,
   formData: FormData
 ): Promise<TStartDateFormState> => {
-  const { company } = await requireEditor()
+  const { company, actor } = await requireEditor()
   const syncStartDate = formData.get('syncStartDate')?.toString()
   formData.set('companyId', company.id)
   const { success, errors, fatalError, message, action } =
-    await handleFormAction(synchronizationModel.saveStartDate, state, formData)
+    await handleFormAction(
+      withActor(synchronizationModel.saveStartDate, actor),
+      state,
+      formData
+    )
   if (success) refresh()
   return {
     success,

@@ -1,11 +1,4 @@
-import type { TUserSex } from '@/models/user/utils'
-
 import type { TUserFormValues } from './types'
-
-export const SEX_LABELS: Record<TUserSex, string> = {
-  female: 'Feminino',
-  male: 'Masculino'
-}
 
 export const getFormValues = (formData: FormData): TUserFormValues => {
   const activeIds = new Set(formData.getAll('activeJobFunctionIds[]'))

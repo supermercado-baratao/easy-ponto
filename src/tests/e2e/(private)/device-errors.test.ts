@@ -6,6 +6,7 @@ import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { synchronizationModel } from '@/models/synchronization/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { SIGNED_OUT_STORAGE_STATE } from '@/tests/_utils/e2e-auth'
 import orchestrator from '@/tests/orchestrator'
 
@@ -23,17 +24,23 @@ test.beforeAll(async () => {
     orchestrator.createCompanyData()
   )
   // Nothing listens on the HTTPS port of the test machine, so the connection is refused at once
-  await deviceCredentialsModel.upsert({
-    companyId,
-    model: DEFAULT_DEVICE_MODEL,
-    ip: '127.0.0.1',
-    login: faker.internet.username(),
-    password: faker.internet.password()
-  })
-  await synchronizationModel.saveStartDate({
-    companyId,
-    syncStartDate: '2026-01-01'
-  })
+  await deviceCredentialsModel.upsert(
+    {
+      companyId,
+      model: DEFAULT_DEVICE_MODEL,
+      ip: '127.0.0.1',
+      login: faker.internet.username(),
+      password: faker.internet.password()
+    },
+    TEST_ACTOR
+  )
+  await synchronizationModel.saveStartDate(
+    {
+      companyId,
+      syncStartDate: '2026-01-01'
+    },
+    TEST_ACTOR
+  )
   // A company without them isn't configured, and /registros-de-ponto would send the editor to /configuracoes
   await orchestrator.createOvertimeBands(companyId)
   await orchestrator.createMember({ ...owner, companyId, role: OWNER_ROLE })

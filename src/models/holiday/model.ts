@@ -3,6 +3,12 @@ import { z } from 'zod'
 import type { Holiday } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
+import {
+  buildAuditEvent,
+  type TAuditActor,
+  type TAuditSnapshot
+} from '@/models/audit-event/utils'
+import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
 import { holidayRepository } from '@/repositories/holiday-repository'
 
 import {
@@ -86,16 +92,57 @@ const findManyByCompanyId = async (companyId: string): Promise<Holiday[]> =>
     findManyByCompanyIdSchema.parse(companyId)
   )
 
-const create = async (data: THolidayCreateData): Promise<Holiday> => {
+const toSnapshot = (holiday: Holiday): TAuditSnapshot => ({
+  name: holiday.name,
+  scope: holiday.scope,
+  recurrence: holiday.recurrence,
+  date: holiday.date,
+  easterOffset: holiday.easterOffset,
+  firstYear: holiday.firstYear,
+  lastYear: holiday.lastYear,
+  optional: holiday.optional
+})
+
+const buildHolidayEvent = ({
+  actor,
+  before,
+  after
+}: {
+  actor: TAuditActor
+  before?: Holiday
+  after?: Holiday
+}): TAuditEventInsert | null => {
+  const holiday = (after ?? before)!
+  return buildAuditEvent({
+    actor,
+    companyId: holiday.companyId,
+    entityType: 'holiday',
+    entityId: holiday.id,
+    action: before ? (after ? 'update' : 'remove') : 'create',
+    summary: holiday.name,
+    before: before && toSnapshot(before),
+    after: after && toSnapshot(after)
+  })
+}
+
+const create = async (
+  data: THolidayCreateData,
+  actor: TAuditActor
+): Promise<Holiday> => {
   const validData = createSchema.parse(data)
   assertNoConflict(
     validData,
     await holidayRepository.findManyByCompanyId(validData.companyId)
   )
-  return await holidayRepository.create(validData)
+  return await holidayRepository.create(validData, (after) =>
+    buildHolidayEvent({ actor, after })
+  )
 }
 
-const update = async (data: THolidayUpdateData): Promise<Holiday> => {
+const update = async (
+  data: THolidayUpdateData,
+  actor: TAuditActor
+): Promise<Holiday> => {
   const { id, fromYear, ...validData } = updateSchema.parse(data)
   const { companyId } = validData
   const holiday = await findCompanyHoliday({ id, companyId })
@@ -104,7 +151,10 @@ const update = async (data: THolidayUpdateData): Promise<Holiday> => {
 
   if (!startsBeforeYear(holiday, fromYear)) {
     assertNoConflict(validData, others)
-    const updated = await holidayRepository.update({ id, ...validData })
+    const updated = await holidayRepository.update(
+      { id, ...validData },
+      (after) => buildHolidayEvent({ actor, before: holiday, after })
+    )
     return updated ?? (await findCompanyHoliday({ id, companyId }))
   }
 
@@ -114,24 +164,36 @@ const update = async (data: THolidayUpdateData): Promise<Holiday> => {
       ? validData
       : { ...validData, firstYear: fromYear }
   assertNoConflict(newData, [...others, { ...holiday, lastYear }])
-  return await holidayRepository.endAndCreate({
-    id,
-    companyId,
-    lastYear,
-    data: newData
-  })
+  return await holidayRepository.endAndCreate(
+    { id, companyId, lastYear, data: newData },
+    ({ ended, created }) => [
+      buildHolidayEvent({ actor, before: holiday, after: ended }),
+      buildHolidayEvent({ actor, after: created })
+    ]
+  )
 }
 
-const remove = async (params: THolidayRemoveParams): Promise<Holiday> => {
+const remove = async (
+  params: THolidayRemoveParams,
+  actor: TAuditActor
+): Promise<Holiday> => {
   const { id, companyId, fromYear } = removeSchema.parse(params)
   const holiday = await findCompanyHoliday({ id, companyId })
   const removed = startsBeforeYear(holiday, fromYear)
-    ? await holidayRepository.end({ id, companyId, lastYear: fromYear - 1 })
-    : await holidayRepository.remove({ id, companyId })
+    ? await holidayRepository.end(
+        { id, companyId, lastYear: fromYear - 1 },
+        (after) => buildHolidayEvent({ actor, before: holiday, after })
+      )
+    : await holidayRepository.remove({ id, companyId }, () =>
+        buildHolidayEvent({ actor, before: holiday })
+      )
   return removed ?? (await findCompanyHoliday({ id, companyId }))
 }
 
-const addNationalHolidays = async (companyId: string): Promise<number> => {
+const addNationalHolidays = async (
+  companyId: string,
+  actor: TAuditActor
+): Promise<number> => {
   const validCompanyId = addNationalHolidaysSchema.parse(companyId)
   const holidays = await holidayRepository.findManyByCompanyId(validCompanyId)
   const newHolidays = getNationalHolidays().filter(
@@ -143,7 +205,8 @@ const addNationalHolidays = async (companyId: string): Promise<number> => {
         newHolidays.map((holiday) => ({
           ...holiday,
           companyId: validCompanyId
-        }))
+        })),
+        (created) => created.map((after) => buildHolidayEvent({ actor, after }))
       )
 }
 

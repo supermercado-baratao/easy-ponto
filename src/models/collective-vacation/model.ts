@@ -2,12 +2,15 @@ import { z } from 'zod'
 
 import type {
   CollectiveVacation,
+  Justification,
   TCollectiveVacationWithRelations,
   User
 } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { KnownError, NotFoundError, ValidationError } from '@/infra/errors'
+import type { TAuditActor } from '@/models/audit-event/utils'
 import { findHoliday } from '@/models/holiday/utils'
+import { buildJustificationEvent } from '@/models/justification/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { isInactiveUser } from '@/models/user/utils'
 import { getDescendantIds } from '@/models/user-group/utils'
@@ -19,7 +22,14 @@ import {
   getVacationLength,
   overlaps
 } from '@/models/vacation-plan/utils'
-import { collectiveVacationRepository } from '@/repositories/collective-vacation-repository'
+import type {
+  TAuditBuild,
+  TAuditEventInsert
+} from '@/repositories/audit-event-repository'
+import {
+  collectiveVacationRepository,
+  type TCollectiveVacationJustifications
+} from '@/repositories/collective-vacation-repository'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
 import { justificationTypeRepository } from '@/repositories/justification-type-repository'
@@ -348,20 +358,51 @@ const plan = async (
   }
 }
 
+const withTypeNames = async (
+  actor: TAuditActor,
+  companyId: string
+): Promise<TAuditBuild<TCollectiveVacationJustifications>> => {
+  const types = await justificationTypeRepository.findManyByCompanyId(companyId)
+  const names = new Map(types.map(({ id, name }) => [id, name]))
+  const event = (
+    action: 'create' | 'remove',
+    justification: Justification
+  ): TAuditEventInsert | null => {
+    const typeName = names.get(justification.typeId) ?? ''
+    return buildJustificationEvent({
+      actor,
+      companyId,
+      action,
+      typeName,
+      ...(action === 'create'
+        ? { after: justification }
+        : { before: { justification, typeName } })
+    })
+  }
+  return ({ created, removed }) => [
+    ...removed.map((justification) => event('remove', justification)),
+    ...created.map((justification) => event('create', justification))
+  ]
+}
+
 const save = async (
   data: TValidData,
-  saved: TCollectiveVacationWithRelations | null
+  saved: TCollectiveVacationWithRelations | null,
+  actor: TAuditActor
 ): Promise<CollectiveVacation> => {
   const { users } = await plan(data, saved)
-  return await collectiveVacationRepository.save({
-    ...data,
-    users: users.map(({ user, restarts, vacations, leave }) => ({
-      userId: user.id,
-      restarts,
-      vacations,
-      leave: leave && { ...leave, typeId: data.leaveTypeId! }
-    }))
-  })
+  return await collectiveVacationRepository.save(
+    {
+      ...data,
+      users: users.map(({ user, restarts, vacations, leave }) => ({
+        userId: user.id,
+        restarts,
+        vacations,
+        leave: leave && { ...leave, typeId: data.leaveTypeId! }
+      }))
+    },
+    await withTypeNames(actor, data.companyId)
+  )
 }
 
 const findManyByYear = async (
@@ -437,14 +478,17 @@ const preview = async (
 }
 
 const create = async (
-  data: TCollectiveVacationCreateData
-): Promise<CollectiveVacation> => await save(createSchema.parse(data), null)
+  data: TCollectiveVacationCreateData,
+  actor: TAuditActor
+): Promise<CollectiveVacation> =>
+  await save(createSchema.parse(data), null, actor)
 
 const update = async (
-  data: TCollectiveVacationUpdateData
+  data: TCollectiveVacationUpdateData,
+  actor: TAuditActor
 ): Promise<CollectiveVacation> => {
   const validData = updateSchema.parse(data)
-  return await save(validData, await findOwned(validData))
+  return await save(validData, await findOwned(validData), actor)
 }
 
 // A later collective vacation takes its days from the period this one started, so it goes first
@@ -470,11 +514,15 @@ const assertNoLaterCollectiveVacation = async ({
 }
 
 const remove = async (
-  params: TCollectiveVacationRemoveParams
+  params: TCollectiveVacationRemoveParams,
+  actor: TAuditActor
 ): Promise<void> => {
   const collectiveVacation = await findOwned(removeSchema.parse(params))
   await assertNoLaterCollectiveVacation(collectiveVacation)
-  await collectiveVacationRepository.remove(collectiveVacation.id)
+  await collectiveVacationRepository.remove(
+    collectiveVacation.id,
+    await withTypeNames(actor, collectiveVacation.companyId)
+  )
 }
 
 export const collectiveVacationModel = {

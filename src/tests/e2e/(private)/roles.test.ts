@@ -99,15 +99,19 @@ test.describe('Viewer', () => {
     ).toHaveCount(0)
   })
 
-  test('Is sent from the settings and the members to the punch records', async ({
+  test('Is sent from the settings, the members and the activities to the punch records', async ({
     page
   }) => {
     await expect(page.getByRole('link', { name: 'Membros' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Atividades' })).toHaveCount(0)
 
     await page.goto('/configuracoes')
     await expect(page).toHaveURL('/registros-de-ponto')
 
     await page.goto('/membros')
+    await expect(page).toHaveURL('/registros-de-ponto')
+
+    await page.goto('/atividades')
     await expect(page).toHaveURL('/registros-de-ponto')
   })
 })

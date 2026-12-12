@@ -28,12 +28,12 @@ export const generateRests = async (
   _state: TGenerateRestsState,
   formData: FormData
 ): Promise<TGenerateRestsState> => {
-  const { company } = await requireEditor()
+  const { company, actor } = await requireEditor()
   return await handleAction(async () => {
-    const result = await restRuleModel.generate({
-      companyId: company.id,
-      month: formData.get('month') as string
-    })
+    const result = await restRuleModel.generate(
+      { companyId: company.id, month: formData.get('month') as string },
+      actor
+    )
     refresh()
     return result
   })

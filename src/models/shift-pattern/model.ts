@@ -4,6 +4,17 @@ import type {
   ShiftPattern,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
+import {
+  buildAuditEvent,
+  formatAuditDate,
+  formatAuditPairs,
+  type TAuditAction,
+  type TAuditActor,
+  type TAuditSnapshot,
+  type TAuditSource
+} from '@/models/audit-event/utils'
+import { toPairs } from '@/models/shift-assignment/utils'
+import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
 import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
 import { shiftPatternRepository } from '@/repositories/shift-pattern-repository'
 
@@ -25,6 +36,58 @@ import type {
   TShiftPatternUpdateData
 } from './types'
 import { isSameShiftPatternName } from './utils'
+
+type TVersion = TShiftPatternWithVersions['versions'][number]
+
+const formatVersion = (version: TVersion): string => {
+  const days = version.days.map(
+    (day) => `dia ${day.cycleDay}: ${formatAuditPairs(toPairs(day)) ?? 'folga'}`
+  )
+  const preAssignedBreak = version.preAssignedBreak
+    ? ', intervalo pré-assinalado'
+    : ''
+  return `A partir de ${formatAuditDate(version.startDate)}, ciclo de ${version.cycleLength} dias${preAssignedBreak}; ${days.join('; ')}`
+}
+
+const toSnapshot = (
+  shiftPattern: TShiftPatternWithVersions
+): TAuditSnapshot => ({
+  name: shiftPattern.name,
+  monthlyCompensation: shiftPattern.monthlyCompensation,
+  compensatedHolidays: shiftPattern.monthlyCompensation
+    ? shiftPattern.compensatedHolidays
+    : null,
+  versions: shiftPattern.versions
+    .toSorted((a, b) => a.startDate.localeCompare(b.startDate))
+    .map((version) => formatVersion(version))
+})
+
+export const buildShiftPatternEvent = ({
+  actor,
+  action,
+  before,
+  after,
+  source
+}: {
+  actor: TAuditActor
+  action: TAuditAction
+  before?: TShiftPatternWithVersions
+  after?: TShiftPatternWithVersions
+  source?: TAuditSource
+}): TAuditEventInsert | null => {
+  const shiftPattern = (after ?? before)!
+  return buildAuditEvent({
+    actor,
+    companyId: shiftPattern.companyId,
+    entityType: 'shift-pattern',
+    entityId: shiftPattern.id,
+    action,
+    summary: shiftPattern.name,
+    before: before && toSnapshot(before),
+    after: after && toSnapshot(after),
+    source
+  })
+}
 
 const throwFieldError = (
   path: 'name' | 'startDate',
@@ -61,15 +124,19 @@ const findManyByCompanyId = async (
   )
 
 const create = async (
-  data: TShiftPatternCreateData
+  data: TShiftPatternCreateData,
+  actor: TAuditActor
 ): Promise<TShiftPatternWithVersions> => {
   const validData = createSchema.parse(data)
   await assertUniqueName(validData)
-  return await shiftPatternRepository.create(validData)
+  return await shiftPatternRepository.create(validData, undefined, (row) =>
+    buildShiftPatternEvent({ actor, action: 'create', after: row })
+  )
 }
 
 const update = async (
-  data: TShiftPatternUpdateData
+  data: TShiftPatternUpdateData,
+  actor: TAuditActor
 ): Promise<TShiftPatternWithVersions> => {
   const validData = updateSchema.parse(data)
   const { id, companyId, version } = validData
@@ -103,11 +170,19 @@ const update = async (
       version.startDate
     )
   }
-  return await shiftPatternRepository.update(validData)
+  return await shiftPatternRepository.update(validData, (row) =>
+    buildShiftPatternEvent({
+      actor,
+      action: 'update',
+      before: shiftPattern,
+      after: row
+    })
+  )
 }
 
 const removeVersion = async (
-  params: TShiftPatternRemoveParams
+  params: TShiftPatternRemoveParams,
+  actor: TAuditActor
 ): Promise<TShiftPatternWithVersions> => {
   const { id, companyId } = removeSchema.parse(params)
   const shiftPattern = await shiftPatternRepository.findUniqueByVersionId({
@@ -122,15 +197,24 @@ const removeVersion = async (
   if (shiftPattern.versions.length === 1) {
     throw new LastShiftPatternVersionError(shiftPattern.name)
   }
-  await shiftPatternRepository.removeVersion(id)
-  return {
+  const updated = {
     ...shiftPattern,
     versions: shiftPattern.versions.filter((version) => version.id !== id)
   }
+  await shiftPatternRepository.removeVersion(id, () =>
+    buildShiftPatternEvent({
+      actor,
+      action: 'update',
+      before: shiftPattern,
+      after: updated
+    })
+  )
+  return updated
 }
 
 const remove = async (
-  params: TShiftPatternRemoveParams
+  params: TShiftPatternRemoveParams,
+  actor: TAuditActor
 ): Promise<ShiftPattern> => {
   const validParams = removeSchema.parse(params)
   const saved = await shiftPatternRepository.findUnique(validParams)
@@ -141,7 +225,13 @@ const remove = async (
       throw new ShiftPatternInUseError(saved.name, userCount)
     }
   }
-  const shiftPattern = await shiftPatternRepository.remove(validParams)
+  const shiftPattern = await shiftPatternRepository.remove(
+    validParams,
+    saved
+      ? (): TAuditEventInsert | null =>
+          buildShiftPatternEvent({ actor, action: 'remove', before: saved })
+      : undefined
+  )
   if (!shiftPattern) {
     throw new ShiftPatternNotFoundError(
       `ShiftPattern ${validParams.id} not found in company ${validParams.companyId}`

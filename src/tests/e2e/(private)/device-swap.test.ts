@@ -7,6 +7,7 @@ import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { DeviceSwapPendingError } from '@/models/synchronization/errors'
 import { synchronizationModel } from '@/models/synchronization/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { SIGNED_OUT_STORAGE_STATE } from '@/tests/_utils/e2e-auth'
 import {
   DEVICE_COMPANY,
@@ -45,13 +46,16 @@ const admin = {
 // A company of its own, so the mocked one keeps its device for the other tests
 test.beforeAll(async () => {
   const company = await companyModel.create(orchestrator.createCompanyData())
-  await deviceCredentialsModel.upsert({
-    model: DEFAULT_DEVICE_MODEL,
-    companyId: company.id,
-    ip: faker.internet.ipv4(),
-    login: faker.internet.username(),
-    password: faker.internet.password()
-  })
+  await deviceCredentialsModel.upsert(
+    {
+      model: DEFAULT_DEVICE_MODEL,
+      companyId: company.id,
+      ip: faker.internet.ipv4(),
+      login: faker.internet.username(),
+      password: faker.internet.password()
+    },
+    TEST_ACTOR
+  )
   await startSynchronization(company.id)
   await sendDevice(company.id, SERIAL_NUMBER)
   await sendDevice(company.id, NEW_SERIAL_NUMBER)

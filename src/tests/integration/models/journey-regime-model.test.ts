@@ -8,6 +8,7 @@ import {
 } from '@/models/journey-regime/errors'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { DEFAULT_JOURNEY_REGIME_VERSIONS } from '@/models/journey-regime/utils'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 beforeAll(async () => {
@@ -74,10 +75,13 @@ describe('Journey Regime Model', () => {
       createCompany()
     ])
 
-    const created = await journeyRegimeModel.create({
-      companyId,
-      ...VERSION_DATA
-    })
+    const created = await journeyRegimeModel.create(
+      {
+        companyId,
+        ...VERSION_DATA
+      },
+      TEST_ACTOR
+    )
 
     expect(created).toMatchObject({
       companyId,
@@ -98,11 +102,14 @@ describe('Journey Regime Model', () => {
     const companyId = await createCompany()
 
     await expect(
-      journeyRegimeModel.create({
-        companyId,
-        ...VERSION_DATA,
-        startDate: '2026-12-16'
-      })
+      journeyRegimeModel.create(
+        {
+          companyId,
+          ...VERSION_DATA,
+          startDate: '2026-12-16'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toThrow(ZodError)
   })
 
@@ -110,34 +117,37 @@ describe('Journey Regime Model', () => {
     const companyId = await createCompany()
     const [, middle] = await journeyRegimeModel.findManyByCompanyId(companyId)
 
-    const updated = await journeyRegimeModel.update({
-      id: middle.id,
-      companyId,
-      ...VERSION_DATA,
-      weeklyLimitMode: 'month-average',
-      weeklyRestMode: 'month-average',
-      overtimeDestination: 'mixed',
-      policyPercentages: ['50', '100'],
-      policyRatios: ['1,5', '1'],
-      paidPercentages: ['100'],
-      bankBasis: 'written-individual',
-      bankDeadlineMode: 'months',
-      bankDeadlineMonths: '6',
-      absenceTreatment: 'rest',
-      absenceFallback: 'salary',
-      holidayTreatment: 'rest',
-      holidayRestMode: 'fixed',
-      holidayRestMinutes: '07:20',
-      holidayLimit: '05:00',
-      discountedReasons: ['resignation', 'with-cause'],
-      nightWork: 'true',
-      nightStart: '21:00',
-      nightEnd: '05:00',
-      nightReducedHour: 'false',
-      nightPercentage: '25',
-      nightExtension: 'true',
-      partTimeOvertimeDestination: 'next-week'
-    })
+    const updated = await journeyRegimeModel.update(
+      {
+        id: middle.id,
+        companyId,
+        ...VERSION_DATA,
+        weeklyLimitMode: 'month-average',
+        weeklyRestMode: 'month-average',
+        overtimeDestination: 'mixed',
+        policyPercentages: ['50', '100'],
+        policyRatios: ['1,5', '1'],
+        paidPercentages: ['100'],
+        bankBasis: 'written-individual',
+        bankDeadlineMode: 'months',
+        bankDeadlineMonths: '6',
+        absenceTreatment: 'rest',
+        absenceFallback: 'salary',
+        holidayTreatment: 'rest',
+        holidayRestMode: 'fixed',
+        holidayRestMinutes: '07:20',
+        holidayLimit: '05:00',
+        discountedReasons: ['resignation', 'with-cause'],
+        nightWork: 'true',
+        nightStart: '21:00',
+        nightEnd: '05:00',
+        nightReducedHour: 'false',
+        nightPercentage: '25',
+        nightExtension: 'true',
+        partTimeOvertimeDestination: 'next-week'
+      },
+      TEST_ACTOR
+    )
 
     expect(updated).toMatchObject({
       id: middle.id,
@@ -175,12 +185,15 @@ describe('Journey Regime Model', () => {
       partTimeOvertimeDestination: 'next-week'
     })
     await expect(
-      journeyRegimeModel.update({
-        id: middle.id,
-        companyId,
-        ...VERSION_DATA,
-        startDate: '2027-12-16'
-      })
+      journeyRegimeModel.update(
+        {
+          id: middle.id,
+          companyId,
+          ...VERSION_DATA,
+          startDate: '2027-12-16'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toThrow(ZodError)
   })
 
@@ -192,14 +205,20 @@ describe('Journey Regime Model', () => {
     const [version] = await journeyRegimeModel.findManyByCompanyId(companyId)
 
     await expect(
-      journeyRegimeModel.update({
-        id: version.id,
-        companyId: otherId,
-        ...VERSION_DATA
-      })
+      journeyRegimeModel.update(
+        {
+          id: version.id,
+          companyId: otherId,
+          ...VERSION_DATA
+        },
+        TEST_ACTOR
+      )
     ).rejects.toThrow(JourneyRegimeVersionNotFoundError)
     await expect(
-      journeyRegimeModel.remove({ id: version.id, companyId: otherId })
+      journeyRegimeModel.remove(
+        { id: version.id, companyId: otherId },
+        TEST_ACTOR
+      )
     ).rejects.toThrow(JourneyRegimeVersionNotFoundError)
   })
 
@@ -208,11 +227,11 @@ describe('Journey Regime Model', () => {
     const [latest, middle, oldest] =
       await journeyRegimeModel.findManyByCompanyId(companyId)
 
-    await journeyRegimeModel.remove({ id: latest.id, companyId })
-    await journeyRegimeModel.remove({ id: middle.id, companyId })
+    await journeyRegimeModel.remove({ id: latest.id, companyId }, TEST_ACTOR)
+    await journeyRegimeModel.remove({ id: middle.id, companyId }, TEST_ACTOR)
 
     await expect(
-      journeyRegimeModel.remove({ id: oldest.id, companyId })
+      journeyRegimeModel.remove({ id: oldest.id, companyId }, TEST_ACTOR)
     ).rejects.toThrow(LastJourneyRegimeVersionError)
     expect(await journeyRegimeModel.findManyByCompanyId(companyId)).toEqual([
       oldest

@@ -11,6 +11,7 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const ADMIN_NAME = 'Admin das Pendências'
@@ -86,13 +87,16 @@ beforeAll(async () => {
     { id: unscheduledUserId },
     { id: dismissedUserId }
   ] = await userModel.findManyByCompanyId(companyId)
-  await userModel.update({
-    id: dismissedUserId,
-    companyId,
-    status: 'dismissed',
-    dismissalDate: '2026-01-15',
-    dismissalReason: 'without-cause'
-  })
+  await userModel.update(
+    {
+      id: dismissedUserId,
+      companyId,
+      status: 'dismissed',
+      dismissalDate: '2026-01-15',
+      dismissalReason: 'without-cause'
+    },
+    TEST_ACTOR
+  )
   await orchestrator.assignShift({
     companyId,
     userId: scheduledUserId,
@@ -162,12 +166,15 @@ describe('pendingItemModel', () => {
       expect.objectContaining({ type: 'sunday-rest', intervalWeeks: 4 })
     )
 
-    await userModel.update({
-      id: scheduledUserId,
-      companyId,
-      status: 'registered',
-      sex: 'female'
-    })
+    await userModel.update(
+      {
+        id: scheduledUserId,
+        companyId,
+        status: 'registered',
+        sex: 'female'
+      },
+      TEST_ACTOR
+    )
     expect(await findRestItems()).toContainEqual(
       expect.objectContaining({ type: 'sunday-rest', intervalWeeks: 2 })
     )
@@ -300,13 +307,16 @@ describe('pendingItemModel', () => {
     }
     expect(await findUserKeys()).not.toEqual([])
 
-    await userModel.update({
-      id: untrackedUserId,
-      companyId,
-      status: 'registered',
-      contractType: 'untracked',
-      untrackedReason: 'management'
-    })
+    await userModel.update(
+      {
+        id: untrackedUserId,
+        companyId,
+        status: 'registered',
+        contractType: 'untracked',
+        untrackedReason: 'management'
+      },
+      TEST_ACTOR
+    )
 
     expect(await findUserKeys()).toEqual([])
   })
@@ -330,7 +340,7 @@ describe('pendingItemModel', () => {
     })
 
     test('Reaches back to the start of the open hours bank period', async () => {
-      await hoursBankModel.start({ companyId, date: daysAgo(45) })
+      await hoursBankModel.start({ companyId, date: daysAgo(45) }, TEST_ACTOR)
 
       expect(await findOddPunchKeys()).toEqual([
         `odd-punches:${scheduledUserId}:${daysAgo(40)}`,
@@ -338,7 +348,10 @@ describe('pendingItemModel', () => {
       ])
 
       const { lastClosing } = await hoursBankModel.generate({ companyId })
-      await hoursBankModel.reopen({ id: lastClosing!.id, companyId })
+      await hoursBankModel.reopen(
+        { id: lastClosing!.id, companyId },
+        TEST_ACTOR
+      )
     })
 
     test('Leaves the day out once a punch is disregarded and the day is even', async () => {

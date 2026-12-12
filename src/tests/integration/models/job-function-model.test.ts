@@ -11,6 +11,7 @@ import {
 } from '@/models/job-function/errors'
 import { jobFunctionModel } from '@/models/job-function/model'
 import { userModel } from '@/models/user/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const createCompany = async (): Promise<string> => {
@@ -107,18 +108,24 @@ describe('Job Function Model', () => {
       level: '1'
     })
     const userId = await createUser(companyId, null)
-    await userModel.update({
-      id: userId,
-      companyId,
-      status: 'registered',
-      jobFunctionIds: [jobFunction.id]
-    })
+    await userModel.update(
+      {
+        id: userId,
+        companyId,
+        status: 'registered',
+        jobFunctionIds: [jobFunction.id]
+      },
+      TEST_ACTOR
+    )
 
     await expect(
       jobFunctionModel.remove({ id: jobFunction.id, companyId })
     ).rejects.toBeInstanceOf(JobFunctionInUseError)
 
-    await userModel.update({ id: userId, companyId, status: 'registered' })
+    await userModel.update(
+      { id: userId, companyId, status: 'registered' },
+      TEST_ACTOR
+    )
     await expect(
       jobFunctionModel.remove({ id: jobFunction.id, companyId })
     ).resolves.toMatchObject({ id: jobFunction.id })

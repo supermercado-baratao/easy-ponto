@@ -2,7 +2,7 @@
 
 import { refresh } from 'next/cache'
 
-import { handleFormAction } from '@/entry/form-action'
+import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 
@@ -12,11 +12,11 @@ export const save = async (
   state: TOvertimeBandsFormState,
   formData: FormData
 ): Promise<TOvertimeBandsFormState> => {
-  const { company } = await requireEditor()
+  const { company, actor } = await requireEditor()
   const values = Object.fromEntries(formData) as Record<string, string>
   formData.set('companyId', company.id)
   const result = await handleFormAction(
-    journeyRulesModel.saveOvertimeBands,
+    withActor(journeyRulesModel.saveOvertimeBands, actor),
     state,
     formData
   )

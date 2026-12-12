@@ -19,3 +19,7 @@ export const toWallClock = (instant: Date): Dayjs =>
   dayjs(_dayjs(instant).tz(STORE_TIME_ZONE).format('YYYY-MM-DDTHH:mm:ss.SSS'))
 
 export const wallClockNow = (): Dayjs => toWallClock(new Date())
+
+// The instant the store's day starts, to compare a date with the `createdAt` of a row
+export const startOfWallClockDay = (date: string): Date =>
+  _dayjs.tz(`${date}T00:00:00`, STORE_TIME_ZONE).toDate()

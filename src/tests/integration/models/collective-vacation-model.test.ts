@@ -27,6 +27,7 @@ import { userGroupModel } from '@/models/user-group/model'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
 import { userGroupRepository } from '@/repositories/user-group-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const TODAY = '2027-01-15'
@@ -57,7 +58,8 @@ const getData = (
 
 const create = (
   data?: Partial<TCollectiveVacationCreateData>
-): Promise<CollectiveVacation> => collectiveVacationModel.create(getData(data))
+): Promise<CollectiveVacation> =>
+  collectiveVacationModel.create(getData(data), TEST_ACTOR)
 
 const findJustifications = async (user: User) =>
   await justificationModel.findManyInPeriod({
@@ -72,29 +74,35 @@ const findAcquisitions = async (user: User, year: number) => {
 }
 
 const addJustification = (user: User, startDate: string, endDate = startDate) =>
-  justificationModel.create({
-    companyId,
-    userId: user.id,
-    typeId: findTypeId('Licença'),
-    startDate,
-    endDate,
-    startTime: '',
-    endTime: '',
-    note: ''
-  })
+  justificationModel.create(
+    {
+      companyId,
+      userId: user.id,
+      typeId: findTypeId('Licença'),
+      startDate,
+      endDate,
+      startTime: '',
+      endTime: '',
+      note: ''
+    },
+    TEST_ACTOR
+  )
 
 const setAdmissionDate = async (
   user: User,
   admissionDate: string
 ): Promise<void> => {
-  await userModel.update({
-    id: user.id,
-    companyId,
-    status: 'registered',
-    admissionDate,
-    dismissalDate: '',
-    dismissalReason: ''
-  })
+  await userModel.update(
+    {
+      id: user.id,
+      companyId,
+      status: 'registered',
+      admissionDate,
+      dismissalDate: '',
+      dismissalReason: ''
+    },
+    TEST_ACTOR
+  )
 }
 
 const expectFieldError = async (
@@ -264,13 +272,16 @@ describe('Collective Vacation Model', () => {
       [newcomer.id, false]
     ])
 
-    await holidayModel.create({
-      companyId,
-      date: '2027-07-07',
-      name: 'Feriado municipal',
-      scope: 'municipal',
-      recurrence: 'once'
-    })
+    await holidayModel.create(
+      {
+        companyId,
+        date: '2027-07-07',
+        name: 'Feriado municipal',
+        scope: 'municipal',
+        recurrence: 'once'
+      },
+      TEST_ACTOR
+    )
     await expectFieldError(create(), 'startDate', 'antes de um feriado')
   })
 
@@ -288,7 +299,10 @@ describe('Collective Vacation Model', () => {
     })
 
     const [justification] = await findJustifications(veteran)
-    await justificationModel.remove({ companyId, id: justification.id })
+    await justificationModel.remove(
+      { companyId, id: justification.id },
+      TEST_ACTOR
+    )
     const { users, excluded } = await collectiveVacationModel.preview(getData())
     expect(users.map(({ user }) => user.id)).toEqual([veteran.id])
     expect(excluded).toMatchObject([
@@ -316,10 +330,13 @@ describe('Collective Vacation Model', () => {
 
   test('Replaces what it created when edited and removes it all when removed', async () => {
     const { id } = await create()
-    await collectiveVacationModel.update({
-      ...getData({ startDate: '2027-07-06', endDate: '2027-07-15' }),
-      id
-    })
+    await collectiveVacationModel.update(
+      {
+        ...getData({ startDate: '2027-07-06', endDate: '2027-07-15' }),
+        id
+      },
+      TEST_ACTOR
+    )
     expect(await findJustifications(newcomer)).toMatchObject([
       { startDate: '2027-07-06', endDate: '2027-07-15' }
     ])
@@ -333,7 +350,7 @@ describe('Collective Vacation Model', () => {
       message: 'Essas férias fazem parte de férias coletivas.'
     })
 
-    await collectiveVacationModel.remove({ companyId, id })
+    await collectiveVacationModel.remove({ companyId, id }, TEST_ACTOR)
     expect(await findJustifications(veteran)).toEqual([])
     expect(await findJustifications(newcomer)).toEqual([])
     expect(await findAcquisitions(newcomer, 2028)).toMatchObject([
@@ -365,21 +382,24 @@ describe('Collective Vacation Model', () => {
     })
 
     const [, leave] = await findJustifications(newcomer)
-    await justificationModel.remove({ companyId, id: leave.id })
+    await justificationModel.remove({ companyId, id: leave.id }, TEST_ACTOR)
     expect(await findCheck()).toMatchObject({ outdated: true })
-    await collectiveVacationModel.update({ ...getData(), id })
+    await collectiveVacationModel.update({ ...getData(), id }, TEST_ACTOR)
     expect(await findCheck()).toMatchObject({ outdated: false })
 
     await setAdmissionDate(newcomer, '2027-04-01')
     expect(await findCheck()).toMatchObject({ outdated: true })
-    await collectiveVacationModel.update({ ...getData(), id })
-    await holidayModel.create({
-      companyId,
-      date: '2027-07-06',
-      name: 'Feriado municipal',
-      scope: 'municipal',
-      recurrence: 'once'
-    })
+    await collectiveVacationModel.update({ ...getData(), id }, TEST_ACTOR)
+    await holidayModel.create(
+      {
+        companyId,
+        date: '2027-07-06',
+        name: 'Feriado municipal',
+        scope: 'municipal',
+        recurrence: 'once'
+      },
+      TEST_ACTOR
+    )
     expect(await findCheck()).toMatchObject({ outdated: true })
   })
 
@@ -404,19 +424,22 @@ describe('Collective Vacation Model', () => {
       endDate: '2027-11-17'
     })
     await expect(
-      collectiveVacationModel.remove({ companyId, id })
+      collectiveVacationModel.remove({ companyId, id }, TEST_ACTOR)
     ).rejects.toMatchObject({
       action: 'Remova antes as férias coletivas posteriores.'
     })
-    await collectiveVacationModel.remove({ companyId, id: later.id })
-    await collectiveVacationModel.remove({ companyId, id })
+    await collectiveVacationModel.remove(
+      { companyId, id: later.id },
+      TEST_ACTOR
+    )
+    await collectiveVacationModel.remove({ companyId, id }, TEST_ACTOR)
   })
 
   test('Asks for the admission dates and rejects what belongs to another company', async () => {
     const { id } = await create()
     const other = await companyModel.create(orchestrator.createCompanyData())
     await expect(
-      collectiveVacationModel.remove({ companyId: other.id, id })
+      collectiveVacationModel.remove({ companyId: other.id, id }, TEST_ACTOR)
     ).rejects.toMatchObject({
       message: 'As férias coletivas não foram encontradas.'
     })

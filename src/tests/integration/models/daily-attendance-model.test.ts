@@ -9,6 +9,7 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const DATE = '2026-11-03'
@@ -72,16 +73,19 @@ beforeAll(async () => {
     }))
   )
   const [type] = await justificationTypeModel.findManyByCompanyId(companyId)
-  await justificationModel.create({
-    companyId,
-    userId: justified.id,
-    typeId: type.id,
-    startDate: DATE,
-    endDate: DATE,
-    startTime: '',
-    endTime: '',
-    note: ''
-  })
+  await justificationModel.create(
+    {
+      companyId,
+      userId: justified.id,
+      typeId: type.id,
+      startDate: DATE,
+      endDate: DATE,
+      startTime: '',
+      endTime: '',
+      note: ''
+    },
+    TEST_ACTOR
+  )
 })
 
 describe('dailyAttendanceModel', () => {

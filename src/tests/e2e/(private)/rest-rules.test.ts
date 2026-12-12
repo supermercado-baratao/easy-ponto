@@ -8,6 +8,7 @@ import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { SIGNED_OUT_STORAGE_STATE } from '@/tests/_utils/e2e-auth'
 import orchestrator from '@/tests/orchestrator'
 
@@ -30,27 +31,33 @@ test.beforeAll(async () => {
   )
   await userModel.createMany(mapDeviceUserToUser([employee], companyId))
   const [{ id: userId }] = await userModel.findManyByCompanyId(companyId)
-  const { id: shiftPatternId } = await shiftPatternModel.create({
-    companyId,
-    name: PATTERN_NAME,
-    startDate: '2027-01-01',
-    cycleLength: '7',
-    ...Object.fromEntries(
-      [1, 2, 3, 4, 5, 6].flatMap((day) => [
-        [`day${day}Entry1`, '08:00'],
-        [`day${day}Exit1`, '16:00']
-      ])
-    )
-  })
+  const { id: shiftPatternId } = await shiftPatternModel.create(
+    {
+      companyId,
+      name: PATTERN_NAME,
+      startDate: '2027-01-01',
+      cycleLength: '7',
+      ...Object.fromEntries(
+        [1, 2, 3, 4, 5, 6].flatMap((day) => [
+          [`day${day}Entry1`, '08:00'],
+          [`day${day}Exit1`, '16:00']
+        ])
+      )
+    },
+    TEST_ACTOR
+  )
   // The cycle starts on Monday, March 1, 2027, so the days off are the Sundays
-  await shiftAssignmentModel.create({
-    companyId,
-    userId,
-    shiftPatternId,
-    startDate: '2027-03-01',
-    endDate: '',
-    cycleStartDay: '1'
-  })
+  await shiftAssignmentModel.create(
+    {
+      companyId,
+      userId,
+      shiftPatternId,
+      startDate: '2027-03-01',
+      endDate: '',
+      cycleStartDay: '1'
+    },
+    TEST_ACTOR
+  )
   await orchestrator.createMember({ ...owner, companyId, role: OWNER_ROLE })
 })
 

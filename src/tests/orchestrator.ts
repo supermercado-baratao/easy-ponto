@@ -36,6 +36,7 @@ import { mapParsedAfdToPunchRecordCreateMany } from '@/models/synchronization/_u
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 
 import { deviceUsers } from './_mocks/device-users'
 import { parsedAfd } from './_mocks/parsed-afd'
@@ -85,17 +86,23 @@ const populateDatabaseWithRealData = async () => {
     ...MOCKED_ADMIN,
     passwordConfirmation: MOCKED_ADMIN.password
   })
-  await deviceCredentialsModel.upsert({
-    model: DEFAULT_DEVICE_MODEL,
-    companyId: company.id,
-    ip: process.env.DEVICE_IP!,
-    login: process.env.DEVICE_LOGIN!,
-    password: process.env.DEVICE_PASSWORD!
-  })
-  await synchronizationModel.saveStartDate({
-    companyId: company.id,
-    syncStartDate: REAL_DATA_START_DATE
-  })
+  await deviceCredentialsModel.upsert(
+    {
+      model: DEFAULT_DEVICE_MODEL,
+      companyId: company.id,
+      ip: process.env.DEVICE_IP!,
+      login: process.env.DEVICE_LOGIN!,
+      password: process.env.DEVICE_PASSWORD!
+    },
+    TEST_ACTOR
+  )
+  await synchronizationModel.saveStartDate(
+    {
+      companyId: company.id,
+      syncStartDate: REAL_DATA_START_DATE
+    },
+    TEST_ACTOR
+  )
   await synchronizationModel.synchronize({
     companyId: company.id,
     origin: 'manual'
@@ -129,37 +136,43 @@ const createDevice = async ({
 
 // Any percentages: the mocked company only needs them to count as configured
 const createOvertimeBands = async (companyId: string) =>
-  await journeyRulesModel.saveOvertimeBands({
-    companyId,
-    'workday-1-percentage': '50',
-    'day-off-1-percentage': '100',
-    'holiday-1-percentage': '100'
-  })
+  await journeyRulesModel.saveOvertimeBands(
+    {
+      companyId,
+      'workday-1-percentage': '50',
+      'day-off-1-percentage': '100',
+      'holiday-1-percentage': '100'
+    },
+    TEST_ACTOR
+  )
 
 // The default regime is the one of a company without any agreement, which has no hours bank, so the
 // tests of the bank turn it on: the overtime and the absences go to it, on a collective agreement
 const enableHoursBank = async (companyId: string) => {
   const versions = await journeyRegimeModel.findManyByCompanyId(companyId)
   for (const version of versions) {
-    await journeyRegimeModel.update({
-      id: version.id,
-      companyId,
-      startDate: version.startDate,
-      dailyLimit: minutesToTime(version.dailyLimit),
-      weeklyLimit: minutesToTime(version.weeklyLimit),
-      weeklyLimitMode: version.weeklyLimitMode,
-      weeklyRests: String(version.weeklyRests),
-      weeklyRestMode: version.weeklyRestMode,
-      sundayRestInterval: String(version.sundayRestInterval),
-      womenSundayRestInterval: String(version.womenSundayRestInterval),
-      overtimeDestination: 'bank',
-      bankBasis: 'collective',
-      bankDeadlineMode: 'months',
-      bankDeadlineMonths: '12',
-      absenceTreatment: 'bank',
-      holidayTreatment: 'overtime',
-      discountedReasons: getDiscountedReasons(version)
-    })
+    await journeyRegimeModel.update(
+      {
+        id: version.id,
+        companyId,
+        startDate: version.startDate,
+        dailyLimit: minutesToTime(version.dailyLimit),
+        weeklyLimit: minutesToTime(version.weeklyLimit),
+        weeklyLimitMode: version.weeklyLimitMode,
+        weeklyRests: String(version.weeklyRests),
+        weeklyRestMode: version.weeklyRestMode,
+        sundayRestInterval: String(version.sundayRestInterval),
+        womenSundayRestInterval: String(version.womenSundayRestInterval),
+        overtimeDestination: 'bank',
+        bankBasis: 'collective',
+        bankDeadlineMode: 'months',
+        bankDeadlineMonths: '12',
+        absenceTreatment: 'bank',
+        holidayTreatment: 'overtime',
+        discountedReasons: getDiscountedReasons(version)
+      },
+      TEST_ACTOR
+    )
   }
 }
 
@@ -173,34 +186,40 @@ const createRegimeVersion = async ({
   startDate: string
   exceptionBasis: TExceptionBasis | typeof NO_EXCEPTION
 }) =>
-  await journeyRegimeModel.create({
-    companyId,
-    startDate,
-    dailyLimit: '08:00',
-    weeklyLimit: '44:00',
-    weeklyLimitMode: 'week',
-    weeklyRests: '1',
-    weeklyRestMode: 'week',
-    sundayRestInterval: '4',
-    womenSundayRestInterval: '2',
-    overtimeDestination: 'pay',
-    absenceTreatment: 'salary',
-    holidayTreatment: 'pay',
-    exceptionBasis
-  })
+  await journeyRegimeModel.create(
+    {
+      companyId,
+      startDate,
+      dailyLimit: '08:00',
+      weeklyLimit: '44:00',
+      weeklyLimitMode: 'week',
+      weeklyRests: '1',
+      weeklyRestMode: 'week',
+      sundayRestInterval: '4',
+      womenSundayRestInterval: '2',
+      overtimeDestination: 'pay',
+      absenceTreatment: 'salary',
+      holidayTreatment: 'pay',
+      exceptionBasis
+    },
+    TEST_ACTOR
+  )
 
 const populateDatabaseWithMockedData = async () => {
   const { company: createdCompany } = await accountModel.setup({
     ...MOCKED_ADMIN,
     passwordConfirmation: MOCKED_ADMIN.password
   })
-  const deviceCredentials = await deviceCredentialsModel.upsert({
-    model: DEFAULT_DEVICE_MODEL,
-    companyId: createdCompany.id,
-    ip: faker.internet.ipv4(),
-    login: faker.internet.username(),
-    password: faker.internet.password()
-  })
+  const deviceCredentials = await deviceCredentialsModel.upsert(
+    {
+      model: DEFAULT_DEVICE_MODEL,
+      companyId: createdCompany.id,
+      ip: faker.internet.ipv4(),
+      login: faker.internet.username(),
+      password: faker.internet.password()
+    },
+    TEST_ACTOR
+  )
   const company = await companyModel.save({
     ...createCompanyData(),
     name: MOCKED_ADMIN.companyName,
@@ -266,33 +285,39 @@ const assignShift = async ({
   preAssignedBreak?: boolean
   compensatedHolidays?: boolean
 }): Promise<void> => {
-  const { id: shiftPatternId } = await shiftPatternModel.create({
-    companyId,
-    name: faker.string.alphanumeric(12),
-    startDate,
-    cycleLength: String(days.length),
-    ...(preAssignedBreak && { preAssignedBreak: 'true' }),
-    ...(compensatedHolidays !== undefined && {
-      monthlyCompensation: 'true',
-      compensatedHolidays: String(compensatedHolidays)
-    }),
-    ...Object.fromEntries(
-      days.flatMap((times, index) =>
-        times.map((time, timeIndex) => [
-          getDayTimeFieldName(index + 1, TIME_FIELDS[timeIndex]),
-          time
-        ])
+  const { id: shiftPatternId } = await shiftPatternModel.create(
+    {
+      companyId,
+      name: faker.string.alphanumeric(12),
+      startDate,
+      cycleLength: String(days.length),
+      ...(preAssignedBreak && { preAssignedBreak: 'true' }),
+      ...(compensatedHolidays !== undefined && {
+        monthlyCompensation: 'true',
+        compensatedHolidays: String(compensatedHolidays)
+      }),
+      ...Object.fromEntries(
+        days.flatMap((times, index) =>
+          times.map((time, timeIndex) => [
+            getDayTimeFieldName(index + 1, TIME_FIELDS[timeIndex]),
+            time
+          ])
+        )
       )
-    )
-  })
-  await shiftAssignmentModel.create({
-    companyId,
-    userId,
-    shiftPatternId,
-    startDate,
-    endDate,
-    cycleStartDay: '1'
-  })
+    },
+    TEST_ACTOR
+  )
+  await shiftAssignmentModel.create(
+    {
+      companyId,
+      userId,
+      shiftPatternId,
+      startDate,
+      endDate,
+      cycleStartDay: '1'
+    },
+    TEST_ACTOR
+  )
 }
 
 // Writes the rows directly: the model would require a new password on the first access, and it never adds

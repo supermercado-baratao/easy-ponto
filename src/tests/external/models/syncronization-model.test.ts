@@ -17,6 +17,7 @@ import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 let companyId: string
@@ -28,13 +29,16 @@ beforeAll(async () => {
   ;({ id: companyId } = await companyModel.create(
     orchestrator.createCompanyData()
   ))
-  credentials = await deviceCredentialsModel.upsert({
-    model: DEFAULT_DEVICE_MODEL,
-    ip: process.env.DEVICE_IP!,
-    login: process.env.DEVICE_LOGIN!,
-    password: process.env.DEVICE_PASSWORD!,
-    companyId
-  })
+  credentials = await deviceCredentialsModel.upsert(
+    {
+      model: DEFAULT_DEVICE_MODEL,
+      ip: process.env.DEVICE_IP!,
+      login: process.env.DEVICE_LOGIN!,
+      password: process.env.DEVICE_PASSWORD!,
+      companyId
+    },
+    TEST_ACTOR
+  )
 })
 
 describe('Synchronization Model', () => {
@@ -44,10 +48,13 @@ describe('Synchronization Model', () => {
   test('Synchronize the users and the punches from the start date', async () => {
     expect(await userModel.findManyByCompanyId(companyId)).toEqual([])
     expect(await punchRecordModel.findMany({ companyId })).toEqual([])
-    await synchronizationModel.saveStartDate({
-      companyId,
-      syncStartDate: startDate
-    })
+    await synchronizationModel.saveStartDate(
+      {
+        companyId,
+        syncStartDate: startDate
+      },
+      TEST_ACTOR
+    )
 
     await synchronizationModel.synchronize({ companyId, origin: 'manual' })
 

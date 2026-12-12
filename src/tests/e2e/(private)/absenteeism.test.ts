@@ -6,6 +6,7 @@ import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { userModel } from '@/models/user/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 // Before the mocked AFD, so the employee has only the punches created here
@@ -29,20 +30,26 @@ test.beforeAll(async () => {
     ]
   })
   const types = await justificationTypeModel.findManyByCompanyId(companyId)
-  await justificationModel.create({
-    companyId,
-    userId: user.id,
-    typeId: types.find(({ name }) => name === 'Atestado médico')!.id,
-    startDate: '2023-02-07',
-    endDate: '2023-02-07'
-  })
-  await holidayModel.create({
-    companyId,
-    date: '2023-02-08',
-    name: 'Feriado do teste de absenteísmo',
-    scope: 'municipal',
-    recurrence: 'once'
-  })
+  await justificationModel.create(
+    {
+      companyId,
+      userId: user.id,
+      typeId: types.find(({ name }) => name === 'Atestado médico')!.id,
+      startDate: '2023-02-07',
+      endDate: '2023-02-07'
+    },
+    TEST_ACTOR
+  )
+  await holidayModel.create(
+    {
+      companyId,
+      date: '2023-02-08',
+      name: 'Feriado do teste de absenteísmo',
+      scope: 'municipal',
+      recurrence: 'once'
+    },
+    TEST_ACTOR
+  )
   await punchRecordModel.createManyNonExistentInAfd(
     [
       '2023-02-06T07:30',

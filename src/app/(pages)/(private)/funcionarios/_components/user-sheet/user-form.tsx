@@ -17,6 +17,7 @@ import {
   UNTRACKED_REASON_LABELS
 } from '@/app/utils/contract-type'
 import { DISMISSAL_REASON_OPTIONS } from '@/app/utils/dismissal'
+import { SEX_LABELS } from '@/app/utils/user-sex'
 import { STATUS_LABELS } from '@/app/utils/user-status'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 import { findPayrollFunction } from '@/models/job-function/utils'
@@ -31,7 +32,6 @@ import {
 import { save } from './actions'
 import { GroupsField, JobFunctionsField } from './organization-fields'
 import type { TUserFormState, TUserFormValues } from './types'
-import { SEX_LABELS } from './utils'
 
 const STATUS_OPTIONS = USER_STATUSES.map((status) => ({
   value: status,
