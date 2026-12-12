@@ -14,6 +14,7 @@ const values = (input: Partial<TAccountingValues>): TAccountingValues => ({
   salaryAbsence: 0,
   salaryAbsenceDays: 0,
   lostWeeklyRests: 0,
+  lostHolidays: [],
   underFloor: 0,
   night: [],
   suppressedBreak: 0,
@@ -25,7 +26,7 @@ const values = (input: Partial<TAccountingValues>): TAccountingValues => ({
 })
 
 describe('sumAccountingRows', () => {
-  test('Sums each value of the employees, the hours by percentage', () => {
+  test('Sums each value of the employees, the hours by percentage and the lost holidays of each one', () => {
     expect(
       sumAccountingRows([
         values({
@@ -33,6 +34,7 @@ describe('sumAccountingRows', () => {
           salaryAbsence: 440,
           salaryAbsenceDays: 1,
           lostWeeklyRests: 1,
+          lostHolidays: ['2026-11-20'],
           underFloor: 60,
           night: [{ percentage: 20, minutes: 30 }]
         }),
@@ -46,7 +48,9 @@ describe('sumAccountingRows', () => {
           onCall: 600,
           standby: 300,
           terminationDiscount: 90,
-          underFloor: 45
+          underFloor: 45,
+          lostWeeklyRests: 2,
+          lostHolidays: ['2026-11-20', '2026-11-02']
         })
       ])
     ).toEqual({
@@ -56,7 +60,8 @@ describe('sumAccountingRows', () => {
       ],
       salaryAbsence: 440,
       salaryAbsenceDays: 1,
-      lostWeeklyRests: 1,
+      lostWeeklyRests: 3,
+      lostHolidays: ['2026-11-20', '2026-11-20', '2026-11-02'],
       underFloor: 105,
       night: [{ percentage: 20, minutes: 30 }],
       suppressedBreak: 15,

@@ -9,6 +9,7 @@ import {
   TableRow
 } from '@/app/components/ui/shadcn/table'
 import { getDismissalReasonLabel } from '@/app/utils/dismissal'
+import { formatHolidayDates } from '@/app/utils/holiday'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import { getPunchRecordsHref } from '@/app/utils/punch-record'
 import type { HoursBankAdjustment } from '@/infra/database/types'
@@ -33,6 +34,7 @@ type TTotalColumn = {
   label: string
   getMinutes: (row: THoursBankRow) => number
   format?: (value: number, row: THoursBankRow) => string
+  className?: string
 }
 
 const formatTotal = (minutes: number): string =>
@@ -227,12 +229,30 @@ const getAfterBalanceColumns = (
           label: 'Faltas no salário (dias)',
           getMinutes: (row: THoursBankRow) => row.salaryAbsenceDays,
           format: formatCount
-        },
+        }
+      ]
+    : []),
+  // The regime may also take the paid rest for the lateness and the early leave, which stay in the balance, so the
+  // column no longer depends on the salary absences (#225)
+  ...(rows.some(({ lostWeeklyRests }) => lostWeeklyRests !== 0)
+    ? [
         {
           key: 'lost-weekly-rests',
           label: 'DSR perdidos',
           getMinutes: (row: THoursBankRow) => row.lostWeeklyRests,
           format: formatCount
+        }
+      ]
+    : []),
+  ...(rows.some(({ lostHolidays }) => lostHolidays.length > 0)
+    ? [
+        {
+          key: 'lost-holidays',
+          label: 'Feriados perdidos',
+          getMinutes: (row: THoursBankRow) => row.lostHolidays.length,
+          format: (_: number, row: THoursBankRow) =>
+            formatHolidayDates(row.lostHolidays),
+          className: 'min-w-28 whitespace-normal'
         }
       ]
     : [])
@@ -311,13 +331,20 @@ export const HoursReportTable = ({
             >
               {formatSignedMinutes(row.balance)}
             </TableCell>
-            {afterBalanceColumns.map(({ key, getMinutes, format }) => (
-              <TableCell key={key} className="font-mono tabular-nums">
-                {format
-                  ? format(getMinutes(row), row)
-                  : formatTotal(getMinutes(row))}
-              </TableCell>
-            ))}
+            {afterBalanceColumns.map(
+              ({
+                key,
+                getMinutes,
+                format,
+                className = 'font-mono tabular-nums'
+              }) => (
+                <TableCell key={key} className={className}>
+                  {format
+                    ? format(getMinutes(row), row)
+                    : formatTotal(getMinutes(row))}
+                </TableCell>
+              )
+            )}
             {editable && (
               <TableCell>
                 <div className="flex justify-end">

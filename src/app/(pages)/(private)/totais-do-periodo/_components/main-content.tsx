@@ -132,22 +132,31 @@ export const MainContent = ({
                         {row.name}
                       </Link>
                     </TableHead>
-                    {columns.map(({ key, getValue }) => (
-                      <TableCell key={key} className={NUMBER_CELL}>
-                        {getValue(row)}
-                      </TableCell>
-                    ))}
+                    {columns.map(
+                      ({ key, getValue, className = NUMBER_CELL }) => (
+                        <TableCell key={key} className={className}>
+                          {getValue(row)}
+                        </TableCell>
+                      )
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
               <TableFooter>
                 <TableRow>
                   <TableHead scope="row">Total</TableHead>
-                  {columns.map(({ key, getValue }) => (
-                    <TableCell key={key} className={NUMBER_CELL}>
-                      {getValue(report.totals)}
-                    </TableCell>
-                  ))}
+                  {columns.map(
+                    ({
+                      key,
+                      getValue,
+                      getTotal = getValue,
+                      className = NUMBER_CELL
+                    }) => (
+                      <TableCell key={key} className={className}>
+                        {getTotal(report.totals)}
+                      </TableCell>
+                    )
+                  )}
                 </TableRow>
               </TableFooter>
             </Table>

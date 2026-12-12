@@ -87,6 +87,8 @@ export type THoursBankRow = TBankLedger & {
   salaryAbsence: number
   salaryAbsenceDays: number
   lostWeeklyRests: number
+  // Lei 605/1949, art. 6º: the holidays of the weeks whose paid rest was lost, which the payroll discounts (#225)
+  lostHolidays: string[]
   holidayRest: number
   // CLT art. 71, § 4º: paid apart, with 50% more, so it stays outside the balance (#139)
   suppressedBreak: number

@@ -601,6 +601,7 @@ const calculateJourney = ({
     excused: [],
     absenceTreatment: null,
     canUseRest: false,
+    restLostByLateness: false,
     overtime: [],
     holidayTreatment: null,
     holidayRest: 0,
@@ -1027,7 +1028,13 @@ export const getPreviousRest = (
 
 // The day in progress has the breaks still to come, so only the days before today are checked
 export const calculateDay = (input: TJourneyDayInput): TJourney => {
-  const journey = calculateJourney(input)
+  const calculated = calculateJourney(input)
+  const journey: TJourney = {
+    ...calculated,
+    restLostByLateness:
+      input.restLossRegime?.weeklyRestLoss === 'absence-and-lateness' &&
+      calculated.lateness + calculated.earlyLeave > 0
+  }
   if (
     input.untracked ||
     input.date >= input.today ||
@@ -1091,16 +1098,37 @@ export const getWeekStart = (date: string): string => {
   return day.subtract((day.day() + 6) % 7, 'day').format('YYYY-MM-DD')
 }
 
+export const losesWeeklyRest = (
+  journey: Pick<TJourney, 'absence' | 'absenceTreatment' | 'restLostByLateness'>
+): boolean => isSalaryAbsence(journey) || journey.restLostByLateness
+
 export const getLostRestWeeks = (
   days: Pick<TJourneyDay, 'date' | 'journey'>[]
 ): string[] =>
   [
     ...new Set(
       days
-        .filter(({ journey }) => isSalaryAbsence(journey))
+        .filter(({ journey }) => losesWeeklyRest(journey))
         .map(({ date }) => getWeekStart(date))
     )
   ].toSorted((a, b) => a.localeCompare(b))
+
+// Lei 605/1949, art. 6º also takes the pay of the holidays of the week. A holiday a 12x36 covers is paid by
+// its salary (CLT art. 59-A, parágrafo único), so it isn't lost apart (#225)
+export const getLostHolidays = (
+  days: Pick<TJourneyDay, 'date' | 'journey'>[]
+): string[] => {
+  const weeks = new Set(getLostRestWeeks(days))
+  return days
+    .filter(
+      ({ date, journey }) =>
+        journey.holidayName !== null &&
+        !journey.compensatedHoliday &&
+        weeks.has(getWeekStart(date))
+    )
+    .map(({ date }) => date)
+    .toSorted((a, b) => a.localeCompare(b))
+}
 
 const UNCALCULATED_DAY_KINDS: ReadonlySet<TJourneyDayKind> = new Set([
   'no-schedule',
@@ -1131,7 +1159,8 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     suppressedRest: 0,
     night: [],
     salaryAbsence: 0,
-    lostWeeklyRests: getLostRestWeeks(days).length
+    lostWeeklyRests: getLostRestWeeks(days).length,
+    lostHolidays: getLostHolidays(days)
   }
   for (const { journey } of days) {
     if (!isCalculated(journey)) continue

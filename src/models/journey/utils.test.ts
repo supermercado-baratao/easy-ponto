@@ -22,6 +22,7 @@ import {
   buildPairs,
   calculateDay,
   getDayBreaks,
+  getLostHolidays,
   getLostRestWeeks,
   getOvertimePercentages,
   getPreviousRest,
@@ -1920,7 +1921,8 @@ describe('sumDays', () => {
       suppressedRest: 0,
       night: [],
       salaryAbsence: 0,
-      lostWeeklyRests: 0
+      lostWeeklyRests: 0,
+      lostHolidays: []
     })
   })
 
@@ -1969,6 +1971,27 @@ const salaryAbsence = (date: string): TJourneyDay =>
     absenceRegime: { absenceTreatment: 'salary', absenceFallback: null }
   })
 
+const LATENESS = 'absence-and-lateness'
+
+const restLossDay = (
+  weeklyRestLoss: string,
+  date: string,
+  ...times: string[]
+): TJourneyDay =>
+  journeyDay({
+    date,
+    shiftDay: { ...WORKDAY, date },
+    punchRecords: punches(date, ...times),
+    restLossRegime: { weeklyRestLoss }
+  })
+
+const holidayDay = (date: string, shiftDay: TResolvedDay): TJourneyDay =>
+  journeyDay({
+    date,
+    shiftDay: { ...shiftDay, date },
+    holiday: { name: 'Feriado' } as Holiday
+  })
+
 describe('getLostRestWeeks', () => {
   test('Takes each Monday to Sunday week with an absence discounted from the salary once', () => {
     expect(
@@ -1981,9 +2004,61 @@ describe('getLostRestWeeks', () => {
     ).toEqual(['2026-11-02', '2026-11-09'])
   })
 
+  test('Leaves out the lateness and the early leave while the regime counts only the absence, and an absence sent to the bank', () => {
+    const days = [
+      restLossDay('absence', MONDAY, '07:30', '11:00', '13:00', '16:30'),
+      journeyDay({
+        date: '2026-11-16',
+        absenceRegime: { absenceTreatment: 'bank', absenceFallback: null },
+        restLossRegime: { weeklyRestLoss: 'absence-and-lateness' }
+      })
+    ]
+    expect(getLostRestWeeks(days)).toEqual([])
+  })
+
+  test('Takes the week of a lateness or an early leave past the tolerance when the regime counts them', () => {
+    const days = [
+      restLossDay(LATENESS, MONDAY, '07:30', '11:00', '13:00', '17:00'),
+      restLossDay(LATENESS, '2026-11-03', '07:00', '11:00', '13:00', '16:30'),
+      restLossDay(LATENESS, '2026-10-27', '07:04', '11:00', '13:00', '17:00')
+    ]
+    expect(getLostRestWeeks(days)).toEqual(['2026-11-02', MONDAY])
+  })
+
+  test('Leaves out the lateness covered by an excuse', () => {
+    const day = journeyDay({
+      punchRecords: punches(MONDAY, '09:00', '11:00', '13:00', '17:00'),
+      justifications: [justification('excuse', ['07:00', '09:00'])],
+      restLossRegime: { weeklyRestLoss: LATENESS }
+    })
+    expect(getLostRestWeeks([day])).toEqual([])
+  })
+
   test('Starts the week on Monday, even from a Sunday', () => {
     expect(getWeekStart('2026-11-08')).toBe('2026-11-02')
     expect(getWeekStart('2026-11-09')).toBe('2026-11-09')
+  })
+})
+
+describe('getLostHolidays', () => {
+  test('Takes the holidays of the weeks that lost the paid rest', () => {
+    expect(
+      getLostHolidays([
+        holidayDay('2026-11-02', DAY_OFF),
+        salaryAbsence(MONDAY),
+        holidayDay('2026-11-15', DAY_OFF),
+        holidayDay('2026-11-20', WORKDAY)
+      ])
+    ).toEqual(['2026-11-15'])
+  })
+
+  test('Leaves out a holiday of a 12x36 covered by its pay', () => {
+    expect(
+      getLostHolidays([
+        salaryAbsence(MONDAY),
+        holidayDay(TUESDAY, { ...WORKDAY, compensatedHolidays: true })
+      ])
+    ).toEqual([])
   })
 })
 

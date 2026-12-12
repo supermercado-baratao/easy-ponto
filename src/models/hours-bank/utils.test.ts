@@ -59,6 +59,7 @@ describe('sumJourneys', () => {
       salaryAbsence: 0,
       salaryAbsenceDays: 0,
       lostWeeklyRests: 0,
+      lostHolidays: [],
       holidayRest: 0,
       suppressedBreak: 0,
       suppressedRest: 120,

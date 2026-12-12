@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "45d41a34-55ae-4073-90ae-318573f3ed45",
+  "prevIds": [
+    "7442380f-7abf-4aa1-89c4-98c1b8b4dd62"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "lost_holidays"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.lost_holidays",
+        "n|col|public.hours_bank_balances.lost_holidays",
+        "e|col|public.hours_bank_balances.lost_holidays"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_terminations",
+        "lost_holidays"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_terminations.lost_holidays",
+        "n|col|public.hours_bank_terminations.lost_holidays",
+        "e|col|public.hours_bank_terminations.lost_holidays"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_terminations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "weekly_rest_loss"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.weekly_rest_loss",
+        "n|col|public.journey_regime_versions.weekly_rest_loss",
+        "e|col|public.journey_regime_versions.weekly_rest_loss"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "lost_holidays",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_terminations",
+        "name": "lost_holidays",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "weekly_rest_loss",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'absence'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

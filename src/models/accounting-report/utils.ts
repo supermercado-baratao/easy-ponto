@@ -18,6 +18,7 @@ export const toAccountingRow = (
   salaryAbsence: row.salaryAbsence,
   salaryAbsenceDays: row.salaryAbsenceDays,
   lostWeeklyRests: row.lostWeeklyRests,
+  lostHolidays: row.lostHolidays,
   underFloor: row.underFloor,
   night: row.night,
   suppressedBreak: row.suppressedBreak,
@@ -39,6 +40,7 @@ export const sumAccountingRows = (
     0
   ),
   lostWeeklyRests: rows.reduce((total, row) => total + row.lostWeeklyRests, 0),
+  lostHolidays: rows.flatMap(({ lostHolidays }) => lostHolidays),
   underFloor: rows.reduce((total, row) => total + row.underFloor, 0),
   night: mergeByPercentage(...rows.map(({ night }) => night)),
   suppressedBreak: rows.reduce((total, row) => total + row.suppressedBreak, 0),
