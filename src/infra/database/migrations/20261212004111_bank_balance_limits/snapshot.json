@@ -1,0 +1,217 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "7442380f-7abf-4aa1-89c4-98c1b8b4dd62",
+  "prevIds": [
+    "b18facfe-593f-40d0-9be1-49cd0d669e92"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "over_ceiling"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.over_ceiling",
+        "n|col|public.hours_bank_balances.over_ceiling",
+        "e|col|public.hours_bank_balances.over_ceiling"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_balances",
+        "under_floor"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_balances.under_floor",
+        "n|col|public.hours_bank_balances.under_floor",
+        "e|col|public.hours_bank_balances.under_floor"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_balances",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_terminations",
+        "over_ceiling"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_terminations.over_ceiling",
+        "n|col|public.hours_bank_terminations.over_ceiling",
+        "e|col|public.hours_bank_terminations.over_ceiling"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_terminations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "hours_bank_terminations",
+        "under_floor"
+      ],
+      "writes": [
+        "s|col|public.hours_bank_terminations.under_floor",
+        "n|col|public.hours_bank_terminations.under_floor",
+        "e|col|public.hours_bank_terminations.under_floor"
+      ],
+      "reads": [
+        "n|tbl|public.hours_bank_terminations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "bank_ceiling"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.bank_ceiling",
+        "n|col|public.journey_regime_versions.bank_ceiling",
+        "e|col|public.journey_regime_versions.bank_ceiling"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "bank_floor"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.bank_floor",
+        "n|col|public.journey_regime_versions.bank_floor",
+        "e|col|public.journey_regime_versions.bank_floor"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "over_ceiling",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_balances",
+        "name": "under_floor",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_terminations",
+        "name": "over_ceiling",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "hours_bank_terminations",
+        "name": "under_floor",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "bank_ceiling",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "bank_floor",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

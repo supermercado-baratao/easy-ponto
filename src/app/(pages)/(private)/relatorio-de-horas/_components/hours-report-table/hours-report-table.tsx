@@ -90,6 +90,25 @@ const getTotalColumns = (
           getMinutes: (row: THoursBankRow) => row.expired
         }
       ]
+    : []),
+  // Only an agreement sets the limits of the balance (#224), so their columns show when they were reached
+  ...(rows.some(({ overCeiling }) => overCeiling !== 0)
+    ? [
+        {
+          key: 'over-ceiling',
+          label: 'Extras acima do teto',
+          getMinutes: (row: THoursBankRow) => row.overCeiling
+        }
+      ]
+    : []),
+  ...(rows.some(({ underFloor }) => underFloor !== 0)
+    ? [
+        {
+          key: 'under-floor',
+          label: 'Desconto abaixo do piso',
+          getMinutes: (row: THoursBankRow) => row.underFloor
+        }
+      ]
     : [])
 ]
 

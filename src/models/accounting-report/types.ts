@@ -8,6 +8,7 @@ export type TAccountingValues = Pick<
   | 'salaryAbsence'
   | 'salaryAbsenceDays'
   | 'lostWeeklyRests'
+  | 'underFloor'
   | 'night'
   | 'suppressedBreak'
   | 'suppressedRest'

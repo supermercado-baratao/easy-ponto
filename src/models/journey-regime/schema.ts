@@ -14,6 +14,7 @@ import {
   getOvertimePolicy,
   HOLIDAY_REST_MODES,
   HOLIDAY_TREATMENTS,
+  MAX_BANK_BALANCE_LIMIT,
   MAX_BANK_DEADLINE_MONTHS,
   MAX_COMPENSATION_RATIO,
   MAX_NIGHT_PERCENTAGE,
@@ -57,6 +58,20 @@ const optionalDurationSchema = (
       }
       return z.NEVER
     })
+
+const balanceLimitSchema = durationSchema(
+  MAX_BANK_BALANCE_LIMIT,
+  `${MAX_BANK_BALANCE_LIMIT / 60}:00`,
+  '40:00'
+)
+
+const BALANCE_LIMIT_FIELDS = ['bankCeiling', 'bankFloor'] as const
+
+const parseBalanceLimit = (value: string | undefined): number | null => {
+  if (!value) return null
+  const result = balanceLimitSchema.safeParse(value)
+  return result.success ? result.data : null
+}
 
 const countSchema = (max: number, unit: string): z.ZodCoercedNumber =>
   z.coerce
@@ -201,6 +216,8 @@ const dataSchema = z
     bankBasis: z.string().trim().optional(),
     bankDeadlineMode: z.string().trim().optional(),
     bankDeadlineMonths: z.string().trim().optional(),
+    bankCeiling: z.string().trim().optional(),
+    bankFloor: z.string().trim().optional(),
     absenceTreatment: z.enum(ABSENCE_TREATMENTS, {
       error: 'Selecione o tratamento da falta injustificada'
     }),
@@ -265,6 +282,15 @@ const dataSchema = z
     }
 
     if (usesHoursBank(data)) {
+      // Checked only with the bank, since the form keeps the hidden fields of a version without it
+      for (const field of BALANCE_LIMIT_FIELDS) {
+        const value = data[field]
+        if (!value) continue
+        const issues = balanceLimitSchema.safeParse(value).error?.issues ?? []
+        for (const { message } of issues) {
+          context.addIssue({ code: 'custom', path: [field], message })
+        }
+      }
       const basis = parseBankBasis(data.bankBasis)
       if (basis === null) {
         context.addIssue({
@@ -366,6 +392,8 @@ const dataSchema = z
       bankBasis,
       bankDeadlineMode,
       bankDeadlineMonths,
+      bankCeiling,
+      bankFloor,
       absenceFallback,
       holidayRestMode,
       holidayRestMinutes,
@@ -379,6 +407,7 @@ const dataSchema = z
       paidBreakMax,
       ...data
     }) => {
+      const usesBank = usesHoursBank({ ...data, absenceFallback })
       const restMode =
         data.holidayTreatment === 'rest'
           ? (holidayRestMode as (typeof HOLIDAY_REST_MODES)[number])
@@ -398,6 +427,8 @@ const dataSchema = z
             bankDeadlineMonths
           }
         ),
+        bankCeiling: usesBank ? parseBalanceLimit(bankCeiling) : null,
+        bankFloor: usesBank ? parseBalanceLimit(bankFloor) : null,
         absenceFallback:
           data.absenceTreatment === 'rest'
             ? (absenceFallback as (typeof ABSENCE_FALLBACKS)[number])

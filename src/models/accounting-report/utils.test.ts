@@ -14,6 +14,7 @@ const values = (input: Partial<TAccountingValues>): TAccountingValues => ({
   salaryAbsence: 0,
   salaryAbsenceDays: 0,
   lostWeeklyRests: 0,
+  underFloor: 0,
   night: [],
   suppressedBreak: 0,
   suppressedRest: 0,
@@ -32,6 +33,7 @@ describe('sumAccountingRows', () => {
           salaryAbsence: 440,
           salaryAbsenceDays: 1,
           lostWeeklyRests: 1,
+          underFloor: 60,
           night: [{ percentage: 20, minutes: 30 }]
         }),
         values({
@@ -43,7 +45,8 @@ describe('sumAccountingRows', () => {
           suppressedRest: 120,
           onCall: 600,
           standby: 300,
-          terminationDiscount: 90
+          terminationDiscount: 90,
+          underFloor: 45
         })
       ])
     ).toEqual({
@@ -54,6 +57,7 @@ describe('sumAccountingRows', () => {
       salaryAbsence: 440,
       salaryAbsenceDays: 1,
       lostWeeklyRests: 1,
+      underFloor: 105,
       night: [{ percentage: 20, minutes: 30 }],
       suppressedBreak: 15,
       suppressedRest: 120,

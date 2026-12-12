@@ -96,6 +96,8 @@ const REGIME: TBankRegime = {
   overtimePolicies: [],
   bankDeadlineMode: 'months',
   bankDeadlineMonths: 12,
+  bankCeiling: null,
+  bankFloor: null,
   partTimeOvertimeDestination: 'pay'
 }
 
@@ -480,6 +482,95 @@ describe('splitIntoMonths', () => {
   })
 })
 
+describe('runBankLedger limits', () => {
+  const POLICIES: TBankRegime['overtimePolicies'] = [
+    { percentage: 50, paid: false, ratio: 1.5 },
+    { percentage: 100, paid: false, ratio: 2 }
+  ]
+
+  test('Pays what passes the ceiling from the newest lots, at the amount before the ratio of each one', () => {
+    const result = ledger({
+      previousBalance: 20,
+      previousLots: [
+        { date: '2026-10-15', percentage: 50, ratio: 1, minutes: 20 }
+      ],
+      regimeVersions: [
+        { ...REGIME, overtimePolicies: POLICIES, bankCeiling: 50 }
+      ],
+      days: [
+        bankDay('2026-11-03', {
+          overtime: [
+            { percentage: 50, minutes: 40 },
+            { percentage: 100, minutes: 30 }
+          ]
+        }),
+        bankDay('2026-11-10', { lateness: 30 }),
+        bankDay('2026-11-12', { overtime: [{ percentage: 50, minutes: 40 }] })
+      ]
+    })
+
+    expect(result).toMatchObject({
+      banked: 180,
+      overCeiling: 120,
+      payable: [
+        { percentage: 50, minutes: 40 },
+        { percentage: 100, minutes: 30 }
+      ],
+      lots: [
+        { date: '2026-11-03', percentage: 50, minutes: 20 },
+        { date: '2026-11-12', percentage: 50, minutes: 30 }
+      ],
+      balance: 50
+    })
+    expect(result.months).toMatchObject([{ overCeiling: 120, balance: 50 }])
+  })
+
+  test('Discounts from the salary what passes the floor', () => {
+    const result = ledger({
+      regimeVersions: [{ ...REGIME, bankFloor: 60 }],
+      days: [
+        bankDay('2026-11-02', { absence: 100 }),
+        bankDay('2026-11-03', { overtime: [{ percentage: 50, minutes: 30 }] }),
+        bankDay('2026-11-04', { lateness: 50 })
+      ]
+    })
+
+    expect(result).toMatchObject({ underFloor: 60, balance: -60 })
+    expect(result.months).toMatchObject([{ underFloor: 60, balance: -60 }])
+  })
+
+  test('Applies the limits of the regime version in effect on each day', () => {
+    const input = {
+      regimeVersions: [
+        REGIME,
+        { ...REGIME, startDate: '2026-11-10', bankCeiling: 60 }
+      ],
+      days: [
+        bankDay('2026-11-02', { overtime: [{ percentage: 50, minutes: 120 }] }),
+        bankDay('2026-11-05', { overtime: [{ percentage: 50, minutes: 60 }] }),
+        bankDay('2026-11-12', { lateness: 10 })
+      ]
+    }
+
+    expect(
+      ledger({
+        ...input,
+        days: input.days.slice(0, 2),
+        finalDate: '2026-11-09'
+      })
+    ).toMatchObject({
+      overCeiling: 0,
+      balance: 180
+    })
+    expect(ledger(input)).toMatchObject({
+      overCeiling: 110,
+      payable: [{ percentage: 50, minutes: 110 }],
+      lots: [{ date: '2026-11-02', minutes: 60 }],
+      balance: 60
+    })
+  })
+})
+
 describe('runBankLedger months', () => {
   test('Splits the movements by calendar month, each starting from the balance of the one before', () => {
     const result = ledger({
@@ -515,6 +606,8 @@ describe('runBankLedger months', () => {
         debit: 10,
         adjustment: 0,
         expired: 0,
+        overCeiling: 0,
+        underFloor: 0,
         balance: 110
       },
       {
@@ -525,6 +618,8 @@ describe('runBankLedger months', () => {
         debit: 520,
         adjustment: -15,
         expired: 0,
+        overCeiling: 0,
+        underFloor: 0,
         balance: 55
       }
     ])
@@ -578,6 +673,8 @@ describe('getStatementMonths', () => {
     compensation: 60,
     adjustment: -15,
     expired: 30,
+    overCeiling: 0,
+    underFloor: 0,
     balance: 95,
     termination: null
   }
@@ -593,6 +690,8 @@ describe('getStatementMonths', () => {
         debit: 530,
         adjustment: -15,
         expired: 30,
+        overCeiling: 0,
+        underFloor: 0,
         balance: 95
       }
     ])
@@ -620,7 +719,7 @@ describe('getStatementMonths', () => {
 })
 
 describe('sumStatementMonths', () => {
-  test('Sums the movements and keeps the balance of the first and the last month', () => {
+  test('Sums the movements, reading as zero the limits missing in the months saved before them, and keeps the balance of the first and the last month', () => {
     expect(
       sumStatementMonths([
         {
@@ -650,6 +749,8 @@ describe('sumStatementMonths', () => {
       debit: 530,
       adjustment: -15,
       expired: 0,
+      overCeiling: 0,
+      underFloor: 0,
       balance: 55
     })
   })

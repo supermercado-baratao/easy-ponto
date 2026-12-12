@@ -202,6 +202,8 @@ describe('Hours Bank Model', () => {
       adjustment: 60,
       banked: 60,
       expired: 0,
+      overCeiling: 0,
+      underFloor: 0,
       payable: [],
       lots: [],
       balance: -390,
@@ -213,6 +215,8 @@ describe('Hours Bank Model', () => {
           debit: 510,
           adjustment: 60,
           expired: 0,
+          overCeiling: 0,
+          underFloor: 0,
           balance: -390
         }
       ],
@@ -540,6 +544,92 @@ describe('Hours Bank Overtime Destination', () => {
       lots: [],
       balance: 0
     })
+  })
+})
+
+describe('Hours Bank Balance Limits', () => {
+  const period = { initialDate: '2026-10-01', finalDate: '2026-10-13' }
+  let limitsCompanyId: string
+  let creditor: User
+  let debtor: User
+
+  beforeAll(async () => {
+    limitsCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(3, 5), limitsCompanyId)
+    )
+    ;[creditor, debtor] = await userModel.findManyByCompanyId(limitsCompanyId)
+    await orchestrator.createOvertimeBands(limitsCompanyId)
+    for (const user of [creditor, debtor]) {
+      await orchestrator.assignShift({
+        companyId: limitsCompanyId,
+        userId: user.id,
+        startDate: '2026-01-05',
+        days: [['07:00', '11:00'], [], [], [], [], [], []]
+      })
+    }
+    const versions =
+      await journeyRegimeModel.findManyByCompanyId(limitsCompanyId)
+    const oldest = versions.at(-1)!
+    await journeyRegimeModel.update({
+      id: oldest.id,
+      companyId: limitsCompanyId,
+      startDate: oldest.startDate,
+      dailyLimit: '08:00',
+      weeklyLimit: '44:00',
+      weeklyLimitMode: 'week',
+      weeklyRests: '1',
+      weeklyRestMode: 'week',
+      sundayRestInterval: '3',
+      womenSundayRestInterval: '2',
+      overtimeDestination: 'bank',
+      bankBasis: 'collective',
+      bankDeadlineMode: 'months',
+      bankDeadlineMonths: '12',
+      bankCeiling: '01:00',
+      bankFloor: '02:00',
+      absenceTreatment: 'bank',
+      holidayTreatment: 'overtime'
+    })
+
+    companyId = limitsCompanyId
+    await punch(creditor.pis, '2026-10-05', '07:00', '14:00')
+    await punch(creditor.pis, '2026-10-12', '07:00', '11:00')
+  })
+
+  test('Pays the hours over the ceiling and discounts the ones under the floor, and the closing keeps them', async () => {
+    const expected = {
+      creditor: {
+        overCeiling: 120,
+        underFloor: 0,
+        payable: [{ percentage: 50, minutes: 120 }],
+        balance: 60,
+        months: [{ overCeiling: 120, underFloor: 0, balance: 60 }]
+      },
+      debtor: {
+        absence: 480,
+        salaryAbsence: 0,
+        overCeiling: 0,
+        underFloor: 360,
+        balance: -120,
+        months: [{ overCeiling: 0, underFloor: 360, balance: -120 }]
+      }
+    }
+    const report = await hoursBankModel.generate({
+      companyId: limitsCompanyId,
+      ...period
+    })
+    expect(findRow(report.rows, creditor.id)).toMatchObject(expected.creditor)
+    expect(findRow(report.rows, debtor.id)).toMatchObject(expected.debtor)
+
+    await hoursBankModel.close({ companyId: limitsCompanyId, ...period })
+    const closed = await hoursBankModel.generate({
+      companyId: limitsCompanyId,
+      ...period
+    })
+    expect(closed.closing).not.toBeNull()
+    expect(findRow(closed.rows, creditor.id)).toMatchObject(expected.creditor)
+    expect(findRow(closed.rows, debtor.id)).toMatchObject(expected.debtor)
   })
 })
 
@@ -954,6 +1044,8 @@ describe('Hours Bank Termination', () => {
             debit: 0,
             adjustment: 0,
             expired: 0,
+            overCeiling: 0,
+            underFloor: 0,
             balance: 300
           }
         ],
@@ -1506,6 +1598,8 @@ describe('Hours Bank Statement', () => {
     debit: 0,
     adjustment: 0,
     expired: 0,
+    overCeiling: 0,
+    underFloor: 0,
     balance: 60
   }
   const OCTOBER = {
@@ -1516,6 +1610,8 @@ describe('Hours Bank Statement', () => {
     debit: 30,
     adjustment: 30,
     expired: 0,
+    overCeiling: 0,
+    underFloor: 0,
     balance: 60
   }
 

@@ -188,6 +188,9 @@ export const journeyRegimeVersions = pgTable(
     bankBasis: text('bank_basis'),
     bankDeadlineMode: text('bank_deadline_mode'),
     bankDeadlineMonths: integer('bank_deadline_months'),
+    // The limits of the balance a collective agreement may set (#224), in minutes, the floor as a positive number
+    bankCeiling: integer('bank_ceiling'),
+    bankFloor: integer('bank_floor'),
     absenceTreatment: text('absence_treatment').notNull().default('bank'),
     // Only the `rest` treatment can fail (no day off left in the month), so the others keep it null
     absenceFallback: text('absence_fallback'),
@@ -1067,6 +1070,9 @@ export const hoursBankBalances = pgTable(
     adjustment: integer('adjustment').notNull(),
     banked: integer('banked').notNull().default(0),
     expired: integer('expired').notNull().default(0),
+    // The hours over the ceiling of the regime, paid, and under its floor, discounted from the salary (#224)
+    overCeiling: integer('over_ceiling').notNull().default(0),
+    underFloor: integer('under_floor').notNull().default(0),
     payable: jsonb('payable')
       .$type<{ percentage: number; minutes: number }[]>()
       .notNull()
@@ -1109,6 +1115,9 @@ export const hoursBankBalances = pgTable(
           debit: number
           adjustment: number
           expired: number
+          // Missing in the months saved before #224
+          overCeiling?: number
+          underFloor?: number
           balance: number
         }[]
       >()
@@ -1171,6 +1180,8 @@ export const hoursBankTerminations = pgTable(
     adjustment: integer('adjustment').notNull(),
     banked: integer('banked').notNull(),
     expired: integer('expired').notNull(),
+    overCeiling: integer('over_ceiling').notNull().default(0),
+    underFloor: integer('under_floor').notNull().default(0),
     payable: jsonb('payable')
       .$type<{ percentage: number; minutes: number }[]>()
       .notNull(),
@@ -1184,6 +1195,9 @@ export const hoursBankTerminations = pgTable(
           debit: number
           adjustment: number
           expired: number
+          // Missing in the months saved before #224
+          overCeiling?: number
+          underFloor?: number
           balance: number
         }[]
       >()

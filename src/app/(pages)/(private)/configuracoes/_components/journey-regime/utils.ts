@@ -285,13 +285,24 @@ const formatDeadline = ({
 export const formatHoursBank = (
   version: Pick<
     JourneyRegimeVersion,
-    'bankBasis' | 'bankDeadlineMode' | 'bankDeadlineMonths'
+    | 'bankBasis'
+    | 'bankDeadlineMode'
+    | 'bankDeadlineMonths'
+    | 'bankCeiling'
+    | 'bankFloor'
   >
 ): string => {
   const basis = BANK_BASIS_SHORT_LABELS[version.bankBasis as TBankBasis]
   if (!basis) return 'Sem banco'
-  const deadline = formatDeadline(version)
-  return deadline ? `${basis} · ${deadline}` : basis
+  return [
+    basis,
+    formatDeadline(version),
+    version.bankCeiling !== null &&
+      `teto de ${minutesToTime(version.bankCeiling)}`,
+    version.bankFloor !== null && `piso de −${minutesToTime(version.bankFloor)}`
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export const formatStartDate = ({
@@ -335,6 +346,9 @@ export const toFormValues = (
   bankDeadlineMonths: version.bankDeadlineMonths
     ? String(version.bankDeadlineMonths)
     : '',
+  bankCeiling:
+    version.bankCeiling === null ? '' : minutesToTime(version.bankCeiling),
+  bankFloor: version.bankFloor === null ? '' : minutesToTime(version.bankFloor),
   absenceTreatment: version.absenceTreatment,
   absenceFallback: version.absenceFallback ?? '',
   holidayTreatment: version.holidayTreatment,

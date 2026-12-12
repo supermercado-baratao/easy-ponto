@@ -23,10 +23,11 @@ const formatCount = (count: number): string =>
 
 export const getValueColumns = ({
   payablePercentages,
-  nightPercentages
+  nightPercentages,
+  totals
 }: Pick<
   TAccountingReport,
-  'payablePercentages' | 'nightPercentages'
+  'payablePercentages' | 'nightPercentages' | 'totals'
 >): TColumn[] => [
   ...payablePercentages.map((percentage) => ({
     key: `payable-${percentage}`,
@@ -49,6 +50,17 @@ export const getValueColumns = ({
     label: 'DSR perdidos',
     getValue: ({ lostWeeklyRests }) => formatCount(lostWeeklyRests)
   },
+  // Only an agreement sets the floor of the balance (#224), so the column shows when it was reached
+  ...(totals.underFloor > 0
+    ? [
+        {
+          key: 'under-floor',
+          label: 'Desconto abaixo do piso',
+          getValue: ({ underFloor }: TAccountingValues) =>
+            formatMinutes(underFloor)
+        }
+      ]
+    : []),
   ...nightPercentages.map((percentage) => ({
     key: `night-${percentage}`,
     label: `Noturno (${percentage}%)`,

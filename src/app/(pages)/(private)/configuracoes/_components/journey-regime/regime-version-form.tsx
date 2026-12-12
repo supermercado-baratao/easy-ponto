@@ -586,6 +586,32 @@ export const RegimeVersionForm = ({
             error={state.errors?.bankDeadlineMonths}
           />
         )}
+        {/* Hidden like the basis, so the limits survive switching the bank off and on */}
+        <div hidden={!hasBank} className="contents">
+          <FieldSet>
+            <FieldLegend variant="label">Limites do saldo</FieldLegend>
+            <FieldDescription>
+              O teto e o piso dependem da convenção ou do acordo coletivo. Sem
+              eles, o saldo só sai do banco pelo prazo da compensação.
+            </FieldDescription>
+            <FormField
+              id={`${id}-bank-ceiling`}
+              name="bankCeiling"
+              label="Teto do saldo (opcional)"
+              description="Em horas e minutos, por exemplo 40:00. O que passar dele sai do saldo e é pago como hora extra."
+              defaultValue={values.bankCeiling}
+              error={state.errors?.bankCeiling}
+            />
+            <FormField
+              id={`${id}-bank-floor`}
+              name="bankFloor"
+              label="Piso do saldo negativo (opcional)"
+              description="Em horas e minutos, por exemplo 20:00. O que passar dele sai do saldo e é descontado do salário."
+              defaultValue={values.bankFloor}
+              error={state.errors?.bankFloor}
+            />
+          </FieldSet>
+        </div>
         <FieldSet
           tabIndex={-1}
           data-invalid={!!state.errors?.discountedReasons}
