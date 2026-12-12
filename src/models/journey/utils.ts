@@ -299,6 +299,21 @@ const getExcusedMinutes = (
   return [...minutesByType].map(([typeId, minutes]) => ({ typeId, minutes }))
 }
 
+// The compensation stops at the hours due, so the types past them are trimmed, the last ones first
+const capExcused = (
+  excused: TExcusedMinutes,
+  total: number
+): TExcusedMinutes => {
+  let remaining = total
+  return excused
+    .map(({ typeId, minutes }) => {
+      const capped = Math.min(minutes, remaining)
+      remaining -= capped
+      return { typeId, minutes: capped }
+    })
+    .filter(({ minutes }) => minutes > 0)
+}
+
 export const mergeExcused = (
   ...excused: TExcusedMinutes[]
 ): TExcusedMinutes => {
@@ -582,6 +597,7 @@ const calculateJourney = ({
     lateness: 0,
     earlyLeave: 0,
     compensation: 0,
+    compensations: [],
     excused: [],
     absenceTreatment: null,
     canUseRest: false,
@@ -667,6 +683,13 @@ const calculateJourney = ({
   const compensation = deductions.some(({ startTime }) => startTime === null)
     ? expected
     : Math.min(expected, getCoveredMinutes(scheduled, deductions))
+  const deducted = {
+    compensation,
+    compensations: capExcused(
+      getExcusedMinutes(scheduled, deductions),
+      compensation
+    )
+  }
   const due = expected - compensation
   if (punchRecords.length === 0) {
     const intervals = exceptionRecords
@@ -689,7 +712,7 @@ const calculateJourney = ({
         worked: scheduleMinutes,
         night: calculateNight({ pairs: schedulePairs, shiftDay, nightRegime }),
         expected,
-        compensation,
+        ...deducted,
         overtime: getOvertime(
           Math.min(overContract, scheduleMinutes - due),
           'workday'
@@ -698,7 +721,7 @@ const calculateJourney = ({
     }
     const exception = intervals.length > 0 ? 'absence' : null
     if (due === 0)
-      return { ...workdayJourney, exception, expected, compensation }
+      return { ...workdayJourney, exception, expected, ...deducted }
     const regime = absenceRegime ?? {
       absenceTreatment: 'bank',
       absenceFallback: null
@@ -707,7 +730,7 @@ const calculateJourney = ({
       ...workdayJourney,
       exception,
       expected,
-      compensation,
+      ...deducted,
       absence: due,
       absenceTreatment: getAbsenceTreatment(regime),
       canUseRest: regime.absenceTreatment === 'rest'
@@ -768,7 +791,7 @@ const calculateJourney = ({
     alerts: offSchedulePunch ? ['off-schedule-punch'] : [],
     expected: expected - nursing,
     nursing,
-    compensation,
+    ...deducted,
     lateness: deficit - earlyLeave,
     earlyLeave,
     overtime: getOvertime(balance, 'workday')

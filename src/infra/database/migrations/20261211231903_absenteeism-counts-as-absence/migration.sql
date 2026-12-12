@@ -1,0 +1,1 @@
+ALTER TABLE "justification_types" ADD COLUMN "counts_as_absence" boolean DEFAULT false NOT NULL;

@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "04171a0b-0a4c-4b7f-84cc-843b63146cad",
+  "prevIds": [
+    "b2b7d063-fd8d-4ac3-8e26-05aea56a1255"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "justification_types",
+        "counts_as_absence"
+      ],
+      "writes": [
+        "s|col|public.justification_types.counts_as_absence",
+        "n|col|public.justification_types.counts_as_absence",
+        "e|col|public.justification_types.counts_as_absence"
+      ],
+      "reads": [
+        "n|tbl|public.justification_types",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "justification_types",
+        "name": "counts_as_absence",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

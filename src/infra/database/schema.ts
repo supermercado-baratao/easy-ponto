@@ -889,6 +889,8 @@ export const justificationTypes = pgTable(
     description: text('description'),
     effect: text('effect').notNull(),
     vacationEffect: text('vacation_effect').notNull().default('none'),
+    // Whether the absenteeism counts the type as an absence, apart from its effect on the hours bank (#223)
+    countsAsAbsence: boolean('counts_as_absence').notNull().default(false),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },

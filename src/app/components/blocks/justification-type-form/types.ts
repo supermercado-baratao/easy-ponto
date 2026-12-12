@@ -3,7 +3,15 @@ import type { JustificationType } from '@/infra/database/types'
 import type { TJustificationTypeUpdateData } from '@/models/justification-type/types'
 
 export type TJustificationTypeFormValues = Partial<
-  Record<'id' | 'name' | 'description' | 'effect' | 'vacationEffect', string>
+  Record<
+    | 'id'
+    | 'name'
+    | 'description'
+    | 'effect'
+    | 'vacationEffect'
+    | 'countsAsAbsence',
+    string
+  >
 >
 
 export type TSavedJustificationType = Pick<JustificationType, 'id' | 'name'>

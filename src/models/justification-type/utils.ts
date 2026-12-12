@@ -36,55 +36,63 @@ export const DEFAULT_JUSTIFICATION_TYPES: {
   description: string
   effect: TJustificationEffect
   vacationEffect: TVacationEffect
+  countsAsAbsence: boolean
 }[] = [
   {
     name: 'Compensação',
     description:
       'Folga paga com as horas do banco de horas. O tempo da ausência é descontado do saldo do funcionário. Use quando ele deixa de trabalhar em um dia ou turno para compensar horas extras.',
     effect: 'deduct',
-    vacationEffect: 'none'
+    vacationEffect: 'none',
+    countsAsAbsence: false
   },
   {
     name: 'Abono',
     description:
       'Ausência perdoada pela empresa, sem desconto no banco de horas, quando a lei não garante o direito. Por exemplo, o falecimento de um parente distante ou uma liberação mais cedo. Escreva o motivo na observação da justificativa.',
     effect: 'excuse',
-    vacationEffect: 'none'
+    vacationEffect: 'none',
+    countsAsAbsence: false
   },
   {
     name: 'Atestado médico',
     description:
       'Ausência por doença, comprovada por atestado médico ou odontológico que afasta o funcionário do trabalho, por dias ou horas. Não desconta do banco de horas. A declaração de comparecimento, que só informa o horário em que ele esteve na consulta, não é atestado.',
     effect: 'excuse',
-    vacationEffect: 'none'
+    vacationEffect: 'none',
+    countsAsAbsence: true
   },
   {
     name: 'Ausência legal',
     description:
       'Faltas permitidas por lei sem desconto (art. 473 da CLT), como casamento, falecimento de cônjuge, pais, avós, filhos, netos, irmãos ou dependente, doação de sangue, comparecimento à Justiça, até 2 dias para acompanhar consultas e exames da esposa ou companheira grávida, 1 dia por ano para acompanhar filho de até 6 anos em consulta médica e até 3 dias a cada 12 meses para exames preventivos de câncer. Use com o comprovante. Ausências fora desses casos são abono.',
     effect: 'excuse',
-    vacationEffect: 'none'
+    vacationEffect: 'none',
+    countsAsAbsence: true
   },
   {
     name: 'Férias',
     description:
       'Período de férias do funcionário. Não desconta do banco de horas. Use ao registrar as férias planejadas na tela Férias.',
     effect: 'excuse',
-    vacationEffect: 'none'
+    vacationEffect: 'none',
+    countsAsAbsence: false
   },
   {
     name: 'Licença',
     description:
       'Afastamentos longos previstos em lei, como licença-maternidade ou licença-paternidade. Não desconta do banco de horas. O afastamento com auxílio do INSS por doença ou acidente de trabalho é benefício do INSS.',
     effect: 'excuse',
-    vacationEffect: 'none'
+    vacationEffect: 'none',
+    countsAsAbsence: true
   },
   {
     name: 'Benefício do INSS',
     description:
       'Afastamento com auxílio do INSS por doença ou acidente de trabalho, a partir do dia em que o INSS paga. Os primeiros 15 dias, pagos pela empresa, são atestado médico. Não desconta do banco de horas. Mais de 180 dias no período aquisitivo, mesmo descontínuos, fazem o funcionário perder as férias dele (art. 133 da CLT).',
     effect: 'excuse',
-    vacationEffect: 'inss-benefit'
+    vacationEffect: 'inss-benefit',
+    countsAsAbsence: true
   }
 ]
 
