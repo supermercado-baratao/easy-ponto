@@ -1,3 +1,4 @@
+import type { Dayjs } from 'dayjs'
 import { z } from 'zod'
 
 import { dayjs, wallClockNow } from '@/infra/dayjs'
@@ -30,16 +31,22 @@ export const isWithinMaxPeriod = (
 
 const dateSchema = z.iso.date()
 
-// The period comes from the URL, so an invalid one falls back to the current month
+const getCurrentMonth = (now: Dayjs): TPunchRecordPeriod => ({
+  initialDate: now.startOf('month').format(DATE_FORMAT),
+  finalDate: now.endOf('month').format(DATE_FORMAT)
+})
+
+// The period comes from the URL, so an invalid date falls back to the default one, the current month unless the
+// page has another
 export const resolvePeriod = (
   { initialDate, finalDate }: Partial<TPunchRecordPeriod>,
-  now = wallClockNow()
+  now = wallClockNow(),
+  getDefaultPeriod = getCurrentMonth
 ): TPunchRecordPeriod => {
+  const defaultPeriod = getDefaultPeriod(now)
   const [first, last] = [
-    dateSchema.safeParse(initialDate).data ??
-      now.startOf('month').format(DATE_FORMAT),
-    dateSchema.safeParse(finalDate).data ??
-      now.endOf('month').format(DATE_FORMAT)
+    dateSchema.safeParse(initialDate).data ?? defaultPeriod.initialDate,
+    dateSchema.safeParse(finalDate).data ?? defaultPeriod.finalDate
   ].toSorted((a, b) => a.localeCompare(b))
   return {
     initialDate: first,

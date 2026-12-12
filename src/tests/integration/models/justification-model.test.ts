@@ -75,12 +75,15 @@ describe('Justification Type Model', () => {
     const types = await justificationTypeModel.findManyByCompanyId(companyId)
 
     expect(
-      types.map(({ name, description, effect, vacationEffect }) => ({
-        name,
-        description,
-        effect,
-        vacationEffect
-      }))
+      types.map(
+        ({ name, description, effect, vacationEffect, countsAsAbsence }) => ({
+          name,
+          description,
+          effect,
+          vacationEffect,
+          countsAsAbsence
+        })
+      )
     ).toEqual(
       DEFAULT_JUSTIFICATION_TYPES.toSorted((a, b) =>
         a.name.localeCompare(b.name)

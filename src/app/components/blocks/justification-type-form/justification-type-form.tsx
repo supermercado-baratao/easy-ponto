@@ -11,6 +11,8 @@ import {
 } from '@/app/components/ui/custom/form'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
+import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
+import { Label } from '@/app/components/ui/shadcn/label'
 import { showActionError } from '@/app/utils/action-error'
 import {
   EFFECT_LABELS,
@@ -117,6 +119,27 @@ export const JustificationTypeForm = ({
           defaultValue={values.vacationEffect ?? 'none'}
           error={state.errors?.vacationEffect}
         />
+        <div className="grid gap-3">
+          <Label className="font-normal">
+            <Checkbox
+              // React resets the form after the action, so the box mounts again with the typed value
+              key={values.countsAsAbsence}
+              name="countsAsAbsence"
+              value="true"
+              uncheckedValue="false"
+              defaultChecked={values.countsAsAbsence === 'true'}
+              aria-describedby={`${id}-counts-as-absence-description`}
+            />
+            Conta como ausência no absenteísmo
+          </Label>
+          <p
+            id={`${id}-counts-as-absence-description`}
+            className="-mt-1 text-sm text-muted-foreground"
+          >
+            Marque nos afastamentos, como atestados e licenças. Férias,
+            compensações e abonos costumam ficar de fora.
+          </p>
+        </div>
       </form>
       {renderFooter(
         <Button

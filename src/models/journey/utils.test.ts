@@ -632,6 +632,26 @@ describe('calculateDay', () => {
     ).toMatchObject({ compensation: 240, lateness: 0, overtime: [] })
   })
 
+  test('Keeps the compensation by type', () => {
+    expect(
+      calculate({
+        justifications: [
+          justification('deduct', ['07:00', '09:00'], 'bank'),
+          justification('deduct', ['10:00', '14:00'], 'other')
+        ]
+      })
+    ).toMatchObject({
+      compensation: 240,
+      compensations: [
+        { typeId: 'bank', minutes: 120 },
+        { typeId: 'other', minutes: 120 }
+      ]
+    })
+    expect(
+      calculate({ justifications: [justification('deduct')] }).compensations
+    ).toEqual([{ typeId: 'deduct', minutes: 480 }])
+  })
+
   test('Pays the hours worked on a day deducted from the hours bank by the bands of the workday', () => {
     expect(
       calculate({

@@ -153,6 +153,8 @@ export type TJourney = {
   lateness: number
   earlyLeave: number
   compensation: number
+  // The compensation by justification type, so the reports tell the types apart (#223)
+  compensations: TExcusedMinutes
   excused: TExcusedMinutes
   absenceTreatment: TAbsenceFallback | null
   canUseRest: boolean

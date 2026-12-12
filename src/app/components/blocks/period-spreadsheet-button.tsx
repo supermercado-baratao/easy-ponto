@@ -8,10 +8,12 @@ import { Button } from '@/app/components/ui/shadcn/button'
 import { useDownload } from '@/app/hooks/use-download'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
-export const SpreadsheetButton = ({
+export const PeriodSpreadsheetButton = ({
+  action,
   period,
   filters
 }: {
+  action: string
   period: TPunchRecordPeriod
   filters: TUsersFilterValues
 }) => {
@@ -30,7 +32,7 @@ export const SpreadsheetButton = ({
 
   return (
     <form
-      action="/api/downloads/period-totals"
+      action={action}
       method="post"
       onSubmit={onSubmit}
       className="print:hidden"

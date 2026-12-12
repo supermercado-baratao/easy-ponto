@@ -2,6 +2,7 @@ import { TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 
 import { Header } from '@/app/components/blocks/header'
+import { PeriodSpreadsheetButton } from '@/app/components/blocks/period-spreadsheet-button'
 import { PrintButton } from '@/app/components/blocks/print-button'
 import { UsersFilter } from '@/app/components/blocks/users-filter'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
@@ -26,7 +27,6 @@ import { formatPeriod, getValueColumns } from '@/app/utils/period-totals'
 import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import { getPunchRecordsHref } from '@/app/utils/punch-record'
 
-import { SpreadsheetButton } from './spreadsheet-button/spreadsheet-button'
 import type { TPeriodTotalsPageData } from './types'
 
 const NUMBER_CELL = 'font-mono tabular-nums'
@@ -45,7 +45,11 @@ export const MainContent = ({
     <>
       <Header title="Totais do Período">
         <div className="flex gap-2">
-          <SpreadsheetButton period={report.period} filters={filters} />
+          <PeriodSpreadsheetButton
+            action="/api/downloads/period-totals"
+            period={report.period}
+            filters={filters}
+          />
           <PrintButton iconOnlyOnPhones />
         </div>
       </Header>

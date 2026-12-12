@@ -13,7 +13,8 @@ const dataSchema = z.object({
   effect: z.enum(JUSTIFICATION_EFFECTS, { error: 'Selecione o efeito' }),
   vacationEffect: z
     .enum(VACATION_EFFECTS, { error: 'Selecione o efeito nas férias' })
-    .default('none')
+    .default('none'),
+  countsAsAbsence: z.stringbool().default(false)
 })
 
 export const createSchema = dataSchema

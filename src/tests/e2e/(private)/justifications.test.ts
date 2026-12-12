@@ -55,11 +55,16 @@ test.describe('Justifications', () => {
       .getByRole('combobox', { name: 'Efeito', exact: true })
       .click()
     await page.getByRole('option', { name: 'Abona' }).click()
+    const countsAsAbsence = createSheet.getByRole('checkbox', {
+      name: 'Conta como ausência no absenteísmo'
+    })
+    await countsAsAbsence.click()
     await createSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(
       createSheet.getByText('Já existe um tipo com esse nome')
     ).toBeVisible()
     await expect(createSheet.getByLabel('Nome')).toBeFocused()
+    await expect(countsAsAbsence).toBeChecked()
     await createSheet.getByRole('button', { name: 'Cancelar' }).click()
 
     await page
@@ -72,6 +77,9 @@ test.describe('Justifications', () => {
       .fill('Horas na Justiça como testemunha.')
     await editSheet.getByRole('combobox', { name: 'Efeito nas férias' }).click()
     await page.getByRole('option', { name: 'Licença remunerada' }).click()
+    await editSheet
+      .getByRole('checkbox', { name: 'Conta como ausência no absenteísmo' })
+      .click()
     await editSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(editSheet).toBeHidden()
     await expect(
@@ -80,6 +88,7 @@ test.describe('Justifications', () => {
       'Declaração de horasHoras na Justiça como testemunha.',
       'Abona',
       'Licença remunerada',
+      'Conta como ausência',
       ''
     ])
 

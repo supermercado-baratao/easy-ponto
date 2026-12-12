@@ -24,7 +24,8 @@ import {
   TreePalm,
   UserCheck,
   UserCog,
-  Users
+  Users,
+  UserX
 } from 'lucide-react'
 
 type TNavItem = {
@@ -83,6 +84,11 @@ export const navItems: TNavItem[] = [
             title: 'Totais do Período',
             path: '/totais-do-periodo',
             icon: Sigma
+          },
+          {
+            title: 'Absenteísmo',
+            path: '/absenteismo',
+            icon: UserX
           },
           {
             title: 'Relatório da Contabilidade',
