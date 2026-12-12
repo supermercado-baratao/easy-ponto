@@ -3,7 +3,7 @@
 import { refresh } from 'next/cache'
 
 import { handleAction } from '@/entry/action'
-import { handleFormAction } from '@/entry/form-action'
+import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 
@@ -13,7 +13,7 @@ export const save = async (
   state: TDayFormState,
   formData: FormData
 ): Promise<TDayFormState> => {
-  const { company } = await requireEditor()
+  const { company, actor } = await requireEditor()
   const values = Object.fromEntries(formData) as TDayFormValues
   const adjustmentId = formData.get('adjustmentId')
   if (values.kind === 'schedule') {
@@ -23,10 +23,13 @@ export const save = async (
     }
     const { success, fatalError, message, action } = await handleAction(
       async () => {
-        await shiftAssignmentModel.removeAdjustment({
-          id: adjustmentId,
-          companyId: company.id
-        })
+        await shiftAssignmentModel.removeAdjustment(
+          {
+            id: adjustmentId,
+            companyId: company.id
+          },
+          actor
+        )
         return null
       }
     )
@@ -36,7 +39,11 @@ export const save = async (
 
   formData.set('companyId', company.id)
   const { success, errors, fatalError, message, action } =
-    await handleFormAction(shiftAssignmentModel.saveAdjustment, state, formData)
+    await handleFormAction(
+      withActor(shiftAssignmentModel.saveAdjustment, actor),
+      state,
+      formData
+    )
   if (success) refresh()
   // React resets the form after the action, so the typed values come back as the defaults on an error (#56)
   return {

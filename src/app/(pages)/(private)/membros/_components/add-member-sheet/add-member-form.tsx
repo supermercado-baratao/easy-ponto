@@ -8,9 +8,9 @@ import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import { getRoleLabel } from '@/app/utils/member-role'
 import { getAssignableRoles } from '@/models/member/utils'
 
-import { getRoleLabel } from '../utils'
 import { addMember } from './actions'
 import type { TAddMemberFormState } from './types'
 

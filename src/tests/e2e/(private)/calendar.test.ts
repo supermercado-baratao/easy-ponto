@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test'
 import type { Holiday, User } from '@/infra/database/types'
 import { holidayModel } from '@/models/holiday/model'
 import { userModel } from '@/models/user/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const FULL_DAY = ['08:00', '12:00', '14:00', '18:00']
@@ -30,26 +31,32 @@ test.beforeAll(async () => {
       ['08:00', '12:00']
     ]
   })
-  holiday = await holidayModel.create({
-    companyId,
-    date: '2035-08-15',
-    name: 'Feriado do calendário',
-    scope: 'municipal',
-    recurrence: 'once'
-  })
-  optionalHoliday = await holidayModel.create({
-    companyId,
-    date: '2035-08-20',
-    name: 'Facultativo do calendário',
-    scope: 'municipal',
-    recurrence: 'once',
-    optional: 'true'
-  })
+  holiday = await holidayModel.create(
+    {
+      companyId,
+      date: '2035-08-15',
+      name: 'Feriado do calendário',
+      scope: 'municipal',
+      recurrence: 'once'
+    },
+    TEST_ACTOR
+  )
+  optionalHoliday = await holidayModel.create(
+    {
+      companyId,
+      date: '2035-08-20',
+      name: 'Facultativo do calendário',
+      scope: 'municipal',
+      recurrence: 'once',
+      optional: 'true'
+    },
+    TEST_ACTOR
+  )
 })
 
 test.afterAll(async () => {
   for (const { id, companyId } of [holiday, optionalHoliday]) {
-    await holidayModel.remove({ id, companyId })
+    await holidayModel.remove({ id, companyId }, TEST_ACTOR)
   }
 })
 

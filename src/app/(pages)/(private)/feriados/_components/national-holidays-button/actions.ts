@@ -11,10 +11,11 @@ import type { TNationalHolidaysState } from './types'
 export const addNationalHolidays =
   async (): Promise<TNationalHolidaysState> => {
     const {
-      company: { id: companyId }
+      company: { id: companyId },
+      actor
     } = await requireEditor()
     return await handleAction(async () => {
-      const data = await holidayModel.addNationalHolidays(companyId)
+      const data = await holidayModel.addNationalHolidays(companyId, actor)
       refresh()
       return data
     })

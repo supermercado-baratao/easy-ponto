@@ -62,6 +62,7 @@ import type {
 import { userModel } from '@/models/user/model'
 import { getPlaceholderName } from '@/models/user/utils'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { mockDeviceAdapter } from '@/tests/_utils/device-adapter'
 import {
   createDayRow,
@@ -109,13 +110,16 @@ const compareNames = (a: string, b: string): number => a.localeCompare(b)
 
 const populate = async () => {
   const company = await companyModel.create(orchestrator.createCompanyData())
-  const credentials = await deviceCredentialsModel.upsert({
-    model: DEFAULT_DEVICE_MODEL,
-    companyId: company.id,
-    ip: faker.internet.ipv4(),
-    login: faker.internet.username(),
-    password: faker.internet.password()
-  })
+  const credentials = await deviceCredentialsModel.upsert(
+    {
+      model: DEFAULT_DEVICE_MODEL,
+      companyId: company.id,
+      ip: faker.internet.ipv4(),
+      login: faker.internet.username(),
+      password: faker.internet.password()
+    },
+    TEST_ACTOR
+  )
   await startSynchronization(company.id)
   const { actorId, actorName } = await orchestrator.createActor(company.id)
   return { credentials, company, actor: { id: actorId, name: actorName } }
@@ -721,13 +725,16 @@ describe('Synchronization Model', () => {
       const company = await companyModel.create(
         orchestrator.createCompanyData()
       )
-      await deviceCredentialsModel.upsert({
-        model: DEFAULT_DEVICE_MODEL,
-        companyId: company.id,
-        ip: faker.internet.ipv4(),
-        login: faker.internet.username(),
-        password: faker.internet.password()
-      })
+      await deviceCredentialsModel.upsert(
+        {
+          model: DEFAULT_DEVICE_MODEL,
+          companyId: company.id,
+          ip: faker.internet.ipv4(),
+          login: faker.internet.username(),
+          password: faker.internet.password()
+        },
+        TEST_ACTOR
+      )
 
       await expect(
         synchronizationModel.start({
@@ -1787,14 +1794,17 @@ describe('Synchronization Model', () => {
 
     test('Imports the punches of the holiday once it is registered, as an optional one too', async () => {
       const data = await populate()
-      await holidayModel.create({
-        companyId: data.company.id,
-        date: '2025-10-12',
-        name: 'Nossa Senhora Aparecida',
-        scope: 'national',
-        recurrence: 'yearly',
-        optional: 'true'
-      })
+      await holidayModel.create(
+        {
+          companyId: data.company.id,
+          date: '2025-10-12',
+          name: 'Nossa Senhora Aparecida',
+          scope: 'national',
+          recurrence: 'yearly',
+          optional: 'true'
+        },
+        TEST_ACTOR
+      )
 
       const result = await importFile(createHolidayFile(), data)
 
@@ -1892,10 +1902,13 @@ describe('Synchronization Model', () => {
       })
       const [user] = await userModel.findManyByCompanyId(data.company.id)
       const [saved] = await findJustifications(data.company.id)
-      await justificationModel.remove({
-        id: saved.id,
-        companyId: data.company.id
-      })
+      await justificationModel.remove(
+        {
+          id: saved.id,
+          companyId: data.company.id
+        },
+        TEST_ACTOR
+      )
 
       const result = await importFileWithResolutions(
         createJustificationsFile(),
@@ -1994,13 +2007,16 @@ describe('Synchronization Model', () => {
       )
       await synchronize([deviceUser], data)
       const [user] = await userModel.findManyByCompanyId(data.company.id)
-      await justificationModel.create({
-        companyId: data.company.id,
-        userId: user.id,
-        typeId: types[1].id,
-        startDate: '2025-10-07',
-        endDate: '2025-10-07'
-      })
+      await justificationModel.create(
+        {
+          companyId: data.company.id,
+          userId: user.id,
+          typeId: types[1].id,
+          startDate: '2025-10-07',
+          endDate: '2025-10-07'
+        },
+        TEST_ACTOR
+      )
 
       const result = await importFileWithResolutions(
         createJustificationsFile(),

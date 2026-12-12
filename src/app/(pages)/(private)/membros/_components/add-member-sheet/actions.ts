@@ -2,7 +2,7 @@
 
 import { refresh } from 'next/cache'
 
-import { handleFormAction } from '@/entry/form-action'
+import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
 import { memberModel } from '@/models/member/model'
 
@@ -12,7 +12,7 @@ export const addMember = async (
   state: TAddMemberFormState,
   formData: FormData
 ): Promise<TAddMemberFormState> => {
-  const { user, role, company } = await requireEditor()
+  const { user, role, company, actor } = await requireEditor()
   const values = {
     name: formData.get('name') as string,
     email: formData.get('email') as string,
@@ -22,7 +22,7 @@ export const addMember = async (
   formData.set('actorUserId', user.id)
   formData.set('actorRole', role)
   const { success, errors, fatalError, message, action } =
-    await handleFormAction(memberModel.add, state, formData)
+    await handleFormAction(withActor(memberModel.add, actor), state, formData)
   if (success) refresh()
   // React resets the form after the action, so the typed values (but never the password) come back
   // as the defaults on an error (#56)

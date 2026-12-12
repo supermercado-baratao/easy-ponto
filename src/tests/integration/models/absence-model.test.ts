@@ -17,6 +17,7 @@ import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const TODAY = '2026-11-16'
@@ -31,26 +32,29 @@ const setAbsenceTreatment = async (
 ): Promise<void> => {
   const versions = await journeyRegimeModel.findManyByCompanyId(companyId)
   const oldest = versions.at(-1)!
-  await journeyRegimeModel.update({
-    id: oldest.id,
-    companyId,
-    startDate: oldest.startDate,
-    dailyLimit: minutesToTime(oldest.dailyLimit),
-    weeklyLimit: minutesToTime(oldest.weeklyLimit),
-    weeklyLimitMode: oldest.weeklyLimitMode,
-    weeklyRests: String(oldest.weeklyRests),
-    weeklyRestMode: oldest.weeklyRestMode,
-    sundayRestInterval: String(oldest.sundayRestInterval),
-    womenSundayRestInterval: String(oldest.womenSundayRestInterval),
-    overtimeDestination: oldest.overtimeDestination,
-    bankBasis: oldest.bankBasis ?? 'collective',
-    bankDeadlineMode: oldest.bankDeadlineMode ?? 'months',
-    bankDeadlineMonths: oldest.bankDeadlineMonths?.toString() ?? '12',
-    absenceTreatment,
-    holidayTreatment: oldest.holidayTreatment,
-    discountedReasons: getDiscountedReasons(oldest),
-    absenceFallback
-  })
+  await journeyRegimeModel.update(
+    {
+      id: oldest.id,
+      companyId,
+      startDate: oldest.startDate,
+      dailyLimit: minutesToTime(oldest.dailyLimit),
+      weeklyLimit: minutesToTime(oldest.weeklyLimit),
+      weeklyLimitMode: oldest.weeklyLimitMode,
+      weeklyRests: String(oldest.weeklyRests),
+      weeklyRestMode: oldest.weeklyRestMode,
+      sundayRestInterval: String(oldest.sundayRestInterval),
+      womenSundayRestInterval: String(oldest.womenSundayRestInterval),
+      overtimeDestination: oldest.overtimeDestination,
+      bankBasis: oldest.bankBasis ?? 'collective',
+      bankDeadlineMode: oldest.bankDeadlineMode ?? 'months',
+      bankDeadlineMonths: oldest.bankDeadlineMonths?.toString() ?? '12',
+      absenceTreatment,
+      holidayTreatment: oldest.holidayTreatment,
+      discountedReasons: getDiscountedReasons(oldest),
+      absenceFallback
+    },
+    TEST_ACTOR
+  )
 }
 
 // Tuesday, the absence each test looks at
@@ -169,32 +173,41 @@ describe('absenceModel', () => {
 
   test('Refuses a day that is no absence or a day off already given', async () => {
     await expect(
-      absenceModel.applyRest({
-        companyId,
-        userId: employee.id,
-        date: '2026-11-07',
-        restDate: '2026-11-29'
-      })
+      absenceModel.applyRest(
+        {
+          companyId,
+          userId: employee.id,
+          date: '2026-11-07',
+          restDate: '2026-11-29'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toThrow(AbsenceNotFoundError)
     await expect(
-      absenceModel.applyRest({
-        companyId,
-        userId: employee.id,
-        date: '2026-11-03',
-        restDate: '2026-11-14'
-      })
+      absenceModel.applyRest(
+        {
+          companyId,
+          userId: employee.id,
+          date: '2026-11-03',
+          restDate: '2026-11-14'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toThrow(ZodError)
   })
 
   let adjustments: ShiftAdjustment[]
 
   test('Turns the absence into a day off and the chosen day off into a workday', async () => {
-    adjustments = await absenceModel.applyRest({
-      companyId,
-      userId: employee.id,
-      date: '2026-11-03',
-      restDate: '2026-11-29'
-    })
+    adjustments = await absenceModel.applyRest(
+      {
+        companyId,
+        userId: employee.id,
+        date: '2026-11-03',
+        restDate: '2026-11-29'
+      },
+      TEST_ACTOR
+    )
 
     expect(adjustments).toMatchObject([
       { date: '2026-11-03', kind: 'off', origin: 'absence' },
@@ -216,10 +229,13 @@ describe('absenceModel', () => {
   })
 
   test('Removes both days of the swap together', async () => {
-    await shiftAssignmentModel.removeAdjustment({
-      id: adjustments[1].id,
-      companyId
-    })
+    await shiftAssignmentModel.removeAdjustment(
+      {
+        id: adjustments[1].id,
+        companyId
+      },
+      TEST_ACTOR
+    )
 
     expect(
       await shiftAssignmentModel.findAdjustmentsByUserId({
@@ -230,19 +246,25 @@ describe('absenceModel', () => {
   })
 
   test('Refuses an absence in a closed period of the hours bank', async () => {
-    await hoursBankModel.close({
-      companyId,
-      initialDate: '2026-11-01',
-      finalDate: '2026-11-03'
-    })
+    await hoursBankModel.close(
+      {
+        companyId,
+        initialDate: '2026-11-01',
+        finalDate: '2026-11-03'
+      },
+      TEST_ACTOR
+    )
 
     await expect(
-      absenceModel.applyRest({
-        companyId,
-        userId: employee.id,
-        date: '2026-11-03',
-        restDate: '2026-11-29'
-      })
+      absenceModel.applyRest(
+        {
+          companyId,
+          userId: employee.id,
+          date: '2026-11-03',
+          restDate: '2026-11-29'
+        },
+        TEST_ACTOR
+      )
     ).rejects.toThrow(AbsenceClosedError)
   })
 })

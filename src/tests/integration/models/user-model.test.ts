@@ -12,6 +12,7 @@ import { jobFunctionModel } from '@/models/job-function/model'
 import { userModel } from '@/models/user/model'
 import { UserGroupNotFoundError } from '@/models/user-group/errors'
 import { userGroupModel } from '@/models/user-group/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const createCompany = async (): Promise<string> => {
@@ -73,17 +74,20 @@ describe('User Model', () => {
     test('Saves the status and the fields typed in the form', async () => {
       const id = await createUser(companyId)
 
-      const user = await userModel.update({
-        id,
-        companyId,
-        status: 'dismissed',
-        dismissalDate: '2025-06-30',
-        dismissalReason: 'resignation',
-        position: ' Repositor ',
-        department: '',
-        payrollNumber: '20',
-        admissionDate: '2025-04-10'
-      })
+      const user = await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'dismissed',
+          dismissalDate: '2025-06-30',
+          dismissalReason: 'resignation',
+          position: ' Repositor ',
+          department: '',
+          payrollNumber: '20',
+          admissionDate: '2025-04-10'
+        },
+        TEST_ACTOR
+      )
 
       expect(user).toMatchObject({
         id,
@@ -103,24 +107,30 @@ describe('User Model', () => {
         dismissalDate: '2025-06-30'
       })
 
-      const user = await userModel.update({
-        id,
-        companyId,
-        status: 'dismissed',
-        dismissalDate: '2025-06-30'
-      })
+      const user = await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'dismissed',
+          dismissalDate: '2025-06-30'
+        },
+        TEST_ACTOR
+      )
       expect(user).toMatchObject({
         dismissalDate: '2025-06-30',
         dismissalReason: null
       })
 
       await expect(
-        userModel.update({
-          id,
-          companyId,
-          status: 'dismissed',
-          dismissalDate: '2025-07-31'
-        })
+        userModel.update(
+          {
+            id,
+            companyId,
+            status: 'dismissed',
+            dismissalDate: '2025-07-31'
+          },
+          TEST_ACTOR
+        )
       ).rejects.toMatchObject({
         name: z.ZodError.name,
         issues: [expect.objectContaining({ path: ['dismissalReason'] })]
@@ -131,13 +141,16 @@ describe('User Model', () => {
       const id = await createUser(companyId)
 
       await expect(
-        userModel.update({
-          id,
-          companyId,
-          status: 'dismissed',
-          dismissalDate: '2025-06-30',
-          dismissalReason: 'retirement' as 'resignation'
-        })
+        userModel.update(
+          {
+            id,
+            companyId,
+            status: 'dismissed',
+            dismissalDate: '2025-06-30',
+            dismissalReason: 'retirement' as 'resignation'
+          },
+          TEST_ACTOR
+        )
       ).rejects.toMatchObject({
         name: z.ZodError.name,
         issues: [expect.objectContaining({ path: ['dismissalReason'] })]
@@ -147,12 +160,15 @@ describe('User Model', () => {
     test('Clears the admission date when it is left empty', async () => {
       const id = await createUser(companyId)
 
-      const user = await userModel.update({
-        id,
-        companyId,
-        status: 'registered',
-        admissionDate: ''
-      })
+      const user = await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'registered',
+          admissionDate: ''
+        },
+        TEST_ACTOR
+      )
 
       expect(user.admissionDate).toBeNull()
     })
@@ -160,18 +176,24 @@ describe('User Model', () => {
     test('Saves the sex and clears it when it is left empty', async () => {
       const id = await createUser(companyId)
 
-      const female = await userModel.update({
-        id,
-        companyId,
-        status: 'registered',
-        sex: 'female'
-      })
-      const cleared = await userModel.update({
-        id,
-        companyId,
-        status: 'registered',
-        sex: ''
-      })
+      const female = await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'registered',
+          sex: 'female'
+        },
+        TEST_ACTOR
+      )
+      const cleared = await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'registered',
+          sex: ''
+        },
+        TEST_ACTOR
+      )
 
       expect(female.sex).toBe('female')
       expect(cleared.sex).toBeNull()
@@ -180,18 +202,24 @@ describe('User Model', () => {
     test('Saves the exemption from the paid breaks and clears it when it is unchecked', async () => {
       const id = await createUser(companyId)
 
-      const exempt = await userModel.update({
-        id,
-        companyId,
-        status: 'registered',
-        paidBreakExempt: 'true'
-      })
-      const cleared = await userModel.update({
-        id,
-        companyId,
-        status: 'registered',
-        paidBreakExempt: 'false'
-      })
+      const exempt = await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'registered',
+          paidBreakExempt: 'true'
+        },
+        TEST_ACTOR
+      )
+      const cleared = await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'registered',
+          paidBreakExempt: 'false'
+        },
+        TEST_ACTOR
+      )
 
       expect(exempt.paidBreakExempt).toBe(true)
       expect(cleared.paidBreakExempt).toBe(false)
@@ -200,21 +228,27 @@ describe('User Model', () => {
     test('Saves the contract type and the inciso of an employee outside the journey control', async () => {
       const id = await createUser(companyId)
 
-      const untracked = await userModel.update({
-        id,
-        companyId,
-        status: 'registered',
-        contractType: 'untracked',
-        untrackedReason: 'telework'
-      })
-      const apprentice = await userModel.update({
-        id,
-        companyId,
-        status: 'registered',
-        contractType: 'apprentice',
-        contractVariant: 'eight-hours',
-        untrackedReason: 'telework'
-      })
+      const untracked = await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'registered',
+          contractType: 'untracked',
+          untrackedReason: 'telework'
+        },
+        TEST_ACTOR
+      )
+      const apprentice = await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'registered',
+          contractType: 'apprentice',
+          contractVariant: 'eight-hours',
+          untrackedReason: 'telework'
+        },
+        TEST_ACTOR
+      )
 
       expect(untracked).toMatchObject({
         contractType: 'untracked',
@@ -238,14 +272,20 @@ describe('User Model', () => {
       }
 
       expect(
-        await userModel.update({ ...data, contractType: 'part-time' })
+        await userModel.update(
+          { ...data, contractType: 'part-time' },
+          TEST_ACTOR
+        )
       ).toMatchObject({
         birthDate: '2010-05-20',
         contractVariant: 'with-overtime',
         contractWeeklyMinutes: 1530
       })
       expect(
-        await userModel.update({ ...data, contractType: 'full-time' })
+        await userModel.update(
+          { ...data, contractType: 'full-time' },
+          TEST_ACTOR
+        )
       ).toMatchObject({
         birthDate: '2010-05-20',
         contractVariant: null,
@@ -289,7 +329,10 @@ describe('User Model', () => {
         const id = await createUser(companyId)
 
         await expect(
-          userModel.update({ id, companyId, status: 'registered', ...data })
+          userModel.update(
+            { id, companyId, status: 'registered', ...data },
+            TEST_ACTOR
+          )
         ).rejects.toMatchObject({
           name: z.ZodError.name,
           issues: [expect.objectContaining({ path: [path] })]
@@ -301,13 +344,16 @@ describe('User Model', () => {
       const id = await createUser(companyId)
 
       await expect(
-        userModel.update({
-          id,
-          companyId,
-          status: 'registered',
-          contractType: 'untracked',
-          untrackedReason: ''
-        })
+        userModel.update(
+          {
+            id,
+            companyId,
+            status: 'registered',
+            contractType: 'untracked',
+            untrackedReason: ''
+          },
+          TEST_ACTOR
+        )
       ).rejects.toMatchObject({
         name: z.ZodError.name,
         issues: [expect.objectContaining({ path: ['untrackedReason'] })]
@@ -318,12 +364,15 @@ describe('User Model', () => {
       const id = await createUser(companyId)
 
       await expect(
-        userModel.update({
-          id,
-          companyId,
-          status: 'registered',
-          sex: 'other' as 'female'
-        })
+        userModel.update(
+          {
+            id,
+            companyId,
+            status: 'registered',
+            sex: 'other' as 'female'
+          },
+          TEST_ACTOR
+        )
       ).rejects.toMatchObject({
         name: z.ZodError.name,
         issues: [expect.objectContaining({ path: ['sex'] })]
@@ -334,7 +383,10 @@ describe('User Model', () => {
       const id = await createUser(companyId)
 
       await expect(
-        userModel.update({ id, companyId, status: 'retired' as 'registered' })
+        userModel.update(
+          { id, companyId, status: 'retired' as 'registered' },
+          TEST_ACTOR
+        )
       ).rejects.toMatchObject({
         name: z.ZodError.name,
         issues: [expect.objectContaining({ path: ['status'] })]
@@ -345,7 +397,7 @@ describe('User Model', () => {
       const id = await createUser(otherCompanyId)
 
       await expect(
-        userModel.update({ id, companyId, status: 'dismissed' })
+        userModel.update({ id, companyId, status: 'dismissed' }, TEST_ACTOR)
       ).rejects.toMatchObject({
         cause: `User ${id} not found in company ${companyId}`
       })
@@ -367,26 +419,32 @@ describe('User Model', () => {
         jobFunctionModel.create({ companyId, name: 'Empacotador', level: '1' })
       ])
 
-      await userModel.update({
-        id,
-        companyId,
-        status: 'registered',
-        position: 'Caixa',
-        payrollPositionActive: 'false',
-        groupIds: [front.id, night.id],
-        jobFunctionIds: [supervisor.id, packer.id],
-        activeJobFunctionIds: [supervisor.id]
-      })
-      await userModel.update({
-        id,
-        companyId,
-        status: 'registered',
-        position: 'Caixa',
-        payrollPositionActive: 'false',
-        groupIds: [night.id],
-        jobFunctionIds: [supervisor.id, packer.id],
-        activeJobFunctionIds: [supervisor.id]
-      })
+      await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'registered',
+          position: 'Caixa',
+          payrollPositionActive: 'false',
+          groupIds: [front.id, night.id],
+          jobFunctionIds: [supervisor.id, packer.id],
+          activeJobFunctionIds: [supervisor.id]
+        },
+        TEST_ACTOR
+      )
+      await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'registered',
+          position: 'Caixa',
+          payrollPositionActive: 'false',
+          groupIds: [night.id],
+          jobFunctionIds: [supervisor.id, packer.id],
+          activeJobFunctionIds: [supervisor.id]
+        },
+        TEST_ACTOR
+      )
 
       const { users } = await userModel.findManyWithOrganization(companyId)
       expect(users.find((user) => user.id === id)).toMatchObject({
@@ -407,13 +465,16 @@ describe('User Model', () => {
         level: '1'
       })
 
-      await userModel.update({
-        id,
-        companyId,
-        status: 'registered',
-        position: 'repositor de frios',
-        jobFunctionIds: [stocker.id]
-      })
+      await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'registered',
+          position: 'repositor de frios',
+          jobFunctionIds: [stocker.id]
+        },
+        TEST_ACTOR
+      )
 
       const { users } = await userModel.findManyWithOrganization(companyId)
       expect(users.find((user) => user.id === id)?.jobFunctions).toEqual([])
@@ -432,20 +493,26 @@ describe('User Model', () => {
       })
 
       await expect(
-        userModel.update({
-          id,
-          companyId,
-          status: 'registered',
-          groupIds: [group.id]
-        })
+        userModel.update(
+          {
+            id,
+            companyId,
+            status: 'registered',
+            groupIds: [group.id]
+          },
+          TEST_ACTOR
+        )
       ).rejects.toBeInstanceOf(UserGroupNotFoundError)
       await expect(
-        userModel.update({
-          id,
-          companyId,
-          status: 'registered',
-          jobFunctionIds: [jobFunction.id]
-        })
+        userModel.update(
+          {
+            id,
+            companyId,
+            status: 'registered',
+            jobFunctionIds: [jobFunction.id]
+          },
+          TEST_ACTOR
+        )
       ).rejects.toBeInstanceOf(JobFunctionNotFoundError)
     })
   })

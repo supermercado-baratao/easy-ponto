@@ -3,12 +3,16 @@ import { z } from 'zod'
 import type { ShiftAdjustment } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
+import type { TAuditActor } from '@/models/audit-event/utils'
 import { findHoliday } from '@/models/holiday/utils'
 import { isInClosedPeriod } from '@/models/hours-bank/utils'
 import { journeyModel } from '@/models/journey/model'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
-import { shiftAssignmentModel } from '@/models/shift-assignment/model'
+import {
+  buildAdjustmentEvent,
+  shiftAssignmentModel
+} from '@/models/shift-assignment/model'
 import { isInactiveUser } from '@/models/user/utils'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
@@ -72,7 +76,8 @@ const findRestBalances = async (
 }
 
 const applyRest = async (
-  data: TAbsenceApplyRestData
+  data: TAbsenceApplyRestData,
+  actor: TAuditActor
 ): Promise<ShiftAdjustment[]> => {
   const { companyId, userId, date, restDate } = applyRestSchema.parse(data)
   const user = await userRepository.findUniqueById(userId)
@@ -128,12 +133,18 @@ const applyRest = async (
     ])
   }
 
-  return await shiftAssignmentRepository.saveAbsenceRest({
-    userId,
-    absenceDate: date,
-    restDate,
-    shiftAssignmentId: assignment.id
-  })
+  return await shiftAssignmentRepository.saveAbsenceRest(
+    { userId, absenceDate: date, restDate, shiftAssignmentId: assignment.id },
+    ({ saved, replaced }) =>
+      saved.map((after) =>
+        buildAdjustmentEvent({
+          actor,
+          companyId,
+          before: replaced.find(({ date }) => date === after.date) ?? null,
+          after
+        })
+      )
+  )
 }
 
 // The pending items only look at the current month, since a later month has no day off left before it

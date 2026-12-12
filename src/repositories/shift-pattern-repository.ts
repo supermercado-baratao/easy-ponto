@@ -1,10 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 
-import {
-  database,
-  runInTransaction,
-  type TTransaction
-} from '@/infra/database/client'
+import { database, type TTransaction } from '@/infra/database/client'
 import {
   shiftPatterns,
   shiftPatternVersionDays,
@@ -16,6 +12,12 @@ import type {
   TInputData,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
+
+import {
+  insertAuditEvents,
+  type TAuditBuild,
+  writeAudited
+} from './audit-event-repository'
 
 type TCompanyScopedId = { id: string; companyId: string }
 
@@ -134,55 +136,83 @@ export const shiftPatternRepository = {
     }: TShiftPatternInsert & {
       version: TShiftPatternVersionData
     },
-    transaction?: TTransaction
+    transaction?: TTransaction,
+    audit?: TAuditBuild<TShiftPatternWithVersions>
   ): Promise<TShiftPatternWithVersions> =>
-    await runInTransaction(transaction, async (tx) => {
-      const [{ id }] = await tx
-        .insert(shiftPatterns)
-        .values({ companyId, name, monthlyCompensation, compensatedHolidays })
-        .returning({ id: shiftPatterns.id })
-      await saveVersion(tx, id, version)
-      return await getSaved(tx, { id, companyId })
-    }),
+    await writeAudited(
+      transaction,
+      async (tx) => {
+        const [{ id }] = await tx
+          .insert(shiftPatterns)
+          .values({ companyId, name, monthlyCompensation, compensatedHolidays })
+          .returning({ id: shiftPatterns.id })
+        await saveVersion(tx, id, version)
+        return await getSaved(tx, { id, companyId })
+      },
+      audit
+    ),
 
-  update: async ({
-    id,
-    companyId,
-    name,
-    monthlyCompensation,
-    compensatedHolidays,
-    version
-  }: TInputData<ShiftPattern> & {
-    id: string
-    version: TShiftPatternVersionData
-  }): Promise<TShiftPatternWithVersions> =>
+  update: async (
+    {
+      id,
+      companyId,
+      name,
+      monthlyCompensation,
+      compensatedHolidays,
+      version
+    }: TInputData<ShiftPattern> & {
+      id: string
+      version: TShiftPatternVersionData
+    },
+    audit?: TAuditBuild<TShiftPatternWithVersions>
+  ): Promise<TShiftPatternWithVersions> =>
+    await writeAudited(
+      undefined,
+      async (tx) => {
+        await tx
+          .update(shiftPatterns)
+          .set({ name, monthlyCompensation, compensatedHolidays })
+          .where(
+            and(
+              eq(shiftPatterns.id, id),
+              eq(shiftPatterns.companyId, companyId)
+            )
+          )
+        await saveVersion(tx, id, version)
+        return await getSaved(tx, { id, companyId })
+      },
+      audit
+    ),
+
+  removeVersion: async (
+    id: string,
+    audit?: TAuditBuild<void>
+  ): Promise<void> => {
+    await writeAudited(
+      undefined,
+      async (tx) => {
+        await tx
+          .delete(shiftPatternVersions)
+          .where(eq(shiftPatternVersions.id, id))
+      },
+      audit
+    )
+  },
+
+  remove: async (
+    { id, companyId }: TCompanyScopedId,
+    audit?: TAuditBuild<ShiftPattern>
+  ): Promise<ShiftPattern | null> =>
     await database.transaction(async (tx) => {
-      await tx
-        .update(shiftPatterns)
-        .set({ name, monthlyCompensation, compensatedHolidays })
+      const [shiftPattern = null] = await tx
+        .delete(shiftPatterns)
         .where(
           and(eq(shiftPatterns.id, id), eq(shiftPatterns.companyId, companyId))
         )
-      await saveVersion(tx, id, version)
-      return await getSaved(tx, { id, companyId })
-    }),
-
-  removeVersion: async (id: string): Promise<void> => {
-    await database
-      .delete(shiftPatternVersions)
-      .where(eq(shiftPatternVersions.id, id))
-  },
-
-  remove: async ({
-    id,
-    companyId
-  }: TCompanyScopedId): Promise<ShiftPattern | null> => {
-    const [shiftPattern = null] = await database
-      .delete(shiftPatterns)
-      .where(
-        and(eq(shiftPatterns.id, id), eq(shiftPatterns.companyId, companyId))
-      )
-      .returning()
-    return shiftPattern
-  }
+        .returning()
+      if (shiftPattern && audit) {
+        await insertAuditEvents(tx, [audit(shiftPattern)].flat())
+      }
+      return shiftPattern
+    })
 }

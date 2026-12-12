@@ -3,11 +3,22 @@ import { z } from 'zod'
 import type {
   ShiftAdjustment,
   ShiftAssignment,
-  TShiftAssignmentWithPattern
+  TShiftAssignmentWithPattern,
+  TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { NotFoundError } from '@/infra/errors'
+import {
+  buildAuditEvent,
+  formatAuditDate,
+  formatAuditPairs,
+  type TAuditAction,
+  type TAuditActor,
+  type TAuditSnapshot,
+  type TAuditSource
+} from '@/models/audit-event/utils'
 import { ShiftPatternNotFoundError } from '@/models/shift-pattern/errors'
 import { selectVersionInEffect } from '@/models/shift-pattern/utils'
+import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
 import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
 import { shiftPatternRepository } from '@/repositories/shift-pattern-repository'
 import { userRepository } from '@/repositories/user-repository'
@@ -42,8 +53,102 @@ import {
   findShiftConflict,
   isInEffect,
   resolveDays,
-  type TResolvedDay
+  SHIFT_ADJUSTMENT_KIND_LABELS,
+  toPairs,
+  type TResolvedDay,
+  type TShiftAdjustmentKind
 } from './utils'
+
+const toAssignmentSnapshot = (
+  assignment: ShiftAssignment,
+  shiftPatternName: string
+): TAuditSnapshot => ({
+  shiftPattern: shiftPatternName,
+  startDate: assignment.startDate,
+  endDate: assignment.endDate,
+  cycleStartDay: assignment.cycleStartDay
+})
+
+export const buildAssignmentEvent = ({
+  actor,
+  companyId,
+  action,
+  shiftPatternName,
+  before,
+  after,
+  source
+}: {
+  actor: TAuditActor
+  companyId: string
+  action: TAuditAction
+  shiftPatternName: string
+  before?: { assignment: ShiftAssignment; shiftPatternName: string }
+  after?: ShiftAssignment
+  source?: TAuditSource
+}): TAuditEventInsert | null => {
+  const assignment = after ?? before!.assignment
+  return buildAuditEvent({
+    actor,
+    companyId,
+    entityType: 'shift-assignment',
+    entityId: assignment.id,
+    action,
+    summary: `${shiftPatternName}, a partir de ${formatAuditDate(assignment.startDate)}`,
+    before:
+      before &&
+      toAssignmentSnapshot(before.assignment, before.shiftPatternName),
+    after: after && toAssignmentSnapshot(after, shiftPatternName),
+    userId: assignment.userId,
+    source
+  })
+}
+
+const toAdjustmentSnapshot = (adjustment: ShiftAdjustment): TAuditSnapshot => ({
+  kind: adjustment.kind,
+  pairs: formatAuditPairs(toPairs(adjustment)),
+  origin: adjustment.origin,
+  linkedDate: adjustment.linkedDate
+})
+
+export const buildAdjustmentEvent = ({
+  actor,
+  companyId,
+  before,
+  after
+}: {
+  actor: TAuditActor
+  companyId: string
+  before?: ShiftAdjustment | null
+  after?: ShiftAdjustment | null
+}): TAuditEventInsert | null => {
+  const adjustment = (after ?? before)!
+  const action: TAuditAction = before ? (after ? 'update' : 'remove') : 'create'
+  const label =
+    SHIFT_ADJUSTMENT_KIND_LABELS[adjustment.kind as TShiftAdjustmentKind] ??
+    adjustment.kind
+  return buildAuditEvent({
+    actor,
+    companyId,
+    entityType: 'shift-adjustment',
+    entityId: adjustment.id,
+    action,
+    summary: `${formatAuditDate(adjustment.date)}: ${label}`,
+    before: before && toAdjustmentSnapshot(before),
+    after: after && toAdjustmentSnapshot(after),
+    userId: adjustment.userId
+  })
+}
+
+const findShiftPatternName = async (
+  id: string,
+  companyId: string
+): Promise<string> => {
+  const shiftPattern = await shiftPatternRepository.findUnique({
+    id,
+    companyId
+  })
+  return shiftPattern?.name ?? ''
+}
 
 const throwFieldError = (
   path: string,
@@ -76,7 +181,7 @@ const validateAssignment = async ({
 }: Omit<ShiftAssignment, 'id' | 'createdAt' | 'updatedAt'> & {
   id?: string
   companyId: string
-}): Promise<void> => {
+}): Promise<TShiftPatternWithVersions> => {
   await assertUserInCompany({ userId, companyId })
   const shiftPattern = await shiftPatternRepository.findUnique({
     id: shiftPatternId,
@@ -105,6 +210,7 @@ const validateAssignment = async ({
     others
   )
   if (conflict) throw new ShiftConflictError(conflict)
+  return shiftPattern
 }
 
 const findManyByUserId = async (
@@ -124,19 +230,30 @@ const findManyByUserIds = async (
   )
 
 const create = async (
-  data: TShiftAssignmentCreateData
+  data: TShiftAssignmentCreateData,
+  actor: TAuditActor
 ): Promise<ShiftAssignment> => {
   const validData = createSchema.parse(data)
-  await validateAssignment(validData)
-  const { userId, shiftPatternId, startDate, endDate, cycleStartDay } =
-    validData
-  return await shiftAssignmentRepository.create({
+  const shiftPattern = await validateAssignment(validData)
+  const {
+    companyId,
     userId,
     shiftPatternId,
     startDate,
     endDate,
     cycleStartDay
-  })
+  } = validData
+  return await shiftAssignmentRepository.create(
+    { userId, shiftPatternId, startDate, endDate, cycleStartDay },
+    (row) =>
+      buildAssignmentEvent({
+        actor,
+        companyId,
+        action: 'create',
+        shiftPatternName: shiftPattern.name,
+        after: row
+      })
+  )
 }
 
 const findAssignment = async (params: {
@@ -153,7 +270,8 @@ const findAssignment = async (params: {
 }
 
 const update = async (
-  data: TShiftAssignmentUpdateData
+  data: TShiftAssignmentUpdateData,
+  actor: TAuditActor
 ): Promise<ShiftAssignment> => {
   const validData = updateSchema.parse(data)
   const { id, companyId, userId, shiftPatternId, startDate, endDate } =
@@ -164,22 +282,50 @@ const update = async (
       `ShiftAssignment ${id} not found for user ${userId}`
     )
   }
-  await validateAssignment(validData)
-  return await shiftAssignmentRepository.update({
-    id,
-    shiftPatternId,
-    startDate,
-    endDate,
-    cycleStartDay: validData.cycleStartDay
-  })
+  const shiftPattern = await validateAssignment(validData)
+  const previousName =
+    assignment.shiftPatternId === shiftPattern.id
+      ? shiftPattern.name
+      : await findShiftPatternName(assignment.shiftPatternId, companyId)
+  return await shiftAssignmentRepository.update(
+    {
+      id,
+      shiftPatternId,
+      startDate,
+      endDate,
+      cycleStartDay: validData.cycleStartDay
+    },
+    (row) =>
+      buildAssignmentEvent({
+        actor,
+        companyId,
+        action: 'update',
+        shiftPatternName: shiftPattern.name,
+        before: { assignment, shiftPatternName: previousName },
+        after: row
+      })
+  )
 }
 
 const remove = async (
-  params: TShiftAssignmentRemoveParams
+  params: TShiftAssignmentRemoveParams,
+  actor: TAuditActor
 ): Promise<ShiftAssignment> => {
   const validParams = removeSchema.parse(params)
   const assignment = await findAssignment(validParams)
-  await shiftAssignmentRepository.remove(assignment.id)
+  const shiftPatternName = await findShiftPatternName(
+    assignment.shiftPatternId,
+    validParams.companyId
+  )
+  await shiftAssignmentRepository.remove(assignment.id, () =>
+    buildAssignmentEvent({
+      actor,
+      companyId: validParams.companyId,
+      action: 'remove',
+      shiftPatternName,
+      before: { assignment, shiftPatternName }
+    })
+  )
   return assignment
 }
 
@@ -243,7 +389,8 @@ const findAdjustmentsByUserId = async (
 }
 
 const saveAdjustment = async (
-  data: TShiftAdjustmentSaveData
+  data: TShiftAdjustmentSaveData,
+  actor: TAuditActor
 ): Promise<ShiftAdjustment> => {
   const { companyId, ...adjustment } = saveAdjustmentSchema.parse(data)
   await assertUserInCompany({ userId: adjustment.userId, companyId })
@@ -265,11 +412,20 @@ const saveAdjustment = async (
       )
     }
   }
-  return await shiftAssignmentRepository.saveAdjustment(adjustment)
+  const [previous = null] =
+    await shiftAssignmentRepository.findAdjustmentsByUserId({
+      userId: adjustment.userId,
+      initialDate: adjustment.date,
+      finalDate: adjustment.date
+    })
+  return await shiftAssignmentRepository.saveAdjustment(adjustment, (row) =>
+    buildAdjustmentEvent({ actor, companyId, before: previous, after: row })
+  )
 }
 
 const removeAdjustment = async (
-  params: TShiftAdjustmentRemoveParams
+  params: TShiftAdjustmentRemoveParams,
+  actor: TAuditActor
 ): Promise<ShiftAdjustment> => {
   const validParams = removeAdjustmentSchema.parse(params)
   const adjustment = await shiftAssignmentRepository.findAdjustment(validParams)
@@ -278,7 +434,15 @@ const removeAdjustment = async (
       `ShiftAdjustment ${validParams.id} not found in company ${validParams.companyId}`
     )
   }
-  await shiftAssignmentRepository.removeAdjustment(adjustment)
+  await shiftAssignmentRepository.removeAdjustment(adjustment, (removed) =>
+    removed.map((before) =>
+      buildAdjustmentEvent({
+        actor,
+        companyId: validParams.companyId,
+        before
+      })
+    )
+  )
   return adjustment
 }
 

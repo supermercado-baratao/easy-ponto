@@ -1,6 +1,7 @@
 import type { TDeviceCompany, TDeviceUser } from '@/models/device/types'
 import { synchronizationModel } from '@/models/synchronization/model'
 import type { TSynchronizationRequestMessage } from '@/models/synchronization/types'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 
 import { mockDeviceAdapter } from './device-adapter'
 
@@ -32,7 +33,10 @@ export const startSynchronization = async (
   companyId: string,
   syncStartDate = SYNC_START_DATE
 ): Promise<void> => {
-  await synchronizationModel.saveStartDate({ companyId, syncStartDate })
+  await synchronizationModel.saveStartDate(
+    { companyId, syncStartDate },
+    TEST_ACTOR
+  )
 }
 
 // The button's synchronization, which runs the steps of the agent against a mocked device

@@ -4,17 +4,20 @@ import { refresh } from 'next/cache'
 
 import { handleAction } from '@/entry/action'
 import { requireEditor } from '@/entry/session'
+import type { TAuditActor } from '@/models/audit-event/utils'
 import { memberModel } from '@/models/member/model'
 
 import type { TMemberActionState } from './types'
 
 const getActorData = async (): Promise<{
-  companyId: string
-  actorUserId: string
-  actorRole: string
+  data: { companyId: string; actorUserId: string; actorRole: string }
+  auditActor: TAuditActor
 }> => {
-  const { user, role, company } = await requireEditor()
-  return { companyId: company.id, actorUserId: user.id, actorRole: role }
+  const { user, role, company, actor } = await requireEditor()
+  return {
+    data: { companyId: company.id, actorUserId: user.id, actorRole: role },
+    auditActor: actor
+  }
 }
 
 const runMemberAction = async (
@@ -33,9 +36,9 @@ export const changeMemberRole = async ({
   id: string
   role: string
 }): Promise<TMemberActionState> => {
-  const actor = await getActorData()
+  const { data, auditActor } = await getActorData()
   return await runMemberAction(() =>
-    memberModel.changeRole({ ...actor, id, role })
+    memberModel.changeRole({ ...data, id, role }, auditActor)
   )
 }
 
@@ -43,12 +46,12 @@ export const transferOwnership = async (
   _state: TMemberActionState,
   formData: FormData
 ): Promise<TMemberActionState> => {
-  const actor = await getActorData()
+  const { data, auditActor } = await getActorData()
   return await runMemberAction(() =>
-    memberModel.transferOwnership({
-      ...actor,
-      id: formData.get('id') as string
-    })
+    memberModel.transferOwnership(
+      { ...data, id: formData.get('id') as string },
+      auditActor
+    )
   )
 }
 
@@ -56,8 +59,11 @@ export const removeMember = async (
   _state: TMemberActionState,
   formData: FormData
 ): Promise<TMemberActionState> => {
-  const actor = await getActorData()
+  const { data, auditActor } = await getActorData()
   return await runMemberAction(() =>
-    memberModel.remove({ ...actor, id: formData.get('id') as string })
+    memberModel.remove(
+      { ...data, id: formData.get('id') as string },
+      auditActor
+    )
   )
 }

@@ -2,7 +2,7 @@
 
 import { refresh } from 'next/cache'
 
-import { handleFormAction } from '@/entry/form-action'
+import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
 import { hoursBankModel } from '@/models/hours-bank/model'
 
@@ -12,11 +12,15 @@ export const startBank = async (
   state: TStartBankState,
   formData: FormData
 ): Promise<TStartBankState> => {
-  const { company } = await requireEditor()
+  const { company, actor } = await requireEditor()
   const date = formData.get('date') as string
   formData.set('companyId', company.id)
   const { success, errors, fatalError, message, action } =
-    await handleFormAction(hoursBankModel.start, state, formData)
+    await handleFormAction(
+      withActor(hoursBankModel.start, actor),
+      state,
+      formData
+    )
   if (success) refresh()
   return { success, errors, fatalError, message, action, date }
 }

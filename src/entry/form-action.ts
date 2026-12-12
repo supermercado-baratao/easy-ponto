@@ -2,6 +2,8 @@ import { revalidatePath } from 'next/cache'
 import * as z from 'zod'
 import { pt } from 'zod/locales'
 
+import type { TAuditActor } from '@/models/audit-event/utils'
+
 import { type TActionState, toActionError } from './action'
 
 z.config(pt())
@@ -77,3 +79,12 @@ export const handleFormAction = async <TInputData, TOutputData>(
     return { ...initialState, errors: undefined, ...toActionError(error) }
   }
 }
+
+// The member comes from the session, never from the form, so it is a second argument of the model (#226)
+export const withActor =
+  <TInputData, TOutputData>(
+    action: (data: TInputData, actor: TAuditActor) => Promise<TOutputData>,
+    actor: TAuditActor
+  ): TAction<TInputData, TOutputData> =>
+  async (data) =>
+    await action(data, actor)

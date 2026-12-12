@@ -11,10 +11,13 @@ import {
 } from '@/infra/database/schema'
 import type {
   CollectiveVacation,
+  Justification,
   TCollectiveVacationWithRelations,
   TInputData,
   VacationPeriod
 } from '@/infra/database/types'
+
+import { insertAuditEvents, type TAuditBuild } from './audit-event-repository'
 
 type TDates = Pick<VacationPeriod, 'startDate' | 'endDate'>
 
@@ -39,7 +42,7 @@ const withRelations = {
 const removeJustifications = async (
   id: string,
   tx: TTransaction
-): Promise<void> => {
+): Promise<Justification[]> => {
   const periods = await tx
     .select({ justificationId: vacationPeriods.justificationId })
     .from(vacationPeriods)
@@ -51,10 +54,18 @@ const removeJustifications = async (
   const justificationIds = [...periods, ...leaves]
     .map(({ justificationId }) => justificationId)
     .filter((justificationId) => justificationId !== null)
-  if (justificationIds.length === 0) return
-  await tx
-    .delete(justifications)
-    .where(inArray(justifications.id, justificationIds))
+  return justificationIds.length === 0
+    ? []
+    : await tx
+        .delete(justifications)
+        .where(inArray(justifications.id, justificationIds))
+        .returning()
+}
+
+// The justifications are what the calculation reads, so they are what the activity log records (#226)
+export type TCollectiveVacationJustifications = {
+  created: Justification[]
+  removed: Justification[]
 }
 
 export const collectiveVacationRepository = {
@@ -108,14 +119,13 @@ export const collectiveVacationRepository = {
       columns: { id: true }
     })) !== undefined,
 
-  save: async ({
-    id,
-    users,
-    ...data
-  }: TCollectiveVacationSaveData): Promise<CollectiveVacation> =>
+  save: async (
+    { id, users, ...data }: TCollectiveVacationSaveData,
+    audit?: TAuditBuild<TCollectiveVacationJustifications>
+  ): Promise<CollectiveVacation> =>
     await database.transaction(async (tx) => {
+      const removed = id ? await removeJustifications(id, tx) : []
       if (id) {
-        await removeJustifications(id, tx)
         await tx
           .delete(vacationPeriods)
           .where(eq(vacationPeriods.collectiveVacationId, id))
@@ -146,22 +156,27 @@ export const collectiveVacationRepository = {
         leaveJustificationId: leave ? randomUUID() : null,
         collectiveVacationId: collectiveVacation.id
       }))
-      await tx.insert(justifications).values([
-        ...periods.map(({ justificationId, userId, startDate, endDate }) => ({
-          id: justificationId,
-          userId,
-          startDate,
-          endDate,
-          typeId: data.vacationTypeId
-        })),
-        ...participants
-          .filter(({ leave }) => leave !== null)
-          .map(({ userId, leave, leaveJustificationId }) => ({
-            ...leave!,
-            id: leaveJustificationId!,
-            userId
-          }))
-      ])
+      const created = await tx
+        .insert(justifications)
+        .values([
+          ...periods.map(({ justificationId, userId, startDate, endDate }) => ({
+            id: justificationId,
+            userId,
+            startDate,
+            endDate,
+            typeId: data.vacationTypeId
+          })),
+          ...participants
+            .filter(({ leave }) => leave !== null)
+            .map(({ userId, leave, leaveJustificationId }) => ({
+              ...leave!,
+              id: leaveJustificationId!,
+              userId
+            }))
+        ])
+        .returning()
+      if (audit)
+        await insertAuditEvents(tx, [audit({ created, removed })].flat())
       if (periods.length > 0) await tx.insert(vacationPeriods).values(periods)
       await tx.insert(collectiveVacationUsers).values(
         participants.map(
@@ -181,10 +196,16 @@ export const collectiveVacationRepository = {
       return collectiveVacation
     }),
 
-  remove: async (id: string): Promise<void> => {
+  remove: async (
+    id: string,
+    audit?: TAuditBuild<TCollectiveVacationJustifications>
+  ): Promise<void> => {
     await database.transaction(async (tx) => {
-      await removeJustifications(id, tx)
+      const removed = await removeJustifications(id, tx)
       await tx.delete(collectiveVacations).where(eq(collectiveVacations.id, id))
+      if (audit) {
+        await insertAuditEvents(tx, [audit({ created: [], removed })].flat())
+      }
     })
   }
 }

@@ -9,6 +9,13 @@ import type {
   TInputData
 } from '@/infra/database/types'
 
+import {
+  auditFirst,
+  insertAuditEvents,
+  type TAuditBuild,
+  writeAudited
+} from './audit-event-repository'
+
 type THoursBankClosingSaveData = TInputData<HoursBankClosing> & {
   balances: Omit<TInputData<HoursBankBalance>, 'closingId'>[]
 }
@@ -90,10 +97,10 @@ export const hoursBankClosingRepository = {
       with: { balances: { with: { user: true } } }
     })) ?? null,
 
-  create: async ({
-    balances,
-    ...closing
-  }: THoursBankClosingSaveData): Promise<HoursBankClosing> =>
+  create: async (
+    { balances, ...closing }: THoursBankClosingSaveData,
+    audit?: TAuditBuild<HoursBankClosing>
+  ): Promise<HoursBankClosing> =>
     await database.transaction(async (tx) => {
       const [created] = await tx
         .insert(hoursBankClosings)
@@ -106,25 +113,28 @@ export const hoursBankClosingRepository = {
             balances.map((balance) => ({ ...balance, closingId: created.id }))
           )
       }
+      if (audit) await insertAuditEvents(tx, [audit(created)].flat())
       return created
     }),
 
-  remove: async ({
-    id,
-    companyId
-  }: {
-    id: string
-    companyId: string
-  }): Promise<HoursBankClosing | null> => {
-    const [closing = null] = await database
-      .delete(hoursBankClosings)
-      .where(
-        and(
-          eq(hoursBankClosings.id, id),
-          eq(hoursBankClosings.companyId, companyId)
-        )
-      )
-      .returning()
+  remove: async (
+    { id, companyId }: { id: string; companyId: string },
+    audit?: TAuditBuild<HoursBankClosing>
+  ): Promise<HoursBankClosing | null> => {
+    const [closing = null] = await writeAudited(
+      undefined,
+      async (tx) =>
+        await tx
+          .delete(hoursBankClosings)
+          .where(
+            and(
+              eq(hoursBankClosings.id, id),
+              eq(hoursBankClosings.companyId, companyId)
+            )
+          )
+          .returning(),
+      auditFirst(audit)
+    )
     return closing
   }
 }

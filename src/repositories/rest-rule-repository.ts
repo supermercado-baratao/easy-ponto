@@ -15,6 +15,8 @@ import type {
   TRestRuleWithRelations
 } from '@/infra/database/types'
 
+import { insertAuditEvents, type TAuditBuild } from './audit-event-repository'
+
 type TRestRuleData = TInputData<RestRule> & {
   shiftPatternIds: string[]
   constraints: Pick<RestRuleConstraint, 'constraint' | 'level' | 'position'>[]
@@ -94,49 +96,62 @@ export const restRuleRepository = {
   },
 
   // Generating again replaces only what a rule generated, so the manual adjustments keep their days
-  replaceRuleAdjustments: async ({
-    userIds,
-    initialDate,
-    finalDate,
-    adjustments
-  }: {
-    userIds: string[]
-    initialDate: string
-    finalDate: string
-    adjustments: TRuleAdjustment[]
-  }): Promise<number> =>
+  replaceRuleAdjustments: async (
+    {
+      userIds,
+      initialDate,
+      finalDate,
+      adjustments
+    }: {
+      userIds: string[]
+      initialDate: string
+      finalDate: string
+      adjustments: TRuleAdjustment[]
+    },
+    audit?: TAuditBuild<{ removed: number; saved: number }>
+  ): Promise<number> =>
     await database.transaction(async (tx) => {
-      if (userIds.length > 0) {
-        await tx
-          .delete(shiftAdjustments)
-          .where(
-            and(
-              inArray(shiftAdjustments.userId, userIds),
-              eq(shiftAdjustments.origin, 'rule'),
-              gte(shiftAdjustments.date, initialDate),
-              lte(shiftAdjustments.date, finalDate)
-            )
-          )
-      }
-      if (adjustments.length === 0) return 0
-      const saved = await tx
-        .insert(shiftAdjustments)
-        .values(
-          adjustments.map((adjustment) => ({
-            ...adjustment,
-            origin: 'rule',
-            entry1: null,
-            exit1: null,
-            entry2: null,
-            exit2: null,
-            entry3: null,
-            exit3: null
-          }))
+      const removed =
+        userIds.length === 0
+          ? []
+          : await tx
+              .delete(shiftAdjustments)
+              .where(
+                and(
+                  inArray(shiftAdjustments.userId, userIds),
+                  eq(shiftAdjustments.origin, 'rule'),
+                  gte(shiftAdjustments.date, initialDate),
+                  lte(shiftAdjustments.date, finalDate)
+                )
+              )
+              .returning({ id: shiftAdjustments.id })
+      const saved =
+        adjustments.length === 0
+          ? []
+          : await tx
+              .insert(shiftAdjustments)
+              .values(
+                adjustments.map((adjustment) => ({
+                  ...adjustment,
+                  origin: 'rule',
+                  entry1: null,
+                  exit1: null,
+                  entry2: null,
+                  exit2: null,
+                  entry3: null,
+                  exit3: null
+                }))
+              )
+              .onConflictDoNothing({
+                target: [shiftAdjustments.userId, shiftAdjustments.date]
+              })
+              .returning({ id: shiftAdjustments.id })
+      if (audit) {
+        await insertAuditEvents(
+          tx,
+          [audit({ removed: removed.length, saved: saved.length })].flat()
         )
-        .onConflictDoNothing({
-          target: [shiftAdjustments.userId, shiftAdjustments.date]
-        })
-        .returning({ id: shiftAdjustments.id })
+      }
       return saved.length
     })
 }

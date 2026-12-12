@@ -18,6 +18,20 @@ import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
 import { DISMISSAL_REASON_LABELS } from '@/app/utils/dismissal'
+import {
+  ABSENCE_FALLBACK_LABELS,
+  ABSENCE_TREATMENT_LABELS,
+  BANK_BASIS_LABELS,
+  BANK_DEADLINE_MODE_LABELS,
+  EXCEPTION_LABELS,
+  HOLIDAY_REST_MODE_LABELS,
+  HOLIDAY_TREATMENT_LABELS,
+  OVERTIME_DESTINATION_LABELS,
+  PART_TIME_OVERTIME_DESTINATION_LABELS,
+  WEEKLY_LIMIT_MODE_LABELS,
+  WEEKLY_REST_LOSS_LABELS,
+  WEEKLY_REST_MODE_LABELS
+} from '@/app/utils/journey-regime'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import {
   ABSENCE_FALLBACKS,
@@ -47,20 +61,6 @@ import { DISMISSAL_REASONS } from '@/models/user/utils'
 
 import { save } from './actions'
 import type { TRegimeVersionFormState, TRegimeVersionFormValues } from './types'
-import {
-  ABSENCE_FALLBACK_LABELS,
-  ABSENCE_TREATMENT_LABELS,
-  BANK_BASIS_LABELS,
-  BANK_DEADLINE_MODE_LABELS,
-  EXCEPTION_LABELS,
-  HOLIDAY_REST_MODE_LABELS,
-  HOLIDAY_TREATMENT_LABELS,
-  OVERTIME_DESTINATION_LABELS,
-  PART_TIME_OVERTIME_DESTINATION_LABELS,
-  WEEKLY_LIMIT_MODE_LABELS,
-  WEEKLY_REST_LOSS_LABELS,
-  WEEKLY_REST_MODE_LABELS
-} from './utils'
 
 const WEEKLY_LIMIT_MODE_OPTIONS = WEEKLY_LIMIT_MODES.map((mode) => ({
   value: mode,

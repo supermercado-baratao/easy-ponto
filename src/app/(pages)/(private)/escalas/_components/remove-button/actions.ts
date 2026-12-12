@@ -13,13 +13,17 @@ export const removeShiftPattern = async (
   formData: FormData
 ): Promise<TRemoveState> => {
   const {
-    company: { id: companyId }
+    company: { id: companyId },
+    actor
   } = await requireEditor()
   return await handleAction(async () => {
-    await shiftPatternModel.remove({
-      id: formData.get('id') as string,
-      companyId
-    })
+    await shiftPatternModel.remove(
+      {
+        id: formData.get('id') as string,
+        companyId
+      },
+      actor
+    )
     refresh()
     return null
   })
@@ -30,13 +34,17 @@ export const removeShiftPatternVersion = async (
   formData: FormData
 ): Promise<TRemoveState> => {
   const {
-    company: { id: companyId }
+    company: { id: companyId },
+    actor
   } = await requireEditor()
   return await handleAction(async () => {
-    await shiftPatternModel.removeVersion({
-      id: formData.get('id') as string,
-      companyId
-    })
+    await shiftPatternModel.removeVersion(
+      {
+        id: formData.get('id') as string,
+        companyId
+      },
+      actor
+    )
     refresh()
     return null
   })

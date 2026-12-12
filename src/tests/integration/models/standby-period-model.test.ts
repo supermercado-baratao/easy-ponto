@@ -14,6 +14,7 @@ import type { TStandbyPeriodCreateData } from '@/models/standby-period/types'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const FIRST_PERIOD = { initialDate: '2026-10-05', finalDate: '2026-10-10' }
@@ -203,7 +204,10 @@ describe('standbyPeriodModel', () => {
   })
 
   test('Keeps the saved hours of a closed period and refuses to change it', async () => {
-    const closing = await hoursBankModel.close({ companyId, ...FIRST_PERIOD })
+    const closing = await hoursBankModel.close(
+      { companyId, ...FIRST_PERIOD },
+      TEST_ACTOR
+    )
 
     expect(await findRow(employee.id, FIRST_PERIOD)).toMatchObject({
       onCall: 900,
@@ -218,12 +222,12 @@ describe('standbyPeriodModel', () => {
       standbyPeriodModel.remove({ id: crossingId, companyId })
     ).rejects.toThrow(StandbyPeriodClosedError)
 
-    await hoursBankModel.reopen({ id: closing.id, companyId })
+    await hoursBankModel.reopen({ id: closing.id, companyId }, TEST_ACTOR)
     await standbyPeriodModel.remove({ id: crossingId, companyId })
     expect(await findRow(employee.id, SECOND_PERIOD)).toMatchObject({
       onCall: 0
     })
-    await hoursBankModel.close({ companyId, ...FIRST_PERIOD })
+    await hoursBankModel.close({ companyId, ...FIRST_PERIOD }, TEST_ACTOR)
   })
 
   test('Saves the hours up to the dismissal in the termination and warns when they change', async () => {
@@ -232,13 +236,16 @@ describe('standbyPeriodModel', () => {
       '2026-10-15 20:00',
       '2026-10-16 06:00'
     )
-    await userModel.update({
-      id: dismissed.id,
-      companyId,
-      status: 'dismissed',
-      dismissalDate: DISMISSAL_DATE,
-      dismissalReason: 'resignation'
-    })
+    await userModel.update(
+      {
+        id: dismissed.id,
+        companyId,
+        status: 'dismissed',
+        dismissalDate: DISMISSAL_DATE,
+        dismissalReason: 'resignation'
+      },
+      TEST_ACTOR
+    )
     expect(await findRow(dismissed.id, SECOND_PERIOD)).toMatchObject({
       onCall: 240,
       termination: { outdated: false }
@@ -257,13 +264,16 @@ describe('standbyPeriodModel', () => {
   })
 
   test('Refuses an employee outside the journey control', async () => {
-    await userModel.update({
-      id: employee.id,
-      companyId,
-      status: 'registered',
-      contractType: 'untracked',
-      untrackedReason: 'management'
-    })
+    await userModel.update(
+      {
+        id: employee.id,
+        companyId,
+        status: 'registered',
+        contractType: 'untracked',
+        untrackedReason: 'management'
+      },
+      TEST_ACTOR
+    )
 
     expect(
       await getErrors(

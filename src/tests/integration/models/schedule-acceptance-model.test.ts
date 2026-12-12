@@ -16,6 +16,7 @@ import { NOTE_MAX_LENGTH } from '@/models/schedule-acceptance/utils'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const DATE = '2026-11-03'
@@ -156,7 +157,7 @@ describe('scheduleAcceptanceModel', () => {
   })
 
   test('Refuses to change a day in a closed period of the hours bank', async () => {
-    await hoursBankModel.close({ companyId, ...PERIOD })
+    await hoursBankModel.close({ companyId, ...PERIOD }, TEST_ACTOR)
     const data = { companyId, userId: employee.id, date: DATE }
 
     await expect(scheduleAcceptanceModel.save(data)).rejects.toThrow(

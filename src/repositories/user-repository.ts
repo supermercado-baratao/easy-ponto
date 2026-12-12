@@ -13,9 +13,11 @@ import type {
   UserJobFunction
 } from '@/infra/database/types'
 
+import { insertAuditEvents, type TAuditBuild } from './audit-event-repository'
 import {
   hoursBankTerminationRepository,
-  type THoursBankTerminationSaveData
+  type THoursBankTerminationSaveData,
+  type TTerminationChanges
 } from './hours-bank-termination-repository'
 import { jobFunctionRepository } from './job-function-repository'
 import { userGroupRepository } from './user-group-repository'
@@ -50,41 +52,44 @@ export const userRepository = {
   findUniqueById: async (id: string): Promise<User | null> =>
     (await database.query.users.findFirst({ where: { id } })) ?? null,
 
-  update: async ({
-    id,
-    companyId,
-    groupIds,
-    jobFunctions,
-    termination,
-    previousDismissalDate,
-    ...data
-  }: Pick<
-    User,
-    | 'id'
-    | 'companyId'
-    | 'status'
-    | 'sex'
-    | 'contractType'
-    | 'untrackedReason'
-    | 'contractVariant'
-    | 'contractWeeklyMinutes'
-    | 'birthDate'
-    | 'position'
-    | 'payrollPositionActive'
-    | 'paidBreakExempt'
-    | 'department'
-    | 'payrollNumber'
-    | 'admissionDate'
-    | 'dismissalDate'
-    | 'dismissalReason'
-  > & {
-    groupIds: string[]
-    jobFunctions: Pick<UserJobFunction, 'jobFunctionId' | 'active'>[]
-    // `null` removes the saved termination and `undefined` leaves it as it is
-    termination?: THoursBankTerminationSaveData | null
-    // The dismissal of the previous contract, whose termination stays (#182)
-    previousDismissalDate: string | null
-  }): Promise<User | null> =>
+  update: async (
+    {
+      id,
+      companyId,
+      groupIds,
+      jobFunctions,
+      termination,
+      previousDismissalDate,
+      ...data
+    }: Pick<
+      User,
+      | 'id'
+      | 'companyId'
+      | 'status'
+      | 'sex'
+      | 'contractType'
+      | 'untrackedReason'
+      | 'contractVariant'
+      | 'contractWeeklyMinutes'
+      | 'birthDate'
+      | 'position'
+      | 'payrollPositionActive'
+      | 'paidBreakExempt'
+      | 'department'
+      | 'payrollNumber'
+      | 'admissionDate'
+      | 'dismissalDate'
+      | 'dismissalReason'
+    > & {
+      groupIds: string[]
+      jobFunctions: Pick<UserJobFunction, 'jobFunctionId' | 'active'>[]
+      // `null` removes the saved termination and `undefined` leaves it as it is
+      termination?: THoursBankTerminationSaveData | null
+      // The dismissal of the previous contract, whose termination stays (#182)
+      previousDismissalDate: string | null
+    },
+    audit?: TAuditBuild<{ user: User; terminations: TTerminationChanges }>
+  ): Promise<User | null> =>
     await database.transaction(async (tx) => {
       const [user = null] = await tx
         .update(users)
@@ -97,14 +102,21 @@ export const userRepository = {
         { userId: id, links: jobFunctions },
         tx
       )
-      if (termination !== undefined) {
-        await hoursBankTerminationRepository.removeAfter(
-          { userId: id, date: previousDismissalDate },
-          tx
+      const removed =
+        termination === undefined
+          ? []
+          : await hoursBankTerminationRepository.removeAfter(
+              { userId: id, date: previousDismissalDate },
+              tx
+            )
+      const saved = termination
+        ? await hoursBankTerminationRepository.save(termination, tx)
+        : null
+      if (audit) {
+        await insertAuditEvents(
+          tx,
+          [audit({ user, terminations: { removed, saved } })].flat()
         )
-      }
-      if (termination) {
-        await hoursBankTerminationRepository.save(termination, tx)
       }
       return user
     }),

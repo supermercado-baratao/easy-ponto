@@ -585,6 +585,46 @@ export const punchRecordEvents = pgTable(
   ]
 )
 
+// Who changed what outside the punches, for an inspection or a labor claim (#226). `entity_id` has no foreign
+// key, so a removed record keeps its events, and the employee's discard (#170) takes theirs through
+// `user_id`. `actor_id` has none either: the log outlives the account, and the member's name is copied,
+// as they may leave the company
+export const auditEvents = pgTable(
+  'audit_events',
+  {
+    id: id(),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+    action: text('action').notNull(),
+    source: text('source').notNull().default('manual'),
+    summary: text('summary').notNull(),
+    before: jsonb('before').$type<Record<string, unknown>>(),
+    after: jsonb('after').$type<Record<string, unknown>>(),
+    userId: text('user_id'),
+    actorId: text('actor_id'),
+    actorName: text('actor_name').notNull(),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    index('audit_events_company_id_created_at_idx').on(
+      table.companyId,
+      table.createdAt
+    ),
+    index('audit_events_user_id_idx').on(table.userId),
+    foreignKey({
+      name: 'audit_events_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'audit_events_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
 export const shiftPatterns = pgTable(
   'shift_patterns',
   {

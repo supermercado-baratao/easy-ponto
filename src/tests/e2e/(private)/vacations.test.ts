@@ -6,6 +6,7 @@ import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { userModel } from '@/models/user/model'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 // Acquisition period from 2032-03-01 to 2033-02-28, in the future, so no absence reduces the days
@@ -34,18 +35,21 @@ test.beforeAll(async () => {
     endDate: '2033-11-15'
   })
   const types = await justificationTypeModel.findManyByCompanyId(companyId)
-  await justificationModel.create({
-    companyId,
-    userId: onLeave.id,
-    typeId: types.find(
-      ({ vacationEffect }) => vacationEffect === 'inss-benefit'
-    )!.id,
-    startDate: '2032-04-01',
-    endDate: '2032-10-31',
-    startTime: '',
-    endTime: '',
-    note: ''
-  })
+  await justificationModel.create(
+    {
+      companyId,
+      userId: onLeave.id,
+      typeId: types.find(
+        ({ vacationEffect }) => vacationEffect === 'inss-benefit'
+      )!.id,
+      startDate: '2032-04-01',
+      endDate: '2032-10-31',
+      startTime: '',
+      endTime: '',
+      note: ''
+    },
+    TEST_ACTOR
+  )
 })
 
 const planVacation = async (

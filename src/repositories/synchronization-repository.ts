@@ -16,13 +16,20 @@ import type {
   JustificationCodeMapping,
   PunchReasonMapping,
   PunchRecord,
+  ShiftAssignment,
   Synchronization,
   TInputData,
+  TShiftPatternWithVersions,
   TUserInputData,
   User
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 
+import {
+  insertAuditEvents,
+  type TAuditBuild,
+  type TAuditEventInsert
+} from './audit-event-repository'
 import { justificationCodeMappingRepository } from './justification-code-mapping-repository'
 import { punchReasonMappingRepository } from './punch-reason-mapping-repository'
 import {
@@ -67,6 +74,18 @@ type TFileImportData = {
   codeMappings: TInputData<JustificationCodeMapping>[]
   reasonMappings: TInputData<PunchReasonMapping>[]
   justifications: TInputData<Justification>[]
+}
+
+// The import writes as the member who imported, so its changes reach the activity log (#226)
+export type TFileImportAudit = {
+  users: (TAuditEventInsert | null)[]
+  shiftPattern: TAuditBuild<TShiftPatternWithVersions>
+  replacedAssignments: TAuditBuild<{
+    removed: ShiftAssignment[]
+    ended: { before: ShiftAssignment; after: ShiftAssignment }[]
+  }>
+  shiftAssignment: TAuditBuild<ShiftAssignment>
+  justifications: TAuditBuild<Justification[]>
 }
 
 type TRecordsSaveData = {
@@ -278,17 +297,20 @@ export const synchronizationRepository = {
     })
   },
 
-  importFile: async ({
-    company,
-    users,
-    punchRecords,
-    treatedPunchRecords,
-    shiftPatterns,
-    shiftAssignments,
-    codeMappings,
-    reasonMappings,
-    justifications
-  }: TFileImportData): Promise<Company | null> =>
+  importFile: async (
+    {
+      company,
+      users,
+      punchRecords,
+      treatedPunchRecords,
+      shiftPatterns,
+      shiftAssignments,
+      codeMappings,
+      reasonMappings,
+      justifications
+    }: TFileImportData,
+    audit?: TFileImportAudit
+  ): Promise<Company | null> =>
     await database.transaction(async (tx) => {
       const [updatedCompany = null] = company
         ? await tx
@@ -298,11 +320,16 @@ export const synchronizationRepository = {
             .returning()
         : []
       if (users.length > 0) await userRepository.updateMany(users, tx)
+      if (audit) await insertAuditEvents(tx, audit.users)
       await punchRecordRepository.createManyTreated(punchRecords, tx)
       await punchRecordRepository.treatMany(treatedPunchRecords, tx)
       const shiftPatternIds = new Map<string, string>()
       for (const { key, ...shiftPattern } of shiftPatterns) {
-        const { id } = await shiftPatternRepository.create(shiftPattern, tx)
+        const { id } = await shiftPatternRepository.create(
+          shiftPattern,
+          tx,
+          audit?.shiftPattern
+        )
         shiftPatternIds.set(key, id)
       }
       for (const {
@@ -317,7 +344,8 @@ export const synchronizationRepository = {
             startDate,
             endDate: dayjs(startDate).subtract(1, 'day').format('YYYY-MM-DD')
           },
-          tx
+          tx,
+          audit?.replacedAssignments
         )
         await shiftAssignmentRepository.create(
           {
@@ -330,13 +358,20 @@ export const synchronizationRepository = {
                 ? link.shiftPatternId
                 : shiftPatternIds.get(link.shiftPatternKey)!
           },
+          audit?.shiftAssignment,
           tx
         )
       }
       await justificationCodeMappingRepository.saveMany(codeMappings, tx)
       await punchReasonMappingRepository.saveMany(reasonMappings, tx)
       if (justifications.length > 0) {
-        await tx.insert(justificationsTable).values(justifications)
+        const created = await tx
+          .insert(justificationsTable)
+          .values(justifications)
+          .returning()
+        if (audit) {
+          await insertAuditEvents(tx, [audit.justifications(created)].flat())
+        }
       }
       return updatedCompany
     })

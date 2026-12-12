@@ -8,13 +8,27 @@ import type {
 } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
-import { hoursBankModel } from '@/models/hours-bank/model'
+import {
+  buildAuditEvent,
+  formatAuditDate,
+  type TAuditActor,
+  type TAuditSnapshot,
+  type TAuditSource
+} from '@/models/audit-event/utils'
+import {
+  buildTerminationEvent,
+  hoursBankModel
+} from '@/models/hours-bank/model'
 import { isInClosedPeriod } from '@/models/hours-bank/utils'
 import { JobFunctionNotFoundError } from '@/models/job-function/errors'
 import { findPayrollFunction } from '@/models/job-function/utils'
 import { UserGroupNotFoundError } from '@/models/user-group/errors'
+import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
-import { hoursBankTerminationRepository } from '@/repositories/hours-bank-termination-repository'
+import {
+  hoursBankTerminationRepository,
+  type TTerminationChanges
+} from '@/repositories/hours-bank-termination-repository'
 import { jobFunctionRepository } from '@/repositories/job-function-repository'
 import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 import { userGroupRepository } from '@/repositories/user-group-repository'
@@ -54,6 +68,129 @@ const DATE_FORMAT = 'YYYY-MM-DD'
 const today = (): string => wallClockNow().format(DATE_FORMAT)
 
 const formatDate = (date: string): string => dayjs(date).format('DD/MM/YYYY')
+
+type TUserOrganization = {
+  groups: string[]
+  jobFunctions: string[]
+}
+
+// Never the device fields (the password, the RFID, ...), only what the editor or the report changes
+const toUserSnapshot = (
+  user: User,
+  organization?: TUserOrganization
+): TAuditSnapshot => ({
+  name: user.name,
+  cpf: user.cpf,
+  payrollNumber: user.payrollNumber,
+  admissionDate: formatAdmissionDate(user),
+  position: user.position,
+  payrollPositionActive: user.payrollPositionActive,
+  department: user.department,
+  status: user.status,
+  dismissalDate: user.dismissalDate,
+  dismissalReason: user.dismissalReason,
+  sex: user.sex,
+  contractType: user.contractType,
+  untrackedReason: user.untrackedReason,
+  contractVariant: user.contractVariant,
+  contractWeeklyMinutes: user.contractWeeklyMinutes,
+  birthDate: user.birthDate,
+  paidBreakExempt: user.paidBreakExempt,
+  ...organization
+})
+
+export const buildUserEvent = ({
+  actor,
+  before,
+  after,
+  summary = 'Cadastro',
+  source
+}: {
+  actor: TAuditActor
+  before: { user: User; organization?: TUserOrganization }
+  after: { user: User; organization?: TUserOrganization }
+  summary?: string
+  source?: TAuditSource
+}): TAuditEventInsert | null =>
+  buildAuditEvent({
+    actor,
+    companyId: after.user.companyId,
+    entityType: 'user',
+    entityId: after.user.id,
+    action: 'update',
+    summary,
+    before: toUserSnapshot(before.user, before.organization),
+    after: toUserSnapshot(after.user, after.organization),
+    userId: after.user.id,
+    source
+  })
+
+const buildTerminationEvents = (
+  actor: TAuditActor,
+  { removed, saved }: TTerminationChanges
+): (TAuditEventInsert | null)[] => [
+  ...removed
+    .filter(({ endDate }) => endDate !== saved?.endDate)
+    .map((before) => buildTerminationEvent({ actor, before })),
+  saved &&
+    buildTerminationEvent({
+      actor,
+      before: removed.find(({ endDate }) => endDate === saved.endDate),
+      after: saved
+    })
+]
+
+const toOrganization = (
+  {
+    groupIds,
+    jobFunctions
+  }: {
+    groupIds: string[]
+    jobFunctions: { jobFunctionId: string; active: boolean }[]
+  },
+  names: { groups: Map<string, string>; jobFunctions: Map<string, string> }
+): TUserOrganization => ({
+  groups: groupIds
+    .map((id) => names.groups.get(id) ?? id)
+    .toSorted((a, b) => a.localeCompare(b, 'pt-BR')),
+  jobFunctions: jobFunctions
+    .map(({ jobFunctionId, active }) => {
+      const name = names.jobFunctions.get(jobFunctionId) ?? jobFunctionId
+      return active ? name : `${name} (inativa)`
+    })
+    .toSorted((a, b) => a.localeCompare(b, 'pt-BR'))
+})
+
+const toEmploymentSnapshot = (employment: UserEmployment): TAuditSnapshot => ({
+  admissionDate: employment.admissionDate,
+  dismissalDate: employment.dismissalDate,
+  dismissalReason: employment.dismissalReason
+})
+
+const buildEmploymentEvent = ({
+  actor,
+  user,
+  before,
+  after
+}: {
+  actor: TAuditActor
+  user: User
+  before?: UserEmployment
+  after?: UserEmployment
+}): TAuditEventInsert | null => {
+  const employment = (after ?? before)!
+  return buildAuditEvent({
+    actor,
+    companyId: user.companyId,
+    entityType: 'user-employment',
+    entityId: employment.id,
+    action: before ? (after ? 'update' : 'remove') : 'create',
+    summary: `Contrato anterior, desligado em ${formatAuditDate(employment.dismissalDate)}`,
+    before: before && toEmploymentSnapshot(before),
+    after: after && toEmploymentSnapshot(after),
+    userId: user.id
+  })
+}
 
 const throwFieldError = (
   path: string,
@@ -260,7 +397,10 @@ const resolveTermination = async ({
   }
 }
 
-const update = async (data: TUserUpdateData): Promise<User> => {
+const update = async (
+  data: TUserUpdateData,
+  actor: TAuditActor
+): Promise<User> => {
   const validData = updateSchema.parse(data)
   const saved = await userRepository.findUniqueById(validData.id)
   if (saved?.companyId !== validData.companyId) {
@@ -315,15 +455,47 @@ const update = async (data: TUserUpdateData): Promise<User> => {
     dismissalReason: validData.dismissalReason,
     untracked: isUntracked(validData)
   })
-  const user = await userRepository.update({
-    ...validData,
-    ...termination,
-    previousDismissalDate,
-    // The payroll position already stands for its function, with its own active flag
-    jobFunctions: validData.jobFunctions.filter(
-      ({ jobFunctionId }) => jobFunctionId !== payrollFunction?.id
-    )
-  })
+  // The payroll position already stands for its function, with its own active flag
+  const savedFunctions = validData.jobFunctions.filter(
+    ({ jobFunctionId }) => jobFunctionId !== payrollFunction?.id
+  )
+  const [members, links] = await Promise.all([
+    userGroupRepository.findMembersByCompanyId(validData.companyId),
+    jobFunctionRepository.findUserFunctionsByCompanyId(validData.companyId)
+  ])
+  const names = {
+    groups: new Map(groups.map(({ id, name }) => [id, name])),
+    jobFunctions: new Map(jobFunctions.map(({ id, name }) => [id, name]))
+  }
+  const before = toOrganization(
+    {
+      groupIds: members
+        .filter(({ userId }) => userId === saved.id)
+        .map(({ groupId }) => groupId),
+      jobFunctions: links.filter(({ userId }) => userId === saved.id)
+    },
+    names
+  )
+  const after = toOrganization(
+    { groupIds: validData.groupIds, jobFunctions: savedFunctions },
+    names
+  )
+  const user = await userRepository.update(
+    {
+      ...validData,
+      ...termination,
+      previousDismissalDate,
+      jobFunctions: savedFunctions
+    },
+    ({ user, terminations }) => [
+      buildUserEvent({
+        actor,
+        before: { user: saved, organization: before },
+        after: { user, organization: after }
+      }),
+      ...buildTerminationEvents(actor, terminations)
+    ]
+  )
   return user ?? throwUserNotFound(validData.id, validData.companyId)
 }
 
@@ -338,7 +510,10 @@ const findEmployments = async (params: {
   await userEmploymentRepository.findManyByUserIds(params.userIds)
 
 // The current contract becomes a previous one, with its termination, and the new one starts with the bank at zero
-const readmit = async (data: TUserReadmitData): Promise<User> => {
+const readmit = async (
+  data: TUserReadmitData,
+  actor: TAuditActor
+): Promise<User> => {
   const { id, companyId, admissionDate } = readmitSchema.parse(data)
   const user = await findOwnedUser(id, companyId)
   if (user.status !== 'dismissed' || user.dismissalDate === null) {
@@ -366,21 +541,33 @@ const readmit = async (data: TUserReadmitData): Promise<User> => {
       admissionDate
     )
   }
-  const readmitted = await userEmploymentRepository.readmit({
-    user,
-    employment: {
-      admissionDate: formatAdmissionDate(user),
-      dismissalDate: user.dismissalDate,
-      dismissalReason: user.dismissalReason
+  const readmitted = await userEmploymentRepository.readmit(
+    {
+      user,
+      employment: {
+        admissionDate: formatAdmissionDate(user),
+        dismissalDate: user.dismissalDate,
+        dismissalReason: user.dismissalReason
+      },
+      admissionDate: dayjs(admissionDate).toDate()
     },
-    admissionDate: dayjs(admissionDate).toDate()
-  })
+    ({ user: after, employment }) => [
+      buildUserEvent({
+        actor,
+        before: { user },
+        after: { user: after },
+        summary: `Readmissão em ${formatAuditDate(admissionDate)}`
+      }),
+      buildEmploymentEvent({ actor, user: after, after: employment })
+    ]
+  )
   return readmitted ?? throwUserNotFound(id, companyId)
 }
 
 // Only the last readmission is undone, while the current contract has no dismissal or closed period of its own
 const undoReadmission = async (
-  params: TUserUndoReadmissionParams
+  params: TUserUndoReadmissionParams,
+  actor: TAuditActor
 ): Promise<User> => {
   const { id, companyId } = undoReadmissionSchema.parse(params)
   const user = await findOwnedUser(id, companyId)
@@ -415,16 +602,25 @@ const undoReadmission = async (
       `User ${id} has vacations after ${employment.dismissalDate}`
     )
   }
-  const restored = await userEmploymentRepository.undoReadmission({
-    user,
-    employment
-  })
+  const restored = await userEmploymentRepository.undoReadmission(
+    { user, employment },
+    (after) => [
+      buildUserEvent({
+        actor,
+        before: { user },
+        after: { user: after },
+        summary: 'Readmissão desfeita'
+      }),
+      buildEmploymentEvent({ actor, user: after, before: employment })
+    ]
+  )
   return restored ?? throwUserNotFound(id, companyId)
 }
 
 // A previous contract keeps its termination, recalculated while it is open (#182)
 const updateEmployment = async (
-  data: TUserEmploymentUpdateData
+  data: TUserEmploymentUpdateData,
+  actor: TAuditActor
 ): Promise<UserEmployment> => {
   const { id, userId, companyId, ...validData } =
     updateEmploymentSchema.parse(data)
@@ -517,11 +713,13 @@ const updateEmployment = async (
       dismissalDate: validData.dismissalDate
     })
   }
-  const employment = await userEmploymentRepository.update({
-    saved,
-    data: validData,
-    termination: await getTermination()
-  })
+  const employment = await userEmploymentRepository.update(
+    { saved, data: validData, termination: await getTermination() },
+    ({ employment, terminations }) => [
+      buildEmploymentEvent({ actor, user, before: saved, after: employment }),
+      ...buildTerminationEvents(actor, terminations)
+    ]
+  )
   if (!employment) {
     throw new UserEmploymentNotFoundError(
       `UserEmployment ${id} not found for user ${userId}`

@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { companyModel } from '@/models/company/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { DEFAULT_JOURNEY_RULES } from '@/models/journey-rules/utils'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 beforeAll(async () => {
@@ -39,19 +40,22 @@ describe('Journey Rules Model', () => {
       createCompany()
     ])
 
-    await journeyRulesModel.saveRules({
-      companyId,
-      punchTolerance: '0',
-      dailyTolerance: '15',
-      maxLunch: '01:30',
-      maxDailyJourney: '10:00',
-      maxContinuousWork: '05:00',
-      minBreak: '00:30',
-      minRestBetweenJourneys: '12:00',
-      maxDailyOvertime: '01:00',
-      maxBreakShift: '30',
-      maxPaidBreak: '25'
-    })
+    await journeyRulesModel.saveRules(
+      {
+        companyId,
+        punchTolerance: '0',
+        dailyTolerance: '15',
+        maxLunch: '01:30',
+        maxDailyJourney: '10:00',
+        maxContinuousWork: '05:00',
+        minBreak: '00:30',
+        minRestBetweenJourneys: '12:00',
+        maxDailyOvertime: '01:00',
+        maxBreakShift: '30',
+        maxPaidBreak: '25'
+      },
+      TEST_ACTOR
+    )
 
     expect(await findRules(companyId)).toMatchObject({
       punchTolerance: 0,
@@ -72,14 +76,17 @@ describe('Journey Rules Model', () => {
     const companyId = await createCompany()
     await orchestrator.createOvertimeBands(companyId)
 
-    await journeyRulesModel.saveOvertimeBands({
-      companyId,
-      'workday-1-upTo': '02:00',
-      'workday-1-percentage': '50',
-      'workday-2-percentage': '100',
-      'day-off-1-percentage': '100',
-      'holiday-1-percentage': '150'
-    })
+    await journeyRulesModel.saveOvertimeBands(
+      {
+        companyId,
+        'workday-1-upTo': '02:00',
+        'workday-1-percentage': '50',
+        'workday-2-percentage': '100',
+        'day-off-1-percentage': '100',
+        'holiday-1-percentage': '150'
+      },
+      TEST_ACTOR
+    )
 
     const { overtimeBands } = await journeyRulesModel.findByCompanyId(companyId)
     expect(

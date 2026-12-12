@@ -11,6 +11,7 @@ import {
 } from 'vitest'
 
 import { database } from '@/infra/database/client'
+import { buildAuditEvent } from '@/models/audit-event/utils'
 import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
@@ -25,7 +26,9 @@ import { getAfdRecordLines } from '@/models/synchronization/_utils/afd-file'
 import { DeviceSwapPendingError } from '@/models/synchronization/errors'
 import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
+import { auditEventRepository } from '@/repositories/audit-event-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import {
   SERIAL_NUMBER,
   startSynchronization,
@@ -40,13 +43,16 @@ const NEW_SERIAL_NUMBER = '00000000000000043'
 
 const populate = async () => {
   const company = await companyModel.create(orchestrator.createCompanyData())
-  await deviceCredentialsModel.upsert({
-    model: DEFAULT_DEVICE_MODEL,
-    companyId: company.id,
-    ip: faker.internet.ipv4(),
-    login: faker.internet.username(),
-    password: faker.internet.password()
-  })
+  await deviceCredentialsModel.upsert(
+    {
+      model: DEFAULT_DEVICE_MODEL,
+      companyId: company.id,
+      ip: faker.internet.ipv4(),
+      login: faker.internet.username(),
+      password: faker.internet.password()
+    },
+    TEST_ACTOR
+  )
   const editorId = await orchestrator.createMember({
     companyId: company.id,
     role: 'admin',
@@ -187,6 +193,19 @@ describe('recordRetentionModel', () => {
         actorId: data.editorId,
         actorName: 'Editor'
       })
+      await auditEventRepository.create([
+        buildAuditEvent({
+          actor: TEST_ACTOR,
+          companyId: data.company.id,
+          entityType: 'user',
+          entityId: former.id,
+          action: 'update',
+          summary: former.name,
+          before: { name: 'Antes' },
+          after: { name: former.name },
+          userId: former.id
+        })
+      ])
 
       await recordRetentionModel.discard({
         companyId: data.company.id,
@@ -197,6 +216,11 @@ describe('recordRetentionModel', () => {
       expect(await findUser(data.company.id, FORMER_PIS)).toBeUndefined()
       expect(
         await countRows(sql`SELECT count(*) FROM punch_record_events`)
+      ).toBe(0)
+      expect(
+        await countRows(
+          sql`SELECT count(*) FROM audit_events WHERE entity_id = ${former.id}`
+        )
       ).toBe(0)
       const records = await punchRecordModel.findMany({
         companyId: data.company.id

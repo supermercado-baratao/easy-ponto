@@ -20,6 +20,7 @@ import { wallClockNow } from '@/infra/dayjs'
 import { KnownError, NotFoundError, ValidationError } from '@/infra/errors'
 import { realtimeService } from '@/infra/realtime'
 import { accountModel } from '@/models/account/model'
+import type { TAuditActor } from '@/models/audit-event/utils'
 import { companyModel } from '@/models/company/model'
 import { updateSchema as companyUpdateSchema } from '@/models/company/schema'
 import type {
@@ -36,6 +37,7 @@ import type { TDeviceCompany, TDeviceUser } from '@/models/device/types'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { holidayModel } from '@/models/holiday/model'
 import { findHolidayOnDate } from '@/models/holiday/utils'
+import { buildJustificationEvent } from '@/models/justification/model'
 import { createSchema as justificationCreateSchema } from '@/models/justification/schema'
 import { findOverlappingJustification } from '@/models/justification/utils'
 import { justificationTypeModel } from '@/models/justification-type/model'
@@ -49,11 +51,17 @@ import {
 } from '@/models/punch-record/schema'
 import type { TPunchRecordEventData } from '@/models/punch-record/types'
 import { recordRetentionModel } from '@/models/record-retention/model'
-import { shiftAssignmentModel } from '@/models/shift-assignment/model'
-import { shiftPatternModel } from '@/models/shift-pattern/model'
+import {
+  buildAssignmentEvent,
+  shiftAssignmentModel
+} from '@/models/shift-assignment/model'
+import {
+  buildShiftPatternEvent,
+  shiftPatternModel
+} from '@/models/shift-pattern/model'
 import { timeCardReportModel } from '@/models/time-card-report/model'
 import type { TTimeCardReportFormat } from '@/models/time-card-report/types'
-import { userModel } from '@/models/user/model'
+import { buildUserEvent, userModel } from '@/models/user/model'
 import { deviceRepository } from '@/repositories/device-repository'
 import { justificationCodeMappingRepository } from '@/repositories/justification-code-mapping-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
@@ -249,16 +257,20 @@ const saveDeviceUsers = async (
   await accountModel.createEmployeeAccounts(companyId)
 }
 
-const saveStartDate = async (input: {
-  companyId: string
-  syncStartDate: string
-}): Promise<void> => {
+const saveStartDate = async (
+  input: {
+    companyId: string
+    syncStartDate: string
+  },
+  actor: TAuditActor
+): Promise<void> => {
   const { companyId, syncStartDate } = saveStartDateSchema.parse(input)
   const { deviceCredentials } = await findCompany(companyId)
-  await deviceCredentialsModel.saveSyncStartDate({
-    id: deviceCredentials.id,
-    syncStartDate
-  })
+  await deviceCredentialsModel.saveSyncStartDate(
+    { companyId, credentials: deviceCredentials },
+    syncStartDate,
+    actor
+  )
 }
 
 const interruptStale = async (companyId: string): Promise<void> => {
@@ -1133,59 +1145,136 @@ const importFile = async ({
   const previousDismissals = new Map(
     employments.map(({ userId, dismissalDate }) => [userId, dismissalDate])
   )
-  const updatedCompany = await synchronizationRepository.importFile({
-    company:
-      company.registration === report.company.registration
-        ? null
-        : toCompanyUpdate(
-            companyUpdateSchema.parse({
-              id: company.id,
-              registration: report.company.registration
-            })
-          ),
-    users: getUsersToUpdate(matches, report.users, previousDismissals),
-    punchRecords: punchRecordPlan.create.map((record) => {
-      const {
-        companyId,
-        pis,
-        datetime,
-        reason = null
-      } = createIncludedSchema.parse(record)
-      return {
-        data: { companyId, pis, datetime, reason, origin: 'included' },
-        event: toEvent({ action: 'include', datetime, reason })
-      }
-    }),
-    treatedPunchRecords: [
-      ...punchRecordPlan.updateReasons.map(({ id, reason }) => ({
-        id,
-        data: { reason },
-        event: toEvent({
-          action: 'update',
-          datetime: savedById.get(id)!.datetime,
-          reason,
-          previousReason: legacyReason
-        })
+  const usersToUpdate = getUsersToUpdate(
+    matches,
+    report.users,
+    previousDismissals
+  )
+  const usersById = new Map(matchedUsers.map((user) => [user.id, user]))
+  const typeNames = new Map(codes.types.map(({ id, name }) => [id, name]))
+  const patternNames = new Map(savedPatterns.map(({ id, name }) => [id, name]))
+  const source = 'import'
+  const updatedCompany = await synchronizationRepository.importFile(
+    {
+      company:
+        company.registration === report.company.registration
+          ? null
+          : toCompanyUpdate(
+              companyUpdateSchema.parse({
+                id: company.id,
+                registration: report.company.registration
+              })
+            ),
+      users: usersToUpdate,
+      punchRecords: punchRecordPlan.create.map((record) => {
+        const {
+          companyId,
+          pis,
+          datetime,
+          reason = null
+        } = createIncludedSchema.parse(record)
+        return {
+          data: { companyId, pis, datetime, reason, origin: 'included' },
+          event: toEvent({ action: 'include', datetime, reason })
+        }
+      }),
+      treatedPunchRecords: [
+        ...punchRecordPlan.updateReasons.map(({ id, reason }) => ({
+          id,
+          data: { reason },
+          event: toEvent({
+            action: 'update',
+            datetime: savedById.get(id)!.datetime,
+            reason,
+            previousReason: legacyReason
+          })
+        })),
+        ...punchRecordPlan.disregard.map(({ id, reason }) => ({
+          id,
+          data: { disregardedAt, disregardReason: reason },
+          event: toEvent({
+            action: 'disregard',
+            datetime: savedById.get(id)!.datetime,
+            reason
+          })
+        }))
+      ],
+      shiftPatterns: shiftPatterns.map((shiftPattern) => ({
+        ...shiftPattern,
+        companyId: company.id
       })),
-      ...punchRecordPlan.disregard.map(({ id, reason }) => ({
-        id,
-        data: { disregardedAt, disregardReason: reason },
-        event: toEvent({
-          action: 'disregard',
-          datetime: savedById.get(id)!.datetime,
-          reason
+      shiftAssignments,
+      codeMappings: codes.codeMappings,
+      reasonMappings: punchReasons.reasonMappings,
+      justifications: justificationsToCreate
+    },
+    {
+      users: usersToUpdate.map(({ id, ...fields }) => {
+        const user = usersById.get(id)!
+        return buildUserEvent({
+          actor,
+          before: { user },
+          after: { user: { ...user, ...fields } },
+          source
         })
-      }))
-    ],
-    shiftPatterns: shiftPatterns.map((shiftPattern) => ({
-      ...shiftPattern,
-      companyId: company.id
-    })),
-    shiftAssignments,
-    codeMappings: codes.codeMappings,
-    reasonMappings: punchReasons.reasonMappings,
-    justifications: justificationsToCreate
-  })
+      }),
+      shiftPattern: (shiftPattern) => {
+        patternNames.set(shiftPattern.id, shiftPattern.name)
+        return buildShiftPatternEvent({
+          actor,
+          action: 'create',
+          after: shiftPattern,
+          source
+        })
+      },
+      replacedAssignments: ({ removed, ended }) => [
+        ...removed.map((assignment) => {
+          const shiftPatternName =
+            patternNames.get(assignment.shiftPatternId) ?? ''
+          return buildAssignmentEvent({
+            actor,
+            companyId: company.id,
+            action: 'remove',
+            shiftPatternName,
+            before: { assignment, shiftPatternName },
+            source
+          })
+        }),
+        ...ended.map(({ before, after }) => {
+          const shiftPatternName = patternNames.get(after.shiftPatternId) ?? ''
+          return buildAssignmentEvent({
+            actor,
+            companyId: company.id,
+            action: 'update',
+            shiftPatternName,
+            before: { assignment: before, shiftPatternName },
+            after,
+            source
+          })
+        })
+      ],
+      shiftAssignment: (assignment) =>
+        buildAssignmentEvent({
+          actor,
+          companyId: company.id,
+          action: 'create',
+          shiftPatternName: patternNames.get(assignment.shiftPatternId) ?? '',
+          after: assignment,
+          source
+        }),
+      justifications: (created) =>
+        created.map((justification) =>
+          buildJustificationEvent({
+            actor,
+            companyId: company.id,
+            action: 'create',
+            typeName: typeNames.get(justification.typeId) ?? '',
+            after: justification,
+            source
+          })
+        )
+    }
+  )
   // The report may fill the CPF of an employee the device saved without one
   await accountModel.createEmployeeAccounts(company.id)
 

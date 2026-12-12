@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import type { RestRule, TRestRuleWithRelations } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import { buildAuditEvent, type TAuditActor } from '@/models/audit-event/utils'
 import { findHoliday } from '@/models/holiday/utils'
 import { restRestrictionModel } from '@/models/rest-restriction/model'
 import { isInactiveUser } from '@/models/user/utils'
@@ -226,20 +227,35 @@ const preview = async (
 }
 
 const generate = async (
-  params: TRestRulePeriodParams
+  params: TRestRulePeriodParams,
+  actor: TAuditActor
 ): Promise<TRestGenerateResult> => {
+  const { companyId } = periodSchema.parse(params)
   const { initialDate, finalDate, userIds, moves, adjustments } =
     await computeMoves(params)
-  await restRuleRepository.replaceRuleAdjustments({
-    userIds,
-    initialDate,
-    finalDate,
-    adjustments
-  })
-  return {
+  const result = {
     moved: moves.filter(({ target }) => target !== null).length,
     unmoved: moves.filter(({ target }) => target === null).length
   }
+  const month = dayjs(initialDate).format('MM/YYYY')
+  await restRuleRepository.replaceRuleAdjustments(
+    { userIds, initialDate, finalDate, adjustments },
+    ({ removed, saved }) =>
+      buildAuditEvent({
+        actor,
+        companyId,
+        entityType: 'rest-rule-generation',
+        entityId: initialDate.slice(0, 7),
+        action: 'create',
+        summary: `Folgas de ${month}`,
+        after: {
+          ...result,
+          removedAdjustments: removed,
+          savedAdjustments: saved
+        }
+      })
+  )
+  return result
 }
 
 export const restRuleModel = {

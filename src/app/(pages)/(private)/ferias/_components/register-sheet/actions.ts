@@ -2,7 +2,7 @@
 
 import { refresh } from 'next/cache'
 
-import { handleFormAction } from '@/entry/form-action'
+import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
 
@@ -12,12 +12,12 @@ export const register = async (
   state: TRegisterFormState,
   formData: FormData
 ): Promise<TRegisterFormState> => {
-  const { company } = await requireEditor()
+  const { company, actor } = await requireEditor()
   const values = Object.fromEntries(formData) as TRegisterFormValues
   formData.set('companyId', company.id)
   const { success, errors, fatalError, message, action } =
     await handleFormAction(
-      vacationPlanModel.registerJustification,
+      withActor(vacationPlanModel.registerJustification, actor),
       state,
       formData
     )

@@ -20,6 +20,7 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 let companyId: string
@@ -432,11 +433,14 @@ describe('Punch record treatment', () => {
   describe('a closed period', () => {
     test('Refuses to treat the punches of a closed period of the hours bank', async () => {
       const record = await devicePunch('2026-10-15T08:00:00Z', 8)
-      await hoursBankModel.close({
-        companyId,
-        initialDate: '2026-10-01',
-        finalDate: '2026-10-31'
-      })
+      await hoursBankModel.close(
+        {
+          companyId,
+          initialDate: '2026-10-01',
+          finalDate: '2026-10-31'
+        },
+        TEST_ACTOR
+      )
 
       await expect(
         punchRecordModel.disregard({

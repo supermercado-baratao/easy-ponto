@@ -14,6 +14,7 @@ import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { hoursBankTerminationRepository } from '@/repositories/hours-bank-termination-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const BEFORE_EXCEPTION = '2026-11-02'
@@ -109,12 +110,15 @@ describe('exceptionAbsenceModel', () => {
   })
 
   test('Counts only the days under contract as worked by the schedule', async () => {
-    const admitted = await userModel.update({
-      id: colleague.id,
-      companyId,
-      status: 'registered',
-      admissionDate: DATE
-    })
+    const admitted = await userModel.update(
+      {
+        id: colleague.id,
+        companyId,
+        status: 'registered',
+        admissionDate: DATE
+      },
+      TEST_ACTOR
+    )
 
     expect(await findExceptions(admitted)).toEqual([
       null,
@@ -126,13 +130,16 @@ describe('exceptionAbsenceModel', () => {
   })
 
   test('Starts the termination of an employee without punches on the first day under the records by exception', async () => {
-    const user = await userModel.update({
-      id: dismissed.id,
-      companyId,
-      status: 'dismissed',
-      dismissalDate: DISMISSAL_DATE,
-      dismissalReason: 'resignation'
-    })
+    const user = await userModel.update(
+      {
+        id: dismissed.id,
+        companyId,
+        status: 'dismissed',
+        dismissalDate: DISMISSAL_DATE,
+        dismissalReason: 'resignation'
+      },
+      TEST_ACTOR
+    )
 
     expect(await findExceptions(user)).toEqual([
       null,
@@ -151,7 +158,7 @@ describe('exceptionAbsenceModel', () => {
   })
 
   test('Refuses to change a day in a closed period of the hours bank', async () => {
-    await hoursBankModel.close({ companyId, ...PERIOD })
+    await hoursBankModel.close({ companyId, ...PERIOD }, TEST_ACTOR)
     const data = { companyId, userId: employee.id, date: DATE }
 
     await expect(exceptionAbsenceModel.create(data)).rejects.toThrow(

@@ -12,10 +12,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/app/components/ui/shadcn/dropdown-menu'
+import { getRoleLabel } from '@/app/utils/member-role'
 import type { TMember, TMemberActor } from '@/models/member/types'
 import { canTransferOwnership, getAssignableRoles } from '@/models/member/utils'
 
-import { getRoleLabel, getRowActionsId } from '../utils'
+import { getRowActionsId } from '../utils'
 import { useMemberActions } from './member-actions-provider'
 
 export const MemberActionsMenu = ({

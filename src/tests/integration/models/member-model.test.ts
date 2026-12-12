@@ -10,6 +10,7 @@ import { ADMIN_ROLE, OWNER_ROLE, VIEWER_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
 import { memberModel } from '@/models/member/model'
 import type { TMember } from '@/models/member/types'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator, { MOCKED_ADMIN } from '@/tests/orchestrator'
 
 let companyId: string
@@ -48,7 +49,7 @@ const addMember = async (
   actor = owner
 ): Promise<TMember> => {
   const data = createMemberData(role)
-  await memberModel.add({ ...actor, companyId, ...data })
+  await memberModel.add({ ...actor, companyId, ...data }, TEST_ACTOR)
   const members = await memberModel.findManyByCompanyId(companyId)
   return members.find(({ email }) => email === data.email)!
 }
@@ -97,7 +98,7 @@ describe('Member Model', () => {
     test('Creates an account with a temporary password that must be changed', async () => {
       const data = createMemberData(ADMIN_ROLE)
 
-      await memberModel.add({ ...owner, companyId, ...data })
+      await memberModel.add({ ...owner, companyId, ...data }, TEST_ACTOR)
 
       const account = await findAccount(data.email)
       expect(account.mustChangePassword).toBe(true)
@@ -123,12 +124,15 @@ describe('Member Model', () => {
         companyId: otherCompanyId
       })
 
-      await memberModel.add({
-        ...owner,
-        companyId,
-        ...createMemberData(),
-        email: existing.email
-      })
+      await memberModel.add(
+        {
+          ...owner,
+          companyId,
+          ...createMemberData(),
+          email: existing.email
+        },
+        TEST_ACTOR
+      )
 
       const account = await findAccount(existing.email)
       expect(account.name).toBe(existing.name)
@@ -145,36 +149,45 @@ describe('Member Model', () => {
 
     test('Refuses an email that is already a member of the company', async () => {
       const data = createMemberData()
-      await memberModel.add({ ...owner, companyId, ...data })
+      await memberModel.add({ ...owner, companyId, ...data }, TEST_ACTOR)
 
       await expect(
-        memberModel.add({
-          ...owner,
-          companyId,
-          ...createMemberData(),
-          email: data.email
-        })
+        memberModel.add(
+          {
+            ...owner,
+            companyId,
+            ...createMemberData(),
+            email: data.email
+          },
+          TEST_ACTOR
+        )
       ).rejects.toThrow(ZodError)
     })
 
     test("Refuses an employee's email", async () => {
       await expect(
-        memberModel.add({
-          ...owner,
-          companyId,
-          ...createMemberData(),
-          email: '12345678909@funcionario.invalid'
-        })
+        memberModel.add(
+          {
+            ...owner,
+            companyId,
+            ...createMemberData(),
+            email: '12345678909@funcionario.invalid'
+          },
+          TEST_ACTOR
+        )
       ).rejects.toThrow(ZodError)
     })
 
     test('Refuses the owner role', async () => {
       await expect(
-        memberModel.add({
-          ...owner,
-          companyId,
-          ...createMemberData(OWNER_ROLE)
-        })
+        memberModel.add(
+          {
+            ...owner,
+            companyId,
+            ...createMemberData(OWNER_ROLE)
+          },
+          TEST_ACTOR
+        )
       ).rejects.toThrow(ZodError)
     })
 
@@ -191,18 +204,24 @@ describe('Member Model', () => {
       const viewer = await addMember(VIEWER_ROLE)
       const admin = await addMember(ADMIN_ROLE)
 
-      await memberModel.changeRole({
-        ...owner,
-        companyId,
-        id: viewer.id,
-        role: ADMIN_ROLE
-      })
-      await memberModel.changeRole({
-        ...owner,
-        companyId,
-        id: admin.id,
-        role: VIEWER_ROLE
-      })
+      await memberModel.changeRole(
+        {
+          ...owner,
+          companyId,
+          id: viewer.id,
+          role: ADMIN_ROLE
+        },
+        TEST_ACTOR
+      )
+      await memberModel.changeRole(
+        {
+          ...owner,
+          companyId,
+          id: admin.id,
+          role: VIEWER_ROLE
+        },
+        TEST_ACTOR
+      )
 
       const roles = await findRoles()
       expect(roles[viewer.id]).toBe(ADMIN_ROLE)
@@ -215,20 +234,26 @@ describe('Member Model', () => {
       const viewer = await addMember(VIEWER_ROLE)
 
       await expect(
-        memberModel.changeRole({
-          ...asActor(admin),
-          companyId,
-          id: viewer.id,
-          role: ADMIN_ROLE
-        })
+        memberModel.changeRole(
+          {
+            ...asActor(admin),
+            companyId,
+            id: viewer.id,
+            role: ADMIN_ROLE
+          },
+          TEST_ACTOR
+        )
       ).rejects.toThrow()
       await expect(
-        memberModel.changeRole({
-          ...asActor(admin),
-          companyId,
-          id: otherAdmin.id,
-          role: VIEWER_ROLE
-        })
+        memberModel.changeRole(
+          {
+            ...asActor(admin),
+            companyId,
+            id: otherAdmin.id,
+            role: VIEWER_ROLE
+          },
+          TEST_ACTOR
+        )
       ).rejects.toThrow()
     })
 
@@ -236,12 +261,15 @@ describe('Member Model', () => {
       const [ownerMember] = await memberModel.findManyByCompanyId(companyId)
 
       await expect(
-        memberModel.changeRole({
-          ...owner,
-          companyId,
-          id: ownerMember.id,
-          role: ADMIN_ROLE
-        })
+        memberModel.changeRole(
+          {
+            ...owner,
+            companyId,
+            id: ownerMember.id,
+            role: ADMIN_ROLE
+          },
+          TEST_ACTOR
+        )
       ).rejects.toThrow()
 
       const roles = await findRoles()
@@ -260,12 +288,15 @@ describe('Member Model', () => {
       )
 
       await expect(
-        memberModel.changeRole({
-          ...owner,
-          companyId,
-          id: other.id,
-          role: ADMIN_ROLE
-        })
+        memberModel.changeRole(
+          {
+            ...owner,
+            companyId,
+            id: other.id,
+            role: ADMIN_ROLE
+          },
+          TEST_ACTOR
+        )
       ).rejects.toThrow()
     })
   })
@@ -275,11 +306,14 @@ describe('Member Model', () => {
       const [ownerMember] = await memberModel.findManyByCompanyId(companyId)
       const viewer = await addMember(VIEWER_ROLE)
 
-      await memberModel.transferOwnership({
-        ...owner,
-        companyId,
-        id: viewer.id
-      })
+      await memberModel.transferOwnership(
+        {
+          ...owner,
+          companyId,
+          id: viewer.id
+        },
+        TEST_ACTOR
+      )
 
       const roles = await findRoles()
       expect(roles[viewer.id]).toBe(OWNER_ROLE)
@@ -291,11 +325,14 @@ describe('Member Model', () => {
       const viewer = await addMember(VIEWER_ROLE)
 
       await expect(
-        memberModel.transferOwnership({
-          ...asActor(admin),
-          companyId,
-          id: viewer.id
-        })
+        memberModel.transferOwnership(
+          {
+            ...asActor(admin),
+            companyId,
+            id: viewer.id
+          },
+          TEST_ACTOR
+        )
       ).rejects.toThrow()
     })
   })
@@ -304,7 +341,10 @@ describe('Member Model', () => {
     test('Removes the member from the company and keeps the account', async () => {
       const viewer = await addMember(VIEWER_ROLE)
 
-      await memberModel.remove({ ...owner, companyId, id: viewer.id })
+      await memberModel.remove(
+        { ...owner, companyId, id: viewer.id },
+        TEST_ACTOR
+      )
 
       expect(await findRoles()).not.toHaveProperty(viewer.id)
       expect(await findAccount(viewer.email)).toBeDefined()
@@ -315,10 +355,16 @@ describe('Member Model', () => {
       const admin = await addMember(ADMIN_ROLE)
 
       await expect(
-        memberModel.remove({ ...owner, companyId, id: ownerMember.id })
+        memberModel.remove(
+          { ...owner, companyId, id: ownerMember.id },
+          TEST_ACTOR
+        )
       ).rejects.toThrow()
       await expect(
-        memberModel.remove({ ...asActor(admin), companyId, id: ownerMember.id })
+        memberModel.remove(
+          { ...asActor(admin), companyId, id: ownerMember.id },
+          TEST_ACTOR
+        )
       ).rejects.toThrow()
 
       const roles = await findRoles()
@@ -330,9 +376,15 @@ describe('Member Model', () => {
       const otherAdmin = await addMember(ADMIN_ROLE)
       const viewer = await addMember(VIEWER_ROLE)
 
-      await memberModel.remove({ ...asActor(admin), companyId, id: viewer.id })
+      await memberModel.remove(
+        { ...asActor(admin), companyId, id: viewer.id },
+        TEST_ACTOR
+      )
       await expect(
-        memberModel.remove({ ...asActor(admin), companyId, id: otherAdmin.id })
+        memberModel.remove(
+          { ...asActor(admin), companyId, id: otherAdmin.id },
+          TEST_ACTOR
+        )
       ).rejects.toThrow()
     })
   })

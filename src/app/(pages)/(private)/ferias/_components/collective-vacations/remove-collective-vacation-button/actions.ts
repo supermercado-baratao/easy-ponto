@@ -13,13 +13,14 @@ export const removeCollectiveVacation = async (
   formData: FormData
 ): Promise<TRemoveCollectiveVacationState> => {
   const {
-    company: { id: companyId }
+    company: { id: companyId },
+    actor
   } = await requireEditor()
   return await handleAction(async () => {
-    await collectiveVacationModel.remove({
-      id: formData.get('id') as string,
-      companyId
-    })
+    await collectiveVacationModel.remove(
+      { id: formData.get('id') as string, companyId },
+      actor
+    )
     refresh()
     return null
   })

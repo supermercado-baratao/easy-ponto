@@ -13,6 +13,7 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const DATE = '2026-11-03'
@@ -71,12 +72,15 @@ beforeAll(async () => {
     mapDeviceUserToUser(deviceUsers.slice(0, 2), companyId)
   )
   ;[employee, man] = await userModel.findManyByCompanyId(companyId)
-  await userModel.update({
-    id: man.id,
-    companyId,
-    status: 'registered',
-    sex: 'male'
-  })
+  await userModel.update(
+    {
+      id: man.id,
+      companyId,
+      status: 'registered',
+      sex: 'male'
+    },
+    TEST_ACTOR
+  )
   await orchestrator.assignShift({
     companyId,
     userId: employee.id,
@@ -142,7 +146,7 @@ describe('nursingBreakPeriodModel', () => {
       secondBreak: '15:00'
     }
     await nursingBreakPeriodModel.update(data)
-    await hoursBankModel.close({ companyId, ...CLOSED_PERIOD })
+    await hoursBankModel.close({ companyId, ...CLOSED_PERIOD }, TEST_ACTOR)
 
     expect(
       await getErrors(create(employee.id, '2026-11-01', '2026-11-01'))

@@ -18,6 +18,7 @@ import type {
   TSignInCredentials
 } from '@/models/account/types'
 import { canEdit, EMPLOYEE_ROLE } from '@/models/account/utils'
+import type { TAuditActor } from '@/models/audit-event/utils'
 
 export const SIGN_IN_PATH = '/entrar'
 export const SETUP_PATH = '/configuracao-inicial'
@@ -27,6 +28,8 @@ export const EMPLOYEE_HOME_PATH = '/meu-ponto'
 
 export type TCompanySession = {
   user: TAuthSession['user']
+  // Who the activity log names, taken from the session, never from the client (#226)
+  actor: TAuditActor
   role: string
   canEdit: boolean
   company: TCompanyWithDeviceCredentials
@@ -89,6 +92,7 @@ export const requireCompany = async (): Promise<TCompanySession> => {
   const memberships = await getMemberships(session.user.id)
   return {
     user: session.user,
+    actor: { id: session.user.id, name: session.user.name },
     role: membership.role,
     canEdit: canEdit(membership.role),
     company: membership.company,

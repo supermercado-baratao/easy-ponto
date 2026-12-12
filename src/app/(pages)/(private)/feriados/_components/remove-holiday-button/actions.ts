@@ -13,14 +13,18 @@ export const removeHoliday = async (
   formData: FormData
 ): Promise<TRemoveHolidayState> => {
   const {
-    company: { id: companyId }
+    company: { id: companyId },
+    actor
   } = await requireEditor()
   return await handleAction(async () => {
-    await holidayModel.remove({
-      id: formData.get('id') as string,
-      companyId,
-      fromYear: formData.get('fromYear') as string | null
-    })
+    await holidayModel.remove(
+      {
+        id: formData.get('id') as string,
+        companyId,
+        fromYear: formData.get('fromYear') as string | null
+      },
+      actor
+    )
     refresh()
     return null
   })

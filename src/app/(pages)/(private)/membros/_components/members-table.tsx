@@ -6,11 +6,11 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { getRoleLabel } from '@/app/utils/member-role'
 import type { TMember, TMemberActor } from '@/models/member/types'
 import { canManageMember } from '@/models/member/utils'
 
 import { MemberActionsMenu } from './member-actions/member-actions-menu'
-import { getRoleLabel } from './utils'
 
 export const MembersTable = ({
   members,

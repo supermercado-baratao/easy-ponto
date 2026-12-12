@@ -2,7 +2,7 @@
 
 import { refresh } from 'next/cache'
 
-import { handleFormAction } from '@/entry/form-action'
+import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
 import { collectiveVacationModel } from '@/models/collective-vacation/model'
 
@@ -31,11 +31,19 @@ export const saveCollectiveVacation = async (
   _state: TSaveState,
   formData: FormData
 ): Promise<TSaveState> => {
-  const { company } = await requireEditor()
+  const { company, actor } = await requireEditor()
   formData.set('companyId', company.id)
   const { success, errors, fatalError, message, action } = formData.has('id')
-    ? await handleFormAction(collectiveVacationModel.update, {}, formData)
-    : await handleFormAction(collectiveVacationModel.create, {}, formData)
+    ? await handleFormAction(
+        withActor(collectiveVacationModel.update, actor),
+        {},
+        formData
+      )
+    : await handleFormAction(
+        withActor(collectiveVacationModel.create, actor),
+        {},
+        formData
+      )
   if (success) refresh()
   return { success, errors, fatalError, message, action }
 }

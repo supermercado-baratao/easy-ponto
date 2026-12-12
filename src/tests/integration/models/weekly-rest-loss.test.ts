@@ -12,6 +12,7 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 const TODAY = '2026-11-16'
@@ -36,23 +37,26 @@ const punch = async (date: string, ...times: string[]): Promise<void> => {
 const setWeeklyRestLoss = async (weeklyRestLoss: string): Promise<void> => {
   const versions = await journeyRegimeModel.findManyByCompanyId(companyId)
   const oldest = versions.at(-1)!
-  await journeyRegimeModel.update({
-    id: oldest.id,
-    companyId,
-    startDate: oldest.startDate,
-    dailyLimit: minutesToTime(oldest.dailyLimit),
-    weeklyLimit: minutesToTime(oldest.weeklyLimit),
-    weeklyLimitMode: oldest.weeklyLimitMode,
-    weeklyRests: String(oldest.weeklyRests),
-    weeklyRestMode: oldest.weeklyRestMode,
-    sundayRestInterval: String(oldest.sundayRestInterval),
-    womenSundayRestInterval: String(oldest.womenSundayRestInterval),
-    overtimeDestination: oldest.overtimeDestination,
-    absenceTreatment: oldest.absenceTreatment,
-    holidayTreatment: oldest.holidayTreatment,
-    discountedReasons: getDiscountedReasons(oldest),
-    weeklyRestLoss
-  })
+  await journeyRegimeModel.update(
+    {
+      id: oldest.id,
+      companyId,
+      startDate: oldest.startDate,
+      dailyLimit: minutesToTime(oldest.dailyLimit),
+      weeklyLimit: minutesToTime(oldest.weeklyLimit),
+      weeklyLimitMode: oldest.weeklyLimitMode,
+      weeklyRests: String(oldest.weeklyRests),
+      weeklyRestMode: oldest.weeklyRestMode,
+      sundayRestInterval: String(oldest.sundayRestInterval),
+      womenSundayRestInterval: String(oldest.womenSundayRestInterval),
+      overtimeDestination: oldest.overtimeDestination,
+      absenceTreatment: oldest.absenceTreatment,
+      holidayTreatment: oldest.holidayTreatment,
+      discountedReasons: getDiscountedReasons(oldest),
+      weeklyRestLoss
+    },
+    TEST_ACTOR
+  )
 }
 
 const findReportRow = async () => {
@@ -80,13 +84,16 @@ beforeAll(async () => {
     days: [...Array.from({ length: 5 }, () => SCHEDULE), [], []]
   })
   for (const date of ['2026-11-06', '2026-11-13']) {
-    await holidayModel.create({
-      companyId,
-      name: 'Feriado municipal',
-      scope: 'municipal',
-      recurrence: 'once',
-      date
-    })
+    await holidayModel.create(
+      {
+        companyId,
+        name: 'Feriado municipal',
+        scope: 'municipal',
+        recurrence: 'once',
+        date
+      },
+      TEST_ACTOR
+    )
   }
   await punch('2026-11-02', ...SCHEDULE)
   await punch('2026-11-03', '07:30', '11:00', '13:00', '17:00')
@@ -134,7 +141,7 @@ describe('weekly rest loss', () => {
   })
 
   test('Keeps the lost holidays saved by the closing', async () => {
-    await hoursBankModel.close({ companyId, ...PERIOD })
+    await hoursBankModel.close({ companyId, ...PERIOD }, TEST_ACTOR)
     await setWeeklyRestLoss('absence')
 
     expect(await findReportRow()).toMatchObject({
