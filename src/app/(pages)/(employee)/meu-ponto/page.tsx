@@ -7,13 +7,15 @@ import { buttonVariants } from '@/app/components/ui/shadcn/button'
 import { CHANGE_PASSWORD_PATH, EMPLOYEE_HOME_PATH } from '@/entry/session'
 
 import { BankStatementButton } from './_components/bank-statement-button/bank-statement-button'
+import { DayRequestMenu } from './_components/employee-requests/day-request-menu'
+import { MyRequests } from './_components/employee-requests/my-requests'
 import { MonthTotals } from './_components/month-totals'
 import { TimeSheetButton } from './_components/time-sheet-button/time-sheet-button'
 import { getEmployeeHomePageData } from './data'
 
 const EmployeeHome = async ({ searchParams }: PageProps<'/meu-ponto'>) => {
   const { mes } = await searchParams
-  const { name, companyName, month, journey, bankClosings } =
+  const { name, companyName, month, journey, bankClosings, requests } =
     await getEmployeeHomePageData({
       month: Array.isArray(mes) ? mes[0] : mes
     })
@@ -56,8 +58,31 @@ const EmployeeHome = async ({ searchParams }: PageProps<'/meu-ponto'>) => {
               justifications={journey.justifications}
               overtimePercentages={journey.overtimePercentages}
               labelledBy="month-records-title"
+              renderActions={
+                requests?.canRequest
+                  ? ({ date }) => {
+                      // A day still to come has no punch to include
+                      const reasons =
+                        date <= requests.today ? requests.punchReasons : []
+                      return reasons.length > 0 ||
+                        requests.justificationTypes.length > 0 ? (
+                        <DayRequestMenu
+                          date={date}
+                          reasons={reasons}
+                          types={requests.justificationTypes}
+                        />
+                      ) : null
+                    }
+                  : undefined
+              }
             />
           </section>
+          {requests && (
+            <MyRequests
+              requests={requests.mine}
+              canRequest={requests.canRequest}
+            />
+          )}
           {bankClosings.length > 0 && (
             <section
               aria-labelledby="bank-statement-title"

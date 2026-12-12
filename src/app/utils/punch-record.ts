@@ -104,5 +104,8 @@ export const getPunchRecordEventAuthor = ({
   source
 }: TPunchRecordHistoryEvent): string => {
   const text = `${actorName}, ${toWallClock(createdAt).format('DD/MM/YYYY [às] HH:mm')}`
-  return source === 'import' ? `${text}, na importação do relatório` : text
+  if (source === 'import') return `${text}, na importação do relatório`
+  return source === 'request'
+    ? `${text}, ao aprovar a solicitação do funcionário`
+    : text
 }

@@ -7,7 +7,8 @@ import { z } from 'zod'
 import { auth, type TAuthSession } from '@/infra/auth'
 import type {
   TCompanyWithDeviceCredentials,
-  TMemberWithCompany
+  TMemberWithCompany,
+  User
 } from '@/infra/database/types'
 import { accountModel } from '@/models/account/model'
 import type {
@@ -19,6 +20,7 @@ import type {
 } from '@/models/account/types'
 import { canEdit, EMPLOYEE_ROLE } from '@/models/account/utils'
 import type { TAuditActor } from '@/models/audit-event/utils'
+import { userModel } from '@/models/user/model'
 
 export const SIGN_IN_PATH = '/entrar'
 export const SETUP_PATH = '/configuracao-inicial'
@@ -106,6 +108,22 @@ export const requireEditor = async (): Promise<TCompanySession> => {
   const companySession = await requireCompany()
   if (!companySession.canEdit) redirect(PRIVATE_HOME_PATH)
   return companySession
+}
+
+// The employee of /meu-ponto comes from the signed-in account, never from the URL or the client (#227)
+export const requireEmployee = async (): Promise<{
+  companyId: string
+  user: User
+}> => {
+  const { session, membership } = await requireMembership()
+  const companyId = membership.company.id
+  const user = await userModel.findByAuthUserId({
+    companyId,
+    authUserId: session.user.id
+  })
+  // /meu-ponto tells the account its employee registration wasn't found, instead of an error in the action
+  if (!user) redirect(EMPLOYEE_HOME_PATH)
+  return { companyId, user }
 }
 
 const toFieldError = (field: string, message: string): z.ZodError =>

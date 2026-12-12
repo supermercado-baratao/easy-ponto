@@ -93,12 +93,15 @@ describe('getPunchRecordEventDescription', () => {
 })
 
 describe('getPunchRecordEventAuthor', () => {
-  test('Names the member, the time in the store and the import', () => {
+  test('Names the member, the time in the store, the import and the request', () => {
     expect(getPunchRecordEventAuthor(createEvent({}))).toBe(
       'Ana Souza, 02/03/2026 às 12:30'
     )
     expect(getPunchRecordEventAuthor(createEvent({ source: 'import' }))).toBe(
       'Ana Souza, 02/03/2026 às 12:30, na importação do relatório'
+    )
+    expect(getPunchRecordEventAuthor(createEvent({ source: 'request' }))).toBe(
+      'Ana Souza, 02/03/2026 às 12:30, ao aprovar a solicitação do funcionário'
     )
   })
 })

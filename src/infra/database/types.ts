@@ -13,6 +13,7 @@ export type HoursBankBalance = typeof schema.hoursBankBalances.$inferSelect
 export type HoursBankClosing = typeof schema.hoursBankClosings.$inferSelect
 export type HoursBankTermination =
   typeof schema.hoursBankTerminations.$inferSelect
+export type EmployeeRequest = typeof schema.employeeRequests.$inferSelect
 export type JobFunction = typeof schema.jobFunctions.$inferSelect
 export type JourneyRegimeVersion =
   typeof schema.journeyRegimeVersions.$inferSelect

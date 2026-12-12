@@ -10,7 +10,7 @@ import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { getPlaceholderName } from '@/models/user/utils'
 
 import type { TPendingItemContext } from './types'
-import { detectPendingItems, isDismissible } from './utils'
+import { detectPendingItems, isDismissible, isEditOnly } from './utils'
 
 const TODAY = '2026-12-01'
 
@@ -71,6 +71,7 @@ const createContext = (
   vacationDeadlines: [],
   collectiveVacations: [],
   outdatedTerminations: [],
+  employeeRequests: [],
   punchAlerts: [],
   oddPunchDays: [],
   isHoliday: () => false,
@@ -560,6 +561,29 @@ describe('detectOutdatedTerminations', () => {
       }
     ])
     expect(items.every((item) => !isDismissible(item))).toBe(true)
+  })
+})
+
+describe('detectEmployeeRequests', () => {
+  test('Lists each pending request until an editor approves or refuses it', () => {
+    const request = {
+      id: 'request',
+      user: ana,
+      requestType: 'punch-inclusion' as const,
+      startDate: '2026-11-20',
+      endDate: '2026-11-20',
+      time: 480,
+      justificationTypeName: null
+    }
+    const items = detectPendingItems(
+      createContext({ employeeRequests: [request] })
+    ).filter(({ type }) => type === 'employee-request')
+
+    expect(items).toEqual([
+      { key: 'employee-request:request', type: 'employee-request', ...request }
+    ])
+    expect(items.map((item) => isDismissible(item))).toEqual([false])
+    expect(items.map((item) => isEditOnly(item))).toEqual([true])
   })
 })
 

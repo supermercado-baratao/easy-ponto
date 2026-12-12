@@ -1,4 +1,9 @@
 import { COMPANY_SETUP_STEP_LABELS } from '@/app/utils/company-setup'
+import {
+  EMPLOYEE_REQUEST_TYPE_LABELS,
+  EMPLOYEE_REQUESTS_PATH,
+  getEmployeeRequestSubject
+} from '@/app/utils/employee-request'
 import { getAlertLabel } from '@/app/utils/journey-alert'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
 import { formatSynchronizationTime } from '@/app/utils/synchronization'
@@ -34,6 +39,11 @@ export const PENDING_ITEM_GROUPS: Record<
   'overdue-synchronization': {
     title: 'Sincronização com o relógio',
     description: `O relógio de ponto não sincroniza com sucesso há mais de ${OVERDUE_SYNCHRONIZATION_HOURS} horas: as batidas desse tempo ainda não chegaram. Confira o erro da última sincronização e se o agente de sincronização está ligado na loja.`
+  },
+  'employee-request': {
+    title: 'Solicitações dos funcionários',
+    description:
+      'Inclusões de batida e justificativas de ausência que os funcionários pediram em Meu Ponto e esperam a aprovação ou a recusa.'
   },
   'user-without-schedule': {
     title: 'Funcionários sem escala',
@@ -141,6 +151,12 @@ export const getPendingItemLabel = (
         description: item.lastSucceededAt
           ? `Última sincronização com sucesso em ${formatSynchronizationTime(item.lastSucceededAt)}`
           : 'Nenhuma sincronização com sucesso até agora'
+      }
+    }
+    case 'employee-request': {
+      return {
+        title: item.user.name,
+        description: `${EMPLOYEE_REQUEST_TYPE_LABELS[item.requestType]} · ${getEmployeeRequestSubject({ ...item, type: item.requestType })}`
       }
     }
     case 'user-without-schedule': {
@@ -315,6 +331,9 @@ export const getResolvePath = (item: TPendingItem): string => {
     case 'device-swap':
     case 'overdue-synchronization': {
       return '/configuracoes'
+    }
+    case 'employee-request': {
+      return EMPLOYEE_REQUESTS_PATH
     }
     case 'user-without-schedule':
     case 'incomplete-contract': {

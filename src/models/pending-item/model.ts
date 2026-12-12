@@ -2,6 +2,8 @@ import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { absenceModel } from '@/models/absence/model'
 import { collectiveVacationModel } from '@/models/collective-vacation/model'
 import { companyModel } from '@/models/company/model'
+import { employeeRequestModel } from '@/models/employee-request/model'
+import type { TEmployeeRequestType } from '@/models/employee-request/utils'
 import { findHoliday } from '@/models/holiday/utils'
 import { hoursBankModel } from '@/models/hours-bank/model'
 import { getNextStartDate } from '@/models/hours-bank/utils'
@@ -156,7 +158,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     vacationDeadlines,
     collectiveVacations,
     outdatedTerminations,
-    synchronization
+    synchronization,
+    employeeRequests
   ] = await Promise.all([
     companyModel.findUniqueById(companyId),
     journeyRulesModel.findByCompanyId(companyId),
@@ -185,7 +188,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     vacationPlanModel.findDeadlines(companyId),
     collectiveVacationModel.findChecks(companyId),
     hoursBankModel.findOutdatedTerminations(companyId),
-    synchronizationModel.findStatus(companyId)
+    synchronizationModel.findStatus(companyId),
+    employeeRequestModel.findManyByCompany({ companyId, status: 'pending' })
   ])
   return {
     today,
@@ -243,6 +247,19 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
       })
     ),
     ...punchDays,
+    employeeRequests: employeeRequests
+      .toReversed()
+      .map(
+        ({ id, user, type, startDate, endDate, time, justificationType }) => ({
+          id,
+          user: { id: user.id, name: user.name },
+          requestType: type as TEmployeeRequestType,
+          startDate,
+          endDate,
+          time,
+          justificationTypeName: justificationType?.name ?? null
+        })
+      ),
     isHoliday: (date) => !!findHoliday(date, holidays),
     getHolidayName: (date) => findHoliday(date, holidays)?.name ?? null
   }

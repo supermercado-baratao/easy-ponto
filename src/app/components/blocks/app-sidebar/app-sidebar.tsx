@@ -6,23 +6,23 @@ import { Sidebar } from '@/app/components/ui/shadcn/sidebar'
 import { SidebarContent } from './sidebar-content'
 import { SidebarFooter } from './sidebar-footer'
 import { SidebarHeader } from './sidebar-header'
-import type { TSidebarCompany } from './types'
+import type { TSidebarCompany, TSidebarCounts } from './types'
 
 export const AppSidebar = ({
   company,
   companies,
-  pendingItemsCount,
+  counts,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   company: TSidebarCompany
   companies: TSidebarCompany[]
-  pendingItemsCount: Promise<number | null>
+  counts: TSidebarCounts
 }) => {
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader company={company} companies={companies} />
       <Separator />
-      <SidebarContent pendingItemsCount={pendingItemsCount} />
+      <SidebarContent counts={counts} />
       <Separator />
       <SidebarFooter />
     </Sidebar>

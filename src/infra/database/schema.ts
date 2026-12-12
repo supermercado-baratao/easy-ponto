@@ -936,6 +936,8 @@ export const justificationTypes = pgTable(
     vacationEffect: text('vacation_effect').notNull().default('none'),
     // Whether the absenteeism counts the type as an absence, apart from its effect on the hours bank (#223)
     countsAsAbsence: boolean('counts_as_absence').notNull().default(false),
+    // Whether the employee may ask for it in /meu-ponto (#227)
+    requestable: boolean('requestable').notNull().default(false),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -1070,6 +1072,56 @@ export const justifications = pgTable(
       columns: [table.typeId],
       foreignColumns: [justificationTypes.id]
     })
+  ]
+)
+
+// What the employee asks in /meu-ponto, which an editor approves or refuses (#227). No attachment is kept, not
+// even the medical certificate, since it is health data (LGPD, art. 11). The punch reason and the reviewer's name
+// are copied, as the included punch keeps the reason's text and the member may leave the company. The punch or
+// justification the approval created has no foreign key, so removing it later keeps the request's history
+export const employeeRequests = pgTable(
+  'employee_requests',
+  {
+    id: id(),
+    type: text('type').notNull(),
+    status: text('status').notNull().default('pending'),
+    startDate: dateOnly('start_date').notNull(),
+    endDate: dateOnly('end_date').notNull(),
+    time: integer('time'),
+    punchReason: text('punch_reason'),
+    justificationTypeId: text('justification_type_id'),
+    note: text('note'),
+    reviewerId: text('reviewer_id'),
+    reviewerName: text('reviewer_name'),
+    reviewedAt: datetime('reviewed_at'),
+    reviewNote: text('review_note'),
+    punchRecordId: text('punch_record_id'),
+    justificationId: text('justification_id'),
+    userId: text('user_id').notNull(),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    index('employee_requests_company_id_status_idx').on(
+      table.companyId,
+      table.status
+    ),
+    index('employee_requests_user_id_idx').on(table.userId),
+    foreignKey({
+      name: 'employee_requests_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'employee_requests_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'employee_requests_justification_type_id_fkey',
+      columns: [table.justificationTypeId],
+      foreignColumns: [justificationTypes.id]
+    }).onDelete('set null')
   ]
 )
 

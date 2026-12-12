@@ -11,17 +11,11 @@ import {
 } from '@/app/components/ui/shadcn/sidebar'
 import { useCanEdit } from '@/app/hooks/use-can-edit'
 
+import { CountBadge, CountLabel } from './count'
 import { navItems } from './nav-items'
-import {
-  PendingItemsBadge,
-  PendingItemsCountLabel
-} from './pending-items-count'
+import type { TSidebarCounts } from './types'
 
-export const SidebarContent = ({
-  pendingItemsCount
-}: {
-  pendingItemsCount: Promise<number | null>
-}) => {
+export const SidebarContent = ({ counts }: { counts: TSidebarCounts }) => {
   const canEdit = useCanEdit()
   return (
     <_SidebarContent>
@@ -38,16 +32,19 @@ export const SidebarContent = ({
                       <item.icon />
                       <span>
                         {item.title}
-                        {item.showsPendingItemsCount && (
+                        {item.count && (
                           <Suspense>
-                            <PendingItemsCountLabel count={pendingItemsCount} />
+                            <CountLabel
+                              kind={item.count}
+                              count={counts[item.count]}
+                            />
                           </Suspense>
                         )}
                       </span>
                     </SidebarMenuButton>
-                    {item.showsPendingItemsCount && (
+                    {item.count && (
                       <Suspense>
-                        <PendingItemsBadge count={pendingItemsCount} />
+                        <CountBadge count={counts[item.count]} />
                       </Suspense>
                     )}
                   </SidebarMenuItem>

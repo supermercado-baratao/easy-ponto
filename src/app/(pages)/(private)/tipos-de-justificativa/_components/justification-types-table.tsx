@@ -29,6 +29,7 @@ export const JustificationTypesTable = ({
         <TableHead>Efeito</TableHead>
         <TableHead>Efeito nas férias</TableHead>
         <TableHead>Absenteísmo</TableHead>
+        <TableHead>Solicitação</TableHead>
         {canEdit && (
           <TableHead>
             <span className="sr-only">Ações</span>
@@ -52,6 +53,9 @@ export const JustificationTypesTable = ({
           <TableCell>
             {type.countsAsAbsence ? 'Conta como ausência' : 'Não conta'}
           </TableCell>
+          <TableCell>
+            {type.requestable ? 'Liberado' : 'Não liberado'}
+          </TableCell>
           {canEdit && (
             <TableCell>
               <div className="flex justify-end gap-1">
@@ -63,7 +67,8 @@ export const JustificationTypesTable = ({
                     description: type.description ?? '',
                     effect: type.effect,
                     vacationEffect: type.vacationEffect,
-                    countsAsAbsence: String(type.countsAsAbsence)
+                    countsAsAbsence: String(type.countsAsAbsence),
+                    requestable: String(type.requestable)
                   }}
                 />
                 <RemoveJustificationTypeButton type={type} />

@@ -12,6 +12,7 @@ import type { TRestAbsence } from '@/models/absence/types'
 import type { TCollectiveVacationCheck } from '@/models/collective-vacation/types'
 import type { TCompanySetupStep } from '@/models/company/utils'
 import type { TScheduleContractBreak } from '@/models/contract-limit/utils'
+import type { TEmployeeRequestType } from '@/models/employee-request/utils'
 import type {
   TAlertLimits,
   TContractUser,
@@ -35,6 +36,16 @@ import type { TVacationDeadline } from '@/models/vacation-plan/types'
 import { dismissSchema, findManyByCompanyIdSchema, keySchema } from './schema'
 
 export type TPendingItemUser = Pick<User, 'id' | 'name'>
+
+export type TPendingEmployeeRequest = {
+  id: string
+  user: TPendingItemUser
+  requestType: TEmployeeRequestType
+  startDate: string
+  endDate: string
+  time: number | null
+  justificationTypeName: string | null
+}
 
 export type TPendingItem = { key: string } & (
   | { type: 'company-setup'; step: TCompanySetupStep }
@@ -122,6 +133,7 @@ export type TPendingItem = { key: string } & (
       date: string
       startDate: string
     }
+  | ({ type: 'employee-request' } & TPendingEmployeeRequest)
   | {
       type: 'rest-restriction-break'
       users: TPendingItemUser[]
@@ -190,6 +202,8 @@ export type TPendingItemContext = {
   // The calculated days of the active employees with odd punches, from the start of the open hours bank
   // period (or the days of PUNCH_ALERT_DAYS without a closing) to the day before today
   oddPunchDays: { userId: string; date: string; punches: number }[]
+  // The requests of the employees still waiting for an editor (#227)
+  employeeRequests: TPendingEmployeeRequest[]
   isHoliday: (date: string) => boolean
   getHolidayName: (date: string) => string | null
 }

@@ -77,12 +77,20 @@ describe('Justification Type Model', () => {
 
     expect(
       types.map(
-        ({ name, description, effect, vacationEffect, countsAsAbsence }) => ({
+        ({
           name,
           description,
           effect,
           vacationEffect,
-          countsAsAbsence
+          countsAsAbsence,
+          requestable
+        }) => ({
+          name,
+          description,
+          effect,
+          vacationEffect,
+          countsAsAbsence,
+          requestable
         })
       )
     ).toEqual(
