@@ -5,6 +5,7 @@ import type {
 import { dayjs } from '@/infra/dayjs'
 import type { TJourneyDay, TOvertime } from '@/models/journey/types'
 import {
+  getLostHolidays,
   getLostRestWeeks,
   getWeekStart,
   isSalaryAbsence,
@@ -48,6 +49,7 @@ type TJourneyTotals = Pick<
   | 'salaryAbsence'
   | 'salaryAbsenceDays'
   | 'lostWeeklyRests'
+  | 'lostHolidays'
   | 'holidayRest'
   | 'suppressedBreak'
   | 'suppressedRest'
@@ -65,6 +67,7 @@ export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
     salaryAbsence: 0,
     salaryAbsenceDays: 0,
     lostWeeklyRests: getLostRestWeeks(days).length,
+    lostHolidays: getLostHolidays(days),
     holidayRest: 0,
     suppressedBreak: 0,
     suppressedRest: 0,

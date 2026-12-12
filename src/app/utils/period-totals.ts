@@ -1,4 +1,5 @@
 import { getContractTypeFromParameter } from '@/app/utils/contract-type'
+import { formatHolidayDates } from '@/app/utils/holiday'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import { getStatusFromParameter } from '@/app/utils/user-status'
 import { dayjs } from '@/infra/dayjs'
@@ -14,6 +15,9 @@ type TColumn = {
   key: string
   label: string
   getValue: (values: TPeriodTotalsValues) => string
+  // A list of dates doesn't add up across employees, so its total row counts them (#225)
+  getTotal?: (values: TPeriodTotalsValues) => string
+  className?: string
 }
 
 // The page and the download read the same fields, from the URL or from the form
@@ -57,10 +61,11 @@ const sumMinutes = (items: { minutes: number }[]): number =>
 export const getValueColumns = ({
   overtimePercentages,
   nightPercentages,
-  excusedTypes
+  excusedTypes,
+  totals
 }: Pick<
   TPeriodTotals,
-  'overtimePercentages' | 'nightPercentages' | 'excusedTypes'
+  'overtimePercentages' | 'nightPercentages' | 'excusedTypes' | 'totals'
 >): TColumn[] => [
   {
     key: 'expected',
@@ -139,7 +144,20 @@ export const getValueColumns = ({
     key: 'lost-weekly-rests',
     label: 'DSR perdidos',
     getValue: ({ lostWeeklyRests }) => formatCount(lostWeeklyRests)
-  }
+  },
+  ...(totals.lostHolidays.length > 0
+    ? [
+        {
+          key: 'lost-holidays',
+          label: 'Feriados perdidos',
+          getValue: ({ lostHolidays }: TPeriodTotalsValues) =>
+            formatHolidayDates(lostHolidays),
+          getTotal: ({ lostHolidays }: TPeriodTotalsValues) =>
+            formatCount(lostHolidays.length),
+          className: 'min-w-28 whitespace-normal'
+        }
+      ]
+    : [])
 ]
 
 export const formatPeriod = ({
@@ -157,6 +175,12 @@ export const toSpreadsheetRows = (report: TPeriodTotals): string[][] => {
       row.pis,
       ...columns.map(({ getValue }) => getValue(row))
     ]),
-    ['Total', '', ...columns.map(({ getValue }) => getValue(report.totals))]
+    [
+      'Total',
+      '',
+      ...columns.map(({ getValue, getTotal = getValue }) =>
+        getTotal(report.totals)
+      )
+    ]
   ]
 }

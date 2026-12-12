@@ -29,6 +29,7 @@ import {
   getPartTimeOvertimeLabel,
   getPolicyPercentages,
   getWeeklyLimitModeLabel,
+  getWeeklyRestLossLabel,
   toFormValues
 } from './utils'
 
@@ -60,7 +61,7 @@ export const JourneyRegimeCard = ({
   return (
     <FormCard
       title="Regime de jornada"
-      description="Os limites da jornada, os descansos, o destino da hora extra, a base e o prazo do banco de horas, os tratamentos da falta injustificada e do feriado trabalhado, o trabalho noturno e as pausas remuneradas que a lei, a convenção ou o acordo coletivo definem, a partir de cada data. A central de pendências avisa das escalas que passam dos limites, inclusive o de horas no feriado. Confirme os valores com a contabilidade."
+      description="Os limites da jornada, os descansos, o destino da hora extra, a base e o prazo do banco de horas, os tratamentos da falta injustificada e do feriado trabalhado, o que tira o descanso semanal remunerado, o trabalho noturno e as pausas remuneradas que a lei, a convenção ou o acordo coletivo definem, a partir de cada data. A central de pendências avisa das escalas que passam dos limites, inclusive o de horas no feriado. Confirme os valores com a contabilidade."
       className="h-fit lg:col-span-2"
     >
       <CardContent className="flex flex-col gap-4">
@@ -90,6 +91,7 @@ export const JourneyRegimeCard = ({
               <TableHead>Hora extra do tempo parcial</TableHead>
               <TableHead>Banco de horas</TableHead>
               <TableHead>Falta injustificada</TableHead>
+              <TableHead>Perda do DSR</TableHead>
               <TableHead>Feriado trabalhado</TableHead>
               <TableHead>Trabalho noturno</TableHead>
               <TableHead>Registro por exceção</TableHead>
@@ -137,6 +139,9 @@ export const JourneyRegimeCard = ({
                   </TableCell>
                   <TableCell>{formatHoursBank(version)}</TableCell>
                   <TableCell>{formatAbsenceTreatment(version)}</TableCell>
+                  <TableCell>
+                    {getWeeklyRestLossLabel(version.weeklyRestLoss)}
+                  </TableCell>
                   <TableCell>{formatHolidayTreatment(version)}</TableCell>
                   <TableCell>{formatNightWork(version)}</TableCell>
                   <TableCell>{getExceptionLabel(version)}</TableCell>

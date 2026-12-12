@@ -1,3 +1,4 @@
+import { dayjs } from '@/infra/dayjs'
 import type { THolidayRecurrence, THolidayScope } from '@/models/holiday/utils'
 
 export const SCOPE_LABELS: Record<THolidayScope, string> = {
@@ -11,3 +12,6 @@ export const RECURRENCE_LABELS: Record<THolidayRecurrence, string> = {
   yearly: 'Todo ano no mesmo dia',
   easter: 'Móvel (a partir da Páscoa)'
 }
+
+export const formatHolidayDates = (dates: string[]): string =>
+  dates.map((date) => dayjs(date).format('DD/MM/YYYY')).join(', ')

@@ -144,6 +144,7 @@ const toSavedRows = (
       salaryAbsence: balance.salaryAbsence,
       salaryAbsenceDays: balance.salaryAbsenceDays,
       lostWeeklyRests: balance.lostWeeklyRests,
+      lostHolidays: balance.lostHolidays,
       holidayRest: balance.holidayRest,
       suppressedBreak: balance.suppressedBreak,
       suppressedRest: balance.suppressedRest,
@@ -181,6 +182,7 @@ const toTerminationRow = (
   salaryAbsence: termination.salaryAbsence,
   salaryAbsenceDays: termination.salaryAbsenceDays,
   lostWeeklyRests: termination.lostWeeklyRests,
+  lostHolidays: termination.lostHolidays,
   holidayRest: termination.holidayRest,
   suppressedBreak: termination.suppressedBreak,
   suppressedRest: termination.suppressedRest,
@@ -437,6 +439,7 @@ const calculateTermination = async ({
     salaryAbsence: row.salaryAbsence,
     salaryAbsenceDays: row.salaryAbsenceDays,
     lostWeeklyRests: row.lostWeeklyRests,
+    lostHolidays: row.lostHolidays,
     holidayRest: row.holidayRest,
     suppressedBreak: row.suppressedBreak,
     suppressedRest: row.suppressedRest,
@@ -507,6 +510,14 @@ const getTerminationHash = (
         // Left out while there are none, so the hashes kept before #224 still match
         ...(termination.overCeiling || termination.underFloor
           ? [termination.overCeiling, termination.underFloor]
+          : []),
+        // Left out while there are none, so the hashes kept before #225 still match
+        ...(termination.lostHolidays.length > 0
+          ? [
+              termination.lostHolidays
+                .toSorted((a, b) => a.localeCompare(b))
+                .join(',')
+            ]
           : [])
       ])
     )
@@ -764,6 +775,7 @@ const close = async (
       salaryAbsence: row.salaryAbsence,
       salaryAbsenceDays: row.salaryAbsenceDays,
       lostWeeklyRests: row.lostWeeklyRests,
+      lostHolidays: row.lostHolidays,
       holidayRest: row.holidayRest,
       suppressedBreak: row.suppressedBreak,
       suppressedRest: row.suppressedRest,

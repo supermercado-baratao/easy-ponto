@@ -117,6 +117,7 @@ const regimeVersion = (
   partTimeOvertimeDestination: 'pay',
   exceptionBasis: null,
   paidBreakMax: null,
+  weeklyRestLoss: 'absence',
   companyId: 'company',
   ...TIMESTAMPS
 })

@@ -16,7 +16,8 @@ import type {
   THolidayRegime,
   THolidayTreatment,
   TNightRegime,
-  TPaidBreakRegime
+  TPaidBreakRegime,
+  TRestLossRegime
 } from '@/models/journey-regime/utils'
 import type {
   TPunchRecordDay,
@@ -158,6 +159,8 @@ export type TJourney = {
   excused: TExcusedMinutes
   absenceTreatment: TAbsenceFallback | null
   canUseRest: boolean
+  // The lateness or the early leave of the day takes the paid rest of its week, by the option of the regime (#225)
+  restLostByLateness: boolean
   overtime: TOvertime
   // Set on a holiday with punches, so the hours bank knows the hours to pay and the day off to credit
   holidayTreatment: THolidayTreatment | null
@@ -191,6 +194,7 @@ export type TJourneyTotals = Pick<
 > & {
   salaryAbsence: number
   lostWeeklyRests: number
+  lostHolidays: string[]
 }
 
 export type TJourneyDayInput = {
@@ -205,6 +209,7 @@ export type TJourneyDayInput = {
   holidayRegime: THolidayRegime | null
   nightRegime: TNightRegime | null
   paidBreakRegime?: TPaidBreakRegime | null
+  restLossRegime?: TRestLossRegime | null
   // The last exit before the day's first entry, in minutes from the day's midnight (negative on a day before)
   previousExit: number | null
   // A day off without punches between the two journeys: the rest is the weekly one, 24 hours longer
@@ -250,6 +255,7 @@ export type TJourneyRegimeVersion = TAbsenceRegime &
   TNightRegime &
   TExceptionRegime &
   TPaidBreakRegime &
+  TRestLossRegime &
   Pick<JourneyRegimeVersion, 'startDate'>
 
 export type TJourneyCalculateDaysParams = {

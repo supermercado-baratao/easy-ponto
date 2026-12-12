@@ -39,6 +39,7 @@ import {
   type TBankBasis,
   usesHoursBank,
   WEEKLY_LIMIT_MODES,
+  WEEKLY_REST_LOSSES,
   WEEKLY_REST_MODES
 } from '@/models/journey-regime/utils'
 import { MAX_PAID_BREAK } from '@/models/journey-rules/utils'
@@ -57,6 +58,7 @@ import {
   OVERTIME_DESTINATION_LABELS,
   PART_TIME_OVERTIME_DESTINATION_LABELS,
   WEEKLY_LIMIT_MODE_LABELS,
+  WEEKLY_REST_LOSS_LABELS,
   WEEKLY_REST_MODE_LABELS
 } from './utils'
 
@@ -104,6 +106,11 @@ const ABSENCE_TREATMENT_OPTIONS = ABSENCE_TREATMENTS.map((treatment) => ({
 const ABSENCE_FALLBACK_OPTIONS = ABSENCE_FALLBACKS.map((fallback) => ({
   value: fallback,
   label: ABSENCE_FALLBACK_LABELS[fallback]
+}))
+
+const WEEKLY_REST_LOSS_OPTIONS = WEEKLY_REST_LOSSES.map((loss) => ({
+  value: loss,
+  label: WEEKLY_REST_LOSS_LABELS[loss]
 }))
 
 const HOLIDAY_TREATMENT_OPTIONS = HOLIDAY_TREATMENTS.map((treatment) => ({
@@ -494,6 +501,16 @@ export const RegimeVersionForm = ({
             error={state.errors?.absenceFallback}
           />
         )}
+        <Select
+          id={`${id}-weekly-rest-loss`}
+          name="weeklyRestLoss"
+          label="Perda do descanso semanal remunerado"
+          placeholder="Selecione o que tira o descanso"
+          options={WEEKLY_REST_LOSS_OPTIONS}
+          defaultValue={values.weeklyRestLoss ?? 'absence'}
+          description="Quem não cumpre integralmente o horário da semana perde a remuneração do descanso semanal e dos feriados dela (Lei 605/1949, art. 6º). O atraso e a saída antecipada contam só fora da tolerância e sem abono. Confirme com a contabilidade."
+          error={state.errors?.weeklyRestLoss}
+        />
         <Select
           id={`${id}-holiday-treatment`}
           name="holidayTreatment"

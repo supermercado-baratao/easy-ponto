@@ -31,6 +31,7 @@ import {
   type TOvertimePolicy,
   usesHoursBank,
   WEEKLY_LIMIT_MODES,
+  WEEKLY_REST_LOSSES,
   WEEKLY_REST_MODES
 } from './utils'
 
@@ -253,7 +254,12 @@ const dataSchema = z
       .default(NO_EXCEPTION)
       .transform((basis) => (basis === NO_EXCEPTION ? null : basis)),
     paidBreaks: z.stringbool().default(false),
-    paidBreakMax: z.string().trim().optional()
+    paidBreakMax: z.string().trim().optional(),
+    weeklyRestLoss: z
+      .enum(WEEKLY_REST_LOSSES, {
+        error: 'Selecione o que tira o descanso semanal remunerado'
+      })
+      .default('absence')
   })
   .refine(
     ({ dailyLimit, weeklyLimit }) =>

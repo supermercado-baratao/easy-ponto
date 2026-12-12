@@ -40,6 +40,13 @@ export const PART_TIME_OVERTIME_DESTINATIONS = ['pay', 'next-week'] as const
 export type TPartTimeOvertimeDestination =
   (typeof PART_TIME_OVERTIME_DESTINATIONS)[number]
 
+// Lei 605/1949, art. 6º takes the paid rest of a week not worked "cumprindo integralmente o seu horário de
+// trabalho": "absence" counts only the absence discounted from the salary, and "absence-and-lateness" also
+// the lateness and the early leave past the tolerance and not excused, an option of the company (#225)
+export const WEEKLY_REST_LOSSES = ['absence', 'absence-and-lateness'] as const
+
+export type TWeeklyRestLoss = (typeof WEEKLY_REST_LOSSES)[number]
+
 // CLT, art. 74, § 4º: only these agreements allow the records by exception, where a day without punches
 // counts as worked by the schedule (#167). The accountant confirms the agreement exists
 export const EXCEPTION_BASES = ['collective', 'written-individual'] as const
@@ -50,6 +57,8 @@ export const NO_EXCEPTION = 'none'
 export type TExceptionBasis = (typeof EXCEPTION_BASES)[number]
 
 export type TPaidBreakRegime = Pick<JourneyRegimeVersion, 'paidBreakMax'>
+
+export type TRestLossRegime = Pick<JourneyRegimeVersion, 'weeklyRestLoss'>
 
 // CLT, art. 59 only allows the hours bank on one of these agreements: collective, compensated in up to
 // 1 year (§ 2º), written individual, in up to 6 months (§ 5º), or individual, tacit or written, in the
@@ -188,6 +197,7 @@ export type TJourneyRegimeVersionData = Omit<
   terminationNegativeBalances: TTerminationNegativeBalances
   partTimeOvertimeDestination: TPartTimeOvertimeDestination
   exceptionBasis: TExceptionBasis | null
+  weeklyRestLoss: TWeeklyRestLoss
 }
 
 // A company without any agreement: the CLT has no hours bank then, so the overtime is paid, the
@@ -224,7 +234,8 @@ const LEGAL_VERSION = {
   nightExtension: null,
   partTimeOvertimeDestination: 'pay',
   exceptionBasis: null,
-  paidBreakMax: null
+  paidBreakMax: null,
+  weeklyRestLoss: 'absence'
 } as const
 
 // CF/88 (44 hours and 1 rest) and EC 141/2026, art. 6º (42 hours and 2 rests from 16/12/2026, 40 hours

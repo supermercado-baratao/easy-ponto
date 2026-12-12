@@ -219,6 +219,8 @@ export const journeyRegimeVersions = pgTable(
     // The longest paid break, a coffee break a company grants beyond the law, which is worked (TST, Súmula 118);
     // null while they are off (#200)
     paidBreakMax: integer('paid_break_max'),
+    // Lei 605/1949, art. 6º: whether the lateness and the early leave also take the paid rest of the week (#225)
+    weeklyRestLoss: text('weekly_rest_loss').notNull().default('absence'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -1093,6 +1095,10 @@ export const hoursBankBalances = pgTable(
     salaryAbsence: integer('salary_absence').notNull().default(0),
     salaryAbsenceDays: integer('salary_absence_days').notNull().default(0),
     lostWeeklyRests: integer('lost_weekly_rests').notNull().default(0),
+    lostHolidays: jsonb('lost_holidays')
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     holidayRest: integer('holiday_rest').notNull().default(0),
     suppressedBreak: integer('suppressed_break').notNull().default(0),
     suppressedRest: integer('suppressed_rest').notNull().default(0),
@@ -1163,6 +1169,10 @@ export const hoursBankTerminations = pgTable(
     salaryAbsence: integer('salary_absence').notNull(),
     salaryAbsenceDays: integer('salary_absence_days').notNull(),
     lostWeeklyRests: integer('lost_weekly_rests').notNull(),
+    lostHolidays: jsonb('lost_holidays')
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     holidayRest: integer('holiday_rest').notNull(),
     suppressedBreak: integer('suppressed_break').notNull(),
     suppressedRest: integer('suppressed_rest').notNull().default(0),

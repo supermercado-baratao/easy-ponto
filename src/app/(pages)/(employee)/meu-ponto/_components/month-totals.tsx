@@ -1,3 +1,4 @@
+import { formatHolidayDates } from '@/app/utils/holiday'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import { minutesToTime } from '@/infra/time'
 import type { TJourneyTotals } from '@/models/journey/types'
@@ -19,7 +20,13 @@ export const MonthTotals = ({
   totals: TJourneyTotals
   overtimePercentages: number[]
 }) => {
-  const items = [
+  type TItem = {
+    key: string
+    label: string
+    value: string
+    detail?: string
+  }
+  const items: TItem[] = [
     ...TOTALS.map(({ key, label }) => ({
       key,
       label,
@@ -62,18 +69,33 @@ export const MonthTotals = ({
       label: `Horas noturnas (${percentage}%)`,
       value: minutesToTime(minutes)
     })),
-    // The company decides where an absence goes (#136), so these only show when some went to the salary
+    // The company decides where an absence goes (#136), so this only shows when some went to the salary
     ...(totals.salaryAbsence > 0
       ? [
           {
             key: 'salary-absence',
             label: 'Faltas no salário',
             value: minutesToTime(totals.salaryAbsence)
-          },
+          }
+        ]
+      : []),
+    // The regime may also take the paid rest for the lateness and the early leave (#225)
+    ...(totals.lostWeeklyRests > 0
+      ? [
           {
             key: 'lost-weekly-rests',
             label: 'DSR perdidos',
             value: String(totals.lostWeeklyRests)
+          }
+        ]
+      : []),
+    ...(totals.lostHolidays.length > 0
+      ? [
+          {
+            key: 'lost-holidays',
+            label: 'Feriados perdidos',
+            value: String(totals.lostHolidays.length),
+            detail: formatHolidayDates(totals.lostHolidays)
           }
         ]
       : [])
@@ -87,13 +109,16 @@ export const MonthTotals = ({
         Totais do mês
       </h3>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
-        {items.map(({ key, label, value }) => (
+        {items.map(({ key, label, value, detail }) => (
           <div
             key={key}
             className="flex flex-col gap-1 rounded-lg border p-3 odd:last:col-span-2 sm:odd:last:col-span-1"
           >
             <dt className="text-sm text-muted-foreground">{label}</dt>
             <dd className="font-mono text-lg tabular-nums">{value}</dd>
+            {detail && (
+              <dd className="text-sm text-muted-foreground">{detail}</dd>
+            )}
           </div>
         ))}
       </dl>

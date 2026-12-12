@@ -21,6 +21,7 @@ import {
   type TOvertimeDestination,
   type TPartTimeOvertimeDestination,
   type TWeeklyLimitMode,
+  type TWeeklyRestLoss,
   type TWeeklyRestMode
 } from '@/models/journey-regime/utils'
 import { MAX_PAID_BREAK } from '@/models/journey-rules/utils'
@@ -216,6 +217,20 @@ export const getExceptionLabel = ({
 }: Pick<JourneyRegimeVersion, 'exceptionBasis'>): string =>
   EXCEPTION_LABELS[(exceptionBasis ?? NO_EXCEPTION) as TExceptionBasis]
 
+export const WEEKLY_REST_LOSS_LABELS: Record<TWeeklyRestLoss, string> = {
+  absence: 'Só a falta descontada do salário',
+  'absence-and-lateness':
+    'A falta descontada do salário, o atraso e a saída antecipada'
+}
+
+const WEEKLY_REST_LOSS_SHORT_LABELS: Record<TWeeklyRestLoss, string> = {
+  absence: 'Falta no salário',
+  'absence-and-lateness': 'Falta no salário, atraso e saída antecipada'
+}
+
+export const getWeeklyRestLossLabel = (loss: string): string =>
+  WEEKLY_REST_LOSS_SHORT_LABELS[loss as TWeeklyRestLoss] ?? loss
+
 export const formatPaidBreaks = ({
   paidBreakMax
 }: Pick<JourneyRegimeVersion, 'paidBreakMax'>): string =>
@@ -369,5 +384,6 @@ export const toFormValues = (
   partTimeOvertimeDestination: version.partTimeOvertimeDestination,
   exceptionBasis: version.exceptionBasis ?? NO_EXCEPTION,
   paidBreaks: String(version.paidBreakMax !== null),
-  paidBreakMax: String(version.paidBreakMax ?? MAX_PAID_BREAK)
+  paidBreakMax: String(version.paidBreakMax ?? MAX_PAID_BREAK),
+  weeklyRestLoss: version.weeklyRestLoss
 })

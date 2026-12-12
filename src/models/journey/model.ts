@@ -105,6 +105,7 @@ const calculateDays = ({
         holidayRegime: regime,
         nightRegime: regime,
         paidBreakRegime: regime,
+        restLossRegime: regime,
         ...getPreviousRest(calculated, day.date),
         untracked: !!user && isUntracked(user),
         breakUngranted: ungrantedBreakDates.includes(day.date),

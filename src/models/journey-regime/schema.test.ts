@@ -56,6 +56,7 @@ describe('createSchema', () => {
       partTimeOvertimeDestination: 'pay',
       exceptionBasis: null,
       paidBreakMax: null,
+      weeklyRestLoss: 'absence',
       terminationNegativeBalances: toTerminationNegativeBalances([])
     })
   })

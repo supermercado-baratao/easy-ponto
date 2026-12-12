@@ -77,6 +77,7 @@ export const sumPeriodDays = (days: TJourneyDay[]): TPeriodTotalsValues => {
     suppressedRest: totals.suppressedRest,
     night: totals.night,
     lostWeeklyRests: totals.lostWeeklyRests,
+    lostHolidays: totals.lostHolidays,
     absenceDays: days.filter(
       ({ journey }) => isCalculated(journey) && journey.absence > 0
     ).length
@@ -100,7 +101,8 @@ export const sumPeriodRows = (
     suppressedBreak: 0,
     suppressedRest: 0,
     night: [],
-    lostWeeklyRests: 0
+    lostWeeklyRests: 0,
+    lostHolidays: []
   }
   for (const row of rows) {
     totals.expected += row.expected
@@ -117,6 +119,7 @@ export const sumPeriodRows = (
     totals.suppressedRest += row.suppressedRest
     totals.night = mergeByPercentage(totals.night, row.night)
     totals.lostWeeklyRests += row.lostWeeklyRests
+    totals.lostHolidays = [...totals.lostHolidays, ...row.lostHolidays]
   }
   return totals
 }
