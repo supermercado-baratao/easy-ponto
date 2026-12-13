@@ -20,6 +20,7 @@ import {
   WEEKLY_REST_MODE_LABELS
 } from '@/app/utils/journey-regime'
 import { getRoleLabel } from '@/app/utils/member-role'
+import { getPayrollEventLabel } from '@/app/utils/payroll-export'
 import { SEX_LABELS } from '@/app/utils/user-sex'
 import { STATUS_LABELS } from '@/app/utils/user-status'
 import type { AuditEvent } from '@/infra/database/types'
@@ -33,6 +34,7 @@ import {
 } from '@/models/audit-event/utils'
 import { DEVICE_MODEL_LABELS } from '@/models/device/utils'
 import { DAY_KIND_LABELS } from '@/models/journey-rules/utils'
+import { parsePayrollCodeFieldName } from '@/models/payroll-export/utils'
 import { SHIFT_ADJUSTMENT_KIND_LABELS } from '@/models/shift-assignment/utils'
 import type { TDismissalReason } from '@/models/user/utils'
 
@@ -52,7 +54,8 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<TAuditEntityType, string> = {
   'overtime-bands': 'Percentuais das horas extras',
   'journey-regime-version': 'Regime de jornada',
   member: 'Membro',
-  'device-credentials': 'Relógio de ponto'
+  'device-credentials': 'Relógio de ponto',
+  'payroll-event-codes': 'Códigos da folha'
 }
 
 // The URL names the type in Portuguese, like the other filters
@@ -72,7 +75,8 @@ export const AUDIT_ENTITY_TYPE_PARAMS: Record<TAuditEntityType, string> = {
   'overtime-bands': 'horas-extras',
   'journey-regime-version': 'regime-de-jornada',
   member: 'membro',
-  'device-credentials': 'relogio'
+  'device-credentials': 'relogio',
+  'payroll-event-codes': 'codigos-da-folha'
 }
 
 export const getEntityTypeFromParameter = (
@@ -367,8 +371,14 @@ export const formatAuditValue = (
   return [value]
 }
 
-export const getAuditFieldLabel = (key: string): string =>
-  FIELDS[key]?.label ?? key
+// The codes of the payroll have a key per event, and the overtime and night ones per percentage (#230)
+export const getAuditFieldLabel = (key: string): string => {
+  const payrollEvent = parsePayrollCodeFieldName(key)
+  return (
+    FIELDS[key]?.label ??
+    (payrollEvent ? `Código: ${getPayrollEventLabel(payrollEvent)}` : key)
+  )
+}
 
 export type TAuditChange = {
   key: string

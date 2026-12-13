@@ -71,6 +71,7 @@ export type CollectiveVacationUser =
 export type VacationPeriod = typeof schema.vacationPeriods.$inferSelect
 
 export type VacationSale = typeof schema.vacationSales.$inferSelect
+export type PayrollEventCode = typeof schema.payrollEventCodes.$inferSelect
 
 type TAutomaticFields = 'id' | 'createdAt' | 'updatedAt'
 

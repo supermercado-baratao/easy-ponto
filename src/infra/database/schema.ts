@@ -1988,3 +1988,27 @@ export const synchronizations = pgTable(
     }).onDelete('cascade')
   ]
 )
+
+// The code of each total of the accounting report in the payroll system, so the export names the event the
+// payroll imports (#230). The overtime and the night hours have a code per percentage
+export const payrollEventCodes = pgTable(
+  'payroll_event_codes',
+  {
+    id: id(),
+    event: text('event').notNull(),
+    percentage: integer('percentage'),
+    code: text('code').notNull(),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('payroll_event_codes_company_id_event_percentage_key')
+      .on(table.companyId, table.event, table.percentage)
+      .nullsNotDistinct(),
+    foreignKey({
+      name: 'payroll_event_codes_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade')
+  ]
+)

@@ -24,7 +24,8 @@ export const AUDIT_ENTITY_TYPES = [
   'overtime-bands',
   'journey-regime-version',
   'member',
-  'device-credentials'
+  'device-credentials',
+  'payroll-event-codes'
 ] as const
 export type TAuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number]
 
