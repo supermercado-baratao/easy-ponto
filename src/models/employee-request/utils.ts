@@ -2,7 +2,8 @@ import type { EmployeeRequest } from '@/infra/database/types'
 
 export const EMPLOYEE_REQUEST_TYPES = [
   'punch-inclusion',
-  'absence-justification'
+  'absence-justification',
+  'rest-swap'
 ] as const
 export type TEmployeeRequestType = (typeof EMPLOYEE_REQUEST_TYPES)[number]
 
@@ -25,22 +26,45 @@ export const overlapsPeriod = (
   b: Pick<EmployeeRequest, 'startDate' | 'endDate'>
 ): boolean => a.startDate <= b.endDate && b.startDate <= a.endDate
 
-// The employee may send a request again before the first one is reviewed, so the same punch or an
-// overlapping period is refused while one is pending
+type TDuplicateCheck = Pick<
+  EmployeeRequest,
+  'type' | 'startDate' | 'endDate' | 'time'
+> &
+  Partial<Pick<EmployeeRequest, 'newRestDate'>>
+
+const getSwapDates = ({
+  startDate,
+  newRestDate
+}: Pick<TDuplicateCheck, 'startDate' | 'newRestDate'>): string[] => [
+  startDate,
+  ...(newRestDate ? [newRestDate] : [])
+]
+
+const isDuplicate = (
+  request: TDuplicateCheck,
+  other: TDuplicateCheck
+): boolean => {
+  if (request.type === 'punch-inclusion') {
+    return other.startDate === request.startDate && other.time === request.time
+  }
+  if (request.type === 'rest-swap') {
+    const dates = getSwapDates(other)
+    return getSwapDates(request).some((date) => dates.includes(date))
+  }
+  return overlapsPeriod(other, request)
+}
+
+// The employee may send a request again before the first one is reviewed, so the same punch, an overlapping
+// period or a swap of one of the same days is refused while one is pending
 export const findPendingDuplicate = <
-  T extends Pick<
-    EmployeeRequest,
-    'type' | 'status' | 'startDate' | 'endDate' | 'time'
-  >
+  T extends TDuplicateCheck & Pick<EmployeeRequest, 'status'>
 >(
-  request: Pick<EmployeeRequest, 'type' | 'startDate' | 'endDate' | 'time'>,
+  request: TDuplicateCheck,
   requests: T[]
 ): T | undefined =>
   requests.find(
     (other) =>
       isPending(other) &&
       other.type === request.type &&
-      (request.type === 'punch-inclusion'
-        ? other.startDate === request.startDate && other.time === request.time
-        : overlapsPeriod(other, request))
+      isDuplicate(request, other)
   )

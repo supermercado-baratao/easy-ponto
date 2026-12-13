@@ -1,10 +1,15 @@
 import { z } from 'zod'
 
-import type { RestRule, TRestRuleWithRelations } from '@/infra/database/types'
+import type {
+  RestRule,
+  ShiftAdjustment,
+  TRestRuleWithRelations
+} from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { buildAuditEvent, type TAuditActor } from '@/models/audit-event/utils'
 import { findHoliday } from '@/models/holiday/utils'
 import { restRestrictionModel } from '@/models/rest-restriction/model'
+import type { TShiftAdjustmentInput } from '@/models/shift-assignment/utils'
 import { isInactiveUser } from '@/models/user/utils'
 import { holidayRepository } from '@/repositories/holiday-repository'
 import { restRuleRepository } from '@/repositories/rest-rule-repository'
@@ -39,6 +44,9 @@ import {
 } from './utils'
 
 const DATE_FORMAT = 'YYYY-MM-DD'
+
+type TPlanAdjustment = TShiftAdjustmentInput &
+  Pick<ShiftAdjustment, 'userId' | 'origin'>
 
 const throwFieldError = (
   path: string,
@@ -139,8 +147,10 @@ const getPeriod = (
   }
 }
 
+// `override` replaces the saved adjustments of its days, so a swap not saved yet is planned as if it were (#228)
 const planMonths = async (
-  params: TRestRulePlanMonthsParams
+  params: TRestRulePlanMonthsParams,
+  override: TPlanAdjustment[] = []
 ): Promise<TRestPlan> => {
   const { companyId, months } = planMonthsSchema.parse(params)
   const periods = months.map((month) => ({ month, ...getPeriod(month) }))
@@ -152,7 +162,7 @@ const planMonths = async (
   ])
   const activeUsers = users.filter((user) => !isInactiveUser(user))
   const activeIds = activeUsers.map(({ id }) => id)
-  const [assignments, adjustments] = await Promise.all([
+  const [assignments, savedAdjustments] = await Promise.all([
     shiftAssignmentRepository.findManyByUserIds(activeIds),
     shiftAssignmentRepository.findAdjustmentsByUserIds({
       userIds: activeIds,
@@ -160,6 +170,15 @@ const planMonths = async (
       finalDate: periods.at(-1)!.finalDate
     })
   ])
+  const overridden = new Set(
+    override.map(({ userId, date }) => `${userId}:${date}`)
+  )
+  const adjustments: TPlanAdjustment[] = [
+    ...savedAdjustments.filter(
+      ({ userId, date }) => !overridden.has(`${userId}:${date}`)
+    ),
+    ...override
+  ]
   const ruleInputs = rules.map((rule) => toRestRuleInput(rule))
   const isHoliday = (date: string): boolean => !!findHoliday(date, holidays)
   return {

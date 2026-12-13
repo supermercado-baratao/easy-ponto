@@ -18,6 +18,8 @@ import {
   type TRestBalance
 } from '@/models/absence/utils'
 import { isCompanyConfigured } from '@/models/company/utils'
+import { employeeRequestModel } from '@/models/employee-request/model'
+import type { TRestSwapAdjustment } from '@/models/employee-request/types'
 import { journeyModel } from '@/models/journey/model'
 import type { TAlertLimits, TJourneyDay } from '@/models/journey/types'
 import { journeyRulesModel } from '@/models/journey-rules/model'
@@ -55,6 +57,7 @@ type TPunchRecordsPageData = {
   overtimePercentages: number[]
   alertLimits: TAlertLimits | null
   restBalances: TRestBalance[]
+  restSwaps: TRestSwapAdjustment[]
   punchHistory: Record<string, TPunchRecordHistoryEvent[]>
   bulkJustification: TBulkJustificationData | null
   canEdit: boolean
@@ -125,6 +128,15 @@ export const getPunchRecordsPageData = async ({
             .map(({ date }) => getMonth(date))
         })
       : []
+  // Only an editor gets the day menu that shows the rest swaps (#228)
+  const restSwaps =
+    canEdit && user
+      ? await employeeRequestModel.findRestSwapAdjustments({
+          companyId: company.id,
+          userId: user.id,
+          ...period
+        })
+      : []
   // Only an editor treats punches, so only their page shows the history (#197)
   const punchHistory =
     canEdit && user
@@ -153,6 +165,7 @@ export const getPunchRecordsPageData = async ({
     overtimePercentages,
     alertLimits,
     restBalances,
+    restSwaps,
     punchHistory,
     bulkJustification: organization && {
       users: toBulkJustificationUsers(organization.users),

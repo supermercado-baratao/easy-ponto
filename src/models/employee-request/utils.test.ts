@@ -6,7 +6,7 @@ import { findPendingDuplicate } from './utils'
 
 type TRequest = Pick<
   EmployeeRequest,
-  'type' | 'status' | 'startDate' | 'endDate' | 'time'
+  'type' | 'status' | 'startDate' | 'endDate' | 'time' | 'newRestDate'
 >
 
 const createRequest = (request: Partial<TRequest> = {}): TRequest => ({
@@ -15,8 +15,18 @@ const createRequest = (request: Partial<TRequest> = {}): TRequest => ({
   startDate: '2026-11-03',
   endDate: '2026-11-03',
   time: 1020,
+  newRestDate: null,
   ...request
 })
+
+const createSwap = (restDate: string, newRestDate: string): TRequest =>
+  createRequest({
+    type: 'rest-swap',
+    startDate: restDate,
+    endDate: restDate,
+    time: null,
+    newRestDate
+  })
 
 const createAbsence = (startDate: string, endDate: string): TRequest =>
   createRequest({
@@ -52,6 +62,22 @@ describe('findPendingDuplicate', () => {
       findPendingDuplicate(request, [
         createRequest({ startDate: '2026-11-11' })
       ])
+    ).toBeUndefined()
+  })
+  test('Finds a pending rest swap that shares either day', () => {
+    const request = createSwap('2026-11-14', '2026-11-18')
+
+    expect(
+      findPendingDuplicate(request, [createSwap('2026-11-21', '2026-11-14')])
+    ).toBeDefined()
+    expect(
+      findPendingDuplicate(request, [createSwap('2026-11-18', '2026-11-25')])
+    ).toBeDefined()
+    expect(
+      findPendingDuplicate(request, [createSwap('2026-11-21', '2026-11-25')])
+    ).toBeUndefined()
+    expect(
+      findPendingDuplicate(request, [createAbsence('2026-11-14', '2026-11-18')])
     ).toBeUndefined()
   })
 })

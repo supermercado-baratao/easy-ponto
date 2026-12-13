@@ -250,12 +250,22 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     employeeRequests: employeeRequests
       .toReversed()
       .map(
-        ({ id, user, type, startDate, endDate, time, justificationType }) => ({
+        ({
+          id,
+          user,
+          type,
+          startDate,
+          endDate,
+          newRestDate,
+          time,
+          justificationType
+        }) => ({
           id,
           user: { id: user.id, name: user.name },
           requestType: type as TEmployeeRequestType,
           startDate,
           endDate,
+          newRestDate,
           time,
           justificationTypeName: justificationType?.name ?? null
         })

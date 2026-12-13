@@ -27,8 +27,14 @@ export const SHIFT_ADJUSTMENT_KIND_LABELS: Record<
   custom: 'Outra carga'
 }
 
-// A rule may generate the days again, so it replaces only the adjustments it generated (#110)
-export const SHIFT_ADJUSTMENT_ORIGINS = ['manual', 'rule', 'absence'] as const
+// A rule may generate the days again, so it replaces only the adjustments it generated (#110), and treats the
+// others as manual: the swap of an absence (#136) and the rest swap an employee asked for (#228)
+export const SHIFT_ADJUSTMENT_ORIGINS = [
+  'manual',
+  'rule',
+  'absence',
+  'request'
+] as const
 
 export type TShiftAdjustmentOrigin = (typeof SHIFT_ADJUSTMENT_ORIGINS)[number]
 

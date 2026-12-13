@@ -6,6 +6,11 @@ import {
 } from '@/app/utils/employee-request'
 import { getAlertLabel } from '@/app/utils/journey-alert'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
+import {
+  getRegimeLimitLabel,
+  getSundayRestLabel,
+  getWeeklyRestLabel
+} from '@/app/utils/schedule-break'
 import { formatSynchronizationTime } from '@/app/utils/synchronization'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
@@ -231,7 +236,7 @@ export const getPendingItemLabel = (
     case 'sunday-rest': {
       return {
         title: item.user.name,
-        description: `${dayjs(item.date).format('ddd, DD/MM')} · ${item.intervalWeeks === 1 ? 'Trabalha no domingo' : `${item.intervalWeeks} domingos seguidos de trabalho`}, sem o domingo de descanso do regime`
+        description: getSundayRestLabel(item)
       }
     }
     case 'unjustified-absence': {
@@ -292,34 +297,6 @@ const getContractLimitLabel = (
       return `${start} · ${days} com trabalho noturno de menor de 18 anos`
     }
   }
-}
-
-const getRegimeLimitLabel = (
-  item: Extract<TPendingItem, { type: 'regime-limit' }>
-): string => {
-  const minutes = minutesToTime(item.minutes)
-  const limitMinutes = minutesToTime(item.limitMinutes)
-  if (item.limit === 'daily')
-    return `Dia de ${minutes}, acima do limite diário de ${limitMinutes}`
-  if (item.mode === 'month-average')
-    return `Média de ${minutes} por semana no mês, acima do limite semanal de ${limitMinutes}`
-  return `Semana de até ${minutes}, acima do limite semanal de ${limitMinutes}`
-}
-
-const formatRests = (rests: number): string =>
-  rests === 1 ? '1 descanso' : `${rests} descansos`
-
-const getWeeklyRestLabel = (
-  item: Extract<TPendingItem, { type: 'weekly-rest' }>
-): string => {
-  const day = dayjs(item.date)
-  if (item.kind === 'workdays-in-a-row')
-    return `A partir de ${day.format('ddd, DD/MM')} · ${item.days} dias de trabalho seguidos, acima de ${MAX_WORKDAYS_IN_A_ROW}`
-  if (item.kind === 'month') {
-    const month = day.format('MMMM [de] YYYY')
-    return `${month.charAt(0).toUpperCase()}${month.slice(1)} · ${formatRests(item.rests)}, abaixo dos ${formatRests(item.requiredRests)} do mês`
-  }
-  return `Semana de ${day.format('DD/MM')} a ${day.add(6, 'day').format('DD/MM')} · ${formatRests(item.rests)}, abaixo de ${formatRests(item.requiredRests)}`
 }
 
 const withName = (path: string, name: string): string =>

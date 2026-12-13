@@ -1,0 +1,140 @@
+'use client'
+
+import { useActionState, useEffect, useId, useRef } from 'react'
+import { toast } from 'sonner'
+
+import { FormTextarea, Select } from '@/app/components/ui/custom/form'
+import { Loader } from '@/app/components/ui/custom/loader'
+import { Button } from '@/app/components/ui/shadcn/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/app/components/ui/shadcn/dialog'
+import { showActionError } from '@/app/utils/action-error'
+import { formatRestSwapDate } from '@/app/utils/rest-swap'
+import { dayjs } from '@/infra/dayjs'
+import { NOTE_MAX_LENGTH } from '@/models/employee-request/utils'
+
+import { requestRestSwap } from './actions'
+import type { TRestSwapFormState } from './types'
+
+const RestSwapForm = ({
+  date,
+  newRestDates,
+  onSent
+}: {
+  date: string
+  newRestDates: string[]
+  onSent: () => void
+}) => {
+  const initialState: TRestSwapFormState = {}
+  const [state, formAction, pending] = useActionState(
+    requestRestSwap,
+    initialState
+  )
+  const values = state.values ?? {}
+  const id = useId()
+  const formReference = useRef<HTMLFormElement>(null)
+  const label = 'Enviar solicitação'
+
+  useEffect(() => {
+    if (pending) return
+    if (state.success) {
+      toast.success('Solicitação enviada!')
+      onSent()
+      return
+    }
+    if (state.errors) {
+      formReference.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus()
+      return
+    }
+    showActionError(state)
+  }, [pending, state, onSent])
+
+  return (
+    <form
+      ref={formReference}
+      action={formAction}
+      noValidate
+      className="flex flex-col gap-4"
+    >
+      <input type="hidden" name="restDate" value={date} />
+      <Select
+        id={`${id}-new-rest-date`}
+        name="newRestDate"
+        label="Dia em que quer folgar"
+        placeholder="Selecione o dia"
+        options={newRestDates.map((newRestDate) => ({
+          value: newRestDate,
+          label: formatRestSwapDate(newRestDate)
+        }))}
+        defaultValue={values.newRestDate}
+        error={state.errors?.newRestDate ?? state.errors?.restDate}
+      />
+      <FormTextarea
+        id={`${id}-note`}
+        name="note"
+        label="Justificativa"
+        placeholder="Por que você precisa trocar a folga"
+        maxLength={NOTE_MAX_LENGTH}
+        defaultValue={values.note}
+        error={state.errors?.note}
+      />
+      <DialogFooter>
+        <DialogClose render={<Button variant="outline" />}>
+          Cancelar
+        </DialogClose>
+        <Button type="submit" disabled={pending} focusableWhenDisabled>
+          {pending ? <Loader mode="inline" label={label} /> : label}
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
+
+export const RestSwapDialog = ({
+  open,
+  onOpenChange,
+  date,
+  newRestDates,
+  finalFocus
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  date: string
+  newRestDates: string[]
+  finalFocus: () => HTMLElement | null
+}) => (
+  <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent finalFocus={finalFocus}>
+      <DialogHeader>
+        <DialogTitle>Solicitar troca de folga</DialogTitle>
+        <DialogDescription>
+          {newRestDates.length > 0
+            ? `Você trabalha em ${dayjs(date).format('DD/MM/YYYY')}, no horário de um dia normal da sua escala, e folga no dia escolhido. A troca entra na sua escala quando o RH aprovar a solicitação.`
+            : 'Não há dia de trabalho que possa virar folga até o fim do mês seguinte. Converse com o RH.'}
+        </DialogDescription>
+      </DialogHeader>
+      {newRestDates.length > 0 ? (
+        <RestSwapForm
+          date={date}
+          newRestDates={newRestDates}
+          onSent={() => onOpenChange(false)}
+        />
+      ) : (
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>
+            Fechar
+          </DialogClose>
+        </DialogFooter>
+      )}
+    </DialogContent>
+  </Dialog>
+)

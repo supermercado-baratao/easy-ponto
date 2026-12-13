@@ -14,6 +14,7 @@ import { dayjs } from '@/infra/dayjs'
 
 import { AbsenceJustificationDialog } from './absence-justification-dialog'
 import { PunchInclusionDialog } from './punch-inclusion-dialog'
+import { RestSwapDialog } from './rest-swap-dialog'
 import type { TRequestJustificationType, TRequestPunchReason } from './types'
 
 const getTriggerId = (date: string): string => `day-request-${date}`
@@ -21,17 +22,22 @@ const getTriggerId = (date: string): string => `day-request-${date}`
 export const DayRequestMenu = ({
   date,
   reasons,
-  types
+  types,
+  newRestDates
 }: {
   date: string
   // Empty on a day still to come, which has no punch to include
   reasons: TRequestPunchReason[]
   types: TRequestJustificationType[]
+  // Only a day off still to come that may become a workday gets the days it may be swapped for (#228)
+  newRestDates: string[] | null
 }) => {
   const [punchOpen, setPunchOpen] = useState(false)
   const [punchCount, setPunchCount] = useState(0)
   const [absenceOpen, setAbsenceOpen] = useState(false)
   const [absenceCount, setAbsenceCount] = useState(0)
+  const [swapOpen, setSwapOpen] = useState(false)
+  const [swapCount, setSwapCount] = useState(0)
   const triggerId = getTriggerId(date)
   const finalFocus = (): HTMLElement | null =>
     document.querySelector<HTMLElement>(`#${triggerId}`)
@@ -72,6 +78,16 @@ export const DayRequestMenu = ({
               Justificar ausência
             </DropdownMenuItem>
           )}
+          {newRestDates && (
+            <DropdownMenuItem
+              onClick={() => {
+                setSwapCount((count) => count + 1)
+                setSwapOpen(true)
+              }}
+            >
+              Solicitar troca de folga
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {punchCount > 0 && (
@@ -92,6 +108,16 @@ export const DayRequestMenu = ({
           onOpenChange={setAbsenceOpen}
           date={date}
           types={types}
+          finalFocus={finalFocus}
+        />
+      )}
+      {newRestDates && swapCount > 0 && (
+        <RestSwapDialog
+          key={swapCount}
+          open={swapOpen}
+          onOpenChange={setSwapOpen}
+          date={date}
+          newRestDates={newRestDates}
           finalFocus={finalFocus}
         />
       )}

@@ -28,6 +28,12 @@ type TAssignmentUpdateData = Pick<
   'id' | 'shiftPatternId' | 'startDate' | 'endDate' | 'cycleStartDay'
 >
 
+// The origins of the swaps, whose two days are linked, so removing one of them removes the other
+type TLinkedOrigin = 'absence' | 'request'
+
+const isLinkedOrigin = (origin: string): origin is TLinkedOrigin =>
+  origin === 'absence' || origin === 'request'
+
 const withShiftPattern = {
   shiftPattern: {
     with: {
@@ -265,6 +271,7 @@ export const shiftAssignmentRepository = {
       shiftAssignmentId,
       origin,
       linkedDate,
+      employeeRequestId,
       entry1,
       exit1,
       entry2,
@@ -285,6 +292,7 @@ export const shiftAssignmentRepository = {
               shiftAssignmentId,
               origin,
               linkedDate,
+              employeeRequestId,
               entry1,
               exit1,
               entry2,
@@ -300,40 +308,46 @@ export const shiftAssignmentRepository = {
     )
   },
 
-  // The two days an absence swaps are saved together, so the month keeps its number of days off
-  saveAbsenceRest: async (
+  // The two days a swap changes are saved together, so the month keeps its number of days off: the one that
+  // becomes a day off (the absence, or the workday of a rest swap) and the day off that becomes a workday
+  saveRestSwap: async (
     {
       userId,
-      absenceDate,
-      restDate,
-      shiftAssignmentId
+      offDate,
+      workDate,
+      shiftAssignmentId,
+      origin,
+      employeeRequestId = null
     }: {
       userId: string
-      absenceDate: string
-      restDate: string
+      offDate: string
+      workDate: string
       shiftAssignmentId: string
+      origin: TLinkedOrigin
+      employeeRequestId?: string | null
     },
     audit?: TAuditBuild<{
       saved: ShiftAdjustment[]
       replaced: ShiftAdjustment[]
-    }>
+    }>,
+    transaction?: TTransaction
   ): Promise<ShiftAdjustment[]> =>
-    await database.transaction(async (tx) => {
+    await runInTransaction(transaction, async (tx) => {
       const replaced = await tx.query.shiftAdjustments.findMany({
-        where: { userId, date: { in: [absenceDate, restDate] } }
+        where: { userId, date: { in: [offDate, workDate] } }
       })
       const days = [
         {
-          date: absenceDate,
+          date: offDate,
           kind: 'off',
           shiftAssignmentId: null,
-          linkedDate: restDate
+          linkedDate: workDate
         },
         {
-          date: restDate,
+          date: workDate,
           kind: 'work',
           shiftAssignmentId,
-          linkedDate: absenceDate
+          linkedDate: offDate
         }
       ]
       const saved: ShiftAdjustment[] = []
@@ -341,7 +355,8 @@ export const shiftAssignmentRepository = {
         const values = {
           ...day,
           userId,
-          origin: 'absence',
+          origin,
+          employeeRequestId,
           entry1: null,
           exit1: null,
           entry2: null,
@@ -383,14 +398,14 @@ export const shiftAssignmentRepository = {
         .delete(shiftAdjustments)
         .where(eq(shiftAdjustments.id, id))
         .returning()
-      if (origin === 'absence' && linkedDate !== null) {
+      if (linkedDate !== null && isLinkedOrigin(origin)) {
         const linked = await tx
           .delete(shiftAdjustments)
           .where(
             and(
               eq(shiftAdjustments.userId, userId),
               eq(shiftAdjustments.date, linkedDate),
-              eq(shiftAdjustments.origin, 'absence'),
+              eq(shiftAdjustments.origin, origin),
               eq(shiftAdjustments.linkedDate, date)
             )
           )

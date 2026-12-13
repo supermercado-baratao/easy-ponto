@@ -24,6 +24,13 @@ export type TCalendarDay = Pick<
   compensatedHoliday: boolean
   optionalHolidayName: string | null
   adjustment: ShiftAdjustment | null
+  // The day of a rest swap the employee asked for, with the other day of the swap and the note (#228)
+  restSwap: TCalendarRestSwap | null
+}
+
+export type TCalendarRestSwap = {
+  linkedDate: string
+  note: string | null
 }
 
 export type TCalendarWeek = (TCalendarDay | null)[]

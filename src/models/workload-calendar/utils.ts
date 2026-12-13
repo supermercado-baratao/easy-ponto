@@ -37,14 +37,29 @@ const mapNamesByDate = (holidays: TCalendarHoliday[]): Map<string, string> =>
 // A holiday has no expected hours in the journey, so its load is zero even on a workday of the schedule,
 // unless the pay of a 12x36 covers it (#160, #193). An optional one (ponto facultativo) follows the schedule,
 // so it is only marked (#111)
+const toRestSwap = (
+  adjustment: ShiftAdjustment | null,
+  requestNotes: Map<string, string | null>
+): TCalendarDay['restSwap'] =>
+  adjustment?.origin === 'request' &&
+  adjustment.linkedDate &&
+  adjustment.employeeRequestId
+    ? {
+        linkedDate: adjustment.linkedDate,
+        note: requestNotes.get(adjustment.employeeRequestId) ?? null
+      }
+    : null
+
 export const buildCalendarDays = ({
   days,
   holidays,
-  adjustments
+  adjustments,
+  requestNotes = new Map()
 }: {
   days: TResolvedDay[]
   holidays: TCalendarHoliday[]
   adjustments: ShiftAdjustment[]
+  requestNotes?: Map<string, string | null>
 }): TCalendarDay[] => {
   const holidaysByDate = mapNamesByDate(
     holidays.filter(({ optional }) => !optional)
@@ -55,6 +70,8 @@ export const buildCalendarDays = ({
   return days.map(({ date, kind, pairs, adjusted, compensatedHolidays }) => {
     const holidayName = holidaysByDate.get(date) ?? null
     const compensatedHoliday = !!holidayName && compensatedHolidays
+    const adjustment =
+      adjustments.find((adjustment) => adjustment.date === date) ?? null
     return {
       date,
       day: dayjs(date).date(),
@@ -67,8 +84,8 @@ export const buildCalendarDays = ({
         ? null
         : (optionalHolidaysByDate.get(date) ?? null),
       workload: holidayName && !compensatedHoliday ? 0 : sumPairs(pairs),
-      adjustment:
-        adjustments.find((adjustment) => adjustment.date === date) ?? null
+      adjustment,
+      restSwap: toRestSwap(adjustment, requestNotes)
     }
   })
 }

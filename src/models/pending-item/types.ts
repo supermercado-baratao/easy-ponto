@@ -43,6 +43,7 @@ export type TPendingEmployeeRequest = {
   requestType: TEmployeeRequestType
   startDate: string
   endDate: string
+  newRestDate: string | null
   time: number | null
   justificationTypeName: string | null
 }

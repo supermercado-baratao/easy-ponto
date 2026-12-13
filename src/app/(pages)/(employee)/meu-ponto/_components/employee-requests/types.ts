@@ -3,7 +3,8 @@ import type { TState } from '@/entry/form-action'
 import type { JustificationType, PunchReason } from '@/infra/database/types'
 import type {
   TAbsenceJustificationRequestData,
-  TPunchInclusionRequestData
+  TPunchInclusionRequestData,
+  TRestSwapRequestData
 } from '@/models/employee-request/types'
 
 export type TRequestPunchReason = Pick<PunchReason, 'id' | 'name'>
@@ -33,6 +34,17 @@ export type TAbsenceJustificationFormState = Omit<
   'data'
 > & {
   values?: TAbsenceJustificationFormValues
+}
+
+export type TRestSwapFormValues = Partial<
+  Record<'restDate' | 'newRestDate' | 'note', string>
+>
+
+export type TRestSwapFormState = Omit<
+  TState<TRestSwapRequestData, never>,
+  'data'
+> & {
+  values?: TRestSwapFormValues
 }
 
 export type TCancelRequestState = TActionState<null>

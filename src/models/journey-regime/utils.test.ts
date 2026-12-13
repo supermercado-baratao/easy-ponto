@@ -4,6 +4,7 @@ import { dayjs } from '@/infra/dayjs'
 import type { TCycleDayTimes } from '@/models/shift-pattern/utils'
 
 import {
+  findDayRegimeLimitBreaks,
   findExceptionStart,
   findRegimeLimitBreaks,
   findSundayRestBreaks,
@@ -322,6 +323,80 @@ describe('findRegimeLimitBreaks', () => {
         mode: 'month-average',
         minutes: Math.round((16 * 720 * 7) / 31)
       })
+    ])
+  })
+})
+
+type TLimitDay = Parameters<typeof findDayRegimeLimitBreaks>[0]['days'][number]
+
+// One day per item from `initialDate`, with the pair from 08:00 to the minutes given, and none for 0
+const buildLimitDays = (
+  initialDate: string,
+  exits: number[],
+  monthlyCompensation = false
+): TLimitDay[] =>
+  exits.map((exit, index) => ({
+    date: dayjs(initialDate).add(index, 'day').format('YYYY-MM-DD'),
+    pairs: exit ? [{ entry: 480, exit }] : [],
+    monthlyCompensation
+  }))
+
+describe('findDayRegimeLimitBreaks', () => {
+  test('Checks each day and each whole Monday to Sunday week of the employee', () => {
+    const breaks = findDayRegimeLimitBreaks({
+      regimeVersions: [regime('forty', '1988-10-05', 40 * 60)],
+      // From Monday, December 7, 2026: 9 hours on Monday and 8 hours on the next 4 days
+      days: buildLimitDays('2026-12-07', [1020, 960, 960, 960, 960, 0, 0]),
+      initialDate: '2026-12-07',
+      finalDate: '2026-12-13'
+    })
+    expect(breaks).toEqual([
+      {
+        limit: 'daily',
+        mode: null,
+        date: '2026-12-07',
+        minutes: 540,
+        limitMinutes: 480
+      },
+      {
+        limit: 'weekly',
+        mode: 'week',
+        date: '2026-12-07',
+        minutes: 540 + 4 * 480,
+        limitMinutes: 40 * 60
+      }
+    ])
+  })
+
+  test('Leaves out a week without all its days in the period', () => {
+    expect(
+      findDayRegimeLimitBreaks({
+        regimeVersions: [regime('forty', '1988-10-05', 40 * 60)],
+        days: buildLimitDays('2026-12-07', [960, 960, 960, 960, 960, 960, 0]),
+        initialDate: '2026-12-08',
+        finalDate: '2026-12-13'
+      })
+    ).toEqual([])
+  })
+
+  test('Checks the 12x36 by the weekly average of the month, without the daily limit', () => {
+    const exits = Array.from({ length: 31 }, (_, index) =>
+      index % 2 === 0 ? 1200 : 0
+    )
+    const breaks = findDayRegimeLimitBreaks({
+      regimeVersions: [regime('forty', '1988-10-05', 40 * 60)],
+      days: buildLimitDays('2026-12-01', exits, true),
+      initialDate: '2026-12-01',
+      finalDate: '2026-12-31'
+    })
+    expect(breaks).toEqual([
+      {
+        limit: 'weekly',
+        mode: 'month-average',
+        date: '2026-12-01',
+        minutes: Math.round((16 * 720 * 7) / 31),
+        limitMinutes: 40 * 60
+      }
     ])
   })
 })

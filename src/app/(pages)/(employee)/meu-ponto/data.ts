@@ -3,6 +3,7 @@ import { requireMembership } from '@/entry/session'
 import type { TJustificationWithType } from '@/infra/database/types'
 import { dayjs, toWallClock, wallClockNow } from '@/infra/dayjs'
 import { employeeRequestModel } from '@/models/employee-request/model'
+import type { TRestSwapOptions } from '@/models/employee-request/types'
 import { hoursBankModel } from '@/models/hours-bank/model'
 import { journeyModel } from '@/models/journey/model'
 import type { TJourneyDay, TJourneyTotals } from '@/models/journey/types'
@@ -35,6 +36,7 @@ type TEmployeeHomePageData = {
     today: string
     punchReasons: TRequestPunchReason[]
     justificationTypes: TRequestJustificationType[]
+    restSwap: TRestSwapOptions
     mine: TMyRequest[]
   } | null
 }
@@ -66,7 +68,8 @@ export const getEmployeeHomePageData = async (searchParameters: {
     closings,
     punchReasons,
     justificationTypes,
-    requests
+    requests,
+    restSwap
   ] = await Promise.all([
     journeyModel.findUserDays({
       companyId,
@@ -76,7 +79,8 @@ export const getEmployeeHomePageData = async (searchParameters: {
     hoursBankModel.findUserClosings({ companyId, userId: user.id }),
     punchReasonModel.findManyByCompanyId(companyId),
     justificationTypeModel.findManyByCompanyId(companyId),
-    employeeRequestModel.findManyByUser({ companyId, userId: user.id })
+    employeeRequestModel.findManyByUser({ companyId, userId: user.id }),
+    employeeRequestModel.findRestSwapOptions({ companyId, userId: user.id })
   ])
   const inclusionReasons = punchReasons
     .filter(({ inclusion }) => inclusion)
@@ -86,10 +90,14 @@ export const getEmployeeHomePageData = async (searchParameters: {
     .map(({ id, name, description }) => ({ id, name, description }))
   return {
     requests: {
-      canRequest: inclusionReasons.length > 0 || requestableTypes.length > 0,
+      canRequest:
+        inclusionReasons.length > 0 ||
+        requestableTypes.length > 0 ||
+        restSwap.restDates.length > 0,
       today: wallClockNow().format('YYYY-MM-DD'),
       punchReasons: inclusionReasons,
       justificationTypes: requestableTypes,
+      restSwap,
       mine: requests.map((request) => ({
         id: request.id,
         type: request.type,

@@ -1,4 +1,5 @@
 import { getEmployeeRequestSubject } from '@/app/utils/employee-request'
+import { getRestSwapWarningLabel } from '@/app/utils/rest-swap'
 import { requireCompany } from '@/entry/session'
 import { dayjs, toWallClock } from '@/infra/dayjs'
 import { employeeRequestModel } from '@/models/employee-request/model'
@@ -29,6 +30,10 @@ export const getEmployeeRequestsPageData = async (
     companyId: company.id,
     status
   })
+  const warnings = await employeeRequestModel.findRestSwapWarningsByRequest({
+    companyId: company.id,
+    requests
+  })
   return {
     status,
     canEdit,
@@ -52,6 +57,9 @@ export const getEmployeeRequestsPageData = async (
           }),
           detail: request.punchReason && `Motivo: ${request.punchReason}`,
           note: request.note,
+          warnings: (warnings.get(request.id) ?? []).map((warning) =>
+            getRestSwapWarningLabel(warning)
+          ),
           createdAt: formatInstant(request.createdAt),
           review:
             request.status === 'approved' || request.status === 'refused'
