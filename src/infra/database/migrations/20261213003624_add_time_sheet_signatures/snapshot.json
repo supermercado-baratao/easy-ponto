@@ -1,0 +1,640 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "a201f126-c966-4ac2-8d0e-cdc2bcdf6a60",
+  "prevIds": [
+    "adf79546-5c23-4ab9-a348-59b18d06c6eb"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "time_sheet_signature_requests"
+      ],
+      "writes": [
+        "s|tbl|public.time_sheet_signature_requests",
+        "n|tbl|public.time_sheet_signature_requests",
+        "e|tbl|public.time_sheet_signature_requests",
+        "n|rel|public.time_sheet_signature_requests",
+        "n|type|public.time_sheet_signature_requests",
+        "n|rel|public.time_sheet_signature_requests_pkey",
+        "n|rel|public.time_sheet_signature_requests_user_id_month_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "time_sheet_signatures"
+      ],
+      "writes": [
+        "s|tbl|public.time_sheet_signatures",
+        "n|tbl|public.time_sheet_signatures",
+        "e|tbl|public.time_sheet_signatures",
+        "n|rel|public.time_sheet_signatures",
+        "n|type|public.time_sheet_signatures",
+        "n|rel|public.time_sheet_signatures_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "time_sheet_signature_requests",
+        "time_sheet_signature_requests_company_id_month_idx"
+      ],
+      "writes": [
+        "s|idx|public.time_sheet_signature_requests_company_id_month_idx",
+        "n|idx|public.time_sheet_signature_requests_company_id_month_idx",
+        "e|idx|public.time_sheet_signature_requests_company_id_month_idx",
+        "n|rel|public.time_sheet_signature_requests_company_id_month_idx"
+      ],
+      "reads": [
+        "n|tbl|public.time_sheet_signature_requests",
+        "n|sch|public",
+        "n|col|public.time_sheet_signature_requests.company_id",
+        "n|col|public.time_sheet_signature_requests.month"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "time_sheet_signatures",
+        "time_sheet_signatures_request_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.time_sheet_signatures_request_id_idx",
+        "n|idx|public.time_sheet_signatures_request_id_idx",
+        "e|idx|public.time_sheet_signatures_request_id_idx",
+        "n|rel|public.time_sheet_signatures_request_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.time_sheet_signatures",
+        "n|sch|public",
+        "n|col|public.time_sheet_signatures.request_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "time_sheet_signature_requests"
+      ],
+      "writes": [
+        "s|fk|public.time_sheet_signature_requests.time_sheet_signature_requests_company_id_fkey",
+        "n|fk|public.time_sheet_signature_requests.time_sheet_signature_requests_company_id_fkey",
+        "e|fk|public.time_sheet_signature_requests.time_sheet_signature_requests_company_id_fkey",
+        "n|con|public.time_sheet_signature_requests.time_sheet_signature_requests_company_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.time_sheet_signature_requests",
+        "n|sch|public",
+        "n|tbl|public.companies",
+        "n|sch|public",
+        "n|col|public.time_sheet_signature_requests.company_id",
+        "n|col|public.companies.id",
+        "e|uniqueness|public.companies.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "time_sheet_signature_requests"
+      ],
+      "writes": [
+        "s|fk|public.time_sheet_signature_requests.time_sheet_signature_requests_user_id_fkey",
+        "n|fk|public.time_sheet_signature_requests.time_sheet_signature_requests_user_id_fkey",
+        "e|fk|public.time_sheet_signature_requests.time_sheet_signature_requests_user_id_fkey",
+        "n|con|public.time_sheet_signature_requests.time_sheet_signature_requests_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.time_sheet_signature_requests",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.time_sheet_signature_requests.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "time_sheet_signatures"
+      ],
+      "writes": [
+        "s|fk|public.time_sheet_signatures.time_sheet_signatures_request_id_fkey",
+        "n|fk|public.time_sheet_signatures.time_sheet_signatures_request_id_fkey",
+        "e|fk|public.time_sheet_signatures.time_sheet_signatures_request_id_fkey",
+        "n|con|public.time_sheet_signatures.time_sheet_signatures_request_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.time_sheet_signatures",
+        "n|sch|public",
+        "n|tbl|public.time_sheet_signature_requests",
+        "n|sch|public",
+        "n|col|public.time_sheet_signatures.request_id",
+        "n|col|public.time_sheet_signature_requests.id",
+        "e|uniqueness|public.time_sheet_signature_requests.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "time_sheet_signature_requests",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "time_sheet_signatures",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "month",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "sent_by_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "sent_by_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "sent_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "company_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "agreed",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "comment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "ip",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "user_agent",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "answered_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "request_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "time_sheet_signature_requests_company_id_month_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "company_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "month",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "time_sheet_signatures_request_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "request_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "time_sheet_signature_requests_company_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "company_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "companies",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "time_sheet_signature_requests_user_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "time_sheet_signatures_request_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "request_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "time_sheet_signature_requests",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "time_sheet_signature_requests_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signatures",
+        "name": "time_sheet_signatures_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "time_sheet_signature_requests",
+        "name": "time_sheet_signature_requests_user_id_month_key",
+        "nameExplicit": true,
+        "columns": [
+          "user_id",
+          "month"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

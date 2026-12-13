@@ -6,6 +6,7 @@ import { handleDownload } from '@/entry/download'
 import { requireMembership } from '@/entry/session'
 import { NotFoundError } from '@/infra/errors'
 import { hoursBankModel } from '@/models/hours-bank/model'
+import { timeSheetSignatureModel } from '@/models/time-sheet-signature/model'
 import { userModel } from '@/models/user/model'
 
 // The employee comes from the signed-in account, never from the form, like the rest of `/meu-ponto`, and only a
@@ -34,7 +35,15 @@ export const POST = async (request: Request): Promise<Response> => {
       return {
         fileName: getBankStatementFileName(statement),
         type: 'application/pdf',
-        content: new Uint8Array(await renderBankStatementPdf(statement))
+        content: new Uint8Array(
+          await renderBankStatementPdf(
+            statement,
+            await timeSheetSignatureModel.findSignedInStatement(
+              companyId,
+              statement
+            )
+          )
+        )
       }
     }
   )

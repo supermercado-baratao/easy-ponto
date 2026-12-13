@@ -5,6 +5,7 @@ import {
 import { handleDownload } from '@/entry/download'
 import { requireCompany } from '@/entry/session'
 import { hoursBankModel } from '@/models/hours-bank/model'
+import { timeSheetSignatureModel } from '@/models/time-sheet-signature/model'
 
 import { getPeriod } from '../utils'
 
@@ -22,7 +23,15 @@ export const POST = async (request: Request): Promise<Response> => {
       return {
         fileName: getBankStatementFileName(statement),
         type: 'application/pdf',
-        content: new Uint8Array(await renderBankStatementPdf(statement))
+        content: new Uint8Array(
+          await renderBankStatementPdf(
+            statement,
+            await timeSheetSignatureModel.findSignedInStatement(
+              company.id,
+              statement
+            )
+          )
+        )
       }
     }
   )

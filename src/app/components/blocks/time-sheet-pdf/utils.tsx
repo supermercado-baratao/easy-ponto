@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from '@react-pdf/renderer'
 import { formatCnpj, formatCpf } from '@/app/utils/document'
 import { getPunchRecordTime } from '@/app/utils/punch-record'
 import type { PunchRecord } from '@/infra/database/types'
-import { dayjs } from '@/infra/dayjs'
+import { dayjs, toWallClock } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import type { TDayMark } from '@/models/journey/types'
 import type { TShiftPair } from '@/models/shift-assignment/utils'
@@ -72,3 +72,7 @@ export const CompanyFields = ({ company }: Pick<TTimeSheet, 'company'>) => (
     {company.cei && <Field label="CEI" value={company.cei} />}
   </View>
 )
+
+// The time of the employee's answer, in the store's time zone, as every other time of the documents (#229)
+export const formatSignedAt = (answeredAt: Date): string =>
+  toWallClock(answeredAt).format('DD/MM/YYYY [às] HH:mm')

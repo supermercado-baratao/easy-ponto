@@ -1,4 +1,8 @@
 import { getEmployeeRequestSubject } from '@/app/utils/employee-request'
+import {
+  formatAnsweredAt,
+  formatSignatureMonth
+} from '@/app/utils/time-sheet-signature'
 import { requireMembership } from '@/entry/session'
 import type { TJustificationWithType } from '@/infra/database/types'
 import { dayjs, toWallClock, wallClockNow } from '@/infra/dayjs'
@@ -11,6 +15,7 @@ import { sumDays } from '@/models/journey/utils'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
+import { timeSheetSignatureModel } from '@/models/time-sheet-signature/model'
 import { userModel } from '@/models/user/model'
 import { workloadCalendarModel } from '@/models/workload-calendar/model'
 
@@ -19,6 +24,7 @@ import type {
   TRequestJustificationType,
   TRequestPunchReason
 } from './_components/employee-requests/types'
+import type { TMySignature } from './_components/time-sheet-signatures/types'
 
 type TEmployeeHomePageData = {
   name: string
@@ -31,6 +37,7 @@ type TEmployeeHomePageData = {
     overtimePercentages: number[]
   } | null
   bankClosings: { id: string; label: string }[]
+  signatures: TMySignature[]
   requests: {
     canRequest: boolean
     today: string
@@ -60,7 +67,13 @@ export const getEmployeeHomePageData = async (searchParameters: {
     month
   }
   if (!user) {
-    return { ...header, journey: null, bankClosings: [], requests: null }
+    return {
+      ...header,
+      journey: null,
+      bankClosings: [],
+      signatures: [],
+      requests: null
+    }
   }
 
   const [
@@ -69,7 +82,8 @@ export const getEmployeeHomePageData = async (searchParameters: {
     punchReasons,
     justificationTypes,
     requests,
-    restSwap
+    restSwap,
+    signatures
   ] = await Promise.all([
     journeyModel.findUserDays({
       companyId,
@@ -80,7 +94,8 @@ export const getEmployeeHomePageData = async (searchParameters: {
     punchReasonModel.findManyByCompanyId(companyId),
     justificationTypeModel.findManyByCompanyId(companyId),
     employeeRequestModel.findManyByUser({ companyId, userId: user.id }),
-    employeeRequestModel.findRestSwapOptions({ companyId, userId: user.id })
+    employeeRequestModel.findRestSwapOptions({ companyId, userId: user.id }),
+    timeSheetSignatureModel.findUserMonths({ companyId, userId: user.id })
   ])
   const inclusionReasons = punchReasons
     .filter(({ inclusion }) => inclusion)
@@ -122,6 +137,18 @@ export const getEmployeeHomePageData = async (searchParameters: {
       }))
     },
     ...header,
+    signatures: signatures.map(({ month, status, hash, lastAnswer }) => ({
+      month,
+      label: formatSignatureMonth(month),
+      status,
+      // An agreement still valid isn't answered again
+      hash: status === 'agreed' ? null : hash,
+      answer: lastAnswer && {
+        agreed: lastAnswer.agreed,
+        at: formatAnsweredAt(lastAnswer.answeredAt),
+        comment: lastAnswer.comment
+      }
+    })),
     bankClosings: closings.map(({ id, startDate, endDate }) => ({
       id,
       label: `${dayjs(startDate).format('DD/MM/YYYY')} a ${dayjs(endDate).format('DD/MM/YYYY')}`

@@ -11,14 +11,22 @@ import { DayRequestMenu } from './_components/employee-requests/day-request-menu
 import { MyRequests } from './_components/employee-requests/my-requests'
 import { MonthTotals } from './_components/month-totals'
 import { TimeSheetButton } from './_components/time-sheet-button/time-sheet-button'
+import { MySignatures } from './_components/time-sheet-signatures/my-signatures'
 import { getEmployeeHomePageData } from './data'
 
 const EmployeeHome = async ({ searchParams }: PageProps<'/meu-ponto'>) => {
   const { mes } = await searchParams
-  const { name, companyName, month, journey, bankClosings, requests } =
-    await getEmployeeHomePageData({
-      month: Array.isArray(mes) ? mes[0] : mes
-    })
+  const {
+    name,
+    companyName,
+    month,
+    journey,
+    bankClosings,
+    signatures,
+    requests
+  } = await getEmployeeHomePageData({
+    month: Array.isArray(mes) ? mes[0] : mes
+  })
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
@@ -40,6 +48,7 @@ const EmployeeHome = async ({ searchParams }: PageProps<'/meu-ponto'>) => {
       </div>
       {journey ? (
         <>
+          {signatures.length > 0 && <MySignatures signatures={signatures} />}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <MonthNavigation month={month} path={EMPLOYEE_HOME_PATH} />
             <TimeSheetButton month={month} />

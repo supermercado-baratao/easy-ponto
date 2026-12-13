@@ -5,6 +5,7 @@ import {
 import { handleDownload } from '@/entry/download'
 import { requireCompany } from '@/entry/session'
 import { timeSheetModel } from '@/models/time-sheet/model'
+import { timeSheetSignatureModel } from '@/models/time-sheet-signature/model'
 
 import { getPeriod } from '../utils'
 
@@ -22,7 +23,12 @@ export const POST = async (request: Request): Promise<Response> => {
       return {
         fileName: getTimeSheetFileName(sheet),
         type: 'application/pdf',
-        content: new Uint8Array(await renderTimeSheetPdf(sheet))
+        content: new Uint8Array(
+          await renderTimeSheetPdf(
+            sheet,
+            await timeSheetSignatureModel.findSignedInSheet(company.id, sheet)
+          )
+        )
       }
     }
   )

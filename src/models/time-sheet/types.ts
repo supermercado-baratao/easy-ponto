@@ -58,6 +58,7 @@ export type TTimeSheetFindParams = {
   initialDate?: string
   finalDate?: string
   userId?: string
+  userIds?: string[]
 }
 
 // A REP of the punches of the AEJ, which its marks name by the position in record 02

@@ -7,6 +7,7 @@ import type {
 import { dayjs } from '@/infra/dayjs'
 import { toTerminationNegativeBalances } from '@/models/journey-regime/utils'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
+import type { TSignatureAnswer } from '@/models/time-sheet-signature/types'
 import { getPlaceholderName } from '@/models/user/utils'
 
 import type { TPendingItemContext } from './types'
@@ -72,6 +73,7 @@ const createContext = (
   collectiveVacations: [],
   outdatedTerminations: [],
   employeeRequests: [],
+  timeSheetSignatures: [],
   punchAlerts: [],
   oddPunchDays: [],
   isHoliday: () => false,
@@ -585,6 +587,84 @@ describe('detectEmployeeRequests', () => {
     ])
     expect(items.map((item) => isDismissible(item))).toEqual([false])
     expect(items.map((item) => isEditOnly(item))).toEqual([true])
+  })
+})
+
+const signatureAnswer = (
+  id: string,
+  agreed: boolean,
+  comment: string | null
+): TSignatureAnswer => ({
+  id,
+  agreed,
+  comment,
+  answeredAt: new Date('2026-11-05T12:00:00Z'),
+  hash: 'hash'
+})
+
+describe('time sheet signatures', () => {
+  test('Lists one item per month with the employees who still have to answer', () => {
+    const items = detectPendingItems(
+      createContext({
+        timeSheetSignatures: [
+          { month: '2026-11', user: ana, status: 'pending', lastAnswer: null },
+          {
+            month: '2026-11',
+            user: bruno,
+            status: 'outdated',
+            lastAnswer: signatureAnswer('old', true, null)
+          },
+          { month: '2026-10', user: ana, status: 'pending', lastAnswer: null }
+        ]
+      })
+    ).filter(({ type }) => type === 'time-sheet-signature')
+
+    expect(items).toEqual([
+      {
+        key: 'time-sheet-signature:2026-10',
+        type: 'time-sheet-signature',
+        month: '2026-10',
+        awaiting: 1,
+        outdated: 0
+      },
+      {
+        key: 'time-sheet-signature:2026-11',
+        type: 'time-sheet-signature',
+        month: '2026-11',
+        awaiting: 2,
+        outdated: 1
+      }
+    ])
+  })
+
+  test('Lists each disagreement with its comment, keyed by the answer', () => {
+    const items = detectPendingItems(
+      createContext({
+        timeSheetSignatures: [
+          {
+            month: '2026-11',
+            user: ana,
+            status: 'disagreed',
+            lastAnswer: signatureAnswer(
+              'answer',
+              false,
+              'Faltou a batida do dia 3'
+            )
+          }
+        ]
+      })
+    )
+
+    expect(items).toEqual([
+      {
+        key: 'time-sheet-disagreement:ana:answer',
+        type: 'time-sheet-disagreement',
+        user: ana,
+        month: '2026-11',
+        comment: 'Faltou a batida do dia 3'
+      }
+    ])
+    expect(items.map((item) => isDismissible(item))).toEqual([true])
   })
 })
 

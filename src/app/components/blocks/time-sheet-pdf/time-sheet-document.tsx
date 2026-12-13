@@ -21,6 +21,7 @@ import type {
   TTimeSheetEmployee
 } from '@/models/time-sheet/types'
 import { getContractualSchedules } from '@/models/time-sheet/utils'
+import type { TSignedTimeSheet } from '@/models/time-sheet-signature/types'
 
 import {
   CompanyFields,
@@ -30,6 +31,7 @@ import {
   formatPairs,
   formatPeriod,
   formatRecord,
+  formatSignedAt,
   getMarkCode
 } from './utils'
 
@@ -59,8 +61,25 @@ const styles = StyleSheet.create({
     width: 240,
     borderTop: '0.5pt solid #000',
     paddingTop: 2
-  }
+  },
+  signed: { marginTop: 24, width: 240, gap: 1 },
+  hash: { fontFamily: 'Courier', fontSize: 6 }
 })
+
+// The employee's agreement in /meu-ponto takes the place of the signature on paper (#229)
+const SignedBlock = ({
+  signed
+}: {
+  signed: Pick<TSignedTimeSheet, 'answeredAt' | 'hash'>
+}) => (
+  <View style={styles.signed}>
+    <Text>
+      Assinado eletronicamente pelo trabalhador em{' '}
+      {formatSignedAt(signed.answeredAt)}
+    </Text>
+    <Text style={styles.hash}>SHA-256 {signed.hash}</Text>
+  </View>
+)
 
 const sumMinutes = (items: { minutes: number }[]): number =>
   items.reduce((total, { minutes }) => total + minutes, 0)
@@ -142,10 +161,12 @@ const getTreatments = (
 
 const EmployeePage = ({
   sheet,
-  employee: { user, days, totals }
+  employee: { user, days, totals },
+  signed
 }: {
   sheet: TTimeSheet
   employee: TTimeSheetEmployee
+  signed: TSignedTimeSheet | undefined
 }) => {
   const { company, period, issuedAt, nightWork } = sheet
   const schedules = getContractualSchedules(days, nightWork)
@@ -287,17 +308,32 @@ const EmployeePage = ({
       )}
 
       <View style={styles.row} wrap={false}>
-        <Text style={styles.signature}>Assinatura do trabalhador</Text>
+        {signed ? (
+          <SignedBlock signed={signed} />
+        ) : (
+          <Text style={styles.signature}>Assinatura do trabalhador</Text>
+        )}
         <Text style={styles.signature}>Assinatura do empregador</Text>
       </View>
     </Page>
   )
 }
 
-export const TimeSheetDocument = ({ sheet }: { sheet: TTimeSheet }) => (
+export const TimeSheetDocument = ({
+  sheet,
+  signatures = []
+}: {
+  sheet: TTimeSheet
+  signatures?: TSignedTimeSheet[]
+}) => (
   <Document title="Espelho de Ponto" author={sheet.company.name}>
     {sheet.employees.map((employee) => (
-      <EmployeePage key={employee.user.id} sheet={sheet} employee={employee} />
+      <EmployeePage
+        key={employee.user.id}
+        sheet={sheet}
+        employee={employee}
+        signed={signatures.find(({ userId }) => userId === employee.user.id)}
+      />
     ))}
   </Document>
 )
