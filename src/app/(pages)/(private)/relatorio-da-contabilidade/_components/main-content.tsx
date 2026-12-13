@@ -25,7 +25,12 @@ import { formatCpf } from '@/app/utils/document'
 import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import { dayjs } from '@/infra/dayjs'
 import type { TAccountingReport } from '@/models/accounting-report/types'
+import type {
+  TPayrollEventCode,
+  TPayrollExportIssues
+} from '@/models/payroll-export/types'
 
+import { PayrollExportSection } from './payroll-export/payroll-export-section'
 import { SpreadsheetButton } from './spreadsheet-button/spreadsheet-button'
 
 const NUMBER_CELL = 'font-mono tabular-nums'
@@ -65,7 +70,17 @@ const PeriodFilter = ({ period }: Pick<TAccountingReport, 'period'>) => (
   </Form>
 )
 
-export const MainContent = ({ report }: { report: TAccountingReport }) => {
+export const MainContent = ({
+  report,
+  codes,
+  issues,
+  canEdit
+}: {
+  report: TAccountingReport
+  codes: TPayrollEventCode[]
+  issues: TPayrollExportIssues
+  canEdit: boolean
+}) => {
   const columns = getValueColumns(report)
   const period = formatPeriod(report.period)
 
@@ -79,6 +94,12 @@ export const MainContent = ({ report }: { report: TAccountingReport }) => {
       </Header>
       <_MainContent className="flex flex-col gap-6">
         <PeriodFilter period={report.period} />
+        <PayrollExportSection
+          period={report.period}
+          codes={codes}
+          issues={issues}
+          canEdit={canEdit}
+        />
         <div className="flex flex-wrap items-center gap-2">
           <Typography component="h2" variant="h6">
             {period}

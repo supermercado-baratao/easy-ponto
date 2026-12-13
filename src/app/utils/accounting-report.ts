@@ -1,7 +1,7 @@
 import { getContractTypeLabel } from '@/app/utils/contract-type'
 import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { formatHolidayDates } from '@/app/utils/holiday'
-import { getOvertimeLabel } from '@/app/utils/overtime'
+import { getPayrollEventLabel } from '@/app/utils/payroll-export'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import type {
@@ -35,30 +35,39 @@ export const getValueColumns = ({
 >): TColumn[] => [
   ...payablePercentages.map((percentage) => ({
     key: `payable-${percentage}`,
-    label: `${getOvertimeLabel(percentage, { plural: true })} a pagar`,
+    label: getPayrollEventLabel({ event: 'payable', percentage }),
     getValue: ({ payable }: TAccountingValues) =>
       formatMinutes(getPercentageMinutes(payable, percentage))
   })),
   {
     key: 'salary-absence',
-    label: 'Faltas descontadas',
+    label: getPayrollEventLabel({ event: 'salary-absence', percentage: null }),
     getValue: ({ salaryAbsence }) => formatMinutes(salaryAbsence)
   },
   {
     key: 'salary-absence-days',
-    label: 'Dias de falta',
+    label: getPayrollEventLabel({
+      event: 'salary-absence-days',
+      percentage: null
+    }),
     getValue: ({ salaryAbsenceDays }) => formatCount(salaryAbsenceDays)
   },
   {
     key: 'lost-weekly-rests',
-    label: 'DSR perdidos',
+    label: getPayrollEventLabel({
+      event: 'lost-weekly-rests',
+      percentage: null
+    }),
     getValue: ({ lostWeeklyRests }) => formatCount(lostWeeklyRests)
   },
   ...(totals.lostHolidays.length > 0
     ? [
         {
           key: 'lost-holidays',
-          label: 'Feriados perdidos',
+          label: getPayrollEventLabel({
+            event: 'lost-holidays',
+            percentage: null
+          }),
           getValue: ({ lostHolidays }: TAccountingValues) =>
             formatHolidayDates(lostHolidays),
           getTotal: ({ lostHolidays }: TAccountingValues) =>
@@ -72,7 +81,10 @@ export const getValueColumns = ({
     ? [
         {
           key: 'under-floor',
-          label: 'Desconto abaixo do piso',
+          label: getPayrollEventLabel({
+            event: 'under-floor',
+            percentage: null
+          }),
           getValue: ({ underFloor }: TAccountingValues) =>
             formatMinutes(underFloor)
         }
@@ -80,33 +92,42 @@ export const getValueColumns = ({
     : []),
   ...nightPercentages.map((percentage) => ({
     key: `night-${percentage}`,
-    label: `Noturno (${percentage}%)`,
+    label: getPayrollEventLabel({ event: 'night', percentage }),
     getValue: ({ night }: TAccountingValues) =>
       formatMinutes(getPercentageMinutes(night, percentage))
   })),
   {
     key: 'suppressed-break',
-    label: 'Intervalo suprimido',
+    label: getPayrollEventLabel({
+      event: 'suppressed-break',
+      percentage: null
+    }),
     getValue: ({ suppressedBreak }) => formatMinutes(suppressedBreak)
   },
   {
     key: 'suppressed-rest',
-    label: 'Descanso suprimido',
+    label: getPayrollEventLabel({
+      event: 'suppressed-rest',
+      percentage: null
+    }),
     getValue: ({ suppressedRest }) => formatMinutes(suppressedRest)
   },
   {
     key: 'on-call',
-    label: 'Sobreaviso (1/3)',
+    label: getPayrollEventLabel({ event: 'on-call', percentage: null }),
     getValue: ({ onCall }) => formatMinutes(onCall)
   },
   {
     key: 'standby',
-    label: 'Prontidão (2/3)',
+    label: getPayrollEventLabel({ event: 'standby', percentage: null }),
     getValue: ({ standby }) => formatMinutes(standby)
   },
   {
     key: 'termination-discount',
-    label: 'Desconto na rescisão',
+    label: getPayrollEventLabel({
+      event: 'termination-discount',
+      percentage: null
+    }),
     getValue: ({ terminationDiscount }) => formatMinutes(terminationDiscount)
   }
 ]
