@@ -23,6 +23,7 @@ import type {
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { TRestBalance } from '@/models/absence/utils'
+import type { TRestSwapAdjustment } from '@/models/employee-request/types'
 import type { TPunchRecordHistoryEvent } from '@/models/punch-record/types'
 
 import { AbsenceRestDialog } from './absence-rest/absence-rest-dialog'
@@ -30,6 +31,7 @@ import { ExceptionAbsenceMenuItem } from './exception-absence/exception-absence-
 import { useJustificationActions } from './justification/justification-provider'
 import { PunchRecordsSheet } from './punch-record/punch-records-sheet'
 import type { TPunchReasonOption } from './punch-record/types'
+import { RestSwapDialog } from './rest-swap/rest-swap-dialog'
 import { RemoveScheduleAcceptanceMenuItem } from './schedule-acceptance/remove-schedule-acceptance-menu-item'
 import { ScheduleAcceptanceDialog } from './schedule-acceptance/schedule-acceptance-dialog'
 import { UngrantedBreakMenuItem } from './ungranted-break/ungranted-break-menu-item'
@@ -53,6 +55,7 @@ export const DayActionsMenu = ({
   exceptionAction,
   scheduleAction,
   restBalance,
+  restSwap = null,
   triggerSubject
 }: {
   userId: string
@@ -72,6 +75,8 @@ export const DayActionsMenu = ({
   // Only an absence a day off may replace, in a month with one still to come, gets the balance, so the menu
   // offers the swap only then
   restBalance: TRestBalance | null
+  // The day of a rest swap the employee asked for, only on /registros-de-ponto (#228)
+  restSwap?: TRestSwapAdjustment | null
   // /ponto-diario lists the same date for several employees, so it names the employee instead of the date
   triggerSubject?: string
 }) => {
@@ -87,6 +92,7 @@ export const DayActionsMenu = ({
   // dialog keeps the note it opened with (undefined while it never opened)
   const [openedNote, setOpenedNote] = useState<string | null>()
   const [scheduleCount, setScheduleCount] = useState(0)
+  const [swapOpen, setSwapOpen] = useState(false)
   // The menu unmounts its items when it closes, so the pending state stays here (#180)
   const [pending, startTransition] = useTransition()
   const triggerId = getDayActionsId(userId, date)
@@ -165,6 +171,11 @@ export const DayActionsMenu = ({
               Usar uma folga
             </DropdownMenuItem>
           )}
+          {restSwap && (
+            <DropdownMenuItem onClick={() => setSwapOpen(true)}>
+              Ver troca de folga
+            </DropdownMenuItem>
+          )}
           {justifications.map((justification) => {
             const label = getJustificationShortLabel(justification)
             return (
@@ -210,6 +221,16 @@ export const DayActionsMenu = ({
           userId={userId}
           date={date}
           note={openedNote}
+          finalFocus={() => getDayActionsFinalFocus(userId, date)}
+        />
+      )}
+      {restSwap && (
+        <RestSwapDialog
+          open={swapOpen}
+          onOpenChange={setSwapOpen}
+          userId={userId}
+          userName={userName}
+          restSwap={restSwap}
           finalFocus={() => getDayActionsFinalFocus(userId, date)}
         />
       )}

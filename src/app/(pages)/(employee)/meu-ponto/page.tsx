@@ -64,12 +64,19 @@ const EmployeeHome = async ({ searchParams }: PageProps<'/meu-ponto'>) => {
                       // A day still to come has no punch to include
                       const reasons =
                         date <= requests.today ? requests.punchReasons : []
-                      return reasons.length > 0 ||
+                      const newRestDates = requests.restSwap.restDates.includes(
+                        date
+                      )
+                        ? requests.restSwap.newRestDates
+                        : null
+                      return newRestDates ||
+                        reasons.length > 0 ||
                         requests.justificationTypes.length > 0 ? (
                         <DayRequestMenu
                           date={date}
                           reasons={reasons}
                           types={requests.justificationTypes}
+                          newRestDates={newRestDates}
                         />
                       ) : null
                     }

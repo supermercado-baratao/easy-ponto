@@ -40,6 +40,31 @@ export const absenceJustificationSchema = z
     message: 'A data final deve ser igual ou depois da inicial'
   })
 
+// The swap changes the plan the company made, so the employee always says why (#228)
+export const restSwapSchema = z
+  .object({
+    ...employeeSchema,
+    restDate: z.iso.date({ error: 'Selecione a folga' }),
+    newRestDate: z.iso.date({ error: 'Selecione o dia em que quer folgar' }),
+    note: z
+      .string({ error: 'Informe a justificativa' })
+      .trim()
+      .min(1, 'Informe a justificativa')
+      .max(NOTE_MAX_LENGTH, `Escreva até ${NOTE_MAX_LENGTH} caracteres`)
+  })
+  .refine(({ restDate, newRestDate }) => restDate !== newRestDate, {
+    path: ['newRestDate'],
+    message: 'Selecione um dia diferente da folga'
+  })
+
+export const restSwapOptionsSchema = z.object(employeeSchema)
+
+export const restSwapFindManySchema = z.object({
+  ...employeeSchema,
+  initialDate: z.iso.date(),
+  finalDate: z.iso.date()
+})
+
 export const cancelSchema = z.object({
   ...employeeSchema,
   id: z.uuidv4()

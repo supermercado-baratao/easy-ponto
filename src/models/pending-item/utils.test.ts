@@ -572,6 +572,7 @@ describe('detectEmployeeRequests', () => {
       requestType: 'punch-inclusion' as const,
       startDate: '2026-11-20',
       endDate: '2026-11-20',
+      newRestDate: null,
       time: 480,
       justificationTypeName: null
     }

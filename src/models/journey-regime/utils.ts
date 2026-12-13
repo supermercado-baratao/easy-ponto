@@ -510,6 +510,10 @@ const findPeriods = ({
   return periods.values().toArray()
 }
 
+// Portaria MTE 2.041/2026: the weekly limit may be the weekly average of the calendar month
+const getMonthAverage = (minutes: number, monthLength: number): number =>
+  Math.round((minutes * DAYS_PER_WEEK) / monthLength)
+
 const getWeeklyMinutes = (
   cycleMinutes: number[],
   mode: TWeeklyLimitMode,
@@ -519,9 +523,7 @@ const getWeeklyMinutes = (
     ? getHeaviestRun(cycleMinutes, DAYS_PER_WEEK)
     : Math.max(
         ...[...monthLengths].map((length) =>
-          Math.round(
-            (getHeaviestRun(cycleMinutes, length) * DAYS_PER_WEEK) / length
-          )
+          getMonthAverage(getHeaviestRun(cycleMinutes, length), length)
         )
       )
 
@@ -571,6 +573,108 @@ export const findRegimeLimitBreaks = (
     }
   )
 
+const getMonday = (date: string): string => {
+  const day = dayjs(date)
+  return day
+    .subtract((day.day() + 6) % DAYS_PER_WEEK, 'day')
+    .format(DATE_FORMAT)
+}
+
+export type TDayRegimeLimitBreak = Pick<
+  TRegimeLimitBreak,
+  'limit' | 'mode' | 'date' | 'minutes' | 'limitMinutes'
+>
+
+type TLimitDay = Pick<TResolvedDay, 'date' | 'pairs' | 'monthlyCompensation'>
+
+const sumPairs = (pairs: TResolvedDay['pairs']): number =>
+  pairs.reduce((total, { entry, exit }) => total + exit - entry, 0)
+
+const sumDays = (days: TLimitDay[]): number =>
+  days.reduce((total, { pairs }) => total + sumPairs(pairs), 0)
+
+// The limits of the regime over the days of one employee, adjustments included, unlike findRegimeLimitBreaks,
+// which checks a pattern. A week or a month is only checked when all its days are in the period, and a
+// 12x36 day follows the weekly average of the month, as in the pattern
+export const findDayRegimeLimitBreaks = ({
+  regimeVersions,
+  days,
+  initialDate,
+  finalDate
+}: {
+  regimeVersions: TRegimeLimitInput['regimeVersions']
+  days: TLimitDay[]
+  initialDate: string
+  finalDate: string
+}): TDayRegimeLimitBreak[] => {
+  const inPeriod = days
+    .filter(({ date }) => date >= initialDate && date <= finalDate)
+    .toSorted((a, b) => a.date.localeCompare(b.date))
+  const breaks: TDayRegimeLimitBreak[] = []
+
+  for (const day of inPeriod) {
+    const version = selectRegimeVersionInEffect(regimeVersions, day.date)
+    const minutes = sumPairs(day.pairs)
+    if (version && !day.monthlyCompensation && minutes > version.dailyLimit) {
+      breaks.push({
+        limit: 'daily',
+        mode: null,
+        date: day.date,
+        minutes,
+        limitMinutes: version.dailyLimit
+      })
+    }
+  }
+
+  const weeks = Map.groupBy(inPeriod, ({ date }) => getMonday(date)).values()
+  for (const week of weeks) {
+    const [{ date }] = week
+    const version = selectRegimeVersionInEffect(regimeVersions, date)
+    if (
+      week.length < DAYS_PER_WEEK ||
+      version?.weeklyLimitMode !== 'week' ||
+      week.some(({ monthlyCompensation }) => monthlyCompensation)
+    )
+      continue
+    const minutes = sumDays(week)
+    if (minutes > version.weeklyLimit) {
+      breaks.push({
+        limit: 'weekly',
+        mode: 'week',
+        date,
+        minutes,
+        limitMinutes: version.weeklyLimit
+      })
+    }
+  }
+
+  const months = Map.groupBy(inPeriod, ({ date }) => date.slice(0, 7)).values()
+  for (const month of months) {
+    const [{ date }] = month
+    const monthLength = dayjs(date).daysInMonth()
+    const version = selectRegimeVersionInEffect(regimeVersions, date)
+    if (
+      !version ||
+      month.length < monthLength ||
+      (version.weeklyLimitMode !== 'month-average' &&
+        month.every(({ monthlyCompensation }) => !monthlyCompensation))
+    )
+      continue
+    const minutes = getMonthAverage(sumDays(month), monthLength)
+    if (minutes > version.weeklyLimit) {
+      breaks.push({
+        limit: 'weekly',
+        mode: 'month-average',
+        date,
+        minutes,
+        limitMinutes: version.weeklyLimit
+      })
+    }
+  }
+
+  return breaks.toSorted((a, b) => a.date.localeCompare(b.date))
+}
+
 type TRestRegime = Pick<
   JourneyRegimeVersion,
   | 'startDate'
@@ -591,13 +695,6 @@ export type TWeeklyRestBreak = { date: string } & (
   | { kind: 'week' | 'month'; rests: number; requiredRests: number }
   | { kind: 'workdays-in-a-row'; days: number }
 )
-
-const getMonday = (date: string): string => {
-  const day = dayjs(date)
-  return day
-    .subtract((day.day() + 6) % DAYS_PER_WEEK, 'day')
-    .format(DATE_FORMAT)
-}
 
 const countRests = (
   daysByDate: Map<string, TRestDay>,

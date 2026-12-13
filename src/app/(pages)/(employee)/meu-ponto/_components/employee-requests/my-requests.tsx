@@ -7,7 +7,10 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
-import { getEmployeeRequestTypeLabel } from '@/app/utils/employee-request'
+import {
+  getEmployeeRequestNoteLabel,
+  getEmployeeRequestTypeLabel
+} from '@/app/utils/employee-request'
 
 import { CancelRequestButton } from './cancel-request-button'
 import type { TMyRequest } from './types'
@@ -18,7 +21,8 @@ export const MyRequests = ({
   canRequest
 }: {
   requests: TMyRequest[]
-  // Without a punch reason for inclusion or a justification type released, the days have no menu
+  // Without a punch reason for inclusion, a justification type released or a day off to swap, the days have no
+  // menu
   canRequest: boolean
 }) => (
   <section
@@ -35,7 +39,7 @@ export const MyRequests = ({
     {requests.length === 0 ? (
       <p className="text-sm text-muted-foreground">
         {canRequest
-          ? 'Para pedir a inclusão de uma batida esquecida ou justificar uma ausência, use o menu do dia nos registros do mês.'
+          ? 'Para pedir a inclusão de uma batida esquecida, justificar uma ausência ou trocar uma folga, use o menu do dia nos registros do mês.'
           : 'Nenhuma solicitação enviada.'}
       </p>
     ) : (
@@ -65,7 +69,7 @@ export const MyRequests = ({
                 )}
                 {request.note && (
                   <span className="block text-muted-foreground">
-                    Observação: {request.note}
+                    {getEmployeeRequestNoteLabel(request.type)}: {request.note}
                   </span>
                 )}
               </TableHead>

@@ -12,6 +12,8 @@ export type TEmployeeRequestRow = {
   subject: string
   detail: string | null
   note: string | null
+  // What approving a pending rest swap breaks, which never blocks it (#228)
+  warnings: string[]
   createdAt: string
   review: {
     reviewerName: string | null

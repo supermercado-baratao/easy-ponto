@@ -133,8 +133,14 @@ const applyRest = async (
     ])
   }
 
-  return await shiftAssignmentRepository.saveAbsenceRest(
-    { userId, absenceDate: date, restDate, shiftAssignmentId: assignment.id },
+  return await shiftAssignmentRepository.saveRestSwap(
+    {
+      userId,
+      offDate: date,
+      workDate: restDate,
+      shiftAssignmentId: assignment.id,
+      origin: 'absence'
+    },
     ({ saved, replaced }) =>
       saved.map((after) =>
         buildAdjustmentEvent({

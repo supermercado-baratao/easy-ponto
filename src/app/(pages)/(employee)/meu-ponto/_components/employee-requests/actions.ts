@@ -12,7 +12,9 @@ import type {
   TAbsenceJustificationFormValues,
   TCancelRequestState,
   TPunchInclusionFormState,
-  TPunchInclusionFormValues
+  TPunchInclusionFormValues,
+  TRestSwapFormState,
+  TRestSwapFormValues
 } from './types'
 
 // The company and the employee come from the session, never from the form (#227)
@@ -55,6 +57,29 @@ export const requestAbsenceJustification = async (
   const { success, errors, fatalError, message, action } =
     await handleFormAction(
       employeeRequestModel.requestAbsenceJustification,
+      state,
+      formData
+    )
+  if (success) refresh()
+  return {
+    success,
+    errors,
+    fatalError,
+    message,
+    action,
+    values: success ? undefined : values
+  }
+}
+
+export const requestRestSwap = async (
+  state: TRestSwapFormState,
+  formData: FormData
+): Promise<TRestSwapFormState> => {
+  const values = Object.fromEntries(formData) as TRestSwapFormValues
+  await setEmployee(formData)
+  const { success, errors, fatalError, message, action } =
+    await handleFormAction(
+      employeeRequestModel.requestRestSwap,
       state,
       formData
     )

@@ -6,6 +6,7 @@ import type {
   EmployeeRequest,
   Justification,
   PunchRecord,
+  ShiftAdjustment,
   TInputData
 } from '@/infra/database/types'
 
@@ -15,6 +16,7 @@ import {
   punchRecordRepository,
   type TPunchRecordEventInsert
 } from './punch-record-repository'
+import { shiftAssignmentRepository } from './shift-assignment-repository'
 
 type TEmployeeRequestInsert = Pick<
   EmployeeRequest,
@@ -23,7 +25,7 @@ type TEmployeeRequestInsert = Pick<
   Partial<
     Pick<
       EmployeeRequest,
-      'time' | 'punchReason' | 'justificationTypeId' | 'note'
+      'time' | 'punchReason' | 'justificationTypeId' | 'note' | 'newRestDate'
     >
   >
 
@@ -95,6 +97,20 @@ export const employeeRequestRepository = {
       orderBy: { createdAt: 'desc' }
     }),
 
+  findNotes: async ({
+    ids,
+    companyId
+  }: {
+    ids: string[]
+    companyId: string
+  }): Promise<Pick<EmployeeRequest, 'id' | 'note'>[]> =>
+    ids.length === 0
+      ? []
+      : await database.query.employeeRequests.findMany({
+          where: { id: { in: ids }, companyId },
+          columns: { id: true, note: true }
+        }),
+
   countPending: async (companyId: string): Promise<number> => {
     const [{ value }] = await database
       .select({ value: count() })
@@ -143,7 +159,8 @@ export const employeeRequestRepository = {
     return request
   },
 
-  // The request, the punch or justification and its event are saved together, or none of them is
+  // The request and what it creates (the punch, the justification or the two days of a rest swap) with its
+  // events are saved together, or none of them is
   approve: async (
     { id, companyId }: { id: string; companyId: string },
     review: TReview,
@@ -156,6 +173,16 @@ export const employeeRequestRepository = {
       | {
           justification: TInputData<Justification>
           audit: TAuditBuild<Justification>
+        }
+      | {
+          restSwap: Omit<
+            Parameters<typeof shiftAssignmentRepository.saveRestSwap>[0],
+            'origin' | 'employeeRequestId'
+          >
+          audit: TAuditBuild<{
+            saved: ShiftAdjustment[]
+            replaced: ShiftAdjustment[]
+          }>
         }
   ): Promise<EmployeeRequest | null> =>
     await database.transaction(async (tx) => {
@@ -173,6 +200,13 @@ export const employeeRequestRepository = {
           tx
         )
         created = { punchRecordId: record.id, justificationId: null }
+      } else if ('restSwap' in write) {
+        await shiftAssignmentRepository.saveRestSwap(
+          { ...write.restSwap, origin: 'request', employeeRequestId: id },
+          write.audit,
+          tx
+        )
+        created = { punchRecordId: null, justificationId: null }
       } else {
         const justification = await justificationRepository.create(
           write.justification,

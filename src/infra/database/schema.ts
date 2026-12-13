@@ -756,6 +756,8 @@ export const shiftAdjustments = pgTable(
     origin: text('origin').notNull().default('manual'),
     // An absence that uses a day off swaps two days, so removing one of them removes the other (#136)
     linkedDate: dateOnly('linked_date'),
+    // The rest swap the employee asked for, whose note the calendar and the day menu show (#228)
+    employeeRequestId: text('employee_request_id'),
     ...timestamps()
   },
   (table) => [
@@ -1087,6 +1089,8 @@ export const employeeRequests = pgTable(
     status: text('status').notNull().default('pending'),
     startDate: dateOnly('start_date').notNull(),
     endDate: dateOnly('end_date').notNull(),
+    // The workday a rest swap turns into a day off, while the start date is the day off it turns into a workday
+    newRestDate: dateOnly('new_rest_date'),
     time: integer('time'),
     punchReason: text('punch_reason'),
     justificationTypeId: text('justification_type_id'),

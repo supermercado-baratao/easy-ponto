@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "adf79546-5c23-4ab9-a348-59b18d06c6eb",
+  "prevIds": [
+    "2880f9f1-aa7a-4eec-be09-124e838c3a1c"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "employee_requests",
+        "new_rest_date"
+      ],
+      "writes": [
+        "s|col|public.employee_requests.new_rest_date",
+        "n|col|public.employee_requests.new_rest_date",
+        "e|col|public.employee_requests.new_rest_date"
+      ],
+      "reads": [
+        "n|tbl|public.employee_requests",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_adjustments",
+        "employee_request_id"
+      ],
+      "writes": [
+        "s|col|public.shift_adjustments.employee_request_id",
+        "n|col|public.shift_adjustments.employee_request_id",
+        "e|col|public.shift_adjustments.employee_request_id"
+      ],
+      "reads": [
+        "n|tbl|public.shift_adjustments",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "employee_requests",
+        "name": "new_rest_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_adjustments",
+        "name": "employee_request_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

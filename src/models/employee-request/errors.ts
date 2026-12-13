@@ -79,3 +79,15 @@ export class JustificationTypeNotRequestableError extends NotFoundError {
     this.name = 'JustificationTypeNotRequestableError'
   }
 }
+
+export class EmployeeRequestRestSwapError extends ValidationError {
+  constructor(problem: string, cause: string) {
+    super({
+      message: `A troca de folga não é mais possível: ${problem}.`,
+      action:
+        'Confira o dia no Calendário e recuse a solicitação, ou desfaça o que mudou.',
+      cause
+    })
+    this.name = 'EmployeeRequestRestSwapError'
+  }
+}

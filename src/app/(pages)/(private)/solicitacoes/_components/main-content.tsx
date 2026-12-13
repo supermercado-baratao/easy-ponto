@@ -1,4 +1,5 @@
 import { cn } from 'cn'
+import { TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 
 import { EmployeeRequestStatusBadge } from '@/app/components/blocks/employee-request-status-badge'
@@ -15,6 +16,7 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import {
   EMPLOYEE_REQUESTS_PATH,
+  getEmployeeRequestNoteLabel,
   getEmployeeRequestTypeLabel
 } from '@/app/utils/employee-request'
 import {
@@ -67,10 +69,10 @@ export const MainContent = ({
       <Header title="Solicitações" />
       <_MainContent className="flex flex-col gap-6">
         <p className="max-w-3xl text-sm text-muted-foreground">
-          As inclusões de batida e as justificativas de ausência que os
-          funcionários pedem em Meu Ponto.
+          As inclusões de batida, as justificativas de ausência e as trocas de
+          folga que os funcionários pedem em Meu Ponto.
           {canEdit &&
-            ' Aprovar inclui a batida ou lança a justificativa; recusar pede um motivo, que o funcionário vê.'}{' '}
+            ' Aprovar inclui a batida, lança a justificativa ou troca os dois dias no calendário; recusar pede um motivo, que o funcionário vê. Uma troca mostra o que ela quebra nas regras de folga e nos limites de jornada, sem impedir a aprovação.'}{' '}
           O atestado e os comprovantes são entregues ao RH, nunca enviados por
           aqui.
         </p>
@@ -148,8 +150,27 @@ export const MainContent = ({
                         )}
                         {row.note && (
                           <span className="block text-muted-foreground">
-                            Observação: {row.note}
+                            {getEmployeeRequestNoteLabel(row.type)}: {row.note}
                           </span>
+                        )}
+                        {row.warnings.length > 0 && (
+                          <div className="mt-1 text-xs font-medium text-destructive">
+                            <p>Aprovar a troca causa:</p>
+                            <ul className="flex flex-col gap-1">
+                              {row.warnings.map((warning, index) => (
+                                <li
+                                  key={`${index}-${warning}`}
+                                  className="flex items-start gap-1"
+                                >
+                                  <TriangleAlert
+                                    aria-hidden="true"
+                                    className="mt-0.5 size-3.5 shrink-0"
+                                  />
+                                  {warning}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
                         )}
                       </TableCell>
                       <TableCell>{row.createdAt}</TableCell>

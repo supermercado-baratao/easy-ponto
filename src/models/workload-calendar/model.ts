@@ -3,6 +3,7 @@ import { holidayModel } from '@/models/holiday/model'
 import { restRuleModel } from '@/models/rest-rule/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { userModel } from '@/models/user/model'
+import { employeeRequestRepository } from '@/repositories/employee-request-repository'
 
 import {
   findMonthSchema,
@@ -67,14 +68,24 @@ const findMonth = async (
   const calendar = calendars.find((calendar) => calendar.userId === userId)
   if (!user || !calendar) return { month, users, summaries, selected: null }
 
-  const adjustments = await shiftAssignmentModel.findAdjustmentsByUserId({
+  const savedAdjustments = await shiftAssignmentModel.findAdjustmentsByUserId({
     userId: user.id,
+    companyId
+  })
+  const adjustments = savedAdjustments.filter(({ date }) =>
+    date.startsWith(month)
+  )
+  const requestNotes = await employeeRequestRepository.findNotes({
+    ids: adjustments.flatMap(({ employeeRequestId }) =>
+      employeeRequestId ? [employeeRequestId] : []
+    ),
     companyId
   })
   const days = buildCalendarDays({
     days: companyDays.find((days) => days.userId === user.id)!.days,
     holidays: monthHolidays,
-    adjustments: adjustments.filter(({ date }) => date.startsWith(month))
+    adjustments,
+    requestNotes: new Map(requestNotes.map(({ id, note }) => [id, note]))
   })
   return {
     month,

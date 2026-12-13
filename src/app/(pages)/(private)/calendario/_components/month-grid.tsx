@@ -52,7 +52,7 @@ const getDayLabel = (day: TCalendarDay): string =>
     day.compensatedHoliday && 'feriado compensado,',
     day.optionalHolidayName && `${day.optionalHolidayName}, ponto facultativo,`,
     getDaySchedule(day),
-    day.adjusted && '(ajustado)'
+    day.restSwap ? '(troca de folga)' : day.adjusted && '(ajustado)'
   ]
     .filter(Boolean)
     .join(' ')
@@ -112,7 +112,11 @@ const CalendarDay = ({ day }: { day: TCalendarDay }) => (
         {KIND_LABELS[day.kind]}
       </span>
     )}
-    {day.adjusted && <Badge variant="outline">Ajustado</Badge>}
+    {day.restSwap ? (
+      <Badge variant="outline">Troca de folga</Badge>
+    ) : (
+      day.adjusted && <Badge variant="outline">Ajustado</Badge>
+    )}
   </>
 )
 

@@ -50,6 +50,19 @@ export const DaySheet = ({
           </SheetTitle>
           <SheetDescription>{name}</SheetDescription>
         </SheetHeader>
+        {day.restSwap && (
+          <div className="flex flex-col gap-1 px-4 text-sm">
+            <p className="font-medium">Troca de folga aprovada</p>
+            <p className="text-muted-foreground">
+              {`${name} pediu a troca com o dia ${dayjs(day.restSwap.linkedDate).format('DD/MM/YYYY')} em Meu Ponto. Remover o ajuste de um dos dois dias desfaz a troca.`}
+            </p>
+            {day.restSwap.note && (
+              <p className="text-muted-foreground">
+                Justificativa: {day.restSwap.note}
+              </p>
+            )}
+          </div>
+        )}
         <DayForm
           assignments={assignments}
           defaultValues={getDayFormValues(userId, day)}

@@ -21,6 +21,7 @@ import type {
   UserGroup
 } from '@/infra/database/types'
 import type { TRestBalance } from '@/models/absence/utils'
+import type { TRestSwapAdjustment } from '@/models/employee-request/types'
 import type { TAlertLimits, TJourneyDay } from '@/models/journey/types'
 import type {
   TPunchRecordHistoryEvent,
@@ -46,6 +47,7 @@ export const MainContent = ({
   overtimePercentages,
   alertLimits,
   restBalances,
+  restSwaps,
   punchHistory,
   bulkJustification,
   canEdit
@@ -62,6 +64,7 @@ export const MainContent = ({
   overtimePercentages: number[]
   alertLimits: TAlertLimits | null
   restBalances: TRestBalance[]
+  restSwaps: TRestSwapAdjustment[]
   punchHistory: Record<string, TPunchRecordHistoryEvent[]>
   bulkJustification: {
     users: TBulkJustificationUser[]
@@ -122,6 +125,9 @@ export const MainContent = ({
                           date,
                           journey
                         )}
+                        restSwap={
+                          restSwaps.find((swap) => swap.date === date) ?? null
+                        }
                       />
                     )
                   : undefined
