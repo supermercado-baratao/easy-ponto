@@ -21,6 +21,7 @@ import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { synchronizationModel } from '@/models/synchronization/model'
+import { timeSheetSignatureModel } from '@/models/time-sheet-signature/model'
 import { isInactiveUser, isUntracked } from '@/models/user/utils'
 import { vacationPlanModel } from '@/models/vacation-plan/model'
 import { holidayRepository } from '@/repositories/holiday-repository'
@@ -159,7 +160,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     collectiveVacations,
     outdatedTerminations,
     synchronization,
-    employeeRequests
+    employeeRequests,
+    timeSheetSignatures
   ] = await Promise.all([
     companyModel.findUniqueById(companyId),
     journeyRulesModel.findByCompanyId(companyId),
@@ -189,7 +191,8 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
     collectiveVacationModel.findChecks(companyId),
     hoursBankModel.findOutdatedTerminations(companyId),
     synchronizationModel.findStatus(companyId),
-    employeeRequestModel.findManyByCompany({ companyId, status: 'pending' })
+    employeeRequestModel.findManyByCompany({ companyId, status: 'pending' }),
+    timeSheetSignatureModel.findOpen({ companyId })
   ])
   return {
     today,
@@ -270,6 +273,7 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
           justificationTypeName: justificationType?.name ?? null
         })
       ),
+    timeSheetSignatures,
     isHoliday: (date) => !!findHoliday(date, holidays),
     getHolidayName: (date) => findHoliday(date, holidays)?.name ?? null
   }

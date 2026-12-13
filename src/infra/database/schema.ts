@@ -1129,6 +1129,69 @@ export const employeeRequests = pgTable(
   ]
 )
 
+// The calendar months an editor sends to the employee to sign (#229), one row per employee and month, kept
+// when sent again
+export const timeSheetSignatureRequests = pgTable(
+  'time_sheet_signature_requests',
+  {
+    id: id(),
+    // The first day of the calendar month
+    month: dateOnly('month').notNull(),
+    // Without a foreign key, so the request outlives the account of the member who sent it
+    sentById: text('sent_by_id').notNull(),
+    sentByName: text('sent_by_name').notNull(),
+    sentAt: datetime('sent_at').notNull(),
+    userId: text('user_id').notNull(),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('time_sheet_signature_requests_user_id_month_key').on(
+      table.userId,
+      table.month
+    ),
+    index('time_sheet_signature_requests_company_id_month_idx').on(
+      table.companyId,
+      table.month
+    ),
+    foreignKey({
+      name: 'time_sheet_signature_requests_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'time_sheet_signature_requests_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
+// Every answer is kept, so an outdated one still proves what the employee agreed to then: the last one counts
+export const timeSheetSignatures = pgTable(
+  'time_sheet_signatures',
+  {
+    id: id(),
+    agreed: boolean('agreed').notNull(),
+    comment: text('comment'),
+    // The SHA-256 of the time sheet the employee answered, which tells when the month changed after it
+    hash: text('hash').notNull(),
+    ip: text('ip'),
+    userAgent: text('user_agent'),
+    answeredAt: datetime('answered_at').notNull(),
+    requestId: text('request_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    index('time_sheet_signatures_request_id_idx').on(table.requestId),
+    foreignKey({
+      name: 'time_sheet_signatures_request_id_fkey',
+      columns: [table.requestId],
+      foreignColumns: [timeSheetSignatureRequests.id]
+    }).onDelete('cascade')
+  ]
+)
+
 export const hoursBankClosings = pgTable(
   'hours_bank_closings',
   {

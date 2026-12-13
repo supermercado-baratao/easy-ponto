@@ -13,6 +13,7 @@ import {
   Clock12,
   ClockPlus,
   FileClock,
+  FilePenLine,
   FolderTree,
   HelpCircle,
   History,
@@ -84,6 +85,11 @@ export const navItems: TNavItem[] = [
             title: 'Espelho de Ponto',
             path: '/espelho-de-ponto',
             icon: FileClock
+          },
+          {
+            title: 'Assinaturas do Espelho',
+            path: '/assinaturas',
+            icon: FilePenLine
           },
           {
             title: 'Relatório de Horas',

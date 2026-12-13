@@ -41,18 +41,20 @@ import { toTimeSheetCompany } from './utils'
 
 const findUsers = async (
   companyId: string,
-  userId: string | undefined
+  userIds: string[] | undefined
 ): Promise<User[]> => {
   const users = await userRepository.findManyByCompanyId(companyId)
-  if (!userId) return users
-  const user = users.find(({ id }) => id === userId)
-  if (!user) {
+  if (!userIds) return users
+  const missing = userIds.filter((userId) =>
+    users.every(({ id }) => id !== userId)
+  )
+  if (missing.length > 0) {
     throw new NotFoundError({
       message: 'O funcionário não foi encontrado.',
-      cause: `User ${userId} not found in company ${companyId}`
+      cause: `Users ${missing.join(', ')} not found in company ${companyId}`
     })
   }
-  return [user]
+  return users.filter(({ id }) => userIds.includes(id))
 }
 
 // The company's time sheet lists whoever punched or had a workday in the period, so the employees who left
@@ -66,12 +68,18 @@ const isInTimeSheet = ({ days }: TTimeSheetEmployee): boolean =>
   )
 
 const find = async (params: TTimeSheetFindParams): Promise<TTimeSheet> => {
-  const { companyId, userId, initialDate, finalDate } =
-    findParamsSchema.parse(params)
+  const {
+    companyId,
+    userId,
+    userIds: chosenIds,
+    initialDate,
+    finalDate
+  } = findParamsSchema.parse(params)
+  const chosenUserIds = userId ? [userId] : chosenIds
   const period = resolvePeriod({ initialDate, finalDate })
   const [company, users, rules, regimeVersions] = await Promise.all([
     companyModel.findUniqueById(companyId),
-    findUsers(companyId, userId),
+    findUsers(companyId, chosenUserIds),
     journeyRulesModel.findByCompanyId(companyId),
     journeyRegimeModel.findManyByCompanyId(companyId)
   ])
@@ -131,7 +139,7 @@ const find = async (params: TTimeSheetFindParams): Promise<TTimeSheet> => {
         })
       }
     })
-    .filter((employee) => !!userId || isInTimeSheet(employee))
+    .filter((employee) => !!chosenUserIds || isInTimeSheet(employee))
     .toSorted((a, b) => a.user.name.localeCompare(b.user.name))
   if (employees.length === 0) throw new TimeSheetEmptyError()
 
@@ -178,7 +186,7 @@ const generateAej = async (
   const certificate = await signingCertificateModel.findSummary({ companyId })
   if (!certificate) throw new SigningCertificateNotFoundError()
   const [sheet, devices] = await Promise.all([
-    find({ ...params, userId: undefined }),
+    find({ ...params, userId: undefined, userIds: undefined }),
     deviceRepository.findManyByCompanyId(companyId)
   ])
   const withoutCpf = sheet.employees.filter(({ user }) => !user.cpf)

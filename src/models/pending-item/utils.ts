@@ -14,6 +14,10 @@ import { detectRegimeLimits } from './_utils/regime-limit'
 import { detectRestRestrictionBreaks } from './_utils/rest-restriction-break'
 import { detectScheduleAlerts } from './_utils/schedule-alert'
 import { detectSundayRests } from './_utils/sunday-rest'
+import {
+  detectTimeSheetDisagreements,
+  detectTimeSheetSignatures
+} from './_utils/time-sheet-signature'
 import { detectUnjustifiedAbsences } from './_utils/unjustified-absence'
 import { detectUnmovedRests } from './_utils/unmoved-rest'
 import { detectUnnamedUsers } from './_utils/unnamed-user'
@@ -53,7 +57,9 @@ const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectVacationDeadlines,
   detectOutdatedCollectiveVacations,
   detectCollectiveVacationStarts,
-  detectOutdatedTerminations
+  detectOutdatedTerminations,
+  detectTimeSheetSignatures,
+  detectTimeSheetDisagreements
 ]
 
 // The setup is what lets the rest work, so it stays until it is done, and so does the synchronization,

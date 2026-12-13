@@ -31,6 +31,7 @@ import type {
 import type { TRestRuleInput, TRestUserDays } from '@/models/rest-rule/utils'
 import type { TUserShiftDays } from '@/models/shift-assignment/types'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
+import type { TSignatureState } from '@/models/time-sheet-signature/types'
 import type { TVacationDeadline } from '@/models/vacation-plan/types'
 
 import { dismissSchema, findManyByCompanyIdSchema, keySchema } from './schema'
@@ -136,6 +137,20 @@ export type TPendingItem = { key: string } & (
     }
   | ({ type: 'employee-request' } & TPendingEmployeeRequest)
   | {
+      type: 'time-sheet-signature'
+      // YYYY-MM
+      month: string
+      awaiting: number
+      // The ones answered for data that changed since, among the awaiting ones
+      outdated: number
+    }
+  | {
+      type: 'time-sheet-disagreement'
+      user: TPendingItemUser
+      month: string
+      comment: string
+    }
+  | {
       type: 'rest-restriction-break'
       users: TPendingItemUser[]
       date: string
@@ -205,6 +220,11 @@ export type TPendingItemContext = {
   oddPunchDays: { userId: string; date: string; punches: number }[]
   // The requests of the employees still waiting for an editor (#227)
   employeeRequests: TPendingEmployeeRequest[]
+  // The months sent for signature still waiting for the employees and the disagreements (#229)
+  timeSheetSignatures: Pick<
+    TSignatureState,
+    'month' | 'user' | 'status' | 'lastAnswer'
+  >[]
   isHoliday: (date: string) => boolean
   getHolidayName: (date: string) => string | null
 }

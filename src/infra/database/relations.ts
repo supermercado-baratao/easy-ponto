@@ -95,6 +95,17 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.justificationTypes.id
     })
   },
+  timeSheetSignatureRequests: {
+    user: r.one.users({
+      from: r.timeSheetSignatureRequests.userId,
+      to: r.users.id,
+      optional: false
+    }),
+    signatures: r.many.timeSheetSignatures({
+      from: r.timeSheetSignatureRequests.id,
+      to: r.timeSheetSignatures.requestId
+    })
+  },
   justifications: {
     type: r.one.justificationTypes({
       from: r.justifications.typeId,

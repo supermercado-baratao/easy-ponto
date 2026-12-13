@@ -2,13 +2,19 @@ import { renderToBuffer } from '@react-pdf/renderer'
 
 import type { TBankStatement } from '@/models/hours-bank/types'
 import type { TTimeSheet } from '@/models/time-sheet/types'
+import type { TSignedTimeSheet } from '@/models/time-sheet-signature/types'
 
 import { BankStatementDocument } from './bank-statement-document'
 import { HoursEvolutionDocument } from './hours-evolution-document'
 import { TimeSheetDocument } from './time-sheet-document'
 
-export const renderTimeSheetPdf = async (sheet: TTimeSheet): Promise<Buffer> =>
-  await renderToBuffer(<TimeSheetDocument sheet={sheet} />)
+export const renderTimeSheetPdf = async (
+  sheet: TTimeSheet,
+  signatures?: TSignedTimeSheet[]
+): Promise<Buffer> =>
+  await renderToBuffer(
+    <TimeSheetDocument sheet={sheet} signatures={signatures} />
+  )
 
 export const renderHoursEvolutionPdf = async (
   sheet: TTimeSheet
@@ -16,9 +22,12 @@ export const renderHoursEvolutionPdf = async (
   await renderToBuffer(<HoursEvolutionDocument sheet={sheet} />)
 
 export const renderBankStatementPdf = async (
-  statement: TBankStatement
+  statement: TBankStatement,
+  signatures?: TSignedTimeSheet[]
 ): Promise<Buffer> =>
-  await renderToBuffer(<BankStatementDocument statement={statement} />)
+  await renderToBuffer(
+    <BankStatementDocument statement={statement} signatures={signatures} />
+  )
 
 const getFileName = (
   prefix: string,

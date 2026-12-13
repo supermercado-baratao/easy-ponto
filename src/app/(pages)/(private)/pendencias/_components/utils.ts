@@ -12,6 +12,10 @@ import {
   getWeeklyRestLabel
 } from '@/app/utils/schedule-break'
 import { formatSynchronizationTime } from '@/app/utils/synchronization'
+import {
+  formatSignatureMonth,
+  getSignaturesPath
+} from '@/app/utils/time-sheet-signature'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import type { TAlertLimits } from '@/models/journey/types'
@@ -128,6 +132,16 @@ export const PENDING_ITEM_GROUPS: Record<
     title: 'Rescisões desatualizadas',
     description:
       'Saldos do banco de horas fechados no desligamento que mudaram com uma alteração nos dados, como as batidas, as justificativas, os ajustes ou o regime de jornada. No relatório de horas, recalcule ou mantenha o saldo salvo.'
+  },
+  'time-sheet-signature': {
+    title: 'Espelhos de ponto sem assinatura',
+    description:
+      'Meses enviados para assinatura em que funcionários ainda não responderam pelo Meu Ponto, contando os que responderam antes de uma mudança nas batidas, nas justificativas ou nos totais do mês, que voltam para assinatura.'
+  },
+  'time-sheet-disagreement': {
+    title: 'Discordâncias do espelho de ponto',
+    description:
+      'Funcionários que discordaram do espelho de ponto do mês, com o comentário. Corrija o que estiver errado, e o mês volta para assinatura, ou dispense a pendência se o espelho estiver certo.'
   },
   'rest-restriction-break': {
     title: 'Restrições entre funcionários quebradas',
@@ -269,6 +283,25 @@ export const getPendingItemLabel = (
         description: `Desligamento em ${dayjs(item.date).format('DD/MM/YYYY')}`
       }
     }
+    case 'time-sheet-signature': {
+      const awaiting =
+        item.awaiting === 1
+          ? '1 funcionário sem responder'
+          : `${item.awaiting} funcionários sem responder`
+      return {
+        title: formatSignatureMonth(item.month),
+        description:
+          item.outdated === 0
+            ? awaiting
+            : `${awaiting}, ${item.outdated} por uma mudança no mês`
+      }
+    }
+    case 'time-sheet-disagreement': {
+      return {
+        title: item.user.name,
+        description: `${formatSignatureMonth(item.month)} · ${item.comment}`
+      }
+    }
     case 'rest-restriction-break': {
       return {
         title: getRestRestrictionLabel(item.restriction),
@@ -362,6 +395,10 @@ export const getResolvePath = (item: TPendingItem): string => {
         inicio: item.startDate,
         fim: dayjs(item.date).endOf('month').format('YYYY-MM-DD')
       }).toString()}`
+    }
+    case 'time-sheet-signature':
+    case 'time-sheet-disagreement': {
+      return getSignaturesPath(item.month)
     }
     case 'rest-restriction-break': {
       return `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.users[0].id }).toString()}`

@@ -12,8 +12,15 @@ import type {
   THoursBankRowTermination
 } from '@/models/hours-bank/types'
 import { sumStatementMonths } from '@/models/hours-bank/utils'
+import type { TSignedTimeSheet } from '@/models/time-sheet-signature/types'
 
-import { CompanyFields, DATE_FORMAT, Field, formatPeriod } from './utils'
+import {
+  CompanyFields,
+  DATE_FORMAT,
+  Field,
+  formatPeriod,
+  formatSignedAt
+} from './utils'
 
 const styles = StyleSheet.create({
   page: { padding: 32, fontSize: 9, fontFamily: 'Helvetica' },
@@ -32,6 +39,7 @@ const styles = StyleSheet.create({
   month: { width: '22%' },
   value: { flex: 1, textAlign: 'right' },
   declaration: { marginTop: 8, marginBottom: 8 },
+  hash: { fontFamily: 'Courier', fontSize: 6 },
   signature: {
     marginTop: 32,
     width: 220,
@@ -199,12 +207,35 @@ const Months = ({
   )
 }
 
+// The statement covers a period of the hours bank and the signature a calendar month, so the employee still signs
+// the statement, which names the time sheets of its months they agreed with (#229)
+const SignedTimeSheets = ({ signed }: { signed: TSignedTimeSheet[] }) => (
+  <View style={styles.section} wrap={false}>
+    <Text style={styles.label}>
+      Espelhos de ponto assinados eletronicamente
+    </Text>
+    {signed
+      .toSorted((a, b) => a.month.localeCompare(b.month))
+      .map(({ month, answeredAt, hash }) => (
+        <View key={month}>
+          <Text>
+            {dayjs(`${month}-01`).format('MM/YYYY')}: o trabalhador concordou
+            com o espelho em {formatSignedAt(answeredAt)}
+          </Text>
+          <Text style={styles.hash}>SHA-256 {hash}</Text>
+        </View>
+      ))}
+  </View>
+)
+
 const EmployeePage = ({
   statement: { company, period, closed, issuedAt },
-  employee: { user, months, termination }
+  employee: { user, months, termination },
+  signed
 }: {
   statement: TBankStatement
   employee: TBankStatementEmployee
+  signed: TSignedTimeSheet[]
 }) => (
   <Page size="A4" style={styles.page}>
     <Text style={styles.title}>Extrato do Banco de Horas</Text>
@@ -248,6 +279,8 @@ const EmployeePage = ({
       </Text>
     )}
 
+    {signed.length > 0 && <SignedTimeSheets signed={signed} />}
+
     <View wrap={false}>
       <Text style={styles.declaration}>
         Declaro que conferi os lançamentos deste extrato e que o saldo do banco
@@ -262,9 +295,11 @@ const EmployeePage = ({
 )
 
 export const BankStatementDocument = ({
-  statement
+  statement,
+  signatures = []
 }: {
   statement: TBankStatement
+  signatures?: TSignedTimeSheet[]
 }) => (
   <Document title="Extrato do Banco de Horas" author={statement.company.name}>
     {statement.employees.map((employee) => (
@@ -272,6 +307,12 @@ export const BankStatementDocument = ({
         key={`${employee.user.id}-${employee.termination?.date ?? ''}`}
         statement={statement}
         employee={employee}
+        signed={signatures.filter(
+          ({ userId, month }) =>
+            userId === employee.user.id &&
+            month >= statement.period.initialDate.slice(0, 7) &&
+            month <= statement.period.finalDate.slice(0, 7)
+        )}
       />
     ))}
   </Document>

@@ -6,7 +6,18 @@ import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { useDownload } from '@/app/hooks/use-download'
 
-export const TimeSheetButton = ({ month }: { month: string }) => {
+export const TimeSheetButton = ({
+  month,
+  label = 'Baixar espelho do mês',
+  accessibleLabel,
+  size
+}: {
+  month: string
+  label?: string
+  size?: 'sm'
+  // A list of months names the month in each button
+  accessibleLabel?: string
+}) => {
   const { onSubmit, pendingUrl } = useDownload()
   const pending = !!pendingUrl
 
@@ -20,15 +31,17 @@ export const TimeSheetButton = ({ month }: { month: string }) => {
       <Button
         type="submit"
         variant="outline"
+        size={size}
         disabled={pending}
         focusableWhenDisabled
+        aria-label={accessibleLabel}
       >
         {pending ? (
-          <Loader mode="inline" label="Baixar espelho do mês" />
+          <Loader mode="inline" label={accessibleLabel ?? label} />
         ) : (
           <>
             <Download aria-hidden="true" />
-            Baixar espelho do mês
+            {label}
           </>
         )}
       </Button>

@@ -7,6 +7,7 @@ import { requireMembership } from '@/entry/session'
 import { NotFoundError } from '@/infra/errors'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { timeSheetModel } from '@/models/time-sheet/model'
+import { timeSheetSignatureModel } from '@/models/time-sheet-signature/model'
 import { userModel } from '@/models/user/model'
 import { workloadCalendarModel } from '@/models/workload-calendar/model'
 
@@ -39,7 +40,12 @@ export const POST = async (request: Request): Promise<Response> => {
       return {
         fileName: getTimeSheetFileName(sheet),
         type: 'application/pdf',
-        content: new Uint8Array(await renderTimeSheetPdf(sheet))
+        content: new Uint8Array(
+          await renderTimeSheetPdf(
+            sheet,
+            await timeSheetSignatureModel.findSignedInSheet(companyId, sheet)
+          )
+        )
       }
     }
   )
