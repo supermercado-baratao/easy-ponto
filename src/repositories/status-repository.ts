@@ -20,9 +20,8 @@ export const statusRepository = {
   },
 
   getOpenedConnections: async (): Promise<number> => {
-    const databaseName = process.env.POSTGRES_DB as string
     const [row] = await database.execute<{ count: number }>(
-      sql`SELECT COUNT(*)::int AS count FROM pg_stat_activity WHERE datname = ${databaseName}`,
+      sql`SELECT COUNT(*)::int AS count FROM pg_stat_activity WHERE datname = current_database()`,
       'objects'
     )
     return row.count

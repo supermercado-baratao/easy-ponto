@@ -17,10 +17,7 @@ describe('Status Model', () => {
           database: {
             version: expect.stringMatching(/^18\.\d+$/),
             maxConnections: '100',
-            /**
-            When the test is running, the number of opened connections is not predictable, so we use the data from the response
-            Explanation: https://node-postgres.com/features/pooling
-            */
+            // The pool makes the exact count unpredictable: https://node-postgres.com/features/pooling
             openedConnections: expect.any(Number)
           }
         },
@@ -28,6 +25,9 @@ describe('Status Model', () => {
       }
 
       expect(data).toEqual(expectedData)
+      expect(
+        data.dependencies.database.openedConnections
+      ).toBeGreaterThanOrEqual(1)
     })
   })
 })
