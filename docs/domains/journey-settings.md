@@ -1,0 +1,59 @@
+# Journey settings: rules, overtime bands and regime
+
+Code: `src/models/journey-rules/`, `src/models/journey-regime/`, the cards of `/configuracoes`, `src/app/utils/journey-regime.ts`.
+
+Scales, workloads, overtime and the rules of a collective agreement are the company's configuration: the defaults only help a new company and follow the law without any agreement, whatever its sector. Each company configures what its agreement changes, and the accountant validates it; Easy Ponto only supports the options and doesn't check the agreement itself.
+
+## Journey rules
+
+- One row per company (`journey_rules`): the tolerances (per punch and per day, in minutes), the alert limits (the longest break, the longest daily journey, the longest stretch without a break, `max_break_shift` of the break map and `max_paid_break`) and the legal limits of the alerts (`min_break`, `min_rest_between_journeys`, `max_daily_overtime`, see [journey](./journey.md#legal-limits-139)).
+- A company is created with the rules of the CLT (`DEFAULT_JOURNEY_RULES`), which a collective agreement may change.
+- A tolerance past the CLT's (5 minutes per punch and 10 a day, art. 58, § 1º) is accepted up to `MAX_TOLERANCE`, and the form warns that it depends on the collective agreement, since the TST still diverges on it.
+
+## Overtime bands
+
+- The percentages are bands per day kind (workday, day off and holiday), each with a limit of overtime minutes in the day (`up_to`) and the last one, without a limit, for the remaining hours (e.g. the first 2 hours at 50% and the rest at 100%). Saving replaces every band of the company.
+- A company is created without bands, since each company follows its own agreement, and isn't configured until every day kind has them.
+- Every band is at least `MIN_OVERTIME_PERCENTAGE` (50%, CF/88, art. 7º, XVI), which no agreement may lower (CLT, art. 611-B, X). The form warns of a holiday band below 100%, which is only due without another day off (TST, Súmula 146), so it doesn't block.
+
+## Journey regime
+
+The regime belongs to the company, not to a group of employees. It has versions by start date (`journey_regime_versions`, unique per company), and the version of a date is the latest one starting on or before it, with the oldest one covering the dates before it, so a company keeps at least one version (`LastJourneyRegimeVersionError`).
+
+### Default versions
+
+- `DEFAULT_JOURNEY_REGIME_VERSIONS` follow the law: 44 hours and 1 rest from the CF/88, 42 hours and 2 rests from 16/12/2026 and 40 hours from 16/12/2027 (EC 141/2026).
+- Without an agreement the CLT has no hours bank, so they pay the overtime, discount the absences from the salary and pay the worked holidays in double (Lei 605/1949, art. 9º), with no bank basis, no holiday limit and the negative balance waived at the termination.
+- The defaults only apply to a new company.
+
+### Limits and rests
+
+- The daily limit and the weekly limit, checked each Monday to Sunday week or by the weekly average of the calendar month (`month-average`, Portaria MTE 2.041/2026).
+- The rests per week, each week or by the compensatory regime of a collective agreement (`month-average`, with `getMonthlyRests` rests in the calendar month, 9, or 8 in February, for 2 a week, and at most `MAX_WORKDAYS_IN_A_ROW` workdays in a row, Portaria MTE 2.041/2026, art. 5º).
+- The most weeks between two Sunday rests, for everyone (4 by Portaria MTE 2.041/2026, 3 in commerce by Lei 10.101/2000, a setting of the company) and for women (CLT art. 386).
+- The optional `holiday_limit`, the most hours of a holiday's schedule (the `holiday-limit` pending item).
+
+### Overtime and the hours bank
+
+- The overtime destination: `bank`, `pay` or `mixed`, which pays the percentages marked paid. Each percentage has a compensation ratio from 1 to 5 (`overtime_policies`); a percentage without one is banked 1 by 1, so a new band needs no new version.
+- The legal basis of the bank: `collective`, `written-individual` or `same-month` (an individual one, tacit or written, which only compensates in the same month), by CLT art. 59, §§ 2º, 5º and 6º. Its deadline is the same month or a number of months up to the basis's maximum (12 for the collective, 6 for the written individual).
+- The basis, the deadline, the ceiling and the floor are saved only for a version that uses the bank (`usesHoursBank`: an overtime destination other than `pay`, an absence sent to the bank, the fallback included, or the `rest` holiday treatment).
+- The optional `bank_ceiling` and `bank_floor` (#224, see [hours bank](./hours-bank.md)), which only an agreement sets.
+- The `part_time_overtime_destination`: `pay` (the default) or `next-week` (CLT art. 58-A, § 5º), which needs no bank basis: the part-time overtime becomes a lot of ratio 1 that expires on the Sunday of the following week and is paid when not compensated by then.
+
+### Absences, holidays and the termination
+
+- The unjustified absence treatment: `bank`, `salary` or `rest` (a day off of the month not yet given), with a fallback (`bank` or `salary`) saved only for `rest`.
+- The worked holiday treatment: `overtime`, `rest` or `pay` (see [journey](./journey.md#holidays)), with the rest by the schedule or fixed minutes, saved only for `rest`.
+- The `weekly_rest_loss`: `absence` (the default) or `absence-and-lateness` (see [hours bank](./hours-bank.md#absences-and-the-weekly-rest)).
+- The treatment of the negative balance per dismissal reason (`waive` or `discount`, see [hours bank](./hours-bank.md#terminations-142)); the form asks for the reasons it is discounted for.
+
+### Optional features
+
+- The night work, the records by exception and the paid breaks are turned on per version (see [journey](./journey.md)).
+
+## Checks over the schedules
+
+- `findRegimeLimitBreaks` checks each pattern version against the regime versions in effect in a period, taking the heaviest day and the heaviest week (or month) any cycle day can start, since each link starts the cycle on its own day. A pattern with `monthly_compensation` (the 12x36) has no daily limit and checks the weekly limit by the average of each calendar month (Decreto 13.173/2026, art. 3º).
+- `findDayRegimeLimitBreaks` checks the same limits over an employee's days (the rest swaps of the employee requests).
+- `findWeeklyRestBreaks` and `findSundayRestBreaks` check each employee's days, never the company's opening days, since each employee follows a schedule of their own: the weeks (by the version in effect on their Monday) or the months below the rests, the runs of more than 6 workdays in the `month-average` mode and the Sunday that completes the interval without a Sunday off (by the employee's `sex`). A day off is an `off` day, a holiday included, and a week or a month with a day without a schedule isn't checked.

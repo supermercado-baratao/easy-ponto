@@ -60,7 +60,7 @@ git switch -c 'feat/punch-records-page#12'
 - After changing anything under `src/app/components`, `src/app/(pages)` or `src/app/styles`, run the `ui-reviewer` subagent.
 - Install dependencies with `pnpm add -E <pkg>` (or `pnpm add -D -E <pkg>`), so versions stay pinned.
 - Add or update tests alongside the code: unit tests as `src/**/*.test.{ts,tsx}` (Vitest), integration tests in `src/tests/integration`, calling the models against the test database (Vitest), and end-to-end tests in `src/tests/e2e` (Playwright). The external tests (`src/tests/external`) use the real device: run `pnpm test:external` only when nothing else can check the change. Test only our own logic (see Testing in [`AGENTS.md`](../AGENTS.md)); a task asking for any other test is dropped.
-- If the task changes a convention, update `AGENTS.md` and `README.md` in the same branch.
+- Before changing a domain, read its file in `docs/domains/` (the index is in the Domains section of [`AGENTS.md`](../AGENTS.md)). Each piece of information lives in one place: a change to a domain updates its file in `docs/domains/`, and a change to a convention updates `AGENTS.md` (and the summary of the `README.md` when it covers it), in the same branch (see Documentation Rules in [`AGENTS.md`](../AGENTS.md)).
 - Before committing, run the `review-copy` skill on the diff to review naming, comments, test descriptions and UI copy.
 
 Check locally before committing:

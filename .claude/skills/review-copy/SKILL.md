@@ -22,7 +22,7 @@ The Language section in `AGENTS.md` says which texts are in English and which, i
 3. **Comments**: grammar, and the project rule from `AGENTS.md`: a comment only records why a decision was made, ideally with a reference; flag comments that explain what the code does or how it works, and comments that are stale (the reason no longer applies or the reference is gone).
 4. **Test descriptions**: grammar, and whether each `describe`/`it`/`test` reads as a sentence that states the expected behavior (`test('hides drafts outside development')`), consistent in tense and person within a file.
 5. **UI copy and metadata**: grammar, a consistent tone across pages, the same term for the same thing everywhere, error messages that say what happened and what to do next, accessible names (`aria-label`, alt text) that describe the purpose, and titles and descriptions in metadata.
-6. **Docs** (`AGENTS.md`, `README.md`, `docs/`, issue templates): grammar, consistency with the code (paths, script names and file names that still exist), consistency between `AGENTS.md` and `README.md`, and the Documentation Rules in `AGENTS.md`.
+6. **Docs** (`AGENTS.md`, `README.md`, `docs/`, issue templates): grammar, consistency with the code (paths, script names and file names that still exist), each piece of information in one place (`AGENTS.md`, `docs/domains/`, `README.md`), and the Documentation Rules in `AGENTS.md`.
 
 ## Report
 
