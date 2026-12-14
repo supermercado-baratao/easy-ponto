@@ -6,6 +6,7 @@ import {
   AlertDescription,
   AlertTitle
 } from '@/app/components/ui/shadcn/alert'
+import { SETTINGS_PATHS } from '@/app/utils/settings'
 import { formatSynchronizationTime } from '@/app/utils/synchronization'
 import type { TSynchronizationSummary } from '@/models/synchronization/types'
 
@@ -30,7 +31,7 @@ export const SynchronizationStatus = ({
           {formatSynchronizationTime(last.finishedAt ?? last.createdAt)}
         </AlertTitle>
         <AlertDescription>
-          {/* The action leads to /configuracoes, which only an editor reaches */}
+          {/* The action leads to the settings, which only an editor reaches */}
           <p>
             {last.errorMessage}{' '}
             {canEdit ? last.errorAction : 'Avise o responsável pela empresa.'}
@@ -40,7 +41,7 @@ export const SynchronizationStatus = ({
             {canEdit && (
               <>
                 {' '}
-                <Link href="/configuracoes" className="underline">
+                <Link href={SETTINGS_PATHS.device} className="underline">
                   Ver o histórico das sincronizações
                 </Link>
               </>

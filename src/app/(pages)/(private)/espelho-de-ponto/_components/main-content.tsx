@@ -8,6 +8,7 @@ import {
   AlertDescription,
   AlertTitle
 } from '@/app/components/ui/shadcn/alert'
+import { SETTINGS_PATHS } from '@/app/utils/settings'
 import { toWallClock } from '@/infra/dayjs'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import type { TSigningCertificateSummary } from '@/models/signing-certificate/types'
@@ -18,7 +19,7 @@ const AEJ_ISSUE_ID = 'aej-issue'
 
 const SettingsLink = () => (
   <Link
-    href="/configuracoes"
+    href={SETTINGS_PATHS.company}
     className="text-foreground underline underline-offset-4"
   >
     Configurações

@@ -11,6 +11,7 @@ import {
   getSundayRestLabel,
   getWeeklyRestLabel
 } from '@/app/utils/schedule-break'
+import { COMPANY_SETUP_STEP_PATHS, SETTINGS_PATHS } from '@/app/utils/settings'
 import { formatSynchronizationTime } from '@/app/utils/synchronization'
 import {
   formatSignatureMonth,
@@ -349,10 +350,12 @@ const withName = (path: string, name: string): string =>
 
 export const getResolvePath = (item: TPendingItem): string => {
   switch (item.type) {
-    case 'company-setup':
+    case 'company-setup': {
+      return COMPANY_SETUP_STEP_PATHS[item.step]
+    }
     case 'device-swap':
     case 'overdue-synchronization': {
-      return '/configuracoes'
+      return SETTINGS_PATHS.device
     }
     case 'employee-request': {
       return EMPLOYEE_REQUESTS_PATH

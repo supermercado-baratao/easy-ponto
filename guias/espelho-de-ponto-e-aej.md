@@ -39,9 +39,9 @@ Para conferir o mês de todos os funcionários de uma vez, escolha **Evolução 
 
 O AEJ precisa de três coisas:
 
-1. **O certificado digital A1 da empresa** (e-CPF ou e-CNPJ da ICP-Brasil, arquivo `.pfx` ou `.p12`). Em **Configurações**, no cartão **Certificado Digital**, escolha o arquivo, informe a senha e o e-mail do responsável pelo programa e clique em **Salvar**. O cartão mostra o titular e a validade. Quando o certificado for renovado, envie o novo do mesmo jeito.
+1. **O certificado digital A1 da empresa** (e-CPF ou e-CNPJ da ICP-Brasil, arquivo `.pfx` ou `.p12`). Em **Configurações › Empresa**, na seção **Certificado digital**, escolha o arquivo, informe a senha e o e-mail do responsável pelo programa e clique em **Salvar certificado**. A seção mostra o titular e a validade. Quando o certificado for renovado, envie o novo do mesmo jeito.
 2. **O CPF de cada funcionário do período**, cadastrado em **Funcionários**.
-3. **O número de fabricação de cada relógio com batidas no período**, que o agente de sincronização lê na primeira sincronização de cada relógio. Depois de uma troca de relógio, o AEJ lista o relógio anterior e o atual, cada batida com o seu. **Configurações** mostra os relógios da empresa no quadro da sincronização.
+3. **O número de fabricação de cada relógio com batidas no período**, que o agente de sincronização lê na primeira sincronização de cada relógio. Depois de uma troca de relógio, o AEJ lista o relógio anterior e o atual, cada batida com o seu. **Configurações › Relógio de ponto** mostra os relógios da empresa.
 
 Depois, em **Espelho de Ponto**, escolha o período e clique em **Baixar AEJ**. O arquivo `.zip` traz o AEJ (`.txt`) e a assinatura digital dele (`.p7s`). Entregue os dois juntos e sem alterar nada: qualquer mudança no `.txt` invalida a assinatura.
 

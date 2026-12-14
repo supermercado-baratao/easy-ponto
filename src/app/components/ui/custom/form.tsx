@@ -23,6 +23,11 @@ import {
 } from '@/app/components/ui/shadcn/select'
 import { Textarea } from '@/app/components/ui/shadcn/textarea'
 
+import { SettingsRow } from './settings'
+
+// The settings pages lay their fields out as rows (#254)
+type TFieldLayout = 'stacked' | 'row'
+
 type TFormCardProps = {
   title: string
   description: string
@@ -56,6 +61,7 @@ type TFormFieldProps = ComponentProps<'input'> & {
   label: string | ReactNode
   description?: string
   error?: string
+  layout?: TFieldLayout
 }
 
 export const FormField = (props: TFormFieldProps) => {
@@ -64,6 +70,7 @@ export const FormField = (props: TFormFieldProps) => {
     label,
     description,
     error,
+    layout = 'stacked',
     className,
     id = name,
     'aria-describedby': ariaDescribedBy,
@@ -78,23 +85,43 @@ export const FormField = (props: TFormFieldProps) => {
   ]
     .filter(Boolean)
     .join(' ')
+  const fieldLabel =
+    typeof label === 'string' ? (
+      <Label htmlFor={id} className={error ? 'text-destructive' : undefined}>
+        {label}
+      </Label>
+    ) : (
+      label
+    )
+  const input = (
+    <Input
+      {...inputProps}
+      id={id}
+      name={name}
+      aria-describedby={describedBy || undefined}
+      aria-invalid={!!error}
+    />
+  )
+
+  if (layout === 'row') {
+    return (
+      <SettingsRow
+        label={fieldLabel}
+        description={description}
+        descriptionId={descriptionId}
+        error={error}
+        errorId={errorId}
+        className={className}
+      >
+        {input}
+      </SettingsRow>
+    )
+  }
 
   return (
     <div className={cn('grid gap-3', className)}>
-      {typeof label === 'string' ? (
-        <Label htmlFor={id} className={error ? 'text-destructive' : undefined}>
-          {label}
-        </Label>
-      ) : (
-        label
-      )}
-      <Input
-        {...inputProps}
-        id={id}
-        name={name}
-        aria-describedby={describedBy || undefined}
-        aria-invalid={!!error}
-      />
+      {fieldLabel}
+      {input}
       {description && (
         <p id={descriptionId} className="-mt-1 text-sm text-muted-foreground">
           {description}
@@ -157,6 +184,7 @@ export const Select = ({
   defaultValue,
   onValueChange,
   disabled,
+  layout = 'stacked',
   className,
   ...props
 }: {
@@ -170,61 +198,86 @@ export const Select = ({
   description?: string
   options: { value: string | null; label: string }[]
   error?: string
+  layout?: TFieldLayout
 } & Omit<ComponentProps<'div'>, 'defaultValue'>) => {
   const descriptionId = `${id}-description`
   const errorId = `${id}-error`
   const describedBy = [description && descriptionId, error && errorId]
     .filter(Boolean)
     .join(' ')
+  // Select.Label focuses the trigger without opening the popup, which a native <label> does (Base UI docs, "Labeling a select")
+  const selectLabel = (
+    <SelectPrimitive.Label
+      className={cn(
+        'text-sm leading-none font-medium select-none',
+        error && 'text-destructive'
+      )}
+    >
+      {label}
+    </SelectPrimitive.Label>
+  )
+  const trigger = (
+    <>
+      <SelectTrigger
+        id={id}
+        className="w-full"
+        aria-invalid={!!error}
+        aria-describedby={describedBy || undefined}
+      >
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          <SelectLabel>{placeholder}</SelectLabel>
+          {options.map((option) => (
+            <SelectItem key={option.value ?? ''} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </>
+  )
 
   return (
-    <div className={cn('grid gap-3', className)} {...props}>
-      <_Select
-        key={defaultValue}
-        name={name}
-        defaultValue={defaultValue}
-        onValueChange={onValueChange}
-        disabled={disabled}
-        items={options}
-      >
-        {/* Select.Label focuses the trigger without opening the popup, which a native <label> does (Base UI docs, "Labeling a select") */}
-        <SelectPrimitive.Label
-          className={cn(
-            'text-sm leading-none font-medium select-none',
-            error && 'text-destructive'
+    <_Select
+      key={defaultValue}
+      name={name}
+      defaultValue={defaultValue}
+      onValueChange={onValueChange}
+      disabled={disabled}
+      items={options}
+    >
+      {layout === 'row' ? (
+        <SettingsRow
+          label={selectLabel}
+          description={description}
+          descriptionId={descriptionId}
+          error={error}
+          errorId={errorId}
+          className={className}
+        >
+          {trigger}
+        </SettingsRow>
+      ) : (
+        <div className={cn('grid gap-3', className)} {...props}>
+          {selectLabel}
+          {trigger}
+          {description && (
+            <p
+              id={descriptionId}
+              className="-mt-1 text-sm text-muted-foreground"
+            >
+              {description}
+            </p>
           )}
-        >
-          {label}
-        </SelectPrimitive.Label>
-        <SelectTrigger
-          id={id}
-          className="w-full"
-          aria-invalid={!!error}
-          aria-describedby={describedBy || undefined}
-        >
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectLabel>{placeholder}</SelectLabel>
-            {options.map((option) => (
-              <SelectItem key={option.value ?? ''} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </_Select>
-      {description && (
-        <p id={descriptionId} className="-mt-1 text-sm text-muted-foreground">
-          {description}
-        </p>
+          {error && (
+            <p id={errorId} className="relative bottom-3 text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
       )}
-      {error && (
-        <p id={errorId} className="relative bottom-3 text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+    </_Select>
   )
 }

@@ -1,11 +1,11 @@
 # Synchronization: the agent, the AFD and the devices
 
-Code: `src/agent/`, `src/models/synchronization/`, `src/models/synchronization-token/`, `src/entry/synchronization-api.ts`, `src/app/api/synchronizations/`, `src/infra/realtime.ts`, the synchronization card of `/configuracoes`, the "Sincronizar" button of `/registros-de-ponto`. Guide: `guias/agente-de-sincronizacao.md`.
+Code: `src/agent/`, `src/models/synchronization/`, `src/models/synchronization-token/`, `src/entry/synchronization-api.ts`, `src/app/api/synchronizations/`, `src/infra/realtime.ts`, the agent, history and devices sections of `/configuracoes/relogio`, the "Sincronizar" button of `/registros-de-ponto`. Guide: `guias/agente-de-sincronizacao.md`.
 
 ## The agent (#196)
 
 - The time clock is on the store's network and the app outside it, so the device is read by the synchronization agent, a program without a UI or a database that runs at the store from the image `ghcr.io/supermercado-baratao/easy-ponto-agent` (`Dockerfile.agent`, `compose.agent.yaml`).
-- Nothing at the store may hold the database credentials or reach another company's data: the agent holds only `EASY_PONTO_URL` and `EASY_PONTO_TOKEN`, the company's token (`synchronization_tokens`, one per company, saved as its SHA-256 hash and shown once in `/configuracoes`; generating another one invalidates it).
+- Nothing at the store may hold the database credentials or reach another company's data: the agent holds only `EASY_PONTO_URL` and `EASY_PONTO_TOKEN`, the company's token (`synchronization_tokens`, one per company, saved as its SHA-256 hash and shown once in `/configuracoes/relogio`; generating another one invalidates it).
 - The agent may import only the device adapters, the runners and the types and utils of the synchronization and the device commands, and `infra` (`no-restricted-imports`), so its bundle (`pnpm agent:build`) holds no code of the database.
 - Its Route Handlers only call `handleSynchronizationRequest`, which takes the company from the token, never from the body, and answers a `KnownError` with its `message`, `action` and status.
 - Every `SYNCHRONIZATION_INTERVAL_HOURS` (2), `runSynchronization` goes through the steps of `TSynchronizationClient`: `start` (`POST /api/synchronizations`) returns the device credentials and where to read from, `sendDevice` the users, the company data and the serial number, `sendRecords` the AFD in batches of `AFD_LINES_PER_BATCH` (the 4.5 MB body limit of Vercel), and `finish` or `fail`.
@@ -21,7 +21,7 @@ Code: `src/agent/`, `src/models/synchronization/`, `src/models/synchronization-t
 
 ## Runs and the marker
 
-- Each run is a row of `synchronizations` (the origin, `automatic`, `manual` or `file`, the period of a manual one, the status, the NSRs read, the records saved and the error), shown in the history of `/configuracoes`.
+- Each run is a row of `synchronizations` (the origin, `automatic`, `manual` or `file`, the period of a manual one, the status, the NSRs read, the records saved and the error), shown in the history of `/configuracoes/relogio` (the last 5, and the 20 of `SYNCHRONIZATION_HISTORY_LIMIT` in a sheet). The status at the top of the page says whether the agent works (in order: no token, a run in progress, the last run failed, overdue as in the pending item, working) and the next run, counted from the last automatic one, since the agent runs on a timer of its own that a manual run doesn't move.
 - A partial unique index on the running run of a company is the lock (`SynchronizationRunningError`), and a run started more than `STALE_SYNCHRONIZATION_MINUTES` ago is failed as interrupted when the next one starts.
 - The first run of a device reads the AFD from the company's start date (`devices_credentials.sync_start_date`, required), and the next ones from the device's marker (`devices.last_nsr`, the last NSR received of any record type, and `last_record_hash`, the hash of its line).
 - The device answers the marker's record again (`initial_nsr` is inclusive), so `checkSequence` refuses the whole batch when it is missing or changed or the NSRs skip one (`AfdMarkerMissingError`, `AfdMarkerChangedError`, `AfdGapError`). The marker only moves in the transaction that saves the batch's punches, so a refused batch saves nothing.

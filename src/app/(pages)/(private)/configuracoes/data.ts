@@ -1,69 +1,64 @@
 import { requireEditor } from '@/entry/session'
-import type {
-  JourneyRegimeVersion,
-  JourneyRules,
-  OvertimeBand,
-  Synchronization,
-  TCompanyWithDeviceCredentials
-} from '@/infra/database/types'
+import type { Company, OvertimeBand } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
-import { deviceCommandModel } from '@/models/device-command/model'
-import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { signingCertificateModel } from '@/models/signing-certificate/model'
-import type { TSigningCertificateSummary } from '@/models/signing-certificate/types'
 import { synchronizationModel } from '@/models/synchronization/model'
-import type { TCompanyDevices } from '@/models/synchronization/types'
 import { synchronizationTokenModel } from '@/models/synchronization-token/model'
-import type { TSynchronizationTokenSummary } from '@/models/synchronization-token/types'
 
-type TSettingsPageData = {
-  company: TCompanyWithDeviceCredentials
-  journeyRules: JourneyRules
+import {
+  getAgentState,
+  getSectionSummaries,
+  type TSectionSummary
+} from './_components/utils'
+
+type TSettingsOverviewData = {
+  company: Company
   overtimeBands: OvertimeBand[]
-  regimeVersions: JourneyRegimeVersion[]
-  certificate: TSigningCertificateSummary | null
-  synchronizationToken: TSynchronizationTokenSummary | null
-  synchronizations: Synchronization[]
-  devices: TCompanyDevices | null
-  datetimeCommand: TDeviceCommandSummary | null
-  today: string
+  summaries: TSectionSummary[]
 }
 
-export const getSettingsPageData = async (): Promise<TSettingsPageData> => {
-  const { company } = await requireEditor()
-  const [
-    { journeyRules, overtimeBands },
-    regimeVersions,
-    certificate,
-    synchronizationToken,
-    synchronizations,
-    devices,
-    datetimeCommand
-  ] = await Promise.all([
-    journeyRulesModel.findByCompanyId(company.id),
-    journeyRegimeModel.findManyByCompanyId(company.id),
-    signingCertificateModel.findSummary({ companyId: company.id }),
-    synchronizationTokenModel.findSummary(company.id),
-    synchronizationModel.findHistory(company.id),
-    company.deviceCredentials
-      ? synchronizationModel.findDevices(company.id)
-      : null,
-    company.deviceCredentials
-      ? deviceCommandModel.findLatestDatetime(company.id)
-      : null
-  ])
-  return {
-    company,
-    journeyRules,
-    overtimeBands,
-    regimeVersions,
-    certificate,
-    synchronizationToken,
-    synchronizations,
-    devices,
-    datetimeCommand,
-    today: wallClockNow().format('YYYY-MM-DD')
+export const getSettingsOverviewData =
+  async (): Promise<TSettingsOverviewData> => {
+    const {
+      company: { deviceCredentials, ...company }
+    } = await requireEditor()
+    const [
+      { journeyRules, overtimeBands },
+      regimeVersions,
+      certificate,
+      token,
+      status
+    ] = await Promise.all([
+      journeyRulesModel.findByCompanyId(company.id),
+      journeyRegimeModel.findManyByCompanyId(company.id),
+      signingCertificateModel.findSummary({ companyId: company.id }),
+      synchronizationTokenModel.findSummary(company.id),
+      deviceCredentials ? synchronizationModel.findStatus(company.id) : null
+    ])
+    const now = new Date()
+    return {
+      company,
+      overtimeBands,
+      summaries: getSectionSummaries({
+        company,
+        certificate,
+        agentState:
+          deviceCredentials && status
+            ? getAgentState({
+                hasToken: !!token,
+                status,
+                since: deviceCredentials.createdAt,
+                now
+              })
+            : null,
+        status,
+        journeyRules,
+        overtimeBands,
+        regimeVersions,
+        today: wallClockNow().format('YYYY-MM-DD'),
+        now
+      })
+    }
   }
-}

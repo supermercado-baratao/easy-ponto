@@ -73,6 +73,7 @@ test.beforeEach(async ({ page }) => {
   await panel.getByLabel('Senha', { exact: true }).fill(admin.password)
   await panel.getByRole('button', { name: 'Entrar' }).click()
   await expect(page).toHaveURL('/configuracoes')
+  await page.goto('/configuracoes/relogio')
 })
 
 test.describe('Device swap', () => {

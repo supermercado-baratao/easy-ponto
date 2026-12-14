@@ -21,7 +21,7 @@ const createPunchLine = (nsr: number): string =>
 const AFD = [1, 2].map((nsr) => createPunchLine(nsr)).join('\r\n')
 
 const openDialog = async (page: Page) => {
-  await page.goto('/configuracoes')
+  await page.goto('/configuracoes/relogio')
   await page.getByRole('button', { name: 'Importar AFD' }).click()
   return page.getByRole('alertdialog')
 }

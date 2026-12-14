@@ -9,7 +9,7 @@ Code: `src/infra/auth.ts`, `src/entry/session.ts`, `src/models/account/`, `src/m
 - There is no public sign-up. `/configuracao-inicial` creates the first company and its owner while no account exists (`accountModel.setup`), and `/entrar` leads there until then, so the page says why it appears.
 - The setup asks for the code in `SETUP_TOKEN`: until the first account exists, anyone with the app's address reaches it, and whoever gets there first would own the company (#252). Without the variable the page says the setup is blocked and the model refuses it. The code is compared in constant time and, like a password, never travels back in the form's `values`.
 - `/entrar` and `/configuracao-inicial` link back to the landing page, since their header only has the logo. `/trocar-senha` doesn't: the landing page sends a signed-in account back to its home, `/trocar-senha` itself while the password must change.
-- Every way into the private area (the setup, the sign-in, the password change and the landing page) leads to `/registros-de-ponto`. Its `data.ts` sends an editor to `/configuracoes` while the company isn't configured (`isCompanyConfigured`: the device credentials saved, the company imported from the device and the overtime bands of every day kind), and `/configuracoes` says what is missing. A viewer stays on `/registros-de-ponto`, since `/configuracoes` only edits.
+- Every way into the private area (the setup, the sign-in, the password change and the landing page) leads to `/registros-de-ponto`. Its `data.ts` sends an editor to `/configuracoes` while the company isn't configured (`isCompanyConfigured`: the device credentials saved, the company imported from the device and the overtime bands of every day kind), and its overview lists the setup steps in order, the next one highlighted, each linking to the page that resolves it (`COMPANY_SETUP_STEP_PATHS`, also used by the pending item). A viewer stays on `/registros-de-ponto`, since `/configuracoes` only edits.
 
 ## Session
 
@@ -20,7 +20,7 @@ Code: `src/infra/auth.ts`, `src/entry/session.ts`, `src/models/account/`, `src/m
 ## Roles
 
 - Each member has a role in the company (`members.role`): `owner` and `admin` edit everything, `viewer` sees every private page but edits nothing, and `employee` only reaches `/meu-ponto`. An unknown role edits nothing (`canEdit`).
-- Every Server Action of a private page and every page that only edits (`/configuracoes`, `/membros`, `/atividades`) call `requireEditor`, which sends the viewer to `/registros-de-ponto`, so the server refuses the edit whatever the UI shows.
+- Every Server Action of a private page and every page that only edits (every page under `/configuracoes`, `/membros`, `/atividades`) call `requireEditor`, which sends the viewer to `/registros-de-ponto`, so the server refuses the edit whatever the UI shows.
 - A page's `data.ts` returns `canEdit` and the page passes it down, so the editing controls (and the instructions that lead to them, as in the empty states) aren't rendered for the viewer. The private layout also passes it to `PermissionsProvider` for the client components it reaches without props (`useCanEdit()`); a sidebar item that only edits takes `editOnly`.
 
 ## Members

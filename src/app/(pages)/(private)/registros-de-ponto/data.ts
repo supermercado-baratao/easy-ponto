@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 
 import type { TBulkJustificationUser } from '@/app/components/blocks/bulk-justification/types'
 import { toBulkJustificationUsers } from '@/app/components/blocks/bulk-justification/utils'
+import { SETTINGS_PATHS } from '@/app/utils/settings'
 import { requireCompany } from '@/entry/session'
 import type {
   JobFunction,
@@ -81,7 +82,7 @@ export const getPunchRecordsPageData = async ({
       await journeyRulesModel.findOvertimeBands(company.id)
     )
   ) {
-    redirect('/configuracoes')
+    redirect(SETTINGS_PATHS.overview)
   }
   // The synchronization saves the former employees of the AFD (#30), who would otherwise be mixed
   // among the active ones and could be the one the page opens on

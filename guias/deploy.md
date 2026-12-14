@@ -57,7 +57,7 @@ Depois, abra `<endereço do app>/entrar`. Enquanto não existe nenhuma conta, o 
 
 ## Limites da Vercel
 
-- O corpo de uma requisição vai até 4,5 MB. O relatório importado em `Configurações` vai até 4 MB: o app avisa quando o arquivo passa disso, e o relatório pode ser gerado em períodos menores e importado um de cada vez. O agente envia as batidas em lotes que cabem no limite.
+- O corpo de uma requisição vai até 4,5 MB. O relatório importado em `Configurações › Importação` vai até 4 MB: o app avisa quando o arquivo passa disso, e o relatório pode ser gerado em períodos menores e importado um de cada vez. O agente envia as batidas em lotes que cabem no limite.
 - Uma migration é aplicada no build, antes de a versão nova entrar no ar, então a versão anterior ainda atende com o banco já migrado por alguns instantes. Escreva as migrations de forma que a versão anterior continue funcionando com elas (por exemplo, crie uma coluna nova antes de remover a antiga, em duas versões).
 - O `Instant Rollback` da Vercel volta o app, mas não o banco. Para desfazer uma migration, restaure o banco (veja o [backup](./backup.md#restaurando)).
 

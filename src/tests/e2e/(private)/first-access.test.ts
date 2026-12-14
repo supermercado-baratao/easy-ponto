@@ -42,9 +42,7 @@ test.describe('Company without the device', () => {
     await signIn(page, owner)
 
     await expect(page).toHaveURL('/configuracoes')
-    await expect(page.getByRole('status')).toContainText(
-      'Configure o Easy Ponto para começar'
-    )
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Falta/)
 
     await page.goto('/registros-de-ponto')
     await expect(page).toHaveURL('/configuracoes')

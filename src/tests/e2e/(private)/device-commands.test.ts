@@ -98,7 +98,7 @@ test.describe('Device commands', () => {
     page
   }) => {
     await signIn(page)
-    await page.goto('/configuracoes')
+    await page.goto('/configuracoes/relogio')
 
     await page
       .getByRole('button', { name: 'Acertar data e hora do relógio' })

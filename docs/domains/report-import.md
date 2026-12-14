@@ -1,6 +1,6 @@
 # Report import: migrating from another system
 
-Code: `src/models/time-card-report/`, `src/models/synchronization/_utils/report.ts`, `src/models/synchronization/_utils/shift-pattern.ts`, `configuracoes/_components/import-file-button/`.
+Code: `src/models/time-card-report/`, `src/models/synchronization/_utils/report.ts`, `src/models/synchronization/_utils/shift-pattern.ts`, `configuracoes/importacao/` (`_components/report-import/`).
 
 The store uses Secullum today, so importing its **Cartão Ponto** report (`.xls`, `.xlsx` or `.csv`) is a migration aid, not part of the regular flow: it brings over what the device doesn't have (department, position, admission date, payroll number, schedule) and the punches added by hand in Secullum.
 

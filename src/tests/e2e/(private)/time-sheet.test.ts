@@ -79,10 +79,8 @@ test.describe('Time sheet', () => {
       page.getByRole('button', { name: 'Baixar AEJ' })
     ).toBeDisabled()
 
-    await page.goto('/configuracoes')
-    const card = page.locator('[data-slot="card"]').filter({
-      hasText: 'Certificado Digital'
-    })
+    await page.goto('/configuracoes/empresa')
+    const card = page.getByRole('region', { name: 'Certificado digital' })
     await card.locator('input[type="file"]').setInputFiles({
       name: 'certificado.pfx',
       mimeType: 'application/x-pkcs12',
@@ -93,7 +91,7 @@ test.describe('Time sheet', () => {
     await card
       .getByLabel('E-mail do responsável pelo programa')
       .fill('contato@example.com')
-    await card.getByRole('button', { name: 'Salvar' }).click()
+    await card.getByRole('button', { name: 'Salvar certificado' }).click()
     await expect(card.getByText('Senha incorreta')).toBeVisible()
 
     await card.locator('input[type="file"]').setInputFiles({
@@ -102,7 +100,7 @@ test.describe('Time sheet', () => {
       buffer: createTestPfx()
     })
     await card.getByLabel('Senha do certificado').fill('senha-do-certificado')
-    await card.getByRole('button', { name: 'Salvar' }).click()
+    await card.getByRole('button', { name: 'Salvar certificado' }).click()
     await expect(page.getByText('Certificado salvo com sucesso!')).toBeVisible()
     await expect(card.getByText('EMPRESA TESTE LTDA')).toBeVisible()
     await expect(card.getByText('11.222.333/0001-81')).toBeVisible()
@@ -116,8 +114,8 @@ test.describe('Time sheet', () => {
       page.getByText(/^O AEJ precisa do CPF de cada funcionário do período/)
     ).toBeVisible()
 
-    await page.goto('/configuracoes')
-    await card.getByRole('button', { name: 'Remover' }).click()
+    await page.goto('/configuracoes/empresa')
+    await card.getByRole('button', { name: 'Remover certificado' }).click()
     await page
       .getByRole('alertdialog', { name: 'Remover o certificado?' })
       .getByRole('button', { name: 'Remover' })

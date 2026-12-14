@@ -30,6 +30,8 @@ import {
   UserX
 } from 'lucide-react'
 
+import { SETTINGS_PATHS } from '@/app/utils/settings'
+
 import type { TSidebarCounts } from './types'
 
 export type TNavSubItem = {
@@ -215,9 +217,21 @@ export const navGroups: TNavGroup[] = [
       },
       {
         title: 'Configurações',
-        path: '/configuracoes',
+        path: SETTINGS_PATHS.overview,
         icon: Settings,
-        editOnly: true
+        editOnly: true,
+        items: [
+          { title: 'Visão geral', path: SETTINGS_PATHS.overview },
+          { title: 'Empresa', path: SETTINGS_PATHS.company },
+          { title: 'Relógio de ponto', path: SETTINGS_PATHS.device },
+          { title: 'Regras da jornada', path: SETTINGS_PATHS.journeyRules },
+          {
+            title: 'Adicionais de hora extra',
+            path: SETTINGS_PATHS.overtimeBands
+          },
+          { title: 'Regime de jornada', path: SETTINGS_PATHS.regime },
+          { title: 'Importação', path: SETTINGS_PATHS.import }
+        ]
       }
     ]
   }

@@ -27,10 +27,10 @@ Each domain's business rules, legal bases and the reasons behind its decisions a
 | [`access.md`](./docs/domains/access.md)                       | `infra/auth.ts`, `entry/session.ts`, `account`, `member`, `company`; `(auth)`, `/membros`, `/meu-ponto`                              |
 | [`device.md`](./docs/domains/device.md)                       | `device`, `device-credentials`, `device-session`, `device-command`; `blocks/device-command/`                                         |
 | [`synchronization.md`](./docs/domains/synchronization.md)     | `src/agent/`, `synchronization`, `synchronization-token`, `app/api/synchronizations/`, `infra/realtime.ts`                           |
-| [`report-import.md`](./docs/domains/report-import.md)         | `time-card-report`, `synchronization/_utils/report.ts` and `shift-pattern.ts`; the import of `/configuracoes`                        |
+| [`report-import.md`](./docs/domains/report-import.md)         | `time-card-report`, `synchronization/_utils/report.ts` and `shift-pattern.ts`; `/configuracoes/importacao`                           |
 | [`punch-records.md`](./docs/domains/punch-records.md)         | `punch-record`, `punch-reason`; `/registros-de-ponto`, `/motivos-de-batida`, `blocks/punch-records-table.tsx`, `blocks/day-actions/` |
 | [`journey.md`](./docs/domains/journey.md)                     | `journey`, `schedule-acceptance`, `exception-absence`, `ungranted-break`, `nursing-break-period`                                     |
-| [`journey-settings.md`](./docs/domains/journey-settings.md)   | `journey-rules`, `journey-regime`; the journey cards of `/configuracoes`                                                             |
+| [`journey-settings.md`](./docs/domains/journey-settings.md)   | `journey-rules`, `journey-regime`; `/configuracoes/regras-da-jornada`, `/adicionais`, `/regime`                                      |
 | [`hours-bank.md`](./docs/domains/hours-bank.md)               | `hours-bank`; `/relatorio-de-horas`, the bank statement                                                                              |
 | [`employees.md`](./docs/domains/employees.md)                 | `user`, `contract-limit`, `user-group`, `job-function`, `employee-list`, `record-retention`; `/funcionarios`, `/grupos`, `/funcoes`  |
 | [`shift-patterns.md`](./docs/domains/shift-patterns.md)       | `shift-pattern`, `shift-assignment`, `absence`, `workload-calendar`; `/escalas`, `/calendario`, `/expedientes`                       |
@@ -171,6 +171,7 @@ The bare names are folders of `src/models/`. A domain without a file (`status`, 
 - `cn` is imported directly from the `cn` package. Before wiring up a Base UI primitive, check its docs in `node_modules/@base-ui/react/docs/react/`.
 - The sidebar's items live in `blocks/app-sidebar/nav-items.ts`, by group; an item with `items` opens a submenu (`SidebarMenuSub`). The closed groups are kept by `id` in the `sidebar_closed_groups` cookie, which the private layout reads so the server renders them closed: renaming a group keeps its `id`. The group of the current page always opens.
 - A wide table scrolls inside its section (`@container`) instead of widening the layout, and a printed page hides the sidebar and the controls (`print:hidden`).
+- The settings live in sub-routes of `/configuracoes`, each a sub-item of "Configurações" in the sidebar, with the paths in `src/app/utils/settings.ts`. A page under another passes `parent` to `Header`, which shows the trail instead of the heading, and lays itself out with `ui/custom/settings.tsx`: one column, titled sections and rows with the label and the explanation beside the field (`layout="row"` on `FormField` and `Select`), in place of cards.
 
 ## Development Workflow
 

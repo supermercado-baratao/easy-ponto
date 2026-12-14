@@ -1,12 +1,12 @@
 # Device: time clock adapters and commands
 
-Code: `src/models/device/`, `src/models/device-credentials/`, `src/models/device-session/`, `src/models/device-command/`, `blocks/device-command/`, the "Relógio de ponto" dialog of `/funcionarios` and the synchronization card of `/configuracoes`.
+Code: `src/models/device/`, `src/models/device-credentials/`, `src/models/device-session/`, `src/models/device-command/`, `blocks/device-command/`, the "Relógio de ponto" dialog of `/funcionarios` and `/configuracoes/relogio`.
 
 ## Adapters
 
 - Easy Ponto is sold to companies with other time clocks, so each device model is an adapter behind `TDeviceAdapter` (`src/models/device/types.ts`): `loadCompany`, `loadUsers`, `loadAfd`, `saveUser`, `removeUser` and `setDatetime`. The adapters return normalized data: every document as a string with all its digits, the PIS with the 12 of the AFD.
 - The AFD is the file of Portaria 671, which every REP exports, so its parsing is shared (`synchronization/_utils/afd.ts`), not per adapter.
-- The device model is saved with the credentials (`devices_credentials.model`, picked in `/configuracoes`). `deviceModel.connect(credentials)` returns its adapter on the server, with the session saved in `devices_sessions`, and throws `DeviceNotConfiguredError` without credentials. A flow that makes several calls reuses one adapter, so they share a session. The agent builds the adapter without the database (`createDeviceAdapter`), keeping the session in memory.
+- The device model is saved with the credentials (`devices_credentials.model`, picked in `/configuracoes/relogio`). `deviceModel.connect(credentials)` returns its adapter on the server, with the session saved in `devices_sessions`, and throws `DeviceNotConfiguredError` without credentials. A flow that makes several calls reuses one adapter, so they share a session. The agent builds the adapter without the database (`createDeviceAdapter`), keeping the session in memory.
 - Each adapter turns its failures into the errors of `src/models/device/errors.ts` (wrong login or password, unreachable, too slow, unexpected response) and sets a `timeout` on its requests.
 - To add a device: write the adapter in `src/models/device/adapters/<vendor>/` (the API, the raw types and the mappers stay there), add the model to `DEVICE_MODELS` and `DEVICE_MODEL_LABELS` (`src/models/device/utils.ts`) and register its factory in `ADAPTERS` (`src/models/device/adapters.ts`). Adapters are written only when a company needs them; today there is only `control-id-idclass`.
 
@@ -20,7 +20,7 @@ Code: `src/models/device/`, `src/models/device-credentials/`, `src/models/device
 
 ## Device commands (#231)
 
-- The commands are what the editors send to the device through the agent: `save-user` ("Enviar para o relógio" in `/funcionarios`), `remove-user` ("Remover do relógio", with a confirmation, since it also erases the biometrics) and `set-datetime` ("Acertar data e hora do relógio" in `/configuracoes`). The biometrics are still enrolled on the device.
+- The commands are what the editors send to the device through the agent: `save-user` ("Enviar para o relógio" in `/funcionarios`), `remove-user` ("Remover do relógio", with a confirmation, since it also erases the biometrics) and `set-datetime` ("Acertar data e hora do relógio" in `/configuracoes/relogio`). The biometrics are still enrolled on the device.
 - Each command is a row of `device_commands` with its status (`pending`, `running`, `succeeded`, `failed`), the error and the requester (`requested_by_id` without a foreign key and `requested_by_name`, a copy). The employee is cascaded by the discard of #170.
 - A removal copies the PIS when it is asked, while a registration reads the employee when the agent takes it, so a change saved after the request still reaches the device. The date and time is the store's when the agent runs it, never the one of the request.
 - A request for the same command of the same employee while one is `pending` returns it. The request refuses a company without the device (`DeviceNotConfiguredError`) and sending a dismissed employee.
