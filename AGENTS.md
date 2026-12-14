@@ -93,7 +93,7 @@ The bare names are folders of `src/models/`. A domain without a file (`status`, 
 
 - Server Actions take the company, the employee, the actor and the device credentials from the session (`requireCompany`, `requireEditor`, `requireEmployee`), never from the client. The device password and the certificate never reach a client component (#54).
 - `requireCompany` redirects by throwing, so an action calls it before its `try`, and an action that redirects after a successful `handleFormAction` does it outside of it.
-- Every Server Action of a private page and every page that only edits calls `requireEditor`. A page's `data.ts` returns `canEdit` and the page passes it down, so the editing controls aren't rendered for the viewer; client components reached without props use `useCanEdit()`, and a sidebar item that only edits takes `editOnly`.
+- Every Server Action of a private page and every page that only edits calls `requireEditor`. A page's `data.ts` returns `canEdit` and the page passes it down, so the editing controls aren't rendered for the viewer; client components reached without props use `useCanEdit()`, and a sidebar item (or sub-item) that only edits takes `editOnly`, which also keeps it out of the search (Ctrl K).
 
 #### Dates and times
 
@@ -169,6 +169,7 @@ The bare names are folders of `src/models/`. A domain without a file (`status`, 
 - **shadcn/ui** (style `base-nova`, icons `lucide`) is the component library: reach for a shadcn component before writing one. Add them with `pnpm shadcn:add <name>` (remove any `^` the CLI adds). Other registries go under their own folder in `ui/`.
 - A link that looks like a `Button` stays a `Link` styled with `buttonVariants(...)`. A `Button` rendered as another element takes `nativeButton={false}`. A file picker is a `Button` that calls `click()` on a hidden `<input type="file">`, never a `<span>` inside a `<label>`, which the keyboard can't reach.
 - `cn` is imported directly from the `cn` package. Before wiring up a Base UI primitive, check its docs in `node_modules/@base-ui/react/docs/react/`.
+- The sidebar's items live in `blocks/app-sidebar/nav-items.ts`, by group; an item with `items` opens a submenu (`SidebarMenuSub`). The closed groups are kept by `id` in the `sidebar_closed_groups` cookie, which the private layout reads so the server renders them closed: renaming a group keeps its `id`. The group of the current page always opens.
 - A wide table scrolls inside its section (`@container`) instead of widening the layout, and a printed page hides the sidebar and the controls (`print:hidden`).
 
 ## Development Workflow
