@@ -20,6 +20,6 @@ export const setUp = async (
     await handleFormAction(setUpFirstAccount, state, formData)
   if (success) redirect(PRIVATE_HOME_PATH)
   // React resets the form after the action, so the typed values come back as the defaults on an
-  // error. The passwords are left out, so they never travel back to the client (#56)
+  // error. The passwords and the setup token are left out, so they never travel back to the client (#56)
   return { success, errors, fatalError, message, action, values }
 }

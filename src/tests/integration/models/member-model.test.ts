@@ -11,7 +11,7 @@ import { companyModel } from '@/models/company/model'
 import { memberModel } from '@/models/member/model'
 import type { TMember } from '@/models/member/types'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
-import orchestrator, { MOCKED_ADMIN } from '@/tests/orchestrator'
+import orchestrator, { MOCKED_SETUP } from '@/tests/orchestrator'
 
 let companyId: string
 let owner: { actorUserId: string; actorRole: string }
@@ -70,10 +70,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await orchestrator.clearDatabase()
-  await accountModel.setup({
-    ...MOCKED_ADMIN,
-    passwordConfirmation: MOCKED_ADMIN.password
-  })
+  await accountModel.setup(MOCKED_SETUP)
   companyId = await orchestrator.findMockedCompanyId()
   const [member] = await memberModel.findManyByCompanyId(companyId)
   owner = asActor(member)

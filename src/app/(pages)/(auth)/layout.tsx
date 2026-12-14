@@ -19,7 +19,7 @@ const Layout = ({
       </Link>
       <ToggleTheme />
     </header>
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-4 py-10">
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-4 py-10">
       {children}
     </main>
   </div>

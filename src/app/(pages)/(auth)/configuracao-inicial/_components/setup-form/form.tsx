@@ -24,6 +24,13 @@ export const SetupForm = () => {
       className="flex flex-col gap-4"
     >
       <FormField
+        name="setupToken"
+        type="password"
+        label="Código de configuração"
+        autoComplete="one-time-code"
+        error={state.errors?.setupToken}
+      />
+      <FormField
         name="companyName"
         label="Nome da empresa"
         autoComplete="organization"

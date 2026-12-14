@@ -1,3 +1,5 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
+
 import { hashPassword } from 'better-auth/crypto'
 import { isCPF } from 'validation-br'
 
@@ -11,6 +13,7 @@ import { DEFAULT_PUNCH_REASONS } from '@/models/punch-reason/utils'
 import { accountRepository } from '@/repositories/account-repository'
 import { userRepository } from '@/repositories/user-repository'
 
+import { InvalidSetupTokenError, SetupTokenNotConfiguredError } from './errors'
 import {
   changePasswordSchema,
   cpfSignInSchema,
@@ -36,6 +39,21 @@ import {
 const isSetUp = async (): Promise<boolean> =>
   (await accountRepository.count()) > 0
 
+const isSetupTokenConfigured = (): boolean => !!process.env.SETUP_TOKEN
+
+const toDigest = (value: string): Buffer =>
+  createHash('sha256').update(value).digest()
+
+// Until the first account exists, anyone with the app's address reaches the setup (#252). The
+// digests have the same length, so the comparison takes the same time for any code
+const checkSetupToken = (setupToken: string): void => {
+  const expected = process.env.SETUP_TOKEN
+  if (!expected) throw new SetupTokenNotConfiguredError()
+  if (!timingSafeEqual(toDigest(setupToken), toDigest(expected))) {
+    throw new InvalidSetupTokenError()
+  }
+}
+
 const setup = async (
   data: TAccountSetupData
 ): Promise<{ company: Company; credentials: TSignInCredentials }> => {
@@ -45,7 +63,9 @@ const setup = async (
       action: 'Entre com a sua conta.'
     })
   }
-  const { companyName, name, email, password } = setupSchema.parse(data)
+  const { setupToken, companyName, name, email, password } =
+    setupSchema.parse(data)
+  checkSetupToken(setupToken)
   const { company } = await accountRepository.createWithCompany({
     company: {
       company: { name: companyName, slug: toSlug(companyName) },
@@ -137,6 +157,7 @@ const findMemberships = async (
 
 export const accountModel = {
   isSetUp,
+  isSetupTokenConfigured,
   setup,
   toEmailCredentials,
   toCpfCredentials,
