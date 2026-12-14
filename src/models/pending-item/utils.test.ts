@@ -33,9 +33,15 @@ const day = (
   compensatedHolidays: false
 })
 
-const createContext = (
-  context: Partial<TPendingItemContext> = {}
-): TPendingItemContext => ({
+type TContextUser = TPendingItemContext['allUsers'][number]
+
+const createContext = ({
+  allUsers = [],
+  ...context
+}: Partial<Omit<TPendingItemContext, 'allUsers'>> & {
+  allUsers?: (Pick<TContextUser, 'id' | 'name' | 'pis'> &
+    Partial<TContextUser>)[]
+} = {}): TPendingItemContext => ({
   today: TODAY,
   company: { deviceCredentialsId: 'device', cpfCnpj: '12345678000190' },
   synchronization: null,
@@ -46,7 +52,6 @@ const createContext = (
   ],
   users: [],
   contracts: new Map(),
-  allUsers: [],
   lastPunchDates: new Map(),
   shiftDays: [],
   limits: {
@@ -78,7 +83,12 @@ const createContext = (
   oddPunchDays: [],
   isHoliday: () => false,
   getHolidayName: () => null,
-  ...context
+  ...context,
+  allUsers: allUsers.map((user) => ({
+    status: 'registered',
+    onDevice: false,
+    ...user
+  }))
 })
 
 const TIMESTAMPS = { createdAt: new Date(), updatedAt: new Date() }
@@ -413,6 +423,24 @@ describe('detectUnnamedUsers', () => {
         user: unnamed,
         lastPunchDate: '2026-10-31'
       }
+    ])
+  })
+})
+
+describe('detectDismissedOnDevice', () => {
+  test('Lists the dismissed employees the device still has', () => {
+    const items = detectPendingItems(
+      createContext({
+        allUsers: [
+          { ...ana, pis: '000000000001', status: 'dismissed', onDevice: true },
+          { ...bruno, pis: '000000000002', status: 'dismissed' },
+          { id: 'carla', name: 'Carla', pis: '000000000003', onDevice: true }
+        ]
+      })
+    ).filter(({ type }) => type === 'dismissed-on-device')
+
+    expect(items).toEqual([
+      { key: 'dismissed-on-device:ana', type: 'dismissed-on-device', user: ana }
     ])
   })
 })

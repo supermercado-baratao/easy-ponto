@@ -126,7 +126,10 @@ describe('pendingItemModel', () => {
     expect(keys).not.toContain('company-setup:company')
     expect(keys).toContain(`user-without-schedule:${unscheduledUserId}`)
     expect(keys).not.toContain(`user-without-schedule:${scheduledUserId}`)
-    expect(keys.some((key) => key.includes(dismissedUserId))).toBe(false)
+    // The device still lists them, the one case that is about the dismissed employees
+    expect(keys.filter((key) => key.includes(dismissedUserId))).toEqual([
+      `dismissed-on-device:${dismissedUserId}`
+    ])
     const scheduleAlerts = open.flatMap((item) =>
       item.type === 'schedule-alert' && item.user.id === scheduledUserId
         ? [item.alert]

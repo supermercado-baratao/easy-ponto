@@ -2,9 +2,11 @@
 
 import { refresh } from 'next/cache'
 
+import type { TDeviceCommandState } from '@/app/components/blocks/device-command/types'
 import { handleAction } from '@/entry/action'
 import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
+import { deviceCommandModel } from '@/models/device-command/model'
 import { synchronizationModel } from '@/models/synchronization/model'
 import { synchronizationTokenModel } from '@/models/synchronization-token/model'
 
@@ -143,5 +145,19 @@ export const failAfdImport = async (
       })
   )
   refresh()
+  return result
+}
+
+// The agent sets the time of the store when it runs the command, not the one of the request (#231)
+export const setDeviceDatetime = async (): Promise<TDeviceCommandState> => {
+  const { company, actor } = await requireEditor()
+  const result = await handleAction(
+    async () =>
+      await deviceCommandModel.requestSetDatetime(
+        { companyId: company.id },
+        actor
+      )
+  )
+  if (result.success) refresh()
   return result
 }

@@ -76,6 +76,7 @@ describe('Synchronization Model', () => {
       templatesCount: expect.any(Number),
       admissionDate: null,
       status: 'registered',
+      onDevice: true,
       sex: null,
       contractType: 'full-time',
       untrackedReason: null,

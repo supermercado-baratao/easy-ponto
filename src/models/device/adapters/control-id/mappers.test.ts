@@ -3,7 +3,8 @@ import { describe, expect, test } from 'vitest'
 import {
   mapControlIdCompany,
   mapControlIdSerialNumber,
-  mapControlIdUser
+  mapControlIdUser,
+  mapToControlIdUser
 } from './mappers'
 import type { TControlIdCompany, TControlIdUser } from './types'
 
@@ -82,5 +83,27 @@ describe('mapControlIdSerialNumber', () => {
         versionMRP: 1
       })
     ).toBe('00000000123456789')
+  })
+})
+
+describe('mapToControlIdUser', () => {
+  test('Sends the PIS and the registration as the numbers the device keeps', () => {
+    expect(
+      mapToControlIdUser({
+        name: 'Maria Teste',
+        pis: '012345678901',
+        registration: '00042'
+      })
+    ).toEqual({ name: 'Maria Teste', pis: 12_345_678_901, registration: 42 })
+  })
+
+  test('Sends 0 for an employee without a registration', () => {
+    expect(
+      mapToControlIdUser({
+        name: 'Maria Teste',
+        pis: '012345678901',
+        registration: ''
+      }).registration
+    ).toBe(0)
   })
 })

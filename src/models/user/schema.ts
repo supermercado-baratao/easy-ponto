@@ -1,11 +1,14 @@
 import { z } from 'zod'
 
+import { CPF_LENGTH, PIS_LENGTH } from '@/constants/length'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { durationSchema, minutesToTime } from '@/infra/time'
 
 import {
   CONTRACT_TYPES,
   DEFAULT_CONTRACT_TYPE,
+  DEVICE_REGISTRATION_MAX_LENGTH,
+  DEVICE_USER_NAME_MAX_LENGTH,
   DISMISSAL_REASONS,
   getContractVariants,
   MAX_PART_TIME_MINUTES,
@@ -45,6 +48,47 @@ const contractWeeklySchema = (
   return durationSchema(max, minutesToTime(max), '25:00')
 }
 
+const toDigits = (value: string): string => value.replaceAll(/\D/g, '')
+
+// The fields the device keeps, which Easy Ponto sends to it (#231). The documents keep every digit, like the
+// ones the synchronization saves, and their check digits are checked by the model only when they change,
+// since the device may hold wrong ones
+const nameSchema = z
+  .string({ error: 'Digite o nome' })
+  .trim()
+  .min(1, 'Digite o nome')
+  .max(
+    DEVICE_USER_NAME_MAX_LENGTH,
+    `Use até ${DEVICE_USER_NAME_MAX_LENGTH} caracteres`
+  )
+
+const pisSchema = z
+  .string({ error: 'Digite o PIS' })
+  .transform(toDigits)
+  .refine((pis) => pis.length > 0, 'Digite o PIS')
+  .refine((pis) => pis.length <= PIS_LENGTH, 'O PIS tem 11 dígitos')
+  .transform((pis) => pis.padStart(PIS_LENGTH, '0'))
+
+const cpfSchema = z
+  .string()
+  .transform(toDigits)
+  .refine((cpf) => cpf.length <= CPF_LENGTH, 'O CPF tem 11 dígitos')
+  .transform((cpf) => (cpf === '' ? null : cpf.padStart(CPF_LENGTH, '0')))
+
+const REGISTRATION_PATTERN = new RegExp(
+  String.raw`^\d{0,${DEVICE_REGISTRATION_MAX_LENGTH}}$`
+)
+
+// The device keeps 0 for an employee without a registration
+const registrationSchema = z
+  .string()
+  .trim()
+  .refine(
+    (registration) => REGISTRATION_PATTERN.test(registration),
+    `Use só números, até ${DEVICE_REGISTRATION_MAX_LENGTH} dígitos`
+  )
+  .transform((registration) => (registration === '' ? '0' : registration))
+
 export const statusSchema = z.enum(USER_STATUSES, {
   error: 'Selecione a situação'
 })
@@ -53,6 +97,11 @@ export const updateSchema = z
   .object({
     id: z.uuidv4(),
     companyId: z.uuidv4(),
+    // Left out, the saved value stays
+    name: nameSchema.optional(),
+    pis: pisSchema.optional(),
+    cpf: cpfSchema.optional(),
+    registration: registrationSchema.optional(),
     status: statusSchema,
     sex: z
       .union([z.enum(USER_SEXES), z.literal('')], { error: 'Selecione o sexo' })
@@ -166,6 +215,19 @@ export const updateSchema = z
   }))
 
 export const findManyByCompanyIdSchema = z.uuidv4()
+
+export const createSchema = z.object({
+  companyId: z.uuidv4(),
+  name: nameSchema,
+  pis: pisSchema,
+  cpf: cpfSchema.default(null),
+  registration: registrationSchema.default('0'),
+  payrollNumber: optionalText,
+  admissionDate: z
+    .union([z.iso.date({ error: 'Informe uma data válida' }), z.literal('')])
+    .optional()
+    .transform((value) => (value ? dayjs(value).toDate() : null))
+})
 
 const requiredDateSchema = z.iso.date({ error: 'Informe uma data válida' })
 

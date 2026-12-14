@@ -1,4 +1,5 @@
 import { KnownError } from '@/infra/errors'
+import type { TDeviceCommandClient } from '@/models/device-command/types'
 import type {
   TRealtimeToken,
   TSynchronizationClient
@@ -54,14 +55,15 @@ export const createAppClient = ({
   token: string
 }): TSynchronizationClient & {
   createRealtimeToken: () => Promise<TRealtimeToken>
+  commands: TDeviceCommandClient
 } => {
-  const post = async <TOutputData>(
+  const request = async <TOutputData>(
     path: string,
     body?: unknown
   ): Promise<TOutputData> => {
     let response: Response
     try {
-      response = await fetch(new URL(`/api/synchronizations${path}`, url), {
+      response = await fetch(new URL(path, url), {
         method: 'POST',
         headers: {
           authorization: `Bearer ${token}`,
@@ -81,6 +83,10 @@ export const createAppClient = ({
     if (!response.ok) throw await readError(response)
     return (await response.json()) as TOutputData
   }
+  const post = async <TOutputData>(
+    path: string,
+    body?: unknown
+  ): Promise<TOutputData> => await request(`/api/synchronizations${path}`, body)
 
   return {
     start: async (message) => await post('', message),
@@ -96,6 +102,12 @@ export const createAppClient = ({
     fail: async (id, failure): Promise<void> => {
       await post(`/${id}/fail`, { failure })
     },
-    createRealtimeToken: async () => await post('/realtime-token')
+    createRealtimeToken: async () => await post('/realtime-token'),
+    commands: {
+      claim: async () => await request('/api/device-commands'),
+      finish: async (id, result): Promise<void> => {
+        await request(`/api/device-commands/${id}/result`, { result })
+      }
+    }
   }
 }

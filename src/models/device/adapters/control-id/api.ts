@@ -14,6 +14,7 @@ import {
   TControlIdSystemDatetime,
   TControlIdSystemInformation,
   TControlIdUser,
+  TControlIdUserInput,
   TSystemDaylightSavingTime,
   TSystemNetworkInformation,
   TUsersInfo
@@ -46,6 +47,16 @@ const normalizeUrl = ({
   path: string
   session: string
 }): string => `${path}.fcgi?session=${session}&mode=671`
+
+// Without `mode=671` the user commands take the PIS, which identifies the users of the AFD this device
+// records, while with it they would take the CPF (#231)
+const toPisUrl = ({
+  path,
+  session
+}: {
+  path: string
+  session: string
+}): string => `${path}.fcgi?session=${session}`
 
 // Maximum accepted by the device API
 const USERS_PER_REQUEST = 100
@@ -110,6 +121,52 @@ const loadUsers = async (
   return users
 }
 
+const loadUsersByPis = async (
+  api: AxiosInstance,
+  session: string,
+  pisList: number[]
+): Promise<TControlIdUser[]> => {
+  const {
+    data: { users }
+  }: { data: { users?: TControlIdUser[] } } = await api.post(
+    toPisUrl({ path: '/load_users', session }),
+    { users_pis: pisList }
+  )
+  return users ?? []
+}
+
+const addUsers = async (
+  api: AxiosInstance,
+  session: string,
+  users: TControlIdUserInput[]
+): Promise<void> => {
+  await api.post(toPisUrl({ path: '/add_users', session }), {
+    do_match: false,
+    users
+  })
+}
+
+const updateUsers = async (
+  api: AxiosInstance,
+  session: string,
+  users: TControlIdUserInput[]
+): Promise<void> => {
+  await api.post(toPisUrl({ path: '/update_users', session }), {
+    do_match: false,
+    users
+  })
+}
+
+const removeUsers = async (
+  api: AxiosInstance,
+  session: string,
+  pisList: number[]
+): Promise<void> => {
+  await api.post(toPisUrl({ path: '/remove_users', session }), {
+    users: pisList
+  })
+}
+
 const exportUsers = async (
   api: AxiosInstance,
   session: string
@@ -170,6 +227,17 @@ const getSystemDatetime = async (
     normalizeUrl({ path: '/get_system_date_time', session })
   )
   return data
+}
+
+const setSystemDatetime = async (
+  api: AxiosInstance,
+  session: string,
+  datetime: TControlIdSystemDatetime
+): Promise<void> => {
+  await api.post(
+    normalizeUrl({ path: '/set_system_date_time', session }),
+    datetime
+  )
 }
 
 const getAfd = async (
@@ -259,12 +327,17 @@ export const controlIdApi = {
   sessionIsValid,
   countUsers,
   loadUsers,
+  loadUsersByPis,
+  addUsers,
+  updateUsers,
+  removeUsers,
   exportUsers,
   loadCompany,
   getSystemInformation,
   getAboutRep,
   getIdCloudStatus,
   getSystemDatetime,
+  setSystemDatetime,
   getAfd,
   getPublicKey,
   getSystemNetworkInformation,

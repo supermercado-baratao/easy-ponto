@@ -46,6 +46,8 @@ export type ShiftPatternVersionDay =
   typeof schema.shiftPatternVersionDays.$inferSelect
 export type ShiftAdjustment = typeof schema.shiftAdjustments.$inferSelect
 export type Synchronization = typeof schema.synchronizations.$inferSelect
+
+export type DeviceCommand = typeof schema.deviceCommands.$inferSelect
 export type TimeSheetSignature = typeof schema.timeSheetSignatures.$inferSelect
 export type TimeSheetSignatureRequest =
   typeof schema.timeSheetSignatureRequests.$inferSelect
@@ -93,6 +95,7 @@ export type TUserInputData = Omit<
   | 'contractWeeklyMinutes'
   | 'birthDate'
   | 'paidBreakExempt'
+  | 'onDevice'
 > &
   Partial<
     Pick<
@@ -107,6 +110,7 @@ export type TUserInputData = Omit<
       | 'contractWeeklyMinutes'
       | 'birthDate'
       | 'paidBreakExempt'
+      | 'onDevice'
     >
   >
 

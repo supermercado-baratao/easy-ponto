@@ -18,6 +18,7 @@ import {
 import type { Synchronization } from '@/infra/database/types'
 import type { TDeviceModel } from '@/models/device/types'
 import { DEVICE_MODEL_LABELS } from '@/models/device/utils'
+import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import type {
   TCompanyDevices,
   TSynchronizationOrigin,
@@ -27,6 +28,7 @@ import { SYNCHRONIZATION_INTERVAL_HOURS } from '@/models/synchronization/utils'
 import type { TSynchronizationTokenSummary } from '@/models/synchronization-token/types'
 
 import { AfdImportButton } from './afd-import-button'
+import { DatetimeButton } from './datetime-button'
 import { DeviceSwapAlert } from './device-swap-alert'
 import { StartDateForm } from './start-date-form'
 import { TokenButton } from './token-button'
@@ -95,12 +97,14 @@ export const SynchronizationCard = ({
   syncStartDate,
   devices: { devices, currentDeviceId, pendingSerialNumber },
   token,
-  history
+  history,
+  datetimeCommand
 }: {
   syncStartDate: string | null
   devices: TCompanyDevices
   token: TSynchronizationTokenSummary | null
   history: Synchronization[]
+  datetimeCommand: TDeviceCommandSummary | null
 }) => {
   const current = devices.find(({ id }) => id === currentDeviceId)
   const serialNumbers = new Map(
@@ -146,6 +150,7 @@ export const SynchronizationCard = ({
               </div>
               <AfdImportButton />
             </div>
+            <DatetimeButton command={datetimeCommand} />
           </div>
         </div>
         {devices.length > 0 && (

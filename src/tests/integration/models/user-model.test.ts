@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker'
 import { CNPJ } from 'validation-br/cnpj'
 import { CPF } from 'validation-br/cpf'
+import { PIS } from 'validation-br/pis-pasep'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { z } from 'zod'
 
@@ -9,6 +10,7 @@ import { EMPLOYEE_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
 import { JobFunctionNotFoundError } from '@/models/job-function/errors'
 import { jobFunctionModel } from '@/models/job-function/model'
+import { punchRecordModel } from '@/models/punch-record/model'
 import { userModel } from '@/models/user/model'
 import { UserGroupNotFoundError } from '@/models/user-group/errors'
 import { userGroupModel } from '@/models/user-group/model'
@@ -33,7 +35,7 @@ const createUser = async (
   authUserId: string | null = null,
   fields: Partial<TUserInputData> = {}
 ): Promise<string> => {
-  const pis = faker.string.numeric(12)
+  const pis = fields.pis ?? faker.string.numeric(12)
   await userModel.createMany([
     {
       name: faker.person.fullName(),
@@ -61,6 +63,12 @@ const createUser = async (
 
 let companyId: string
 let otherCompanyId: string
+
+const createRegistered = async () =>
+  await userModel.create(
+    { companyId, name: 'Ana', pis: PIS.fake().value },
+    TEST_ACTOR
+  )
 
 beforeAll(async () => {
   await orchestrator.waitForAllServices()
@@ -534,6 +542,145 @@ describe('User Model', () => {
       await expect(
         userModel.findByAuthUserId({ companyId: otherCompanyId, authUserId })
       ).resolves.toBeNull()
+    })
+  })
+
+  describe('create', () => {
+    test('Registers an employee to send to the device', async () => {
+      const pis = PIS.fake().value
+      const cpf = CPF.fake().value
+
+      const user = await userModel.create(
+        {
+          companyId,
+          name: ' Maria Teste ',
+          pis,
+          cpf,
+          registration: '',
+          payrollNumber: '77',
+          admissionDate: '2026-12-01'
+        },
+        TEST_ACTOR
+      )
+
+      expect(user).toMatchObject({
+        name: 'Maria Teste',
+        pis: `0${pis}`,
+        cpf,
+        registration: '0',
+        payrollNumber: '77',
+        status: 'registered',
+        onDevice: false
+      })
+      expect(user.admissionDate?.toISOString()).toBe('2026-12-01T00:00:00.000Z')
+      const users = await userModel.findManyByCompanyId(companyId)
+      expect(users.find(({ id }) => id === user.id)?.authUserId).not.toBeNull()
+    })
+
+    test('Refuses an invalid PIS and one another employee has', async () => {
+      const pis = PIS.fake().value
+      await userModel.create({ companyId, name: 'Ana', pis }, TEST_ACTOR)
+
+      await expect(
+        userModel.create(
+          { companyId, name: 'Bruno', pis: '12345678901' },
+          TEST_ACTOR
+        )
+      ).rejects.toThrow('PIS inválido')
+      await expect(
+        userModel.create({ companyId, name: 'Bruno', pis }, TEST_ACTOR)
+      ).rejects.toThrow('Outro funcionário já tem esse PIS')
+    })
+
+    test('Refuses an invalid CPF', async () => {
+      await expect(
+        userModel.create(
+          {
+            companyId,
+            name: 'Ana',
+            pis: PIS.fake().value,
+            cpf: '11111111112'
+          },
+          TEST_ACTOR
+        )
+      ).rejects.toThrow('CPF inválido')
+    })
+  })
+
+  describe('update of the device fields', () => {
+    test('Changes the name, the PIS and the registration', async () => {
+      const user = await createRegistered()
+      const pis = PIS.fake().value
+
+      const updated = await userModel.update(
+        {
+          id: user.id,
+          companyId,
+          status: 'registered',
+          name: 'Ana Souza',
+          pis,
+          registration: '15'
+        },
+        TEST_ACTOR
+      )
+
+      expect(updated).toMatchObject({
+        name: 'Ana Souza',
+        pis: `0${pis}`,
+        registration: '15'
+      })
+    })
+
+    test('Keeps a wrong PIS the device saved while it does not change', async () => {
+      const id = await createUser(companyId, null, { pis: '123456789012' })
+
+      const updated = await userModel.update(
+        {
+          id,
+          companyId,
+          status: 'registered',
+          name: 'Ana Souza',
+          pis: '123456789012'
+        },
+        TEST_ACTOR
+      )
+
+      expect(updated.name).toBe('Ana Souza')
+    })
+
+    test('Refuses a new PIS for an employee on the device', async () => {
+      const id = await createUser(companyId, null, {
+        pis: `0${PIS.fake().value}`,
+        onDevice: true
+      })
+
+      await expect(
+        userModel.update(
+          { id, companyId, status: 'registered', pis: PIS.fake().value },
+          TEST_ACTOR
+        )
+      ).rejects.toThrow('Remova o funcionário do relógio antes de mudar o PIS')
+    })
+
+    test('Refuses a new PIS for an employee with punches', async () => {
+      const user = await createRegistered()
+      await punchRecordModel.createNonExistentInAfd({
+        companyId,
+        pis: user.pis,
+        datetime: new Date('2026-12-01T08:00:00.000Z')
+      })
+
+      await expect(
+        userModel.update(
+          {
+            id: user.id,
+            companyId,
+            status: 'registered',
+            pis: PIS.fake().value
+          },
+          TEST_ACTOR
+        )
+      ).rejects.toThrow('O PIS de quem já tem batidas não muda')
     })
   })
 })

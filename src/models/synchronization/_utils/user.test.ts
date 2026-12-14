@@ -17,7 +17,7 @@ const deviceUser: TDeviceUser = {
 }
 
 describe('mapDeviceUserToUser', () => {
-  test('Leaves empty the fields that only the file has and sets the status to registered', () => {
+  test('Leaves empty the fields that only the file has and sets the status to registered and the user on the device', () => {
     const [user] = mapDeviceUserToUser([deviceUser], 'company-id')
 
     expect(user).toEqual({
@@ -28,7 +28,8 @@ describe('mapDeviceUserToUser', () => {
       department: null,
       payrollNumber: null,
       position: null,
-      status: 'registered'
+      status: 'registered',
+      onDevice: true
     })
   })
 })

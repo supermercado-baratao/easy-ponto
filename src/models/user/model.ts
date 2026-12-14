@@ -1,3 +1,4 @@
+import { isCPF, isPIS } from 'validation-br'
 import { z } from 'zod'
 
 import type {
@@ -8,6 +9,7 @@ import type {
 } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
+import { accountModel } from '@/models/account/model'
 import {
   buildAuditEvent,
   formatAuditDate,
@@ -30,6 +32,7 @@ import {
   type TTerminationChanges
 } from '@/repositories/hours-bank-termination-repository'
 import { jobFunctionRepository } from '@/repositories/job-function-repository'
+import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { userEmploymentRepository } from '@/repositories/user-employment-repository'
 import { userGroupRepository } from '@/repositories/user-group-repository'
 import { userRepository } from '@/repositories/user-repository'
@@ -43,6 +46,7 @@ import {
   UserNotDismissedError
 } from './errors'
 import {
+  createSchema,
   findManyByCompanyIdSchema,
   readmitSchema,
   undoReadmissionSchema,
@@ -50,6 +54,7 @@ import {
   updateSchema
 } from './schema'
 import type {
+  TUserCreateData,
   TUserEmploymentUpdateData,
   TUserReadmitData,
   TUsersWithOrganization,
@@ -57,6 +62,7 @@ import type {
   TUserUpdateData
 } from './types'
 import {
+  DEFAULT_USER_STATUS,
   formatAdmissionDate,
   getContracts,
   getPreviousDismissalDate,
@@ -80,7 +86,9 @@ const toUserSnapshot = (
   organization?: TUserOrganization
 ): TAuditSnapshot => ({
   name: user.name,
+  pis: user.pis,
   cpf: user.cpf,
+  registration: user.registration,
   payrollNumber: user.payrollNumber,
   admissionDate: formatAdmissionDate(user),
   position: user.position,
@@ -220,6 +228,103 @@ const groupByUserId = <T extends { userId: string }>(
     byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), row])
   }
   return byUser
+}
+
+// A PIS the synchronization saves has 12 digits, and a valid one is the 11 of the PIS after a zero
+const isValidPis = (pis: string): boolean =>
+  pis.startsWith('0') && isPIS(pis.slice(1))
+
+// Checked only when they change, since the device may hold documents with wrong check digits. The punches
+// and the AFD of the device reference the employee by the PIS, so it only changes before both (#231)
+const assertDeviceFields = async ({
+  companyId,
+  saved,
+  data
+}: {
+  companyId: string
+  saved: User | null
+  data: Pick<User, 'pis' | 'cpf'>
+}): Promise<void> => {
+  const users = await userRepository.findManyByCompanyId(companyId)
+  const others = users.filter(({ id }) => id !== saved?.id)
+  if (data.pis !== saved?.pis) {
+    if (!isValidPis(data.pis)) throwFieldError('pis', 'PIS inválido', data.pis)
+    if (others.some(({ pis }) => pis === data.pis)) {
+      throwFieldError('pis', 'Outro funcionário já tem esse PIS', data.pis)
+    }
+    if (saved?.onDevice) {
+      throwFieldError(
+        'pis',
+        'Remova o funcionário do relógio antes de mudar o PIS',
+        data.pis
+      )
+    }
+    if (
+      saved &&
+      (await punchRecordRepository.hasAnyByPis({ companyId, pis: saved.pis }))
+    ) {
+      throwFieldError(
+        'pis',
+        'O PIS de quem já tem batidas não muda, já que elas são desse PIS',
+        data.pis
+      )
+    }
+  }
+  if (data.cpf === null || data.cpf === (saved?.cpf ?? null)) {
+    return
+  }
+
+  if (!isCPF(data.cpf)) throwFieldError('cpf', 'CPF inválido', data.cpf)
+  if (others.some(({ cpf }) => cpf === data.cpf)) {
+    throwFieldError('cpf', 'Outro funcionário já tem esse CPF', data.cpf)
+  }
+}
+
+// An employee with a CPF signs in with it, like the ones the synchronization saves
+const createAccountIfNeeded = async (user: User): Promise<void> => {
+  if (user.cpf && !user.authUserId) {
+    await accountModel.createEmployeeAccounts(user.companyId)
+  }
+}
+
+// The admission no longer waits for the device: the editor registers the employee and sends them to it (#231)
+const create = async (
+  data: TUserCreateData,
+  actor: TAuditActor
+): Promise<User> => {
+  const validData = createSchema.parse(data)
+  await assertDeviceFields({
+    companyId: validData.companyId,
+    saved: null,
+    data: validData
+  })
+  const user = await userRepository.create(
+    {
+      ...validData,
+      code: '0',
+      templatesCount: 0,
+      password: '',
+      rfid: '0',
+      bars: '',
+      authUserId: null,
+      department: null,
+      position: null,
+      status: DEFAULT_USER_STATUS
+    },
+    (user) =>
+      buildAuditEvent({
+        actor,
+        companyId: user.companyId,
+        entityType: 'user',
+        entityId: user.id,
+        action: 'create',
+        summary: 'Cadastro',
+        after: toUserSnapshot(user),
+        userId: user.id
+      })
+  )
+  await createAccountIfNeeded(user)
+  return user
 }
 
 const createMany = async (data: TUserInputData[]): Promise<void> => {
@@ -406,6 +511,17 @@ const update = async (
   if (saved?.companyId !== validData.companyId) {
     return throwUserNotFound(validData.id, validData.companyId)
   }
+  const deviceData = {
+    name: validData.name ?? saved.name,
+    pis: validData.pis ?? saved.pis,
+    cpf: validData.cpf === undefined ? saved.cpf : validData.cpf,
+    registration: validData.registration ?? saved.registration
+  }
+  await assertDeviceFields({
+    companyId: validData.companyId,
+    saved,
+    data: deviceData
+  })
   const [groups, jobFunctions] = await Promise.all([
     userGroupRepository.findManyByCompanyId(validData.companyId),
     jobFunctionRepository.findManyByCompanyId(validData.companyId)
@@ -483,6 +599,7 @@ const update = async (
   const user = await userRepository.update(
     {
       ...validData,
+      ...deviceData,
       ...termination,
       previousDismissalDate,
       jobFunctions: savedFunctions
@@ -496,7 +613,9 @@ const update = async (
       ...buildTerminationEvents(actor, terminations)
     ]
   )
-  return user ?? throwUserNotFound(validData.id, validData.companyId)
+  if (!user) return throwUserNotFound(validData.id, validData.companyId)
+  await createAccountIfNeeded(user)
+  return user
 }
 
 const findOwnedUser = async (id: string, companyId: string): Promise<User> => {
@@ -729,6 +848,7 @@ const updateEmployment = async (
 }
 
 export const userModel = {
+  create,
   createMany,
   findEmployments,
   readmit,

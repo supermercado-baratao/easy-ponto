@@ -30,6 +30,7 @@ import {
 } from '@/models/user/utils'
 
 import { save } from './actions'
+import { DeviceFields } from './device-fields'
 import { GroupsField, JobFunctionsField } from './organization-fields'
 import type { TUserFormState, TUserFormValues } from './types'
 
@@ -63,13 +64,17 @@ const SEX_OPTIONS = [
 export const UserForm = ({
   groups,
   jobFunctions,
+  onDevice,
   defaultValues,
-  onSaved
+  onSaved,
+  onRemoveFromDevice
 }: {
   groups: UserGroup[]
   jobFunctions: JobFunction[]
+  onDevice: boolean
   defaultValues: TUserFormValues
   onSaved: () => void
+  onRemoveFromDevice: () => void
 }) => {
   const initialState: TUserFormState = {}
   const [state, formAction, pending] = useActionState(save, initialState)
@@ -111,11 +116,23 @@ export const UserForm = ({
     ({ id: jobFunctionId }) => jobFunctionId !== payrollFunction?.id
   )
 
+  // A dismissed employee still on the device may still punch, so the editor is asked to remove them (#231)
+  const remindDeviceRemoval = (): void => {
+    toast.warning('O funcionário continua cadastrado no relógio.', {
+      description: 'Remova-o para que ele não consiga mais bater o ponto.',
+      duration: Infinity,
+      action: { label: 'Remover do relógio', onClick: onRemoveFromDevice }
+    })
+  }
+
   useEffect(() => {
     if (pending) return
 
     if (state.success) {
       toast.success('Funcionário salvo com sucesso!')
+      const isNewDismissal =
+        status === 'dismissed' && defaultValues.status !== 'dismissed'
+      if (onDevice && isNewDismissal) remindDeviceRemoval()
       onSaved()
       return
     }
@@ -140,6 +157,7 @@ export const UserForm = ({
         className="flex flex-col gap-4 overflow-y-auto px-4"
       >
         <input type="hidden" name="id" value={values.id} />
+        <DeviceFields id={id} values={values} errors={state.errors} />
         <Select
           id={`${id}-status`}
           name="status"

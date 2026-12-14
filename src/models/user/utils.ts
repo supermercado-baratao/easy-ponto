@@ -94,6 +94,12 @@ export const DEFAULT_USER_STATUS: TUserStatus = 'registered'
 
 export const INACTIVE_USER_STATUSES: readonly TUserStatus[] = ['dismissed']
 
+// The name field of the employee record (type 5) of the AFD
+export const DEVICE_USER_NAME_MAX_LENGTH = 52
+
+// The device keeps the registration as a 64-bit integer, which JSON carries exactly up to 15 digits
+export const DEVICE_REGISTRATION_MAX_LENGTH = 15
+
 export const isInactiveUser = ({ status }: Pick<User, 'status'>): boolean =>
   INACTIVE_USER_STATUSES.includes(status as TUserStatus)
 

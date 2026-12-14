@@ -289,6 +289,27 @@ export const punchRecordRepository = {
       .where(eq(punchRecords.companyId, companyId))
       .groupBy(punchRecords.pis),
 
+  // The punches and their events reference the employee by the PIS
+  hasAnyByPis: async ({
+    companyId,
+    pis
+  }: {
+    companyId: string
+    pis: string
+  }): Promise<boolean> => {
+    const [punch, event] = await Promise.all([
+      database.query.punchRecords.findFirst({
+        columns: { id: true },
+        where: { companyId, pis }
+      }),
+      database.query.punchRecordEvents.findFirst({
+        columns: { id: true },
+        where: { companyId, pis }
+      })
+    ])
+    return !!punch || !!event
+  },
+
   findFirstDatetime: async ({
     companyId,
     pis

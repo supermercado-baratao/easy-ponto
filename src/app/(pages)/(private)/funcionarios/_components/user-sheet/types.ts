@@ -5,6 +5,10 @@ import type { TUserUpdateData } from '@/models/user/types'
 export type TUserFormValues = Partial<
   Record<
     | 'id'
+    | 'name'
+    | 'pis'
+    | 'cpf'
+    | 'registration'
     | 'status'
     | 'sex'
     | 'contractType'

@@ -4,7 +4,9 @@ export const detectUnjustifiedAbsences: TPendingItemDetector = ({
   allUsers,
   restAbsences
 }) => {
-  const usersById = new Map(allUsers.map((user) => [user.id, user]))
+  const usersById = new Map(
+    allUsers.map(({ id, name, pis }) => [id, { id, name, pis }])
+  )
   return restAbsences
     .filter(({ userId }) => usersById.has(userId))
     .toSorted((a, b) => a.date.localeCompare(b.date))

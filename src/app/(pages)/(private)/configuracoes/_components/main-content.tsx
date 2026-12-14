@@ -19,6 +19,7 @@ import {
   getMissingSetupSteps,
   isCompanyConfigured
 } from '@/models/company/utils'
+import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import type { TSigningCertificateSummary } from '@/models/signing-certificate/types'
 import type { TCompanyDevices } from '@/models/synchronization/types'
 import type { TSynchronizationTokenSummary } from '@/models/synchronization-token/types'
@@ -41,6 +42,7 @@ export const MainContent = ({
   synchronizationToken,
   synchronizations,
   devices,
+  datetimeCommand,
   today
 }: {
   company: TCompanyWithDeviceCredentials
@@ -51,6 +53,7 @@ export const MainContent = ({
   synchronizationToken: TSynchronizationTokenSummary | null
   synchronizations: Synchronization[]
   devices: TCompanyDevices | null
+  datetimeCommand: TDeviceCommandSummary | null
   today: string
 }) => (
   <>
@@ -92,6 +95,7 @@ export const MainContent = ({
           devices={devices}
           token={synchronizationToken}
           history={synchronizations}
+          datetimeCommand={datetimeCommand}
         />
       )}
       <SigningCertificateForm certificate={certificate} />

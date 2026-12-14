@@ -14,6 +14,8 @@ import type {
   UserGroup
 } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
+import { deviceCommandModel } from '@/models/device-command/model'
+import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import type { TEmployeeListRow } from '@/models/employee-list/types'
 import { buildEmployeeListRows } from '@/models/employee-list/utils'
 import { nursingBreakPeriodModel } from '@/models/nursing-break-period/model'
@@ -46,6 +48,7 @@ type TUsersPageData = {
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]
   retentions: Record<string, TRecordRetention>
+  deviceCommands: Record<string, TDeviceCommandSummary>
   today: string
   canEdit: boolean
 }
@@ -70,13 +73,19 @@ export const getUsersPageData = async (searchParameters: {
       canEdit ? restRestrictionModel.findAssignmentBreaks(companyId) : {}
     ])
   const userIds = allUsers.map(({ id }) => id)
-  const [assignments, nursingBreakPeriods, employments, retentions] =
-    await Promise.all([
-      shiftAssignmentModel.findManyByUserIds(userIds),
-      canEdit ? nursingBreakPeriodModel.findManyByUserIds(userIds) : [],
-      canEdit ? userModel.findEmployments({ userIds }) : [],
-      recordRetentionModel.findRetentions(companyId)
-    ])
+  const [
+    assignments,
+    nursingBreakPeriods,
+    employments,
+    retentions,
+    deviceCommands
+  ] = await Promise.all([
+    shiftAssignmentModel.findManyByUserIds(userIds),
+    canEdit ? nursingBreakPeriodModel.findManyByUserIds(userIds) : [],
+    canEdit ? userModel.findEmployments({ userIds }) : [],
+    recordRetentionModel.findRetentions(companyId),
+    canEdit ? deviceCommandModel.findLatestByUser(companyId) : {}
+  ])
   const name = searchParameters.name?.trim() ?? ''
   const position = searchParameters.position?.trim() || null
   const status = getStatusFromParameter(searchParameters.status)
@@ -148,6 +157,7 @@ export const getUsersPageData = async (searchParameters: {
     nursingBreakPeriods,
     employments,
     retentions,
+    deviceCommands,
     today,
     canEdit
   }

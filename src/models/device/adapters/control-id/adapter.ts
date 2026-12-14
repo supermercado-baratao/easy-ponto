@@ -1,3 +1,7 @@
+import {
+  DeviceUserNotRemovedError,
+  DeviceUserNotSavedError
+} from '@/models/device/errors'
 import type {
   TDeviceAdapter,
   TDeviceConnection,
@@ -7,9 +11,11 @@ import type {
 
 import { controlIdApi, createApiInstance } from './api'
 import {
+  isSameControlIdUser,
   mapControlIdCompany,
   mapControlIdSerialNumber,
-  mapControlIdUser
+  mapControlIdUser,
+  mapToControlIdUser
 } from './mappers'
 import { getSession } from './session'
 
@@ -39,6 +45,43 @@ export const createControlIdAdapter = (
       await controlIdApi.getAfd(api, {
         ...query,
         session: await getAdapterSession()
-      })
+      }),
+    // The device answers these without a result, so the user is read back to know it was saved (#231)
+    saveUser: async (input): Promise<void> => {
+      const session = await getAdapterSession()
+      const user = mapToControlIdUser(input)
+      const [saved] = await controlIdApi.loadUsersByPis(api, session, [
+        user.pis
+      ])
+      await (saved
+        ? controlIdApi.updateUsers(api, session, [user])
+        : controlIdApi.addUsers(api, session, [user]))
+      const [result] = await controlIdApi.loadUsersByPis(api, session, [
+        user.pis
+      ])
+      if (!result || !isSameControlIdUser(result, user)) {
+        throw new DeviceUserNotSavedError(
+          result ? 'Device user differs after saving' : 'Device user missing'
+        )
+      }
+    },
+    removeUser: async (pis): Promise<void> => {
+      const session = await getAdapterSession()
+      const pisNumber = Number(pis)
+      await controlIdApi.removeUsers(api, session, [pisNumber])
+      const remaining = await controlIdApi.loadUsersByPis(api, session, [
+        pisNumber
+      ])
+      if (remaining.length > 0) {
+        throw new DeviceUserNotRemovedError('Device user still listed')
+      }
+    },
+    setDatetime: async (datetime): Promise<void> => {
+      await controlIdApi.setSystemDatetime(
+        api,
+        await getAdapterSession(),
+        datetime
+      )
+    }
   }
 }

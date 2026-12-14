@@ -243,8 +243,16 @@ const saveDeviceUsers = async (
     usersToUpdate.push({
       ...fields,
       id: foundUser.id,
-      cpf: fields.cpf ?? foundUser.cpf
+      cpf: fields.cpf ?? foundUser.cpf,
+      onDevice: true
     })
+  }
+
+  const devicePisList = new Set(deviceUsers.map(({ pis }) => pis))
+  for (const { id, pis, onDevice } of foundUsers) {
+    if (onDevice && !devicePisList.has(pis)) {
+      usersToUpdate.push({ id, onDevice: false })
+    }
   }
 
   const usersToCreate = mapDeviceUserToUser(deviceUsersToCreate, companyId)

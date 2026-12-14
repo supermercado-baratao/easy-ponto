@@ -21,14 +21,16 @@ import type {
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
+import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import { getUserFunctions } from '@/models/job-function/utils'
 import type { TRecordRetention } from '@/models/record-retention/types'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
 import { isInEffect } from '@/models/shift-assignment/utils'
 import type { TUserWithOrganization } from '@/models/user/types'
-import { isUntracked } from '@/models/user/utils'
+import { isInactiveUser, isUntracked } from '@/models/user/utils'
 import { getGroupLabel } from '@/models/user-group/utils'
 
+import { DeviceDialog } from './device-dialog/device-dialog'
 import { DiscardRecordsButton } from './discard-records-button/discard-records-button'
 import { EmploymentsSheet } from './employments-sheet/employments-sheet'
 import { NursingBreaksSheet } from './nursing-breaks-sheet/nursing-breaks-sheet'
@@ -48,6 +50,7 @@ export const UsersTable = ({
   nursingBreakPeriods,
   employments,
   retentions,
+  deviceCommands,
   today,
   canEdit
 }: {
@@ -60,6 +63,7 @@ export const UsersTable = ({
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]
   retentions: Record<string, TRecordRetention>
+  deviceCommands: Record<string, TDeviceCommandSummary>
   today: string
   canEdit: boolean
 }) => {
@@ -148,6 +152,9 @@ export const UsersTable = ({
                     ` · ${getDismissalReasonLabel(user.dismissalReason)}`}
                 </span>
               )}
+              {user.onDevice && (
+                <span className="block text-muted-foreground">No relógio</span>
+              )}
               {retentions[user.id]?.retentionEndDate && (
                 <span className="block text-muted-foreground">
                   {retentions[user.id].discardable
@@ -197,12 +204,26 @@ export const UsersTable = ({
                   {user.authUserId && (
                     <ResetPasswordButton id={user.id} name={user.name} />
                   )}
+                  <DeviceDialog
+                    id={user.id}
+                    name={user.name}
+                    onDevice={user.onDevice}
+                    active={!isInactiveUser(user)}
+                    command={deviceCommands[user.id] ?? null}
+                  />
                   <UserSheet
                     name={user.name}
                     groups={groups}
                     jobFunctions={jobFunctions}
+                    onDevice={user.onDevice}
                     defaultValues={{
                       id: user.id,
+                      name: user.name,
+                      pis: user.pis,
+                      cpf: user.cpf ?? '',
+                      // The device keeps 0 for an employee without a registration
+                      registration:
+                        user.registration === '0' ? '' : user.registration,
                       status: user.status,
                       sex: user.sex ?? '',
                       contractType: user.contractType,

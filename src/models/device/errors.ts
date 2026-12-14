@@ -72,3 +72,30 @@ export class DeviceResponseError extends KnownError {
     this.name = 'DeviceResponseError'
   }
 }
+
+// The device answers the user commands without a result, so the adapter reads the user back (#231)
+export class DeviceUserNotSavedError extends KnownError {
+  constructor(cause: unknown) {
+    super({
+      message: 'O relógio de ponto não gravou o funcionário.',
+      action:
+        'Confira o nome, o PIS e a matrícula do funcionário e envie de novo. Se o erro continuar, cadastre-o no próprio relógio.',
+      statusCode: 502,
+      cause
+    })
+    this.name = 'DeviceUserNotSavedError'
+  }
+}
+
+export class DeviceUserNotRemovedError extends KnownError {
+  constructor(cause: unknown) {
+    super({
+      message: 'O relógio de ponto não removeu o funcionário.',
+      action:
+        'Tente remover de novo. Se o erro continuar, remova o funcionário no próprio relógio.',
+      statusCode: 502,
+      cause
+    })
+    this.name = 'DeviceUserNotRemovedError'
+  }
+}

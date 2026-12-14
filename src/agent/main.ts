@@ -1,6 +1,11 @@
 import { KnownError } from '@/infra/errors'
 import { createDeviceAdapter } from '@/models/device/adapters'
-import type { TDeviceSessionStore } from '@/models/device/types'
+import type {
+  TDeviceAdapter,
+  TDeviceConnection,
+  TDeviceSessionStore
+} from '@/models/device/types'
+import { runDeviceCommands } from '@/models/device-command/_utils/runner'
 import { runSynchronization } from '@/models/synchronization/_utils/runner'
 import type { TSynchronizationRequestMessage } from '@/models/synchronization/types'
 import { SYNCHRONIZATION_INTERVAL_HOURS } from '@/models/synchronization/utils'
@@ -25,11 +30,13 @@ const client = createAppClient({ url, token })
 // The device session lives as long as the agent, since the agent has no database (#196)
 const state: {
   session: string | null
-  isRunning: boolean
+  isSynchronizing: boolean
+  areCommandsQueued: boolean
   isListening: boolean
 } = {
   session: null,
-  isRunning: false,
+  isSynchronizing: false,
+  areCommandsQueued: false,
   isListening: false
 }
 
@@ -40,36 +47,72 @@ const sessionStore: TDeviceSessionStore = {
   }
 }
 
+const connect = (connection: TDeviceConnection): TDeviceAdapter =>
+  createDeviceAdapter(connection, sessionStore)
+
+// The synchronization and the commands take turns on the device, so they never share its session at once
+const device: { turn: Promise<void> } = { turn: Promise.resolve() }
+const withDevice = async (task: () => Promise<void>): Promise<void> => {
+  const previous = device.turn
+  const { promise, resolve } = Promise.withResolvers<void>()
+  device.turn = promise
+  try {
+    await previous
+    await task()
+  } finally {
+    resolve()
+  }
+}
+
+const logError = (prefix: string, error: unknown): void => {
+  if (error instanceof KnownError) {
+    log(`${prefix}: ${error.message} ${error.action}`)
+    return
+  }
+  log(`${prefix}.`)
+  console.error(error)
+}
+
 const synchronize = async (
   message?: TSynchronizationRequestMessage
 ): Promise<void> => {
-  if (state.isRunning) {
+  if (state.isSynchronizing) {
     if (message)
       log('Pedido de sincronização ignorado: outra está em andamento.')
     return
   }
-  state.isRunning = true
-  log(
-    message
-      ? 'Sincronizando com o relógio de ponto a pedido do Easy Ponto...'
-      : 'Sincronizando com o relógio de ponto...'
-  )
+  state.isSynchronizing = true
   try {
-    await runSynchronization(
-      client,
-      (connection) => createDeviceAdapter(connection, sessionStore),
-      message
-    )
-    log('Sincronização concluída.')
+    await withDevice(async () => {
+      log(
+        message
+          ? 'Sincronizando com o relógio de ponto a pedido do Easy Ponto...'
+          : 'Sincronizando com o relógio de ponto...'
+      )
+      await runSynchronization(client, connect, message)
+      log('Sincronização concluída.')
+    })
   } catch (error) {
-    if (error instanceof KnownError) {
-      log(`A sincronização falhou: ${error.message} ${error.action}`)
-    } else {
-      log('A sincronização falhou.')
-      console.error(error)
-    }
+    logError('A sincronização falhou', error)
   } finally {
-    state.isRunning = false
+    state.isSynchronizing = false
+  }
+}
+
+// A notice that arrives while the commands wait for their turn is already covered by that turn, which reads
+// every pending command (#231)
+const runCommands = async (): Promise<void> => {
+  if (state.areCommandsQueued) return
+  state.areCommandsQueued = true
+  try {
+    await withDevice(async () => {
+      state.areCommandsQueued = false
+      const count = await runDeviceCommands(client.commands, connect)
+      if (count > 0) log(`Comandos do relógio executados: ${count}.`)
+    })
+  } catch (error) {
+    state.areCommandsQueued = false
+    logError('Os comandos do relógio falharam', error)
   }
 }
 
@@ -82,13 +125,14 @@ const listen = async (): Promise<void> => {
     await listenForRequests({
       createToken: client.createRealtimeToken,
       onRequest: (message) => void synchronize(message),
+      onCommands: () => void runCommands(),
       log
     })
   } catch (error) {
     state.isListening = false
     const reason = error instanceof KnownError ? ` ${error.message}` : ''
     log(
-      `Não foi possível receber os pedidos de sincronização.${reason} Uma nova tentativa será feita na próxima sincronização automática.`
+      `Não foi possível receber os pedidos de sincronização e os comandos do relógio.${reason} Uma nova tentativa será feita na próxima sincronização automática.`
     )
     if (!(error instanceof KnownError)) console.error(error)
   }
@@ -96,10 +140,12 @@ const listen = async (): Promise<void> => {
 
 void listen()
 void synchronize()
+void runCommands()
 setInterval(
   () => {
     void listen()
     void synchronize()
+    void runCommands()
   },
   SYNCHRONIZATION_INTERVAL_HOURS * 60 * 60 * 1000
 )

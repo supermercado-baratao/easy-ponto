@@ -16,11 +16,13 @@ import type {
   UserEmployment,
   UserGroup
 } from '@/infra/database/types'
+import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import type { TEmployeeListRow } from '@/models/employee-list/types'
 import type { TRecordRetention } from '@/models/record-retention/types'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
 import type { TUserWithOrganization } from '@/models/user/types'
 
+import { CreateUserSheet } from './create-user-sheet/create-user-sheet'
 import { EmployeeListPrint } from './employee-list-print'
 import { SpreadsheetButton } from './spreadsheet-button/spreadsheet-button'
 import { UsersTable } from './users-table'
@@ -39,6 +41,7 @@ export const MainContent = ({
   nursingBreakPeriods,
   employments,
   retentions,
+  deviceCommands,
   today,
   canEdit
 }: {
@@ -55,15 +58,21 @@ export const MainContent = ({
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]
   retentions: Record<string, TRecordRetention>
+  deviceCommands: Record<string, TDeviceCommandSummary>
   today: string
   canEdit: boolean
 }) => (
   <>
     <Header title="Funcionários">
-      {users.length > 0 && (
-        <div className="flex gap-2">
-          <SpreadsheetButton filters={filters} />
-          <PrintButton iconOnlyOnPhones />
+      {(users.length > 0 || canEdit) && (
+        <div className="flex gap-2 print:hidden">
+          {canEdit && <CreateUserSheet />}
+          {users.length > 0 && (
+            <>
+              <SpreadsheetButton filters={filters} />
+              <PrintButton iconOnlyOnPhones />
+            </>
+          )}
         </div>
       )}
     </Header>
@@ -93,6 +102,7 @@ export const MainContent = ({
                   nursingBreakPeriods={nursingBreakPeriods}
                   employments={employments}
                   retentions={retentions}
+                  deviceCommands={deviceCommands}
                   today={today}
                   canEdit={canEdit}
                 />
@@ -111,7 +121,8 @@ export const MainContent = ({
           </Typography>
           {canEdit && (
             <Typography component="p" variant="base">
-              Importe os funcionários do dispositivo em{' '}
+              Cadastre um funcionário em Novo funcionário ou importe os
+              funcionários do relógio em{' '}
               <Link
                 href="/registros-de-ponto"
                 className="underline underline-offset-4"
