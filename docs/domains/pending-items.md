@@ -1,0 +1,35 @@
+# Pending items
+
+Code: `src/models/pending-item/`, `/pendencias` ("pendências" in the UI).
+
+- They gather the cases of the whole app that fall out of the pattern. A new rule that produces exceptions adds a detector instead of a warning of its own.
+- They are computed on each read from the current data, never saved, so a fixed case leaves the list by itself. Each type is a detector in `_utils/` (a pure function of the context, read once by `loadContext`), registered in `PENDING_ITEM_DETECTORS`, whose order is the order of the groups on the page.
+- The employees outside the journey control are left out of the context's users, so only the detectors that read every user or a list of their own (the unnamed user, the vacation deadline) reach them.
+
+## Detectors
+
+- The missing setup steps of the company (see [access](./access.md#companies)).
+- The active employees without a schedule in effect today.
+- The employees without a name in the AFD, the inactive ones included (see [synchronization](./synchronization.md#users-from-the-device)).
+- The dismissed employees still on the device (see [device](./device.md#device-commands-231)).
+- The overdue synchronization and the pending device swap (see [synchronization](./synchronization.md)).
+- The contracts without their limit, and the schedules past the limits of the contract type or with a minor's night work (see [employees](./employees.md#contract-limits-163)).
+- The patterns over the daily or the weekly limit of the regime, from today to the end of the next month.
+- The holidays in the same period whose shift day (with the adjustments) passes the `holiday_limit` of the regime in effect, except the ones a 12x36 covers.
+- The alerts of the schedule agenda in its days (`SCHEDULE_AGENDA_DAYS`).
+- The alerts of the punches of the active employees in the `PUNCH_ALERT_DAYS` before today, whose link is "Ver", since the day was already worked.
+- The calculated days with odd punches of the active employees (#216), from the start of the open hours bank period (or the `PUNCH_ALERT_DAYS` without a closing) to the day before today, so none reaches the closing untreated.
+- The days off a rest rule moves that have no adjustment yet, and the days off that break a restriction between employees, from today to the end of the next month (see [rest rules](./rest-rules.md)).
+- The weeks, months and runs of workdays below the rests of the regime and the employees without a Sunday off within its interval, in the same period, over the days of the rest rules' plan, so a day off counts on the day a rule moves it to (read back to the longest Sunday interval of the regime and the first day of the month).
+- The absences of the current month a day off still to come may replace.
+- The vacation deadlines, the outdated collective vacations and the collective vacation starts before a day off (see [vacations](./vacations.md)).
+- The outdated terminations (see [hours bank](./hours-bank.md#terminations-142)).
+- The pending employee requests (see [employee requests](./employee-requests.md)).
+- The time sheet signatures still waiting and the disagreements (see [time sheet](./time-sheet.md#signature-229)).
+
+## Dismissals
+
+- An item has a stable key (its type, the employee and the date), and only the dismissals are saved (`pending_item_dismissals`, by company and key, with who dismissed it), so a case dismissed stays dismissed while it lasts and the others of its type stay open.
+- The company setup, the outdated termination (kept in the hours report instead) and the pending employee request can't be dismissed and only the editors see them, since only an editor clears them, so the viewer's count never holds what they can't clear.
+- Dismissing and restoring is editing: the viewer sees the other items without the buttons, with "Ver" instead of "Resolver". The unnamed user's link is "Ver" even for an editor.
+- The private layout passes the open count to the sidebar as a promise, read with `use()` inside `Suspense`, so no page waits for it.
