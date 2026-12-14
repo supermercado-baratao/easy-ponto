@@ -1,6 +1,6 @@
 # Journey settings: rules, overtime bands and regime
 
-Code: `src/models/journey-rules/`, `src/models/journey-regime/`, the cards of `/configuracoes`, `src/app/utils/journey-regime.ts`.
+Code: `src/models/journey-rules/`, `src/models/journey-regime/`, `/configuracoes/regras-da-jornada`, `/configuracoes/adicionais` and `/configuracoes/regime`, `src/app/utils/journey-regime.ts`.
 
 Scales, workloads, overtime and the rules of a collective agreement are the company's configuration: the defaults only help a new company and follow the law without any agreement, whatever its sector. Each company configures what its agreement changes, and the accountant validates it; Easy Ponto only supports the options and doesn't check the agreement itself.
 

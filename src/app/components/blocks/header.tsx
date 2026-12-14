@@ -1,11 +1,26 @@
+import Link from 'next/link'
+
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator
+} from '@/app/components/ui/shadcn/breadcrumb'
 import { Separator } from '@/app/components/ui/shadcn/separator'
 import { SidebarTrigger } from '@/app/components/ui/shadcn/sidebar'
 
 export const Header = ({
   title,
+  parent,
+  isTrail = !!parent,
   children
 }: {
   title: string
+  parent?: { title: string; path: string }
+  // A page that shows the trail has its h1 in the content
+  isTrail?: boolean
   children?: React.ReactNode
 }) => {
   return (
@@ -17,7 +32,27 @@ export const Header = ({
           className="mx-2 data-[orientation=vertical]:h-4 print:hidden"
         />
         <div className="flex w-full items-center justify-between gap-2">
-          <h1 className="text-base font-medium">{title}</h1>
+          {isTrail ? (
+            <Breadcrumb>
+              <BreadcrumbList>
+                {parent && (
+                  <>
+                    <BreadcrumbItem>
+                      <BreadcrumbLink render={<Link href={parent.path} />}>
+                        {parent.title}
+                      </BreadcrumbLink>
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator />
+                  </>
+                )}
+                <BreadcrumbItem>
+                  <BreadcrumbPage>{title}</BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
+          ) : (
+            <h1 className="text-base font-medium">{title}</h1>
+          )}
           {children}
         </div>
       </div>

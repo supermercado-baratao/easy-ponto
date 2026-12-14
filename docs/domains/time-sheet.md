@@ -30,7 +30,7 @@ Code: `src/models/time-sheet/`, `src/models/signing-certificate/`, `src/models/t
 
 ## Signing certificate
 
-- The AEJ is signed with the company's ICP-Brasil A1 certificate (Portaria 671, arts. 86 and 88), one per company, sent in `/configuracoes`. Each company sends its own certificate (decided in #143), so its holder is the developer the AEJ names in record 08 (the name and the document read from the common name of an e-CPF or e-CNPJ), with the email the editor types, which the certificate doesn't hold.
+- The AEJ is signed with the company's ICP-Brasil A1 certificate (Portaria 671, arts. 86 and 88), one per company, sent in `/configuracoes/empresa`. Each company sends its own certificate (decided in #143), so its holder is the developer the AEJ names in record 08 (the name and the document read from the common name of an e-CPF or e-CNPJ), with the email the editor types, which the certificate doesn't hold.
 - The file and its password never reach the client, like the device password, and saving without a file changes only the email.
 - `node-forge` reads the file, since it knows the legacy algorithms many A1 certificates use, and `pkijs` signs, since only it writes the `signingCertificateV2` attribute of CAdES (RFC 5035): a detached CMS SignedData with SHA-256, the content type, the signing time and the message digest.
 - The tests build a self-signed certificate (`createTestPfx`) and check the signature, so no real certificate goes into the repository.
