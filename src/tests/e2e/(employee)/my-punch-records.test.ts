@@ -52,7 +52,7 @@ test.beforeAll(async () => {
 
 const signIn = async (page: Page): Promise<void> => {
   await page.goto('/entrar')
-  const panel = page.getByRole('tabpanel')
+  const panel = page.getByRole('tabpanel', { name: 'CPF' })
   await page.getByRole('tab', { name: 'CPF' }).click()
   await panel.getByRole('textbox', { name: 'CPF' }).fill(employee.cpf!)
   await panel
