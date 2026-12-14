@@ -13,7 +13,11 @@ import type {
   UserJobFunction
 } from '@/infra/database/types'
 
-import { insertAuditEvents, type TAuditBuild } from './audit-event-repository'
+import {
+  insertAuditEvents,
+  type TAuditBuild,
+  writeAudited
+} from './audit-event-repository'
 import {
   hoursBankTerminationRepository,
   type THoursBankTerminationSaveData,
@@ -31,6 +35,19 @@ export const userRepository = {
       await tx.insert(users).values(data)
     })
   },
+
+  create: async (
+    data: TUserInputData,
+    audit?: TAuditBuild<User>
+  ): Promise<User> =>
+    await writeAudited(
+      undefined,
+      async (tx) => {
+        const [user] = await tx.insert(users).values(data).returning()
+        return user
+      },
+      audit
+    ),
 
   findManyByCompanyId: async (companyId: string): Promise<User[]> =>
     await database.query.users.findMany({
@@ -65,6 +82,10 @@ export const userRepository = {
       User,
       | 'id'
       | 'companyId'
+      | 'name'
+      | 'pis'
+      | 'cpf'
+      | 'registration'
       | 'status'
       | 'sex'
       | 'contractType'

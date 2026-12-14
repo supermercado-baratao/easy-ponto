@@ -2,6 +2,7 @@ import { detectCollectiveVacationStarts } from './_utils/collective-vacation-sta
 import { detectCompanySetup } from './_utils/company-setup'
 import { detectContractLimits } from './_utils/contract-limit'
 import { detectDeviceSwap } from './_utils/device-swap'
+import { detectDismissedOnDevice } from './_utils/dismissed-on-device'
 import { detectEmployeeRequests } from './_utils/employee-request'
 import { detectHolidayLimits } from './_utils/holiday-limit'
 import { detectIncompleteContracts } from './_utils/incomplete-contract'
@@ -42,6 +43,7 @@ const PENDING_ITEM_DETECTORS: TPendingItemDetector[] = [
   detectEmployeeRequests,
   detectUsersWithoutSchedule,
   detectUnnamedUsers,
+  detectDismissedOnDevice,
   detectIncompleteContracts,
   detectRegimeLimits,
   detectContractLimits,

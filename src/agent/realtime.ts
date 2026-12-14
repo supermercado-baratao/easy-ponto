@@ -1,5 +1,6 @@
 import { type AuthOptions, Realtime, type TokenRequest } from 'ably'
 
+import { DEVICE_COMMANDS_EVENT } from '@/models/device-command/utils'
 import type {
   TRealtimeToken,
   TSynchronizationRequestMessage
@@ -32,14 +33,16 @@ const renewToken = async (
 }
 
 // The app publishes the requests of the editors to the channel of the company, and the presence of the agent
-// tells it whether anyone is listening (#206)
+// tells it whether anyone is listening (#206). The device commands only say there are some (#231)
 export const listenForRequests = async ({
   createToken,
   onRequest,
+  onCommands,
   log
 }: {
   createToken: () => Promise<TRealtimeToken>
   onRequest: (message: TSynchronizationRequestMessage) => void
+  onCommands: () => void
   log: (message: string) => void
 }): Promise<Realtime> => {
   const { channel: channelName, tokenRequest } = await createToken()
@@ -71,6 +74,7 @@ export const listenForRequests = async ({
   await channel.subscribe(SYNCHRONIZATION_REQUEST_EVENT, ({ data }) => {
     if (isRequestMessage(data)) onRequest(data)
   })
+  await channel.subscribe(DEVICE_COMMANDS_EVENT, () => onCommands())
   await channel.presence.enter()
   return realtime
 }

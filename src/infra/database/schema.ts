@@ -456,6 +456,9 @@ export const users = pgTable(
     // The exemption only leaves the employee out of the alert of the paid breaks not punched, since an exempt
     // employee usually doesn't punch them (#200)
     paidBreakExempt: boolean('paid_break_exempt').notNull().default(false),
+    // Whether the device listed the employee in the last synchronization, or a command since registered or
+    // removed them, so a dismissed employee still on it is a pending item (#231)
+    onDevice: boolean('on_device').notNull().default(false),
     companyId: text('companyId').notNull(),
     authUserId: text('auth_user_id'),
     ...timestamps()
@@ -1983,6 +1986,50 @@ export const synchronizations = pgTable(
     ),
     foreignKey({
       name: 'synchronizations_company_id_fkey',
+      columns: [table.companyId],
+      foreignColumns: [companies.id]
+    }).onDelete('cascade')
+  ]
+)
+
+// What the editors ask the device through the synchronization agent, which only reaches the device at the
+// store (#231). The PIS of a removal is copied when it is asked, and a registration reads the employee when
+// the agent runs it. The discard of the employee (#170) takes their commands with the PIS. The requester's
+// name is copied, since the member may leave
+export const deviceCommands = pgTable(
+  'device_commands',
+  {
+    id: id(),
+    kind: text('kind').notNull(),
+    status: text('status').notNull().default('pending'),
+    userId: text('user_id'),
+    pis: text('pis'),
+    startedAt: datetime('started_at'),
+    finishedAt: datetime('finished_at'),
+    errorMessage: text('error_message'),
+    errorAction: text('error_action'),
+    requestedById: text('requested_by_id'),
+    requestedByName: text('requested_by_name').notNull(),
+    companyId: text('company_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    index('device_commands_company_id_status_idx').on(
+      table.companyId,
+      table.status
+    ),
+    index('device_commands_company_id_user_id_created_at_idx').on(
+      table.companyId,
+      table.userId,
+      table.createdAt
+    ),
+    foreignKey({
+      name: 'device_commands_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'device_commands_company_id_fkey',
       columns: [table.companyId],
       foreignColumns: [companies.id]
     }).onDelete('cascade')

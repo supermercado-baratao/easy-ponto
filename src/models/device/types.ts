@@ -30,6 +30,24 @@ export type TAfdQuery = {
   initialNsr?: number
 }
 
+// What Easy Ponto sends to register or change an employee on the device (#231). The PIS identifies them,
+// like the AFD and the users the device returns
+export type TDeviceUserInput = {
+  name: string
+  pis: string
+  registration: string
+}
+
+// The wall clock of the store, which the device keeps without a time zone
+export type TDeviceDatetime = {
+  year: number
+  month: number
+  day: number
+  hour: number
+  minute: number
+  second: number
+}
+
 // The documents come with every digit (the PIS with the 12 of the AFD), whatever the device returns.
 // The AFD is the file of Portaria 671, which every time clock (REP) exports, so its parsing is shared.
 // The serial number is the manufacturing number of the REP, with the 17 digits the AEJ reserves for it
@@ -38,6 +56,9 @@ export type TDeviceAdapter = {
   loadUsers: () => Promise<TDeviceUser[]>
   loadAfd: (query: TAfdQuery) => Promise<string>
   loadSerialNumber: () => Promise<string>
+  saveUser: (user: TDeviceUserInput) => Promise<void>
+  removeUser: (pis: string) => Promise<void>
+  setDatetime: (datetime: TDeviceDatetime) => Promise<void>
 }
 
 // What an adapter needs to reach the device: the agent at the store gets only this from the app (#196)

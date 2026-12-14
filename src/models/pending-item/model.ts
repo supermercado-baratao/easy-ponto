@@ -221,7 +221,13 @@ const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
         ]
       )
     ),
-    allUsers: users.map(({ id, name, pis }) => ({ id, name, pis })),
+    allUsers: users.map(({ id, name, pis, status, onDevice }) => ({
+      id,
+      name,
+      pis,
+      status,
+      onDevice
+    })),
     lastPunchDates: new Map(
       lastPunchDatetimes.flatMap(({ pis, datetime }) =>
         datetime ? [[pis, dayjs(datetime).format(DATE_FORMAT)] as const] : []

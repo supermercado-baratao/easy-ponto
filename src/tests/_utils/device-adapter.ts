@@ -13,6 +13,9 @@ export const mockDeviceAdapter = (adapter: Partial<TDeviceAdapter>): void => {
     loadUsers: notMocked,
     loadAfd: notMocked,
     loadSerialNumber: notMocked,
+    saveUser: notMocked,
+    removeUser: notMocked,
+    setDatetime: notMocked,
     ...adapter
   })
 }

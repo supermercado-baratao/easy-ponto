@@ -478,6 +478,18 @@ describe('Synchronization Model', () => {
       expect(user.cpf).toBe(cpf)
     })
 
+    test('Marks the users the device lists as on it and the others as off it', async () => {
+      const data = await populate()
+      const [kept, removed] = deviceUsers
+      await synchronize([kept, removed], data)
+
+      const users = await synchronize([kept], data)
+
+      expect(
+        Object.fromEntries(users.map(({ pis, onDevice }) => [pis, onDevice]))
+      ).toEqual({ [kept.pis]: true, [removed.pis]: false })
+    })
+
     test('Replaces the saved CPF when the device has one', async () => {
       const data = await populate()
       const [{ id }] = await synchronize([deviceUser], data)

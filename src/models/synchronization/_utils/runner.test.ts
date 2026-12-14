@@ -46,7 +46,10 @@ const createDevice = (afd: string): TDeviceAdapter => ({
     cei: ''
   }),
   loadSerialNumber: async () => '00000000000000042',
-  loadAfd: vi.fn(async () => afd)
+  loadAfd: vi.fn(async () => afd),
+  saveUser: async (): Promise<void> => {},
+  removeUser: async (): Promise<void> => {},
+  setDatetime: async (): Promise<void> => {}
 })
 
 describe('getRecordLines', () => {

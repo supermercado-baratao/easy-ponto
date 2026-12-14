@@ -7,6 +7,8 @@ import type {
   TCompanyWithDeviceCredentials
 } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
+import { deviceCommandModel } from '@/models/device-command/model'
+import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { signingCertificateModel } from '@/models/signing-certificate/model'
@@ -25,6 +27,7 @@ type TSettingsPageData = {
   synchronizationToken: TSynchronizationTokenSummary | null
   synchronizations: Synchronization[]
   devices: TCompanyDevices | null
+  datetimeCommand: TDeviceCommandSummary | null
   today: string
 }
 
@@ -36,7 +39,8 @@ export const getSettingsPageData = async (): Promise<TSettingsPageData> => {
     certificate,
     synchronizationToken,
     synchronizations,
-    devices
+    devices,
+    datetimeCommand
   ] = await Promise.all([
     journeyRulesModel.findByCompanyId(company.id),
     journeyRegimeModel.findManyByCompanyId(company.id),
@@ -45,6 +49,9 @@ export const getSettingsPageData = async (): Promise<TSettingsPageData> => {
     synchronizationModel.findHistory(company.id),
     company.deviceCredentials
       ? synchronizationModel.findDevices(company.id)
+      : null,
+    company.deviceCredentials
+      ? deviceCommandModel.findLatestDatetime(company.id)
       : null
   ])
   return {
@@ -56,6 +63,7 @@ export const getSettingsPageData = async (): Promise<TSettingsPageData> => {
     synchronizationToken,
     synchronizations,
     devices,
+    datetimeCommand,
     today: wallClockNow().format('YYYY-MM-DD')
   }
 }

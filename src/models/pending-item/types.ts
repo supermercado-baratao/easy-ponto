@@ -59,6 +59,7 @@ export type TPendingItem = { key: string } & (
       user: TPendingItemUser & Pick<User, 'pis'>
       lastPunchDate: string | null
     }
+  | { type: 'dismissed-on-device'; user: TPendingItemUser }
   | { type: 'incomplete-contract'; user: TPendingItemUser }
   | ({
       type: 'contract-limit'
@@ -185,8 +186,9 @@ export type TPendingItemContext = {
   // The active employees under the journey control: the schedule of one outside it (CLT art. 62) is only planning
   users: TPendingItemUser[]
   contracts: ReadonlyMap<string, TContractUser>
-  // Every employee, the inactive ones included, since a former employee may lack a name
-  allUsers: (TPendingItemUser & Pick<User, 'pis'>)[]
+  // Every employee, the inactive ones included, since a former employee may lack a name and a dismissed one
+  // may still be on the device
+  allUsers: (TPendingItemUser & Pick<User, 'pis' | 'status' | 'onDevice'>)[]
   // The date (YYYY-MM-DD) of the last punch of each PIS
   lastPunchDates: Map<string, string>
   shiftDays: Pick<TUserShiftDays, 'userId' | 'days'>[]

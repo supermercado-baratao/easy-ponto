@@ -5,12 +5,17 @@ import {
   REP_SERIAL_NUMBER_LENGTH
 } from '@/constants/length'
 import { normalizeLeftZeros } from '@/infra/normalize'
-import type { TDeviceCompany, TDeviceUser } from '@/models/device/types'
+import type {
+  TDeviceCompany,
+  TDeviceUser,
+  TDeviceUserInput
+} from '@/models/device/types'
 
 import type {
   TControlIdAboutRep,
   TControlIdCompany,
-  TControlIdUser
+  TControlIdUser,
+  TControlIdUserInput
 } from './types'
 
 // The device returns the documents as numbers, which drop the leading zeros
@@ -44,3 +49,20 @@ export const mapControlIdSerialNumber = ({
   nSerie
 }: TControlIdAboutRep): string =>
   normalizeLeftZeros(nSerie, REP_SERIAL_NUMBER_LENGTH)
+
+// The device takes the documents and the registration as numbers, and a user without a registration has 0
+export const mapToControlIdUser = (
+  user: TDeviceUserInput
+): TControlIdUserInput => ({
+  pis: Number(user.pis),
+  name: user.name,
+  registration: Number(user.registration || 0)
+})
+
+export const isSameControlIdUser = (
+  deviceUser: TControlIdUser,
+  user: TControlIdUserInput
+): boolean =>
+  deviceUser.pis === user.pis &&
+  deviceUser.name === user.name &&
+  deviceUser.registration === user.registration

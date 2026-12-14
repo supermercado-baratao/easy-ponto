@@ -30,6 +30,12 @@ export type TControlIdUser = {
   registration: number
 }
 
+export type TControlIdUserInput = {
+  pis: number
+  name: string
+  registration: number
+}
+
 export type TControlIdCompany = {
   name: string
   address: string

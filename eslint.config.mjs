@@ -21,13 +21,13 @@ const FORBIDDEN_IMPORTS = {
   'src/infra/**': ['app', 'entry', 'models', 'repositories'],
   'src/constants/**': ['app', 'entry', 'models', 'repositories', 'infra'],
   // The agent runs at the store without the database: only the device adapters and the steps it shares
-  // with the server (#196)
+  // with the server (#196, #231)
   'src/agent/**': [
     'app',
     'entry',
     'repositories',
     DATABASE_CLIENT,
-    'models/(?!device/(?:adapters|types)$|synchronization/(?:_utils/runner|types|utils)$)[^/]+'
+    'models/(?!device/(?:adapters|types)$|(?:synchronization|device-command)/(?:_utils/runner|types|utils)$)[^/]+'
   ]
 }
 

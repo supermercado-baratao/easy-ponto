@@ -155,7 +155,9 @@ const FIELDS: Record<string, TField> = {
     values: NEGATIVE_BALANCE_LABELS
   },
   kept: { label: 'Mantida sem recalcular' },
+  pis: { label: 'PIS' },
   cpf: { label: 'CPF' },
+  registration: { label: 'Matrícula no relógio' },
   payrollNumber: { label: 'Nº na folha' },
   admissionDate: { label: 'Admissão' },
   position: { label: 'Cargo na folha' },

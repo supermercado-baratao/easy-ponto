@@ -1,6 +1,6 @@
 # Agente de sincronização
 
-O agente de sincronização é um programa pequeno que roda na loja, na mesma rede do relógio de ponto. A cada 2 horas, e sempre que alguém pede em `Registros de ponto`, ele lê do relógio os funcionários, os dados da empresa e as batidas novas e os envia para o Easy Ponto. Ele não tem tela nem banco de dados: guarda só o endereço do Easy Ponto e o token da empresa, que só serve para enviar os dados do relógio dessa empresa.
+O agente de sincronização é um programa pequeno que roda na loja, na mesma rede do relógio de ponto. A cada 2 horas, e sempre que alguém pede em `Registros de ponto`, ele lê do relógio os funcionários, os dados da empresa e as batidas novas e os envia para o Easy Ponto. Ele também leva ao relógio o que é pedido no Easy Ponto: o cadastro, a alteração e a remoção de funcionários e o acerto da data e da hora. Ele não tem tela nem banco de dados: guarda só o endereço do Easy Ponto e o token da empresa, que só serve para trocar dados do relógio dessa empresa.
 
 ## O que você precisa
 
@@ -69,7 +69,18 @@ O botão mostra "Sincronizando…" até a sincronização terminar e então atua
 
 O agente avisa no log quando se conecta para receber os pedidos e quando perde a conexão, e volta a se conectar sozinho. Se o Ably sair do ar, a sincronização de 2 horas continua.
 
-## 6. Importe o AFD quando o agente não alcança o relógio
+## 6. Cadastre os funcionários e acerte a hora do relógio
+
+O Easy Ponto envia ao relógio os funcionários e a hora, sem precisar mexer no próprio relógio:
+
+- Admissão: em `Funcionários`, clique em `Novo funcionário`, preencha o nome, o PIS, o CPF e a matrícula e clique em `Cadastrar`. Depois, no botão `Relógio de ponto` do funcionário, clique em `Enviar para o relógio`. A biometria (digital ou face) continua sendo cadastrada no próprio relógio.
+- Alteração: corrija o nome, o PIS ou a matrícula no cadastro do funcionário e envie-o para o relógio de novo. Até o envio, cada sincronização traz de volta os dados do relógio. O PIS identifica o funcionário no relógio e nas batidas, então só muda antes da primeira batida e com o funcionário fora do relógio.
+- Desligamento: no botão `Relógio de ponto` do funcionário, clique em `Remover do relógio`. A remoção apaga também a biometria dele no relógio, e as batidas continuam no Easy Ponto. Ao salvar um desligamento, o Easy Ponto lembra de remover o funcionário do relógio, e `Pendências` lista os desligados que continuam nele.
+- Data e hora: em `Configurações`, no card da sincronização, clique em `Acertar data e hora do relógio`. O agente acerta o relógio com a hora de Brasília no momento em que executa o pedido.
+
+Os pedidos ficam numa fila da empresa. O Easy Ponto avisa o agente pelo Ably, sem nenhum dado pessoal, e o agente busca os pedidos com o token da empresa, executa um por um e devolve o resultado. Ele também lê a fila sempre que liga e a cada 2 horas, então um pedido feito com o agente desligado é executado quando ele voltar. Os pedidos e a sincronização nunca usam o relógio ao mesmo tempo. A situação de cada pedido (aguardando o agente, em andamento, concluído ou com o erro) aparece no botão `Relógio de ponto` do funcionário e no card da sincronização. Um pedido sem resposta do agente por 10 minutos aparece como falho: confira no relógio se ele foi feito e, se não foi, peça de novo.
+
+## 7. Importe o AFD quando o agente não alcança o relógio
 
 Se o agente não consegue ler o relógio (rede, relógio com defeito) ou uma sincronização é recusada, traga as batidas pelo AFD do relógio, em `.txt`. Em `Configurações`, no card da sincronização, clique em `Importar AFD`:
 
@@ -79,7 +90,7 @@ Se o agente não consegue ler o relógio (rede, relógio com defeito) ou uma sin
 
 As batidas que já estão no Easy Ponto não se repetem, e os funcionários que só aparecem no arquivo entram como desligados. A importação aparece no histórico como "Arquivo AFD". Ela não resolve o aviso de sincronização atrasada: confira o agente mesmo assim.
 
-## 7. Troque o relógio
+## 8. Troque o relógio
 
 O número de cada registro (NSR) recomeça no relógio novo, então o Easy Ponto guarda as batidas e o último NSR de cada relógio da empresa. Para trocar o relógio:
 
@@ -88,7 +99,7 @@ O número de cada registro (NSR) recomeça no relógio novo, então o Easy Ponto
 3. Na próxima sincronização, o agente encontra um número de fabricação diferente e a sincronização é recusada, sem salvar nada. O quadro da sincronização e `Pendências` avisam do relógio encontrado.
 4. Confira o número de fabricação do relógio novo e clique em `Confirmar a troca`. Se o relógio não foi trocado, confira o IP e clique em `Recusar`.
 
-Depois da troca, a sincronização seguinte lê as batidas do relógio novo a partir da data de início, e as do relógio anterior continuam salvas. O AFD do relógio anterior ainda pode ser importado pelo passo 6, digitando o número de fabricação dele. Se a empresa voltar a usar um relógio anterior, a troca é confirmada do mesmo jeito, e a sincronização continua do último NSR recebido dele.
+Depois da troca, a sincronização seguinte lê as batidas do relógio novo a partir da data de início, e as do relógio anterior continuam salvas. O AFD do relógio anterior ainda pode ser importado pelo passo 7, digitando o número de fabricação dele. Se a empresa voltar a usar um relógio anterior, a troca é confirmada do mesmo jeito, e a sincronização continua do último NSR recebido dele.
 
 ## Atualização
 

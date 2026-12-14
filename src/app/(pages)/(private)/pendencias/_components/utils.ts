@@ -16,6 +16,7 @@ import {
   formatSignatureMonth,
   getSignaturesPath
 } from '@/app/utils/time-sheet-signature'
+import { STATUS_PARAMS } from '@/app/utils/user-status'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
 import type { TAlertLimits } from '@/models/journey/types'
@@ -63,6 +64,11 @@ export const PENDING_ITEM_GROUPS: Record<
     title: 'Ex-funcionários sem nome',
     description:
       'Ex-funcionários com batidas no relógio que não estão mais cadastrados nele nem têm o nome no AFD: o nome aparece se a pessoa for cadastrada no relógio de novo.'
+  },
+  'dismissed-on-device': {
+    title: 'Desligados no relógio',
+    description:
+      'Funcionários desligados que continuam cadastrados no relógio de ponto e ainda conseguem bater o ponto nele. Remova-os do relógio em Funcionários.'
   },
   'incomplete-contract': {
     title: 'Contratos sem o limite de horas',
@@ -190,6 +196,12 @@ export const getPendingItemLabel = (
         description: item.lastPunchDate
           ? `Última batida em ${dayjs(item.lastPunchDate).format('DD/MM/YYYY')}`
           : null
+      }
+    }
+    case 'dismissed-on-device': {
+      return {
+        title: item.user.name,
+        description: 'Ainda cadastrado no relógio'
       }
     }
     case 'incomplete-contract': {
@@ -348,6 +360,12 @@ export const getResolvePath = (item: TPendingItem): string => {
     case 'user-without-schedule':
     case 'incomplete-contract': {
       return withName('/funcionarios', item.user.name)
+    }
+    case 'dismissed-on-device': {
+      return `/funcionarios?${new URLSearchParams({
+        nome: item.user.name,
+        situacao: STATUS_PARAMS.dismissed
+      }).toString()}`
     }
     case 'unnamed-user': {
       const parameters = new URLSearchParams({ pis: item.user.pis })

@@ -20,6 +20,7 @@ type TDeviceUserFields = Omit<
   | 'contractWeeklyMinutes'
   | 'birthDate'
   | 'paidBreakExempt'
+  | 'onDevice'
 >
 
 export const mapDeviceUserToUserFields = (
@@ -38,5 +39,6 @@ export const mapDeviceUserToUser = (
     department: null,
     payrollNumber: null,
     position: null,
-    status: DEFAULT_USER_STATUS
+    status: DEFAULT_USER_STATUS,
+    onDevice: true
   }))
