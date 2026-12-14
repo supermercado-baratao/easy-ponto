@@ -35,7 +35,7 @@ export type TCompanySession = {
   role: string
   canEdit: boolean
   company: TCompanyWithDeviceCredentials
-  companies: { id: string; name: string }[]
+  companies: { id: string; name: string; role: string }[]
 }
 
 export const getSession = cache(
@@ -100,7 +100,7 @@ export const requireCompany = async (): Promise<TCompanySession> => {
     company: membership.company,
     companies: memberships
       .filter(({ role }) => role !== EMPLOYEE_ROLE)
-      .map(({ company: { id, name } }) => ({ id, name }))
+      .map(({ role, company: { id, name } }) => ({ id, name, role }))
   }
 }
 

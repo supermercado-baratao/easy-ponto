@@ -5,7 +5,6 @@ import { Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 
 import { Button } from '@/app/components/ui/shadcn/button'
-import { SidebarMenuButton } from '@/app/components/ui/shadcn/sidebar'
 
 const Icon = () => {
   return (
@@ -16,27 +15,11 @@ const Icon = () => {
   )
 }
 
-type TToggleThemeProps = {
-  variant?: 'default' | 'sidebar'
-} & React.ComponentProps<'button'>
-
-export const ToggleTheme = ({
-  variant = 'default',
-  ...props
-}: TToggleThemeProps) => {
+export const ToggleTheme = (props: React.ComponentProps<'button'>) => {
   const { setTheme } = useTheme()
 
   const handleThemeChange = () => {
     setTheme((theme) => (theme === 'dark' ? 'light' : 'dark'))
-  }
-
-  if (variant === 'sidebar') {
-    return (
-      <SidebarMenuButton {...props} onClick={handleThemeChange}>
-        <Icon />
-        <span>Mudar Tema</span>
-      </SidebarMenuButton>
-    )
   }
 
   return (

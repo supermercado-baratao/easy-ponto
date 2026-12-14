@@ -4,7 +4,7 @@ Code: `src/infra/auth.ts`, `src/entry/session.ts`, `src/models/account/`, `src/m
 
 ## Companies
 
-- Easy Ponto is multi-company: each account belongs to one or more companies and sees only the data of the active one. The company is the organization of better-auth's `organization` plugin (`companies` is its table).
+- Easy Ponto is multi-company: each account belongs to one or more companies and sees only the data of the active one. The top of the sidebar shows the active company and the account's role in it, and switches to another of the account's companies (`switchCompany`, the session's active organization). The company is the organization of better-auth's `organization` plugin (`companies` is its table).
 - The fields of `companies` read from the device stay empty until the first import. The device credentials belong to the company (`companies.device_credentials_id`).
 - There is no public sign-up. `/configuracao-inicial` creates the first company and its owner while no account exists (`accountModel.setup`), and `/entrar` leads there until then, so the page says why it appears.
 - The setup asks for the code in `SETUP_TOKEN`: until the first account exists, anyone with the app's address reaches it, and whoever gets there first would own the company (#252). Without the variable the page says the setup is blocked and the model refuses it. The code is compared in constant time and, like a password, never travels back in the form's `values`.
