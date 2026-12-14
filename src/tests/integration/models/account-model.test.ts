@@ -2,17 +2,29 @@ import { faker } from '@faker-js/faker'
 import { verifyPassword } from 'better-auth/crypto'
 import { sql } from 'drizzle-orm'
 import { CPF } from 'validation-br/cpf'
-import { beforeAll, beforeEach, describe, expect, test } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi
+} from 'vitest'
 
 import { database } from '@/infra/database/client'
 import type { User } from '@/infra/database/types'
+import {
+  InvalidSetupTokenError,
+  SetupTokenNotConfiguredError
+} from '@/models/account/errors'
 import { accountModel } from '@/models/account/model'
 import { getDefaultPassword, OWNER_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
-import orchestrator, { MOCKED_ADMIN } from '@/tests/orchestrator'
+import orchestrator, { MOCKED_ADMIN, MOCKED_SETUP } from '@/tests/orchestrator'
 
 const findAccount = async (
   authUserId: string
@@ -53,38 +65,45 @@ beforeEach(async () => {
   await orchestrator.clearDatabase()
 })
 
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
 describe('Account Model', () => {
   describe('setup', () => {
     test('Creates the company with its owner', async () => {
-      const { company } = await accountModel.setup({
-        ...MOCKED_ADMIN,
-        passwordConfirmation: MOCKED_ADMIN.password
-      })
+      const { company } = await accountModel.setup(MOCKED_SETUP)
 
       expect(company.name).toBe(MOCKED_ADMIN.companyName)
       expect(await accountModel.isSetUp()).toBe(true)
     })
 
     test('Refuses a second setup', async () => {
-      await accountModel.setup({
-        ...MOCKED_ADMIN,
-        passwordConfirmation: MOCKED_ADMIN.password
-      })
+      await accountModel.setup(MOCKED_SETUP)
 
       await expect(
-        accountModel.setup({
-          ...MOCKED_ADMIN,
-          email: faker.internet.email(),
-          passwordConfirmation: MOCKED_ADMIN.password
-        })
+        accountModel.setup({ ...MOCKED_SETUP, email: faker.internet.email() })
       ).rejects.toThrow()
     })
 
+    test('Refuses a wrong setup token', async () => {
+      await expect(
+        accountModel.setup({ ...MOCKED_SETUP, setupToken: 'wrong-token' })
+      ).rejects.toThrow(InvalidSetupTokenError)
+      expect(await accountModel.isSetUp()).toBe(false)
+    })
+
+    test('Refuses the setup while no setup token is configured', async () => {
+      vi.stubEnv('SETUP_TOKEN', '')
+
+      await expect(accountModel.setup(MOCKED_SETUP)).rejects.toThrow(
+        SetupTokenNotConfiguredError
+      )
+      expect(await accountModel.isSetUp()).toBe(false)
+    })
+
     test('Makes the owner a member of the company', async () => {
-      await accountModel.setup({
-        ...MOCKED_ADMIN,
-        passwordConfirmation: MOCKED_ADMIN.password
-      })
+      await accountModel.setup(MOCKED_SETUP)
       const companyId = await orchestrator.findMockedCompanyId()
 
       const [{ authUserId }] = await database.execute<{ authUserId: string }>(

@@ -6,7 +6,7 @@ Este guia cobre o primeiro acesso de uma empresa. Quem mantém o Easy Ponto publ
 
 ## 1. Crie a conta do administrador
 
-Abra `<endereço do app>/entrar`. Na primeira vez, o app mostra a configuração inicial: informe o nome da empresa, o seu nome, o seu e-mail e uma senha. Essa página só aparece enquanto não existe nenhuma conta, e é com esse e-mail e essa senha que você entra depois.
+Abra `<endereço do app>/entrar`. Na primeira vez, o app mostra a configuração inicial: informe o código de configuração (o `SETUP_TOKEN` que quem publicou o app definiu), o nome da empresa, o seu nome, o seu e-mail e uma senha. Essa página só aparece enquanto não existe nenhuma conta, e é com esse e-mail e essa senha que você entra depois.
 
 ## 2. Configure o relógio de ponto
 

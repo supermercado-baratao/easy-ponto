@@ -49,6 +49,12 @@ export const MOCKED_ADMIN = {
   password: 'senha-do-admin'
 }
 
+export const MOCKED_SETUP = {
+  ...MOCKED_ADMIN,
+  passwordConfirmation: MOCKED_ADMIN.password,
+  setupToken: process.env.SETUP_TOKEN!
+}
+
 const waitForAllServices = async () => {
   await retry(async () => await statusModel.check(), {
     retries: 60,
@@ -82,10 +88,7 @@ const createCompanyData = () => ({
 const REAL_DATA_START_DATE = '2000-01-01'
 
 const populateDatabaseWithRealData = async () => {
-  const { company } = await accountModel.setup({
-    ...MOCKED_ADMIN,
-    passwordConfirmation: MOCKED_ADMIN.password
-  })
+  const { company } = await accountModel.setup(MOCKED_SETUP)
   await deviceCredentialsModel.upsert(
     {
       model: DEFAULT_DEVICE_MODEL,
@@ -206,10 +209,7 @@ const createRegimeVersion = async ({
   )
 
 const populateDatabaseWithMockedData = async () => {
-  const { company: createdCompany } = await accountModel.setup({
-    ...MOCKED_ADMIN,
-    passwordConfirmation: MOCKED_ADMIN.password
-  })
+  const { company: createdCompany } = await accountModel.setup(MOCKED_SETUP)
   const deviceCredentials = await deviceCredentialsModel.upsert(
     {
       model: DEFAULT_DEVICE_MODEL,

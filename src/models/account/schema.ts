@@ -13,6 +13,10 @@ export const passwordSchema = z
 
 export const setupSchema = z
   .object({
+    setupToken: z
+      .string('Informe o código de configuração')
+      .trim()
+      .min(1, 'Informe o código de configuração'),
     companyName: z
       .string('Informe o nome da empresa')
       .trim()

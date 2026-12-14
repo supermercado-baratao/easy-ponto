@@ -42,17 +42,18 @@ Em `Settings > Environment Variables`, além das variáveis do Neon:
 | `BETTER_AUTH_SECRET`           | Production          | A chave que protege as sessões de login. Gere uma com `openssl rand -base64 32`. Sem ela, o app não deixa ninguém entrar.                                                                    |
 | `BETTER_AUTH_SECRET`           | Preview             | Outra chave, gerada do mesmo jeito, para uma sessão de um preview não valer em produção.                                                                                                     |
 | `BETTER_AUTH_URL`              | Production          | O endereço do app, por exemplo `https://ponto.suaempresa.com.br`. Os previews não precisam dela: o app aceita só os endereços do próprio preview.                                            |
+| `SETUP_TOKEN`                  | Production, Preview | O código pedido na configuração inicial, que cria a primeira conta. Gere um com `openssl rand -base64 32`. Sem ele, a configuração inicial fica bloqueada.                                   |
 | `ABLY_API_KEY`                 | Production          | A chave do app de produção do Ably. Sem ela, o botão "Sincronizar" tenta ler o relógio pelo servidor e falha, já que o relógio está na loja; o agente continua sincronizando a cada 2 horas. |
 | `ABLY_API_KEY`                 | Preview             | A chave do app dos previews do Ably.                                                                                                                                                         |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`, para a Vercel instalar com a versão do pnpm do `package.json` (`packageManager`).                                                                                                       |
 
-Guarde o `BETTER_AUTH_SECRET` de produção num lugar seguro: trocá-lo encerra todas as sessões.
+Guarde o `BETTER_AUTH_SECRET` de produção num lugar seguro: trocá-lo encerra todas as sessões. O `SETUP_TOKEN` só serve até a primeira conta existir: depois, a configuração inicial não aparece mais, e o código pode ser removido.
 
 ## 6. Publique
 
 Cada mudança na `main` gera um deploy de produção, e cada pull request, um preview. Faça o primeiro deploy e abra `<endereço do app>/status`: a página mostra a versão do Postgres e as conexões abertas, o que confirma que o app alcança o banco.
 
-Depois, abra `<endereço do app>/entrar`. Enquanto não existe nenhuma conta, o app mostra a configuração inicial, que cria a empresa e o seu primeiro administrador (veja a [instalação](./instalacao.md)).
+Depois, abra `<endereço do app>/entrar`. Enquanto não existe nenhuma conta, o app mostra a configuração inicial, que cria a empresa e o seu primeiro administrador com o código do `SETUP_TOKEN` (veja a [instalação](./instalacao.md)).
 
 ## Limites da Vercel
 
