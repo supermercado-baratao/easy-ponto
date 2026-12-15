@@ -1,9 +1,11 @@
-import { useState, useTransition } from 'react'
+import Link from 'next/link'
+import { useId, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { showActionError } from '@/app/utils/action-error'
+import { SETTINGS_PATHS } from '@/app/utils/settings'
 import type {
   TCompanyChange,
   TDeviceCompanyField
@@ -12,7 +14,14 @@ import type {
 import { loadDeviceChanges, synchronizeFromDevice } from './actions'
 import { SyncDialog } from './sync-dialog'
 
-export const SyncButton = ({ isFormPending }: { isFormPending: boolean }) => {
+export const SyncButton = ({
+  hasDeviceCompany,
+  isFormPending
+}: {
+  hasDeviceCompany: boolean
+  isFormPending: boolean
+}) => {
+  const hintId = useId()
   const [changes, setChanges] = useState<TCompanyChange[]>([])
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [isLoading, startLoading] = useTransition()
@@ -50,10 +59,26 @@ export const SyncButton = ({ isFormPending }: { isFormPending: boolean }) => {
 
   return (
     <>
+      {!hasDeviceCompany && (
+        <p
+          id={hintId}
+          className="min-w-0 flex-1 basis-64 self-center text-sm text-muted-foreground"
+        >
+          Os dados do relógio chegam com a primeira sincronização do{' '}
+          <Link
+            href={SETTINGS_PATHS.device}
+            className="text-foreground underline underline-offset-4"
+          >
+            agente de sincronização
+          </Link>
+          . Até lá, preencha, salve e envie para o relógio.
+        </p>
+      )}
       <Button
         variant="outline"
         type="button"
-        disabled={isPending}
+        disabled={isPending || !hasDeviceCompany}
+        aria-describedby={hasDeviceCompany ? undefined : hintId}
         focusableWhenDisabled
         onClick={loadChanges}
       >

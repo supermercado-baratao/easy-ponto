@@ -20,10 +20,10 @@ const STEP_CONTENT: Record<
     action: 'Cadastrar'
   },
   company: {
-    title: 'Trazer os dados da empresa do relógio',
+    title: 'Preencher os dados da empresa',
     description:
-      'O nome, o endereço, o CNPJ ou CPF e o responsável que o relógio guarda.',
-    action: 'Trazer'
+      'O nome, o endereço, o CNPJ ou CPF e o responsável, que vão para o relógio. Na migração de outro sistema, podem ser trazidos do relógio.',
+    action: 'Preencher'
   },
   'overtime-bands': {
     title: 'Definir os adicionais de hora extra',
