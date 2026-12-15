@@ -1,4 +1,5 @@
 import type {
+  Company,
   DeviceCommand,
   DeviceCredentials,
   User
@@ -7,6 +8,7 @@ import { NotFoundError, ValidationError } from '@/infra/errors'
 import { realtimeService } from '@/infra/realtime'
 import type { TAuditActor } from '@/models/audit-event/utils'
 import { companyModel } from '@/models/company/model'
+import { toDeviceCompany } from '@/models/company/utils'
 import { DeviceNotConfiguredError } from '@/models/device/errors'
 import { deviceModel } from '@/models/device/model'
 import { getSynchronizationChannel } from '@/models/synchronization/utils'
@@ -56,11 +58,18 @@ const toSummary = ({
   finishedAt
 })
 
+const findCompany = async (
+  companyId: string
+): Promise<Company & { deviceCredentials: DeviceCredentials }> => {
+  const company = await companyModel.findUniqueById(companyId)
+  if (!company.deviceCredentials) throw new DeviceNotConfiguredError()
+  return { ...company, deviceCredentials: company.deviceCredentials }
+}
+
 const findCredentials = async (
   companyId: string
 ): Promise<DeviceCredentials> => {
-  const { deviceCredentials } = await companyModel.findUniqueById(companyId)
-  if (!deviceCredentials) throw new DeviceNotConfiguredError()
+  const { deviceCredentials } = await findCompany(companyId)
   return deviceCredentials
 }
 
@@ -93,6 +102,20 @@ const interruptStale = async (companyId: string): Promise<void> => {
   })
 }
 
+const failMissingCompany = async (
+  companyId: string,
+  { id }: DeviceCommand
+): Promise<void> => {
+  await deviceCommandRepository.finish({
+    id,
+    companyId,
+    status: 'failed',
+    errorMessage: 'Os dados da empresa não estão preenchidos.',
+    errorAction:
+      'Preencha os dados em Configurações › Empresa e envie para o relógio de novo.'
+  })
+}
+
 const failMissingUser = async (
   companyId: string,
   { id }: DeviceCommand
@@ -106,13 +129,15 @@ const failMissingUser = async (
   })
 }
 
-// The registration goes as the employee is now, so a change saved after the request still reaches the device
+// The employee and the company go as they are now, so a change saved after the request still reaches the
+// device. The company sent is kept on the command, to become the device's copy (#270)
 const claim = async (input: {
   companyId: string
 }): Promise<TDeviceCommandsClaim> => {
   const { companyId } = companyReferenceSchema.parse(input)
   await interruptStale(companyId)
-  const { model, ip, login, password } = await findCredentials(companyId)
+  const company = await findCompany(companyId)
+  const { model, ip, login, password } = company.deviceCredentials
   const claimed = await deviceCommandRepository.claim(companyId)
   const companyUsers = claimed.some(({ kind }) => kind === 'save-user')
     ? await userRepository.findManyByCompanyId(companyId)
@@ -123,6 +148,20 @@ const claim = async (input: {
     const kind = command.kind as TDeviceCommandKind
     if (kind === 'set-datetime') {
       commands.push({ id: command.id, kind })
+      continue
+    }
+    if (kind === 'save-company') {
+      const deviceCompany = toDeviceCompany(company)
+      if (!deviceCompany) {
+        await failMissingCompany(companyId, command)
+        continue
+      }
+      await deviceCommandRepository.saveCompany({
+        id: command.id,
+        companyId,
+        company: deviceCompany
+      })
+      commands.push({ id: command.id, kind, company: deviceCompany })
       continue
     }
     if (kind === 'remove-user' && command.pis) {
@@ -173,7 +212,10 @@ const finish = async (input: {
           errorMessage: result.failure.message,
           errorAction: result.failure.action
         }
-      : { onDevice: ON_DEVICE_AFTER[command.kind as TDeviceCommandKind] })
+      : {
+          onDevice: ON_DEVICE_AFTER[command.kind as TDeviceCommandKind],
+          savesDeviceCompany: command.kind === 'save-company'
+        })
   })
   if (!finished) throw new DeviceCommandNotRunningError(id)
 }
@@ -268,6 +310,23 @@ const requestRemoveUser = async (
   return await enqueue({ companyId, kind: 'remove-user', user }, actor)
 }
 
+// The saved data goes, not what the form still holds, and the agent reads it again when it takes the command
+const requestSaveCompany = async (
+  input: { companyId: string },
+  actor: TAuditActor
+): Promise<TDeviceCommandSummary> => {
+  const { companyId } = companyReferenceSchema.parse(input)
+  const company = await findCompany(companyId)
+  if (!toDeviceCompany(company)) {
+    throw new ValidationError({
+      message: 'Os dados da empresa não estão preenchidos.',
+      action:
+        'Preencha e salve o tipo de documento e o CPF/CNPJ antes de enviar para o relógio.'
+    })
+  }
+  return await enqueue({ companyId, kind: 'save-company', user: null }, actor)
+}
+
 const requestSetDatetime = async (
   input: { companyId: string },
   actor: TAuditActor
@@ -301,24 +360,37 @@ const findLatestByUser = async (
   )
 }
 
-const findLatestDatetime = async (
-  companyId: string
+const findLatestByKind = async (
+  companyId: string,
+  kind: TDeviceCommandKind
 ): Promise<TDeviceCommandSummary | null> => {
   await interruptStale(companyId)
   const command = await deviceCommandRepository.findLatestByKind({
     companyId,
-    kind: 'set-datetime'
+    kind
   })
   return command ? toSummary(command) : null
 }
+
+const findLatestDatetime = async (
+  companyId: string
+): Promise<TDeviceCommandSummary | null> =>
+  await findLatestByKind(companyId, 'set-datetime')
+
+const findLatestCompany = async (
+  companyId: string
+): Promise<TDeviceCommandSummary | null> =>
+  await findLatestByKind(companyId, 'save-company')
 
 export const deviceCommandModel = {
   claim,
   finish,
   requestSaveUser,
   requestRemoveUser,
+  requestSaveCompany,
   requestSetDatetime,
   findCommand,
   findLatestByUser,
-  findLatestDatetime
+  findLatestDatetime,
+  findLatestCompany
 }

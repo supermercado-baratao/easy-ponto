@@ -8,18 +8,16 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import { formatCnpj, formatCpf } from '@/app/utils/document'
 import { formatSynchronizationTime } from '@/app/utils/synchronization'
+import { DOCUMENT_TYPES } from '@/constants/document-type'
 import { toWallClock } from '@/infra/dayjs'
 import type { TPlatformCompany } from '@/models/platform/types'
-
-// The document type read from the device: 1 is a CNPJ, 0 a CPF
-const CNPJ_DOCUMENT_TYPE = 1
 
 const formatDocument = ({
   tipoDoc,
   cpfCnpj
 }: Pick<TPlatformCompany, 'tipoDoc' | 'cpfCnpj'>): string => {
   if (!cpfCnpj) return '—'
-  return tipoDoc === CNPJ_DOCUMENT_TYPE
+  return tipoDoc === DOCUMENT_TYPES.cnpj
     ? formatCnpj(cpfCnpj)
     : formatCpf(cpfCnpj)
 }

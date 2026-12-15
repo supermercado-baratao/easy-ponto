@@ -176,7 +176,7 @@ export const getSectionSummaries = ({
     items: [
       company.cpfCnpj
         ? { text: formatDocument(company.cpfCnpj) }
-        : { text: 'Dados ainda não trazidos do relógio', warning: true },
+        : { text: 'Dados da empresa não preenchidos', warning: true },
       summarizeCertificate(certificate, now)
     ]
   },

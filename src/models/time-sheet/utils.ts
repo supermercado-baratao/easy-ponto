@@ -1,3 +1,4 @@
+import { DOCUMENT_TYPES } from '@/constants/document-type'
 import { CNPJ_LENGTH, CPF_LENGTH } from '@/constants/length'
 import type { TCompanyWithDeviceCredentials } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
@@ -17,8 +18,7 @@ import type {
 export const toTimeSheetCompany = (
   company: TCompanyWithDeviceCredentials
 ): TTimeSheetCompany => {
-  // The device marks a CNPJ with 1 and a CPF with 0
-  const isCnpj = company.tipoDoc !== 0
+  const isCnpj = company.tipoDoc !== DOCUMENT_TYPES.cpf
   return {
     name: company.name,
     documentType: isCnpj ? 'cnpj' : 'cpf',

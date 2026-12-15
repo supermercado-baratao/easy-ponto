@@ -1,3 +1,4 @@
+import { DOCUMENT_TYPES } from '@/constants/document-type'
 import {
   CNPJ_LENGTH,
   CPF_LENGTH,
@@ -28,9 +29,21 @@ export const mapControlIdCompany = (
   tipoDoc: company.tipo_doc,
   cpfCnpj: normalizeLeftZeros(
     company.cpf_cnpj,
-    company.tipo_doc === 1 ? CNPJ_LENGTH : CPF_LENGTH
+    company.tipo_doc === DOCUMENT_TYPES.cnpj ? CNPJ_LENGTH : CPF_LENGTH
   ),
   cei: company.cei.toString()
+})
+
+// The device takes the CPF and the CEI as numbers, and a company without a CEI has 0 (#270)
+export const mapToControlIdCompany = (
+  company: TDeviceCompany
+): TControlIdCompany => ({
+  name: company.name,
+  address: company.address,
+  cpf: Number(company.cpf || 0),
+  tipo_doc: company.tipoDoc,
+  cpf_cnpj: company.cpfCnpj,
+  cei: Number(company.cei || 0)
 })
 
 export const mapControlIdUser = (user: TControlIdUser): TDeviceUser => ({

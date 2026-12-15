@@ -2,6 +2,7 @@
 
 import { refresh } from 'next/cache'
 
+import type { TDeviceCommandState } from '@/app/components/blocks/device-command/types'
 import { handleAction, type TActionState } from '@/entry/action'
 import { handleFormAction } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
@@ -11,6 +12,7 @@ import type {
   TCompanyChange,
   TDeviceCompanyField
 } from '@/models/company/types'
+import { deviceCommandModel } from '@/models/device-command/model'
 import { synchronizationModel } from '@/models/synchronization/model'
 
 import type { TCompanyFormValues, TCompanyState } from './types'
@@ -57,4 +59,17 @@ export const synchronizeFromDevice = async (
     refresh()
     return data
   })
+}
+
+export const sendToDevice = async (): Promise<TDeviceCommandState> => {
+  const { company, actor } = await requireEditor()
+  const result = await handleAction(
+    async () =>
+      await deviceCommandModel.requestSaveCompany(
+        { companyId: company.id },
+        actor
+      )
+  )
+  if (result.success) refresh()
+  return result
 }

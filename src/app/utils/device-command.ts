@@ -9,6 +9,7 @@ import { formatSynchronizationTime } from './synchronization'
 export const DEVICE_COMMAND_KIND_LABELS: Record<TDeviceCommandKind, string> = {
   'save-user': 'Envio para o relógio',
   'remove-user': 'Remoção do relógio',
+  'save-company': 'Envio dos dados da empresa',
   'set-datetime': 'Acerto da data e da hora'
 }
 
@@ -38,6 +39,7 @@ export const DEVICE_COMMAND_SUCCESS_MESSAGES: Record<
 > = {
   'save-user': 'Funcionário enviado para o relógio!',
   'remove-user': 'Funcionário removido do relógio!',
+  'save-company': 'Dados da empresa enviados para o relógio!',
   'set-datetime': 'Data e hora do relógio acertadas!'
 }
 

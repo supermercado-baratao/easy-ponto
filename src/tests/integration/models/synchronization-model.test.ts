@@ -342,7 +342,7 @@ describe('Synchronization Model', () => {
       name: 'MERCADO DO RELOGIO',
       address: 'RUA DO RELOGIO, 1',
       cpf: CPF.fake().value,
-      tipoDoc: 0,
+      tipoDoc: 2,
       cpfCnpj: CPF.fake().value,
       cei: '0'
     }

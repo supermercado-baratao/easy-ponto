@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest'
 
-import { diffDeviceCompany, getMissingSetupSteps } from './utils'
+import {
+  diffDeviceCompany,
+  getMissingSetupSteps,
+  toDeviceCompany
+} from './utils'
 
 describe('getMissingSetupSteps', () => {
   const device = { deviceCredentialsId: 'device', cpfCnpj: '12345678000190' }
@@ -88,5 +92,38 @@ describe('diffDeviceCompany', () => {
 
   test('Returns no change when the saved company matches the device', () => {
     expect(diffDeviceCompany(deviceCompany, deviceCompany)).toEqual([])
+  })
+})
+
+describe('toDeviceCompany', () => {
+  const company = {
+    name: 'MERCADO',
+    address: 'RUA A, 1',
+    cpf: '029.982.247-25',
+    tipoDoc: 1,
+    cpfCnpj: '01.222.333/0001-81',
+    cei: ''
+  }
+
+  test('Keeps only the digits of the documents and sends 0 for a missing CEI', () => {
+    expect(toDeviceCompany(company)).toEqual({
+      name: 'MERCADO',
+      address: 'RUA A, 1',
+      cpf: '02998224725',
+      tipoDoc: 1,
+      cpfCnpj: '01222333000181',
+      cei: '0'
+    })
+  })
+
+  test('Pads the document as a CPF when the employer is a person', () => {
+    expect(
+      toDeviceCompany({ ...company, tipoDoc: 2, cpfCnpj: '2998224725' })
+    ).toMatchObject({ tipoDoc: 2, cpfCnpj: '02998224725' })
+  })
+
+  test('Returns null without the document type or the CPF/CNPJ', () => {
+    expect(toDeviceCompany({ ...company, tipoDoc: null })).toBeNull()
+    expect(toDeviceCompany({ ...company, cpfCnpj: null })).toBeNull()
   })
 })

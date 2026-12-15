@@ -1,7 +1,12 @@
 import { and, asc, desc, eq, isNotNull, lt } from 'drizzle-orm'
 
 import { database } from '@/infra/database/client'
-import { deviceCommands, users } from '@/infra/database/schema'
+import {
+  companies,
+  deviceCommands,
+  devicesCredentials,
+  users
+} from '@/infra/database/schema'
 import type { DeviceCommand } from '@/infra/database/types'
 
 const PENDING_STATUS = 'pending'
@@ -96,17 +101,35 @@ export const deviceCommandRepository = {
     )
   },
 
-  // The employee's place on the device changes with the command that put them there or took them out
+  saveCompany: async ({
+    id,
+    companyId,
+    company
+  }: Pick<DeviceCommand, 'id' | 'companyId'> & {
+    company: NonNullable<DeviceCommand['company']>
+  }): Promise<void> => {
+    await database
+      .update(deviceCommands)
+      .set({ company })
+      .where(
+        and(eq(deviceCommands.id, id), eq(deviceCommands.companyId, companyId))
+      )
+  },
+
+  // The employee's place on the device changes with the command that put them there or took them out, and
+  // the device's copy of the company with the command that sent it (#270)
   finish: async ({
     id,
     companyId,
     status,
     errorMessage = null,
     errorAction = null,
-    onDevice
+    onDevice,
+    savesDeviceCompany = false
   }: Pick<DeviceCommand, 'id' | 'companyId' | 'status'> &
     Partial<Pick<DeviceCommand, 'errorMessage' | 'errorAction'>> & {
       onDevice?: boolean
+      savesDeviceCompany?: boolean
     }): Promise<DeviceCommand | null> =>
     await database.transaction(async (tx) => {
       const [command = null] = await tx
@@ -127,6 +150,18 @@ export const deviceCommandRepository = {
           .where(
             and(eq(users.id, command.userId), eq(users.companyId, companyId))
           )
+      }
+      if (savesDeviceCompany && command?.company) {
+        const [company] = await tx
+          .select({ deviceCredentialsId: companies.deviceCredentialsId })
+          .from(companies)
+          .where(eq(companies.id, companyId))
+        if (company?.deviceCredentialsId) {
+          await tx
+            .update(devicesCredentials)
+            .set({ deviceCompany: command.company })
+            .where(eq(devicesCredentials.id, company.deviceCredentialsId))
+        }
       }
       return command
     }),

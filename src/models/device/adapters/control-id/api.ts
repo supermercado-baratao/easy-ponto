@@ -49,8 +49,8 @@ const normalizeUrl = ({
 }): string => `${path}.fcgi?session=${session}&mode=671`
 
 // Without `mode=671` the user commands take the PIS, which identifies the users of the AFD this device
-// records, while with it they would take the CPF (#231)
-const toPisUrl = ({
+// records, while with it they would take the CPF (#231). The employer commands are documented without it (#270)
+const toUrlWithoutMode = ({
   path,
   session
 }: {
@@ -129,7 +129,7 @@ const loadUsersByPis = async (
   const {
     data: { users }
   }: { data: { users?: TControlIdUser[] } } = await api.post(
-    toPisUrl({ path: '/load_users', session }),
+    toUrlWithoutMode({ path: '/load_users', session }),
     { users_pis: pisList }
   )
   return users ?? []
@@ -140,7 +140,7 @@ const addUsers = async (
   session: string,
   users: TControlIdUserInput[]
 ): Promise<void> => {
-  await api.post(toPisUrl({ path: '/add_users', session }), {
+  await api.post(toUrlWithoutMode({ path: '/add_users', session }), {
     do_match: false,
     users
   })
@@ -151,7 +151,7 @@ const updateUsers = async (
   session: string,
   users: TControlIdUserInput[]
 ): Promise<void> => {
-  await api.post(toPisUrl({ path: '/update_users', session }), {
+  await api.post(toUrlWithoutMode({ path: '/update_users', session }), {
     do_match: false,
     users
   })
@@ -162,7 +162,7 @@ const removeUsers = async (
   session: string,
   pisList: number[]
 ): Promise<void> => {
-  await api.post(toPisUrl({ path: '/remove_users', session }), {
+  await api.post(toUrlWithoutMode({ path: '/remove_users', session }), {
     users: pisList
   })
 }
@@ -187,6 +187,16 @@ const loadCompany = async (
     normalizeUrl({ path: '/load_company', session })
   )
   return company
+}
+
+const editCompany = async (
+  api: AxiosInstance,
+  session: string,
+  company: TControlIdCompany
+): Promise<void> => {
+  await api.post(toUrlWithoutMode({ path: '/edit_company', session }), {
+    company
+  })
 }
 
 const getSystemInformation = async (
@@ -333,6 +343,7 @@ export const controlIdApi = {
   removeUsers,
   exportUsers,
   loadCompany,
+  editCompany,
   getSystemInformation,
   getAboutRep,
   getIdCloudStatus,

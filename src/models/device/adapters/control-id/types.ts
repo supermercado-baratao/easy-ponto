@@ -36,12 +36,13 @@ export type TControlIdUserInput = {
   registration: number
 }
 
+// Since firmware 260 the device returns the CPF/CNPJ as a string, and the older ones as a number
 export type TControlIdCompany = {
   name: string
   address: string
   cpf: number
   tipo_doc: number
-  cpf_cnpj: number
+  cpf_cnpj: number | string
   cei: number
 }
 

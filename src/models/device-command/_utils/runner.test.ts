@@ -19,6 +19,15 @@ const CONNECTION = {
 
 const USER = { name: 'Maria Teste', pis: '012345678901', registration: '42' }
 
+const COMPANY = {
+  name: 'Supermercado Teste',
+  address: 'Rua Teste, 1',
+  cpf: '02998224725',
+  tipoDoc: 1,
+  cpfCnpj: '01222333000181',
+  cei: '0'
+}
+
 const createClient = (
   commands: TAgentDeviceCommand[]
 ): TDeviceCommandClient & {
@@ -43,6 +52,7 @@ const createDevice = (
   loadAfd: async () => '',
   saveUser: vi.fn(async (): Promise<void> => {}),
   removeUser: vi.fn(async (): Promise<void> => {}),
+  saveCompany: vi.fn(async (): Promise<void> => {}),
   setDatetime: vi.fn(async (): Promise<void> => {}),
   ...adapter
 })
@@ -63,16 +73,19 @@ describe('runDeviceCommands', () => {
   test('Runs each command in order and sends its result', async () => {
     const client = createClient([
       { id: 'save', kind: 'save-user', user: USER },
-      { id: 'remove', kind: 'remove-user', pis: '012345678902' }
+      { id: 'remove', kind: 'remove-user', pis: '012345678902' },
+      { id: 'company', kind: 'save-company', company: COMPANY }
     ])
     const device = createDevice()
 
-    expect(await runDeviceCommands(client, () => device)).toBe(2)
+    expect(await runDeviceCommands(client, () => device)).toBe(3)
     expect(device.saveUser).toHaveBeenCalledWith(USER)
     expect(device.removeUser).toHaveBeenCalledWith('012345678902')
+    expect(device.saveCompany).toHaveBeenCalledWith(COMPANY)
     expect(client.results).toEqual([
       ['save', { status: 'succeeded' }],
-      ['remove', { status: 'succeeded' }]
+      ['remove', { status: 'succeeded' }],
+      ['company', { status: 'succeeded' }]
     ])
   })
 

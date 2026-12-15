@@ -3,12 +3,17 @@
 import { useActionState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
+import { DeviceCommandStatus } from '@/app/components/blocks/device-command/device-command-status'
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { SettingsSection } from '@/app/components/ui/custom/settings'
+import { useDeviceCommand } from '@/app/hooks/use-device-command'
 import { showActionError } from '@/app/utils/action-error'
+import { DOCUMENT_TYPES } from '@/constants/document-type'
 import type { Company } from '@/infra/database/types'
+import type { TDeviceCommandSummary } from '@/models/device-command/types'
 
 import { save } from './actions'
+import { SendButton } from './send-button'
 import { SubmitButton } from './submit-button'
 import { SyncButton } from './sync-button'
 import type { TCompanyFormValues, TCompanyState } from './types'
@@ -16,6 +21,7 @@ import type { TCompanyFormValues, TCompanyState } from './types'
 type TCompanyFormProps = {
   company: Company
   hasDevice: boolean
+  command: TDeviceCommandSummary | null
 }
 
 const toFormValues = (company: Company): TCompanyFormValues => ({
@@ -28,7 +34,12 @@ const toFormValues = (company: Company): TCompanyFormValues => ({
   registration: company.registration ?? ''
 })
 
-export const CompanyForm = ({ company, hasDevice }: TCompanyFormProps) => {
+export const CompanyForm = ({
+  company,
+  hasDevice,
+  command: latestCommand
+}: TCompanyFormProps) => {
+  const command = useDeviceCommand(latestCommand)
   const initialState: TCompanyState = {}
   const [state, formAction, pending] = useActionState(save, initialState)
   const formReference = useRef<HTMLFormElement>(null)
@@ -61,12 +72,17 @@ export const CompanyForm = ({ company, hasDevice }: TCompanyFormProps) => {
       title="Dados da empresa"
       description={
         hasDevice
-          ? 'Os dados que o relógio de ponto guarda. Traga-os do relógio ou corrija-os aqui.'
-          : 'Com o relógio de ponto cadastrado, estes dados podem ser trazidos dele.'
+          ? 'Os dados do empregador no relógio de ponto. Traga-os do relógio, ou preencha, salve e envie para ele.'
+          : 'Com o relógio de ponto cadastrado, estes dados podem ser trazidos dele ou enviados para ele.'
       }
       footer={
         <>
-          {hasDevice && <SyncButton isFormPending={pending} />}
+          {hasDevice && (
+            <>
+              <SyncButton isFormPending={pending} />
+              <SendButton command={command} isFormPending={pending} />
+            </>
+          )}
           <SubmitButton pending={pending} />
         </>
       }
@@ -110,8 +126,14 @@ export const CompanyForm = ({ company, hasDevice }: TCompanyFormProps) => {
           description="Diz se o campo CPF/CNPJ guarda um CPF ou um CNPJ."
           defaultValue={values.tipoDoc}
           options={[
-            { value: '0', label: '0 - CPF' },
-            { value: '1', label: '1 - CNPJ' }
+            {
+              value: String(DOCUMENT_TYPES.cnpj),
+              label: `${DOCUMENT_TYPES.cnpj} - CNPJ`
+            },
+            {
+              value: String(DOCUMENT_TYPES.cpf),
+              label: `${DOCUMENT_TYPES.cpf} - CPF`
+            }
           ]}
           error={errors?.tipoDoc}
         />
@@ -137,6 +159,11 @@ export const CompanyForm = ({ company, hasDevice }: TCompanyFormProps) => {
           error={errors?.registration}
         />
       </form>
+      {command && (
+        <div className="border-t py-5">
+          <DeviceCommandStatus command={command} />
+        </div>
+      )}
     </SettingsSection>
   )
 }
