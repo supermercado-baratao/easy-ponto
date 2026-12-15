@@ -4,6 +4,7 @@ import { Check, Copy } from 'lucide-react'
 import { useId, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
+import { GuideLink } from '@/app/components/ui/custom/guide-link'
 import { Loader } from '@/app/components/ui/custom/loader'
 import {
   AlertDialog,
@@ -83,7 +84,8 @@ export const TokenButton = ({ hasToken }: { hasToken: boolean }) => {
               <AlertDialogDescription>
                 Copie o token para a variável EASY_PONTO_TOKEN do arquivo .env
                 do agente de sincronização e reinicie o agente. O token não será
-                mostrado de novo.
+                mostrado de novo. Para instalar e configurar o agente, veja o{' '}
+                <GuideLink guide="agent">guia do agente</GuideLink>.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="grid gap-3">

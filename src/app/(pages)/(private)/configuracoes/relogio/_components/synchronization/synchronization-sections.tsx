@@ -1,3 +1,4 @@
+import { GuideLink } from '@/app/components/ui/custom/guide-link'
 import {
   SettingsRow,
   SettingsSection
@@ -136,6 +137,11 @@ export const AgentSection = ({
 }) => (
   <SettingsSection
     title="Agente de sincronização"
+    action={
+      <GuideLink guide="agent" variant="button" className="ml-auto">
+        Como instalar o agente
+      </GuideLink>
+    }
     description={`O programa instalado na rede da loja, que envia ao Easy Ponto os funcionários e as batidas do relógio a cada ${SYNCHRONIZATION_INTERVAL_HOURS} horas e quando alguém sincroniza em Registros de Ponto. Cada sincronização continua do último registro recebido (NSR) do relógio e é recusada se faltar algum, para que nenhuma batida se perca.`}
   >
     <SettingsRow

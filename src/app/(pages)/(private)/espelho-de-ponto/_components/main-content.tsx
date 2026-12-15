@@ -2,6 +2,7 @@ import { Info } from 'lucide-react'
 import Link from 'next/link'
 
 import { Header } from '@/app/components/blocks/header'
+import { GuideLink } from '@/app/components/ui/custom/guide-link'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import {
   Alert,
@@ -61,21 +62,30 @@ export const MainContent = ({
 
   return (
     <>
-      <Header title="Espelho de Ponto" />
+      <Header title="Espelho de Ponto">
+        <GuideLink guide="timeSheet" variant="button" iconOnlyOnPhones>
+          Sobre o Espelho de Ponto e o AEJ
+        </GuideLink>
+      </Header>
       <_MainContent className="flex flex-col gap-4">
         {aejIssue && (
-          <Alert id={AEJ_ISSUE_ID} role="status" className="max-w-2xl">
+          <Alert role="status" className="max-w-2xl">
             <Info aria-hidden="true" />
             <AlertTitle>O AEJ ainda não pode ser gerado</AlertTitle>
             <AlertDescription>
               <p>
-                {aejIssue}
+                <span id={AEJ_ISSUE_ID}>{aejIssue}</span>
                 {canEdit && (
                   <>
                     {' '}
                     Envie o certificado em <SettingsLink />.
                   </>
-                )}
+                )}{' '}
+                Saiba mais no{' '}
+                <GuideLink guide="timeSheet">
+                  guia do Espelho de Ponto e do AEJ
+                </GuideLink>
+                .
               </p>
             </AlertDescription>
           </Alert>

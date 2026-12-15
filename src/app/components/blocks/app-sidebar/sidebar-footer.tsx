@@ -29,6 +29,7 @@ import {
   SidebarMenuItem,
   useSidebar
 } from '@/app/components/ui/shadcn/sidebar'
+import { REPOSITORY_URL } from '@/app/utils/guides'
 
 import { Search } from './search'
 import type { TSidebarAccount } from './types'
@@ -131,7 +132,7 @@ const AccountMenu = ({
         <DropdownMenuLinkItem
           closeOnClick
           className="text-xs text-muted-foreground"
-          href="https://github.com/supermercado-baratao/easy-ponto"
+          href={REPOSITORY_URL}
           target="_blank"
           rel="noopener noreferrer"
         >
