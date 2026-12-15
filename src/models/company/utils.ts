@@ -1,4 +1,7 @@
+import { DOCUMENT_TYPES } from '@/constants/document-type'
+import { CNPJ_LENGTH, CPF_LENGTH } from '@/constants/length'
 import type { Company, OvertimeBand } from '@/infra/database/types'
+import { normalizeLeftZeros } from '@/infra/normalize'
 import type { TDeviceCompany } from '@/models/device/types'
 import { DEFAULT_JOURNEY_REGIME_VERSIONS } from '@/models/journey-regime/utils'
 import {
@@ -42,8 +45,8 @@ export const COMPANY_SETUP_STEPS = [
 
 export type TCompanySetupStep = (typeof COMPANY_SETUP_STEPS)[number]
 
-// A company starts without the device and with only its name (#94): the rest is read from the device,
-// except the overtime percentages of its agreement (#105)
+// A company starts without the device and with only its name (#94): the rest is read from the device or
+// typed in, except the overtime percentages of its agreement (#105)
 export const getMissingSetupSteps = (
   {
     deviceCredentialsId,
@@ -90,8 +93,31 @@ export const DEVICE_COMPANY_FIELD_LABELS: Record<TDeviceCompanyField, string> =
   }
 
 export const DOCUMENT_TYPE_LABELS: Record<string, string> = {
-  '0': '0 - CPF',
-  '1': '1 - CNPJ'
+  [DOCUMENT_TYPES.cnpj]: `${DOCUMENT_TYPES.cnpj} - CNPJ`,
+  [DOCUMENT_TYPES.cpf]: `${DOCUMENT_TYPES.cpf} - CPF`
+}
+
+const toDigits = (value: string | null): string =>
+  value ? value.replaceAll(/\D/g, '') : ''
+
+// The data goes as the device returns it, with every digit of the documents and 0 for a missing CEI, so
+// the copy saved after a successful send matches the next synchronization (#270)
+export const toDeviceCompany = (
+  company: Pick<Company, TDeviceCompanyField>
+): TDeviceCompany | null => {
+  const { tipoDoc, cpfCnpj } = company
+  if (tipoDoc === null || !cpfCnpj) return null
+  return {
+    name: company.name,
+    address: company.address ?? '',
+    cpf: normalizeLeftZeros(toDigits(company.cpf), CPF_LENGTH),
+    tipoDoc,
+    cpfCnpj: normalizeLeftZeros(
+      toDigits(cpfCnpj),
+      tipoDoc === DOCUMENT_TYPES.cnpj ? CNPJ_LENGTH : CPF_LENGTH
+    ),
+    cei: String(Number(toDigits(company.cei)))
+  }
 }
 
 const toText = (value: string | number | null): string =>

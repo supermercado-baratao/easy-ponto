@@ -99,3 +99,17 @@ export class DeviceUserNotRemovedError extends KnownError {
     this.name = 'DeviceUserNotRemovedError'
   }
 }
+
+// The device answers the employer command without a result too, so the adapter reads the employer back (#270)
+export class DeviceCompanyNotSavedError extends KnownError {
+  constructor(cause: unknown) {
+    super({
+      message: 'O relógio de ponto não gravou os dados da empresa.',
+      action:
+        'Confira os dados da empresa e envie de novo. Se o erro continuar, cadastre o empregador no próprio relógio.',
+      statusCode: 502,
+      cause
+    })
+    this.name = 'DeviceCompanyNotSavedError'
+  }
+}

@@ -2006,6 +2006,16 @@ export const deviceCommands = pgTable(
     status: text('status').notNull().default('pending'),
     userId: text('user_id'),
     pis: text('pis'),
+    // What a `save-company` sent, read when the agent took it, which becomes the device's copy once it
+    // succeeds (#270)
+    company: jsonb('company').$type<{
+      name: string
+      address: string
+      cpf: string
+      tipoDoc: number
+      cpfCnpj: string
+      cei: string
+    }>(),
     startedAt: datetime('started_at'),
     finishedAt: datetime('finished_at'),
     errorMessage: text('error_message'),

@@ -1,5 +1,9 @@
 import type { DeviceCommand } from '@/infra/database/types'
-import type { TDeviceConnection, TDeviceUserInput } from '@/models/device/types'
+import type {
+  TDeviceCompany,
+  TDeviceConnection,
+  TDeviceUserInput
+} from '@/models/device/types'
 import type { TSynchronizationFailure } from '@/models/synchronization/types'
 
 import type { DEVICE_COMMAND_KINDS, DEVICE_COMMAND_STATUSES } from './utils'
@@ -8,11 +12,12 @@ export type TDeviceCommandKind = (typeof DEVICE_COMMAND_KINDS)[number]
 
 export type TDeviceCommandStatus = (typeof DEVICE_COMMAND_STATUSES)[number]
 
-// What the agent runs: a registration carries the employee as they are when the agent reads it, and the date
-// and time is the store's when the agent runs it, never the one of the request
+// What the agent runs: a registration carries the employee, and a `save-company` the company, as they are
+// when the agent reads it, and the date and time is the store's when the agent runs it, never the one of the request
 export type TAgentDeviceCommand = { id: string } & (
   | { kind: 'save-user'; user: TDeviceUserInput }
   | { kind: 'remove-user'; pis: string }
+  | { kind: 'save-company'; company: TDeviceCompany }
   | { kind: 'set-datetime' }
 )
 

@@ -1,6 +1,7 @@
 export const DEVICE_COMMAND_KINDS = [
   'save-user',
   'remove-user',
+  'save-company',
   'set-datetime'
 ] as const
 

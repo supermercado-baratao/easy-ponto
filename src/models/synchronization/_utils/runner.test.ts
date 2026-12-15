@@ -48,6 +48,7 @@ const createDevice = (afd: string): TDeviceAdapter => ({
   loadSerialNumber: async () => '00000000000000042',
   loadAfd: vi.fn(async () => afd),
   saveUser: async (): Promise<void> => {},
+  saveCompany: async (): Promise<void> => {},
   removeUser: async (): Promise<void> => {},
   setDatetime: async (): Promise<void> => {}
 })

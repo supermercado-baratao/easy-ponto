@@ -1,11 +1,18 @@
 import { isCNPJ, isCPF } from 'validation-br'
 import { z } from 'zod'
 
+import { DOCUMENT_TYPES } from '@/constants/document-type'
+
+const DOCUMENT_TYPE_VALUES = [
+  String(DOCUMENT_TYPES.cnpj),
+  String(DOCUMENT_TYPES.cpf)
+] as const
+
 const schema = z.object({
   name: z.string().min(1).max(255),
   address: z.string().min(1).max(255),
   cpf: z.string().refine((value) => isCPF(value), { message: 'CPF inválido' }),
-  tipoDoc: z.preprocess(String, z.enum(['0', '1']).transform(Number)),
+  tipoDoc: z.preprocess(String, z.enum(DOCUMENT_TYPE_VALUES).transform(Number)),
   cpfCnpj: z.string(),
   cei: z.string(),
   registration: z.string().nullable().optional()
@@ -15,7 +22,7 @@ const refineDocument = (
   data: { tipoDoc: number; cpfCnpj: string },
   context: z.RefinementCtx
 ): void => {
-  if (data.tipoDoc === 0 && !isCPF(data.cpfCnpj)) {
+  if (data.tipoDoc === DOCUMENT_TYPES.cpf && !isCPF(data.cpfCnpj)) {
     context.addIssue({
       code: 'invalid_value',
       values: [data.cpfCnpj],
@@ -24,7 +31,7 @@ const refineDocument = (
     })
   }
 
-  if (data.tipoDoc === 1 && !isCNPJ(data.cpfCnpj)) {
+  if (data.tipoDoc === DOCUMENT_TYPES.cnpj && !isCNPJ(data.cpfCnpj)) {
     context.addIssue({
       code: 'invalid_value',
       values: [data.cpfCnpj],
@@ -46,7 +53,7 @@ export const updateSchema = schema
     id: z.uuid()
   })
   .superRefine((data, context) => {
-    if (data.tipoDoc === 0) {
+    if (data.tipoDoc === DOCUMENT_TYPES.cpf) {
       if (!data.cpfCnpj || !isCPF(data.cpfCnpj)) {
         context.addIssue({
           code: 'invalid_value',
@@ -58,7 +65,10 @@ export const updateSchema = schema
       return
     }
 
-    if (data.tipoDoc === 1 && (!data.cpfCnpj || !isCNPJ(data.cpfCnpj))) {
+    if (
+      data.tipoDoc === DOCUMENT_TYPES.cnpj &&
+      (!data.cpfCnpj || !isCNPJ(data.cpfCnpj))
+    ) {
       context.addIssue({
         code: 'invalid_value',
         values: [data.cpfCnpj],

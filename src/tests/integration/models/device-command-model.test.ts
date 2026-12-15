@@ -15,11 +15,12 @@ import { ValidationError } from '@/infra/errors'
 import { realtimeService } from '@/infra/realtime'
 import { companyModel } from '@/models/company/model'
 import { DeviceNotConfiguredError } from '@/models/device/errors'
-import type { TDeviceUserInput } from '@/models/device/types'
+import type { TDeviceCompany, TDeviceUserInput } from '@/models/device/types'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { DeviceCommandNotFoundError } from '@/models/device-command/errors'
 import { deviceCommandModel } from '@/models/device-command/model'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { platformModel } from '@/models/platform/model'
 import { userModel } from '@/models/user/model'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { mockDeviceAdapter } from '@/tests/_utils/device-adapter'
@@ -52,6 +53,17 @@ const createUser = async (companyId: string) =>
     },
     TEST_ACTOR
   )
+
+const fillCompany = async (companyId: string) => {
+  const data = { ...orchestrator.createCompanyData(), cei: '' }
+  await companyModel.save({ id: companyId, ...data })
+  return data
+}
+
+const findDeviceCompany = async (companyId: string) => {
+  const { deviceCredentials } = await companyModel.findUniqueById(companyId)
+  return deviceCredentials?.deviceCompany ?? null
+}
 
 const isOnDevice = async (companyId: string, id: string) => {
   const users = await userModel.findManyByCompanyId(companyId)
@@ -284,6 +296,120 @@ describe('deviceCommandModel', () => {
       expect(
         await deviceCommandModel.findLatestDatetime(companyId)
       ).toMatchObject({ id: command.id, status: 'succeeded' })
+    })
+  })
+
+  describe('requestSaveCompany', () => {
+    test("Sends the saved company and keeps it as the device's copy", async () => {
+      const companyId = await createCompany()
+      const data = await fillCompany(companyId)
+      const saved: TDeviceCompany[] = []
+      mockDeviceAdapter({
+        saveCompany: async (company) => {
+          saved.push(company)
+        }
+      })
+
+      const command = await deviceCommandModel.requestSaveCompany(
+        { companyId },
+        TEST_ACTOR
+      )
+
+      expect(saved).toEqual([
+        {
+          name: data.name,
+          address: data.address,
+          cpf: data.cpf.replaceAll(/\D/g, ''),
+          tipoDoc: data.tipoDoc,
+          cpfCnpj: data.cpfCnpj.replaceAll(/\D/g, ''),
+          cei: '0'
+        }
+      ])
+      expect(command).toMatchObject({
+        kind: 'save-company',
+        status: 'succeeded',
+        userId: null
+      })
+      expect(await findDeviceCompany(companyId)).toEqual(saved[0])
+      expect(
+        await deviceCommandModel.findLatestCompany(companyId)
+      ).toMatchObject({ id: command.id })
+    })
+
+    test('Sends the company as it is when the agent takes the command', async () => {
+      const companyId = await createCompany()
+      const data = await fillCompany(companyId)
+      queueOnly()
+      await deviceCommandModel.requestSaveCompany({ companyId }, TEST_ACTOR)
+      await companyModel.save({ id: companyId, ...data, name: 'Mercado Novo' })
+
+      const { commands } = await deviceCommandModel.claim({ companyId })
+
+      expect(commands).toEqual([
+        {
+          id: expect.any(String),
+          kind: 'save-company',
+          company: expect.objectContaining({ name: 'Mercado Novo' })
+        }
+      ])
+    })
+
+    test("Keeps the device's copy when the device refuses the company", async () => {
+      const companyId = await createCompany()
+      await fillCompany(companyId)
+      mockDeviceAdapter({
+        saveCompany: async () => {
+          throw new ValidationError({
+            message: 'O relógio recusou.',
+            action: 'Tente de novo.'
+          })
+        }
+      })
+
+      const command = await deviceCommandModel.requestSaveCompany(
+        { companyId },
+        TEST_ACTOR
+      )
+
+      expect(command).toMatchObject({
+        status: 'failed',
+        errorMessage: 'O relógio recusou.'
+      })
+      expect(await findDeviceCompany(companyId)).toBeNull()
+    })
+
+    test('Refuses a company without the CPF/CNPJ', async () => {
+      const { companyId } = await platformModel.createCompany(
+        {
+          companyName: 'Mercado Sem Dados',
+          name: 'Dona Teste',
+          email: faker.internet.email(),
+          password: faker.internet.password({ length: 12 })
+        },
+        TEST_ACTOR
+      )
+      await deviceCredentialsModel.upsert(
+        {
+          model: DEFAULT_DEVICE_MODEL,
+          companyId,
+          ip: faker.internet.ipv4(),
+          login: faker.internet.username(),
+          password: faker.internet.password()
+        },
+        TEST_ACTOR
+      )
+
+      await expect(
+        deviceCommandModel.requestSaveCompany({ companyId }, TEST_ACTOR)
+      ).rejects.toThrow('Os dados da empresa não estão preenchidos.')
+    })
+
+    test('Refuses a company without the device', async () => {
+      const companyId = await createCompany({ withDevice: false })
+
+      await expect(
+        deviceCommandModel.requestSaveCompany({ companyId }, TEST_ACTOR)
+      ).rejects.toBeInstanceOf(DeviceNotConfiguredError)
     })
   })
 

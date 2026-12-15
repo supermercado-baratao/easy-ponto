@@ -1,4 +1,7 @@
+import { isDeepStrictEqual } from 'node:util'
+
 import {
+  DeviceCompanyNotSavedError,
   DeviceUserNotRemovedError,
   DeviceUserNotSavedError
 } from '@/models/device/errors'
@@ -15,6 +18,7 @@ import {
   mapControlIdCompany,
   mapControlIdSerialNumber,
   mapControlIdUser,
+  mapToControlIdCompany,
   mapToControlIdUser
 } from './mappers'
 import { getSession } from './session'
@@ -74,6 +78,21 @@ export const createControlIdAdapter = (
       ])
       if (remaining.length > 0) {
         throw new DeviceUserNotRemovedError('Device user still listed')
+      }
+    },
+    // The device keeps the documents as numbers, so the employer read back is compared with what was sent as
+    // the device would return it
+    saveCompany: async (input): Promise<void> => {
+      const session = await getAdapterSession()
+      const company = mapToControlIdCompany(input)
+      await controlIdApi.editCompany(api, session, company)
+      const saved = mapControlIdCompany(
+        await controlIdApi.loadCompany(api, session)
+      )
+      if (!isDeepStrictEqual(saved, mapControlIdCompany(company))) {
+        throw new DeviceCompanyNotSavedError(
+          'Device company differs after saving'
+        )
       }
     },
     setDatetime: async (datetime): Promise<void> => {

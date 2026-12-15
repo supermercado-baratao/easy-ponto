@@ -4,6 +4,7 @@ import {
   mapControlIdCompany,
   mapControlIdSerialNumber,
   mapControlIdUser,
+  mapToControlIdCompany,
   mapToControlIdUser
 } from './mappers'
 import type { TControlIdCompany, TControlIdUser } from './types'
@@ -105,5 +106,27 @@ describe('mapToControlIdUser', () => {
         registration: ''
       }).registration
     ).toBe(0)
+  })
+})
+
+describe('mapToControlIdCompany', () => {
+  test('Sends the CPF and the CEI as numbers and keeps the zeros of the CPF/CNPJ', () => {
+    expect(
+      mapToControlIdCompany({
+        name: 'Supermercado Teste',
+        address: 'Rua Teste, 1',
+        cpf: '02998224725',
+        tipoDoc: 1,
+        cpfCnpj: '01222333000181',
+        cei: '0'
+      })
+    ).toEqual({
+      name: 'Supermercado Teste',
+      address: 'Rua Teste, 1',
+      cpf: 2_998_224_725,
+      tipo_doc: 1,
+      cpf_cnpj: '01222333000181',
+      cei: 0
+    })
   })
 })

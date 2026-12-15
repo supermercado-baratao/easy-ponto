@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import {
+  DeviceCompanyNotSavedError,
   DeviceUserNotRemovedError,
   DeviceUserNotSavedError
 } from '@/models/device/errors'
 
 import { createControlIdAdapter } from './adapter'
 import { controlIdApi } from './api'
-import type { TControlIdUser } from './types'
+import type { TControlIdCompany, TControlIdUser } from './types'
 
 vi.mock('./session', () => ({
   getSession: async (): Promise<string> => 'session'
@@ -40,6 +41,27 @@ const deviceUser = (fields: Partial<TControlIdUser> = {}): TControlIdUser => ({
   ...fields
 })
 
+const COMPANY = {
+  name: 'Supermercado Teste',
+  address: 'Rua Teste, 1',
+  cpf: '02998224725',
+  tipoDoc: 1,
+  cpfCnpj: '01222333000181',
+  cei: '0'
+}
+
+const deviceCompany = (
+  fields: Partial<TControlIdCompany> = {}
+): TControlIdCompany => ({
+  name: 'Supermercado Teste',
+  address: 'Rua Teste, 1',
+  cpf: 2_998_224_725,
+  tipo_doc: 1,
+  cpf_cnpj: '1222333000181',
+  cei: 0,
+  ...fields
+})
+
 const createAdapter = (): ReturnType<typeof createControlIdAdapter> =>
   createControlIdAdapter(CONNECTION, STORE)
 
@@ -48,6 +70,7 @@ describe('Control iD adapter', () => {
     vi.spyOn(controlIdApi, 'addUsers').mockResolvedValue()
     vi.spyOn(controlIdApi, 'updateUsers').mockResolvedValue()
     vi.spyOn(controlIdApi, 'removeUsers').mockResolvedValue()
+    vi.spyOn(controlIdApi, 'editCompany').mockResolvedValue()
   })
 
   afterEach(() => {
@@ -118,6 +141,37 @@ describe('Control iD adapter', () => {
 
       await expect(createAdapter().removeUser('012345678901')).rejects.toThrow(
         DeviceUserNotRemovedError
+      )
+    })
+  })
+
+  describe('saveCompany', () => {
+    test('Sends the employer and accepts it as the device returns it', async () => {
+      vi.spyOn(controlIdApi, 'loadCompany').mockResolvedValue(deviceCompany())
+
+      await createAdapter().saveCompany(COMPANY)
+
+      expect(controlIdApi.editCompany).toHaveBeenCalledWith(
+        expect.anything(),
+        'session',
+        {
+          name: 'Supermercado Teste',
+          address: 'Rua Teste, 1',
+          cpf: 2_998_224_725,
+          tipo_doc: 1,
+          cpf_cnpj: '01222333000181',
+          cei: 0
+        }
+      )
+    })
+
+    test('Fails when the device does not keep what was sent', async () => {
+      vi.spyOn(controlIdApi, 'loadCompany').mockResolvedValue(
+        deviceCompany({ name: 'Outra Empresa' })
+      )
+
+      await expect(createAdapter().saveCompany(COMPANY)).rejects.toThrow(
+        DeviceCompanyNotSavedError
       )
     })
   })

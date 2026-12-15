@@ -58,6 +58,7 @@ export type TDeviceAdapter = {
   loadSerialNumber: () => Promise<string>
   saveUser: (user: TDeviceUserInput) => Promise<void>
   removeUser: (pis: string) => Promise<void>
+  saveCompany: (company: TDeviceCompany) => Promise<void>
   setDatetime: (datetime: TDeviceDatetime) => Promise<void>
 }
 

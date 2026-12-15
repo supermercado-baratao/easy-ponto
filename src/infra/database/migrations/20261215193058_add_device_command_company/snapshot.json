@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "98df9abf-b604-485f-817c-50881b0989c0",
+  "prevIds": [
+    "dbdb74dc-409a-4fbc-b9e2-747365afca48"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "device_commands",
+        "company"
+      ],
+      "writes": [
+        "s|col|public.device_commands.company",
+        "n|col|public.device_commands.company",
+        "e|col|public.device_commands.company"
+      ],
+      "reads": [
+        "n|tbl|public.device_commands",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "device_commands",
+        "name": "company",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

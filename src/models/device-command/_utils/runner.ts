@@ -42,6 +42,10 @@ const execute = async (
       await device.removeUser(command.pis)
       return
     }
+    case 'save-company': {
+      await device.saveCompany(command.company)
+      return
+    }
     case 'set-datetime': {
       await device.setDatetime(getStoreDatetime())
       return
