@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
 import { GuideLink } from '@/app/components/ui/custom/guide-link'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   SettingsRow,
   SettingsSection
@@ -76,7 +76,7 @@ const RemoveButton = () => {
               focusableWhenDisabled
               className="w-full"
             >
-              {pending ? <Loader mode="inline" label="Remover" /> : 'Remover'}
+              <PendingContent pending={pending}>Remover</PendingContent>
             </Button>
           </form>
         </AlertDialogFooter>
@@ -152,11 +152,9 @@ export const SigningCertificateForm = ({
             disabled={pending}
             focusableWhenDisabled
           >
-            {pending ? (
-              <Loader mode="inline" label="Salvar certificado" />
-            ) : (
-              'Salvar certificado'
-            )}
+            <PendingContent pending={pending}>
+              Salvar certificado
+            </PendingContent>
           </Button>
         </>
       }

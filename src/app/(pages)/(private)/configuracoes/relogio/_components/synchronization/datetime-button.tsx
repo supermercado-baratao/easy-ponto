@@ -5,7 +5,7 @@ import { useActionState } from 'react'
 import { DeviceCommandStatus } from '@/app/components/blocks/device-command/device-command-status'
 import type { TDeviceCommandState } from '@/app/components/blocks/device-command/types'
 import { showDeviceCommandResult } from '@/app/components/blocks/device-command/utils'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { SettingsRow } from '@/app/components/ui/custom/settings'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { useDeviceCommand } from '@/app/hooks/use-device-command'
@@ -51,7 +51,7 @@ export const DatetimeButton = ({
           focusableWhenDisabled
           aria-describedby={DESCRIPTION_ID}
         >
-          {pending ? <Loader mode="inline" label={LABEL} /> : LABEL}
+          <PendingContent pending={pending}>{LABEL}</PendingContent>
         </Button>
       </form>
       {command && <DeviceCommandStatus command={command} />}

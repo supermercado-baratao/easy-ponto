@@ -5,7 +5,7 @@ import { useId } from 'react'
 import { toast } from 'sonner'
 
 import { Select } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { useDownload } from '@/app/hooks/use-download'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
@@ -62,14 +62,10 @@ export const BankStatementForm = ({
           disabled={pending}
           focusableWhenDisabled
         >
-          {pending ? (
-            <Loader mode="inline" label={BUTTON_LABEL} />
-          ) : (
-            <>
-              <FileText aria-hidden="true" />
-              {BUTTON_LABEL}
-            </>
-          )}
+          <PendingContent pending={pending}>
+            <FileText aria-hidden="true" />
+            {BUTTON_LABEL}
+          </PendingContent>
         </Button>
       </div>
       <p id={`${id}-periodo`} className="text-sm text-muted-foreground">

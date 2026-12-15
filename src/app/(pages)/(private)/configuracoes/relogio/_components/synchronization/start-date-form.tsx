@@ -4,7 +4,7 @@ import { cn } from 'cn'
 import { useActionState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { SettingsRow } from '@/app/components/ui/custom/settings'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Input } from '@/app/components/ui/shadcn/input'
@@ -87,11 +87,7 @@ export const StartDateForm = ({
             disabled={pending}
             focusableWhenDisabled
           >
-            {pending ? (
-              <Loader mode="inline" label="Salvar data" />
-            ) : (
-              'Salvar data'
-            )}
+            <PendingContent pending={pending}>Salvar data</PendingContent>
           </Button>
         </div>
       </SettingsRow>

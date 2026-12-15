@@ -4,7 +4,7 @@ import { useActionState, useId, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Dialog,
@@ -113,11 +113,7 @@ const GenerateRestsContent = ({
           disabled={previewPending}
           focusableWhenDisabled
         >
-          {previewPending ? (
-            <Loader mode="inline" label="Ver prévia" />
-          ) : (
-            'Ver prévia'
-          )}
+          <PendingContent pending={previewPending}>Ver prévia</PendingContent>
         </Button>
       </form>
       <div className="-mx-4 flex flex-col gap-3 overflow-y-auto px-4">
@@ -141,11 +137,9 @@ const GenerateRestsContent = ({
               focusableWhenDisabled
               className="w-full"
             >
-              {generatePending ? (
-                <Loader mode="inline" label="Salvar folgas" />
-              ) : (
-                'Salvar folgas'
-              )}
+              <PendingContent pending={generatePending}>
+                Salvar folgas
+              </PendingContent>
             </Button>
           </form>
         )}

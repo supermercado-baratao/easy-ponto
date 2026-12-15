@@ -5,7 +5,7 @@ import { useId, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormCard, FormField, Select } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { CardContent, CardFooter } from '@/app/components/ui/shadcn/card'
 import { useDownload } from '@/app/hooks/use-download'
@@ -140,14 +140,10 @@ export const TimeSheetForm = ({
           disabled={pending}
           focusableWhenDisabled
         >
-          {pendingUrl === modelUrl ? (
-            <Loader mode="inline" label={buttonLabel} />
-          ) : (
-            <>
-              <Download aria-hidden="true" />
-              {buttonLabel}
-            </>
-          )}
+          <PendingContent pending={pendingUrl === modelUrl}>
+            <Download aria-hidden="true" />
+            {buttonLabel}
+          </PendingContent>
         </Button>
         <Button
           type="submit"
@@ -158,14 +154,10 @@ export const TimeSheetForm = ({
           aria-describedby={aejIssueId ?? undefined}
           focusableWhenDisabled
         >
-          {pendingUrl === AEJ_URL ? (
-            <Loader mode="inline" label="Baixar AEJ" />
-          ) : (
-            <>
-              <FileSignature aria-hidden="true" />
-              Baixar AEJ
-            </>
-          )}
+          <PendingContent pending={pendingUrl === AEJ_URL}>
+            <FileSignature aria-hidden="true" />
+            Baixar AEJ
+          </PendingContent>
         </Button>
       </CardFooter>
     </FormCard>

@@ -194,7 +194,7 @@ export const UsersFilter = <T extends TUsersFilterValues>({
           Filtrar
         </Button>
       </form>
-      <Loader open={pending} />
+      <Loader mode="content" open={pending} />
     </>
   )
 }

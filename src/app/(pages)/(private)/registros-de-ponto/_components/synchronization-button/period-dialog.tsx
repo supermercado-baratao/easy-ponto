@@ -3,7 +3,7 @@
 import { useActionState, useId } from 'react'
 
 import { FormField } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Dialog,
@@ -83,11 +83,7 @@ const PeriodContent = ({
           disabled={pending}
           focusableWhenDisabled
         >
-          {pending ? (
-            <Loader mode="inline" label="Sincronizar" />
-          ) : (
-            'Sincronizar'
-          )}
+          <PendingContent pending={pending}>Sincronizar</PendingContent>
         </Button>
       </DialogFooter>
     </>

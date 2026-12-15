@@ -4,7 +4,7 @@ import { useActionState, useEffect, useId } from 'react'
 import { toast } from 'sonner'
 
 import { Select } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Dialog,
@@ -92,11 +92,7 @@ const ApplyRestForm = ({
         </DialogClose>
         {options.length > 0 && (
           <Button type="submit" disabled={pending} focusableWhenDisabled>
-            {pending ? (
-              <Loader mode="inline" label="Usar a folga" />
-            ) : (
-              'Usar a folga'
-            )}
+            <PendingContent pending={pending}>Usar a folga</PendingContent>
           </Button>
         )}
       </DialogFooter>

@@ -1,7 +1,7 @@
 import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { showActionError } from '@/app/utils/action-error'
 import type {
@@ -57,11 +57,7 @@ export const SyncButton = ({ isFormPending }: { isFormPending: boolean }) => {
         focusableWhenDisabled
         onClick={loadChanges}
       >
-        {isPending ? (
-          <Loader mode="inline" label="Trazer do relógio" />
-        ) : (
-          'Trazer do relógio'
-        )}
+        <PendingContent pending={isPending}>Trazer do relógio</PendingContent>
       </Button>
       <SyncDialog
         key={changes.map(({ field, device }) => `${field}:${device}`).join(',')}

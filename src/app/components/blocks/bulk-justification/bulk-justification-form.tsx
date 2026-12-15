@@ -19,7 +19,7 @@ import {
   FormTextarea,
   Select
 } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import {
@@ -191,11 +191,7 @@ export const BulkJustificationForm = ({
                 disabled={savePending}
                 focusableWhenDisabled
               >
-                {savePending ? (
-                  <Loader mode="inline" label="Salvar" />
-                ) : (
-                  'Salvar'
-                )}
+                <PendingContent pending={savePending}>Salvar</PendingContent>
               </Button>
             </form>
           )}
@@ -372,11 +368,7 @@ export const BulkJustificationForm = ({
           disabled={previewPending}
           focusableWhenDisabled
         >
-          {previewPending ? (
-            <Loader mode="inline" label="Ver prévia" />
-          ) : (
-            'Ver prévia'
-          )}
+          <PendingContent pending={previewPending}>Ver prévia</PendingContent>
         </Button>
       </SheetFooter>
     </>

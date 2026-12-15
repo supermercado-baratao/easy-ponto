@@ -4,7 +4,7 @@ import { useActionState, useEffect, useId, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { FormField, Select } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
@@ -87,7 +87,7 @@ export const RegisterForm = ({
           disabled={pending}
           focusableWhenDisabled
         >
-          {pending ? <Loader mode="inline" label="Registrar" /> : 'Registrar'}
+          <PendingContent pending={pending}>Registrar</PendingContent>
         </Button>
       </SheetFooter>
     </>

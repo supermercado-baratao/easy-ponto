@@ -3,7 +3,7 @@
 import { useActionState } from 'react'
 import { toast } from 'sonner'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { showActionError } from '@/app/utils/action-error'
 
@@ -57,7 +57,7 @@ export const SaleButton = ({
         focusableWhenDisabled
         aria-label={`${sold ? 'Desfazer a venda de 1/3 das férias' : 'Vender 1/3 das férias'} ${label}`}
       >
-        {pending ? <Loader mode="inline" label={text} /> : text}
+        <PendingContent pending={pending}>{text}</PendingContent>
       </Button>
     </form>
   )

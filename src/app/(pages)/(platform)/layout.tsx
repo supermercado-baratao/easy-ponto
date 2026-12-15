@@ -38,7 +38,7 @@ const Layout = async ({
           </div>
         </div>
       </header>
-      {children}
+      <div className="relative flex flex-1 flex-col">{children}</div>
     </div>
   )
 }

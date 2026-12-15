@@ -6,7 +6,7 @@ import { useActionState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button, buttonVariants } from '@/app/components/ui/shadcn/button'
 import { showActionError } from '@/app/utils/action-error'
 import { PLATFORM_PATH } from '@/app/utils/platform'
@@ -92,7 +92,7 @@ export const CreateCompanyForm = () => {
           Cancelar
         </Link>
         <Button type="submit" disabled={pending} focusableWhenDisabled>
-          {pending ? <Loader mode="inline" label="Cadastrar" /> : 'Cadastrar'}
+          <PendingContent pending={pending}>Cadastrar</PendingContent>
         </Button>
       </div>
     </form>

@@ -6,7 +6,7 @@ import { useActionState, useState } from 'react'
 import { DeviceCommandStatus } from '@/app/components/blocks/device-command/device-command-status'
 import type { TDeviceCommandState } from '@/app/components/blocks/device-command/types'
 import { showDeviceCommandResult } from '@/app/components/blocks/device-command/utils'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Dialog,
@@ -114,11 +114,9 @@ export const DeviceDialog = ({
                 focusableWhenDisabled
                 className="w-full"
               >
-                {sending ? (
-                  <Loader mode="inline" label="Enviar para o relógio" />
-                ) : (
-                  'Enviar para o relógio'
-                )}
+                <PendingContent pending={sending}>
+                  Enviar para o relógio
+                </PendingContent>
               </Button>
             </form>
           )}

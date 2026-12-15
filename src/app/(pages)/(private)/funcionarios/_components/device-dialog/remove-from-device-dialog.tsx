@@ -4,7 +4,7 @@ import { useActionState } from 'react'
 
 import type { TDeviceCommandState } from '@/app/components/blocks/device-command/types'
 import { showDeviceCommandResult } from '@/app/components/blocks/device-command/utils'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -70,7 +70,7 @@ export const RemoveFromDeviceDialog = ({
               focusableWhenDisabled
               className="w-full"
             >
-              {pending ? <Loader mode="inline" label="Remover" /> : 'Remover'}
+              <PendingContent pending={pending}>Remover</PendingContent>
             </Button>
           </form>
         </AlertDialogFooter>

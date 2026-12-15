@@ -8,7 +8,7 @@ import { JustificationTypeForm } from '@/app/components/blocks/justification-typ
 import { PunchReasonForm } from '@/app/components/blocks/punch-reason-form/punch-reason-form'
 import type { TSavedPunchReason } from '@/app/components/blocks/punch-reason-form/types'
 import { Select } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Dialog,
@@ -359,7 +359,7 @@ export const ImportResolutionDialog = ({
             disabled={pending}
             focusableWhenDisabled
           >
-            {pending ? <Loader mode="inline" label="Importar" /> : 'Importar'}
+            <PendingContent pending={pending}>Importar</PendingContent>
           </Button>
         </DialogFooter>
         <Dialog

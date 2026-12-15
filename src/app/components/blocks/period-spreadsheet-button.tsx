@@ -3,7 +3,7 @@
 import { Sheet } from 'lucide-react'
 
 import type { TUsersFilterValues } from '@/app/components/blocks/users-filter'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { useDownload } from '@/app/hooks/use-download'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
@@ -49,14 +49,10 @@ export const PeriodSpreadsheetButton = ({
         disabled={pending}
         focusableWhenDisabled
       >
-        {pending ? (
-          <Loader mode="inline" label="Baixar planilha" />
-        ) : (
-          <>
-            <Sheet aria-hidden="true" />
-            <span className="max-sm:sr-only">Baixar planilha</span>
-          </>
-        )}
+        <PendingContent pending={pending}>
+          <Sheet aria-hidden="true" />
+          <span className="max-sm:sr-only">Baixar planilha</span>
+        </PendingContent>
       </Button>
     </form>
   )

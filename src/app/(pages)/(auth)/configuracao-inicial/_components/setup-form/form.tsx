@@ -3,7 +3,7 @@
 import { useActionState, useRef } from 'react'
 
 import { FormField } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { useAuthFormFeedback } from '@/app/hooks/use-auth-form-feedback'
 
@@ -67,7 +67,7 @@ export const SetupForm = () => {
         error={state.errors?.passwordConfirmation}
       />
       <Button type="submit" disabled={pending} focusableWhenDisabled>
-        {pending ? <Loader mode="inline" label="Cadastrar" /> : 'Cadastrar'}
+        <PendingContent pending={pending}>Cadastrar</PendingContent>
       </Button>
     </form>
   )

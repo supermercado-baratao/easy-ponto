@@ -2,7 +2,7 @@
 
 import { FileDown } from 'lucide-react'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Select,
@@ -67,14 +67,10 @@ export const PayrollExportForm = ({
         focusableWhenDisabled
         aria-describedby={issuesId ?? undefined}
       >
-        {pending ? (
-          <Loader mode="inline" label="Exportar para a folha" />
-        ) : (
-          <>
-            <FileDown aria-hidden="true" />
-            Exportar para a folha
-          </>
-        )}
+        <PendingContent pending={pending}>
+          <FileDown aria-hidden="true" />
+          Exportar para a folha
+        </PendingContent>
       </Button>
     </form>
   )

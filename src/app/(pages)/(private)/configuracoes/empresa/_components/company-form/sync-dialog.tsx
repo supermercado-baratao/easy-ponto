@@ -1,6 +1,6 @@
 import { type FormEvent, useId, useState } from 'react'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import {
@@ -100,7 +100,7 @@ export const SyncDialog = ({
             disabled={pending || fields.length === 0}
             focusableWhenDisabled
           >
-            {pending ? <Loader mode="inline" label="Aplicar" /> : 'Aplicar'}
+            <PendingContent pending={pending}>Aplicar</PendingContent>
           </Button>
         </DialogFooter>
       </DialogContent>

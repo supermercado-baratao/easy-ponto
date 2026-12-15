@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -118,11 +118,7 @@ const ConfirmMemberDialog = ({
               focusableWhenDisabled
               className="w-full"
             >
-              {pending ? (
-                <Loader mode="inline" label={submitLabel} />
-              ) : (
-                submitLabel
-              )}
+              <PendingContent pending={pending}>{submitLabel}</PendingContent>
             </Button>
           </form>
         </AlertDialogFooter>

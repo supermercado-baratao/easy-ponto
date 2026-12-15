@@ -50,7 +50,7 @@ export const UserSelect = ({
           ))}
         </SelectContent>
       </Select>
-      <Loader open={pending} />
+      <Loader mode="content" open={pending} />
     </>
   )
 }

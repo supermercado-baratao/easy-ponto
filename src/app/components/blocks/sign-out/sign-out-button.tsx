@@ -2,7 +2,7 @@
 
 import { useFormStatus } from 'react-dom'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 
 import { signOut } from './actions'
@@ -17,7 +17,7 @@ const SubmitButton = () => {
       disabled={pending}
       focusableWhenDisabled
     >
-      {pending ? <Loader mode="inline" label="Sair" /> : 'Sair'}
+      <PendingContent pending={pending}>Sair</PendingContent>
     </Button>
   )
 }
