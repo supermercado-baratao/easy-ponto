@@ -1,6 +1,13 @@
 import type { Company, OvertimeBand } from '@/infra/database/types'
 import type { TDeviceCompany } from '@/models/device/types'
-import { hasOvertimeBands } from '@/models/journey-rules/utils'
+import { DEFAULT_JOURNEY_REGIME_VERSIONS } from '@/models/journey-regime/utils'
+import {
+  DEFAULT_JOURNEY_RULES,
+  hasOvertimeBands
+} from '@/models/journey-rules/utils'
+import { DEFAULT_JUSTIFICATION_TYPES } from '@/models/justification-type/utils'
+import { DEFAULT_PUNCH_REASONS } from '@/models/punch-reason/utils'
+import type { TCompanyCreateData } from '@/repositories/company-repository'
 
 import type { TCompanyChange, TDeviceCompanyField } from './types'
 
@@ -18,6 +25,14 @@ export const toSlug = (name: string): string => {
   const suffix = crypto.randomUUID().slice(0, SLUG_SUFFIX_LENGTH)
   return base ? `${base}-${suffix}` : suffix
 }
+
+// Every new company starts with the same defaults, whoever creates it (the setup or the platform admin)
+export const getCompanyDefaults = (): Omit<TCompanyCreateData, 'company'> => ({
+  justificationTypes: DEFAULT_JUSTIFICATION_TYPES,
+  punchReasons: DEFAULT_PUNCH_REASONS,
+  journeyRules: DEFAULT_JOURNEY_RULES,
+  journeyRegimeVersions: [...DEFAULT_JOURNEY_REGIME_VERSIONS]
+})
 
 export const COMPANY_SETUP_STEPS = [
   'device',

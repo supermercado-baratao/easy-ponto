@@ -5,11 +5,7 @@ import { isCPF } from 'validation-br'
 
 import type { Company, TMemberWithCompany } from '@/infra/database/types'
 import { NotFoundError, ValidationError } from '@/infra/errors'
-import { toSlug } from '@/models/company/utils'
-import { DEFAULT_JOURNEY_REGIME_VERSIONS } from '@/models/journey-regime/utils'
-import { DEFAULT_JOURNEY_RULES } from '@/models/journey-rules/utils'
-import { DEFAULT_JUSTIFICATION_TYPES } from '@/models/justification-type/utils'
-import { DEFAULT_PUNCH_REASONS } from '@/models/punch-reason/utils'
+import { getCompanyDefaults, toSlug } from '@/models/company/utils'
 import { accountRepository } from '@/repositories/account-repository'
 import { userRepository } from '@/repositories/user-repository'
 
@@ -69,12 +65,10 @@ const setup = async (
   const { company } = await accountRepository.createWithCompany({
     company: {
       company: { name: companyName, slug: toSlug(companyName) },
-      justificationTypes: DEFAULT_JUSTIFICATION_TYPES,
-      punchReasons: DEFAULT_PUNCH_REASONS,
-      journeyRules: DEFAULT_JOURNEY_RULES,
-      journeyRegimeVersions: [...DEFAULT_JOURNEY_REGIME_VERSIONS]
+      ...getCompanyDefaults()
     },
-    user: { name, email, mustChangePassword: false },
+    // The setup's account is the first platform admin, the one who creates the next companies (#255)
+    user: { name, email, mustChangePassword: false, isPlatformAdmin: true },
     role: OWNER_ROLE,
     passwordHash: await hashPassword(password)
   })

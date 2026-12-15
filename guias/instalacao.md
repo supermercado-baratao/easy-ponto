@@ -2,11 +2,20 @@
 
 O Easy Ponto roda na internet, então não há nada a instalar para usar o app: ele abre no navegador de qualquer computador ou celular, dentro ou fora da loja. Na loja, só o agente de sincronização é instalado, num computador na mesma rede do relógio de ponto, para enviar as batidas ao app.
 
-Este guia cobre o primeiro acesso de uma empresa. Quem mantém o Easy Ponto publica o app seguindo o guia de [deploy](./deploy.md) e passa o endereço dele.
+Este guia cobre o primeiro acesso de uma empresa. Quem mantém o Easy Ponto publica o app seguindo o guia de [deploy](./deploy.md) e, como administrador da plataforma, cadastra as empresas.
 
-## 1. Crie a conta do administrador
+## 1. Receba o acesso
 
-Abra `<endereço do app>/entrar`. Na primeira vez, o app mostra a configuração inicial: informe o código de configuração (o `SETUP_TOKEN` que quem publicou o app definiu), o nome da empresa, o seu nome, o seu e-mail e uma senha. Essa página só aparece enquanto não existe nenhuma conta, e é com esse e-mail e essa senha que você entra depois.
+O administrador da plataforma cadastra a empresa e a conta do proprietário dela, e passa o endereço do app, o e-mail e uma senha temporária. Abra `<endereço do app>/entrar` e entre com eles: no primeiro acesso, o app pede uma senha nova. Se o e-mail já tiver conta no Easy Ponto (de outra empresa), a senha continua a mesma, e a empresa nova aparece no menu de empresas, no alto do menu lateral.
+
+A primeira empresa é diferente: enquanto não existe nenhuma conta, `<endereço do app>/entrar` mostra a configuração inicial, feita por quem publicou o app. Ela pede o código de configuração (o `SETUP_TOKEN` definido na publicação), o nome da empresa, o seu nome, o seu e-mail e uma senha, e essa conta passa a ser a do administrador da plataforma.
+
+### Cadastrar outra empresa
+
+O administrador da plataforma cadastra as próximas empresas pelo menu de empresas, no alto do menu lateral: `Cadastrar empresa` pede o nome da empresa, o nome e o e-mail do proprietário e uma senha temporária, e `Empresas da plataforma` lista as empresas, com o proprietário e a última sincronização de cada uma. Uma empresa nova já recebe os tipos de justificativa, os motivos de batida e as regras da jornada da lei, como a primeira.
+
+> [!NOTE]
+> O administrador da plataforma não vê os dados de ponto das empresas que cadastra: só entra numa empresa se o proprietário dela der acesso em `Membros`.
 
 ## 2. Configure o relógio de ponto
 

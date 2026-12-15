@@ -19,7 +19,7 @@ O `pnpm dev` sobe o Postgres, roda as migrations e inicia o servidor em [http://
 
 O login usa o [better-auth](https://www.better-auth.com/), e cada conta pertence a uma ou mais empresas. Não há cadastro público:
 
-1. Com o `pnpm dev` rodando, abra [http://localhost:3000/entrar](http://localhost:3000/entrar). Enquanto não existe nenhuma conta, o app leva para `/configuracao-inicial`, onde você cadastra a empresa e a conta de quem a administra (e-mail e senha).
+1. Com o `pnpm dev` rodando, abra [http://localhost:3000/entrar](http://localhost:3000/entrar). Enquanto não existe nenhuma conta, o app leva para `/configuracao-inicial`, onde você cadastra a primeira empresa e a conta de quem a administra (e-mail e senha). Essa conta é a do administrador da plataforma, que cadastra as próximas empresas e os proprietários delas em `/plataforma`, pelo menu de empresas, sem ver os dados de ponto delas.
 2. Siga os passos da visão geral de `/configuracoes`: cadastre o relógio de ponto (modelo, IP, login e senha) em `/configuracoes/relogio`, traga os dados da empresa do relógio em `/configuracoes/empresa` e informe os adicionais de hora extra de cada tipo de dia em `/configuracoes/adicionais`. Enquanto isso não for feito, o app leva quem administra a empresa para a visão geral.
 3. Ao sincronizar, cada funcionário com um CPF válido ganha uma conta. Ele entra pela aba CPF de `/entrar` com a senha padrão: os cinco primeiros dígitos do CPF seguidos do último nome, em minúsculas e sem acentos (`Maria Aparecida Souza`, CPF `123.456.789-10` → `12345souza`). No primeiro acesso, o app pede uma senha nova. Se o funcionário esquecer a senha, o administrador a redefine para a senha padrão em `/funcionarios`.
 

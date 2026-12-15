@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c4a02ffe-0017-421a-92ca-f044f3e784ad",
+  "prevIds": [
+    "b6c7c4f0-e0ef-48b4-b21f-219d3379317f"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "auth_users",
+        "is_platform_admin"
+      ],
+      "writes": [
+        "s|col|public.auth_users.is_platform_admin",
+        "n|col|public.auth_users.is_platform_admin",
+        "e|col|public.auth_users.is_platform_admin"
+      ],
+      "reads": [
+        "n|tbl|public.auth_users",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "auth_users",
+        "name": "is_platform_admin",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
