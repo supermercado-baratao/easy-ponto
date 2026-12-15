@@ -8,6 +8,7 @@ import type { TSigningCertificateSummary } from '@/models/signing-certificate/ty
 type TCompanySettingsData = {
   company: Company
   hasDevice: boolean
+  hasDeviceCompany: boolean
   companyCommand: TDeviceCommandSummary | null
   certificate: TSigningCertificateSummary | null
 }
@@ -26,6 +27,7 @@ export const getCompanySettingsData =
     return {
       company,
       hasDevice: !!deviceCredentials,
+      hasDeviceCompany: !!deviceCredentials?.deviceCompany,
       companyCommand,
       certificate
     }

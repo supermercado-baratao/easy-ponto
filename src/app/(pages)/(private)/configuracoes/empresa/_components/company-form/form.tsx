@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { useActionState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
@@ -21,6 +22,7 @@ import type { TCompanyFormValues, TCompanyState } from './types'
 type TCompanyFormProps = {
   company: Company
   hasDevice: boolean
+  hasDeviceCompany: boolean
   command: TDeviceCommandSummary | null
 }
 
@@ -37,9 +39,17 @@ const toFormValues = (company: Company): TCompanyFormValues => ({
 export const CompanyForm = ({
   company,
   hasDevice,
+  hasDeviceCompany,
   command: latestCommand
 }: TCompanyFormProps) => {
+  const router = useRouter()
   const command = useDeviceCommand(latestCommand)
+  const isCommandSucceeded = command?.status === 'succeeded'
+
+  // A sent company becomes the device's copy, which enables "Trazer do relógio" before the first synchronization (#274)
+  useEffect(() => {
+    if (isCommandSucceeded && !hasDeviceCompany) router.refresh()
+  }, [isCommandSucceeded, hasDeviceCompany, router])
   const initialState: TCompanyState = {}
   const [state, formAction, pending] = useActionState(save, initialState)
   const formReference = useRef<HTMLFormElement>(null)
@@ -72,14 +82,17 @@ export const CompanyForm = ({
       title="Dados da empresa"
       description={
         hasDevice
-          ? 'Os dados do empregador no relógio de ponto. Traga-os do relógio, ou preencha, salve e envie para ele.'
-          : 'Com o relógio de ponto cadastrado, estes dados podem ser trazidos dele ou enviados para ele.'
+          ? 'Os dados do empregador no relógio de ponto. Preencha, salve e envie para o relógio, ou, na migração de outro sistema, traga-os dele.'
+          : 'Com o relógio de ponto cadastrado, estes dados podem ser enviados para ele ou, na migração de outro sistema, trazidos dele.'
       }
       footer={
         <>
           {hasDevice && (
             <>
-              <SyncButton isFormPending={pending} />
+              <SyncButton
+                hasDeviceCompany={hasDeviceCompany}
+                isFormPending={pending}
+              />
               <SendButton command={command} isFormPending={pending} />
             </>
           )}

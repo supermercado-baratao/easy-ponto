@@ -116,7 +116,7 @@ export class DeviceCompanyMissingError extends ValidationError {
     super({
       message: 'Os dados da empresa no relógio de ponto ainda não chegaram.',
       action:
-        'Sincronize com o relógio de ponto e tente novamente. Os dados chegam a cada sincronização.'
+        'Eles chegam com a primeira sincronização do agente de sincronização da loja. Até lá, preencha os dados da empresa, salve e envie para o relógio.'
     })
     this.name = 'DeviceCompanyMissingError'
   }
