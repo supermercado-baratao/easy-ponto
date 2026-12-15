@@ -62,6 +62,22 @@ describe('getAgentState', () => {
     ).toBe('ok')
   })
 
+  test('Waits for the first run, even after 6 hours', () => {
+    const status = { last: null, lastSucceededAt: null }
+
+    expect(
+      getAgentState({
+        hasToken: true,
+        status,
+        since: new Date('2026-12-14T11:00:00Z'),
+        now
+      })
+    ).toBe('waiting')
+    expect(getAgentState({ hasToken: true, status, since, now })).toBe(
+      'waiting'
+    )
+  })
+
   test('Shows a run in progress', () => {
     expect(
       getAgentState({
@@ -134,6 +150,15 @@ describe('getSectionSummaries', () => {
     ])
   })
 
+  test('Shows only the waiting warning before the first run', () => {
+    expect(
+      findItems(
+        getSectionSummaries({ ...base, agentState: 'waiting' }),
+        'Relógio de ponto'
+      )
+    ).toEqual([{ text: 'Aguardando a primeira sincronização', warning: true }])
+  })
+
   test('Warns of an expired certificate', () => {
     const summaries = getSectionSummaries({
       ...base,
@@ -153,10 +178,18 @@ describe('getSectionSummaries', () => {
     ])
   })
 
-  test('Shows the regime version in effect and the next one', () => {
+  test('Shows only the next regime version when there is one', () => {
     expect(findItems(getSectionSummaries(base), 'Regime de jornada')).toEqual([
-      { text: '44:00 por semana desde 05/10/1988' },
-      { text: '42:00 por semana a partir de 16/12/2026' }
+      { text: 'Limite semanal passa a 42:00 em 16/12/2026' }
     ])
+  })
+
+  test('Shows the weekly limit in effect without a next version', () => {
+    expect(
+      findItems(
+        getSectionSummaries({ ...base, today: '2026-12-16' }),
+        'Regime de jornada'
+      )
+    ).toEqual([{ text: 'Limite de 42:00 por semana' }])
   })
 })

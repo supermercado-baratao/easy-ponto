@@ -25,17 +25,20 @@ export const SETTINGS_PARENT = {
   path: SETTINGS_PATHS.overview
 }
 
-export type TAgentState = 'no-token' | 'running' | 'failed' | 'overdue' | 'ok'
+export type TAgentState =
+  'no-token' | 'waiting' | 'running' | 'failed' | 'overdue' | 'ok'
 
 export const AGENT_STATE_LABELS: Record<TAgentState, string> = {
   'no-token': 'Agente sem token',
+  waiting: 'Aguardando a primeira sincronização',
   running: 'Sincronizando',
   failed: 'Última sincronização falhou',
   overdue: 'Agente sem sincronizar',
   ok: 'Agente funcionando'
 }
 
-// A failure comes before the overdue warning, so the editor reads the error the agent reported
+// A failure comes before the overdue warning, so the editor reads the error the agent reported. Without
+// any run the agent was never set up, which says more than the overdue warning even past OVERDUE_SYNCHRONIZATION_HOURS (#271)
 export const getAgentState = ({
   hasToken,
   status: { last, lastSucceededAt },
@@ -48,8 +51,9 @@ export const getAgentState = ({
   now: Date
 }): TAgentState => {
   if (!hasToken) return 'no-token'
-  if (last?.status === 'running') return 'running'
-  if (last?.status === 'failed') return 'failed'
+  if (!last) return 'waiting'
+  if (last.status === 'running') return 'running'
+  if (last.status === 'failed') return 'failed'
   if (isSynchronizationOverdue({ lastSucceededAt, since, now }))
     return 'overdue'
   return 'ok'
@@ -107,11 +111,13 @@ const summarizeDevice = (
 ): TSummaryItem[] => {
   if (!agentState || !status)
     return [{ text: 'Relógio não cadastrado', warning: true }]
+  const state = {
+    text: AGENT_STATE_LABELS[agentState],
+    warning: isAgentWarning(agentState)
+  }
+  if (agentState === 'waiting') return [state]
   return [
-    {
-      text: AGENT_STATE_LABELS[agentState],
-      warning: isAgentWarning(agentState)
-    },
+    state,
     {
       text: status.lastSucceededAt
         ? `Última sincronização em ${formatSynchronizationTime(status.lastSucceededAt)}`
@@ -120,30 +126,25 @@ const summarizeDevice = (
   ]
 }
 
+// The regime is the legal ceiling each shift pattern is checked against, not a schedule, and the version in
+// effect only repeats the law: only the next one changes the calculations on its own (#271)
 const summarizeRegime = (
   versions: Pick<JourneyRegimeVersion, 'startDate' | 'weeklyLimit'>[],
   today: string
 ): TSummaryItem[] => {
-  const inEffect = selectRegimeVersionInEffect(versions, today)
   const next = versions
     .filter(({ startDate }) => startDate > today)
     .toSorted((a, b) => a.startDate.localeCompare(b.startDate))[0]
-  return [
-    ...(inEffect
-      ? [
-          {
-            text: `${minutesToTime(inEffect.weeklyLimit)} por semana desde ${formatDate(inEffect.startDate)}`
-          }
-        ]
-      : []),
-    ...(next
-      ? [
-          {
-            text: `${minutesToTime(next.weeklyLimit)} por semana a partir de ${formatDate(next.startDate)}`
-          }
-        ]
-      : [])
-  ]
+  if (next)
+    return [
+      {
+        text: `Limite semanal passa a ${minutesToTime(next.weeklyLimit)} em ${formatDate(next.startDate)}`
+      }
+    ]
+  const inEffect = selectRegimeVersionInEffect(versions, today)
+  return inEffect
+    ? [{ text: `Limite de ${minutesToTime(inEffect.weeklyLimit)} por semana` }]
+    : []
 }
 
 export const getSectionSummaries = ({

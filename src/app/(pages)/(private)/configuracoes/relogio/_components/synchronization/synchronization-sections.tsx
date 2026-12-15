@@ -42,6 +42,7 @@ const AGENT_STATE_BADGES: Record<
   { label: string; variant: 'secondary' | 'outline' | 'destructive' }
 > = {
   'no-token': { label: 'Sem token', variant: 'outline' },
+  waiting: { label: 'Aguardando', variant: 'outline' },
   running: { label: 'Sincronizando', variant: 'outline' },
   failed: { label: 'Falhou', variant: 'destructive' },
   overdue: { label: 'Sem sincronizar', variant: 'destructive' },
@@ -58,6 +59,9 @@ const getAgentDetail = (
     }
     case 'failed': {
       return last?.errorMessage ?? null
+    }
+    case 'waiting': {
+      return 'Nenhuma sincronização até agora. Instale o agente e informe o token.'
     }
     case 'overdue': {
       return `Mais de ${OVERDUE_SYNCHRONIZATION_HOURS} horas sem uma sincronização com sucesso.`
