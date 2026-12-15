@@ -5,7 +5,7 @@ import { useActionState, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   Alert,
   AlertDescription,
@@ -271,11 +271,7 @@ export const OvertimeBandsForm = ({
           disabled={pending}
           focusableWhenDisabled
         >
-          {pending ? (
-            <Loader mode="inline" label="Salvar adicionais" />
-          ) : (
-            'Salvar adicionais'
-          )}
+          <PendingContent pending={pending}>Salvar adicionais</PendingContent>
         </Button>
       </SheetFooter>
     </>

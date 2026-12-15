@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
 import { GuideLink } from '@/app/components/ui/custom/guide-link'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -121,14 +121,10 @@ export const DiscardRecordsButton = ({
             focusableWhenDisabled
             className="w-full"
           >
-            {exportPending ? (
-              <Loader mode="inline" label="Baixar o Espelho de Ponto" />
-            ) : (
-              <>
-                <Download aria-hidden="true" />
-                Baixar o Espelho de Ponto
-              </>
-            )}
+            <PendingContent pending={exportPending}>
+              <Download aria-hidden="true" />
+              Baixar o Espelho de Ponto
+            </PendingContent>
           </Button>
         </form>
         <form id={`${fieldId}-form`} action={discardAction}>
@@ -157,11 +153,7 @@ export const DiscardRecordsButton = ({
             disabled={!confirmed || pending}
             focusableWhenDisabled
           >
-            {discardPending ? (
-              <Loader mode="inline" label="Descartar" />
-            ) : (
-              'Descartar'
-            )}
+            <PendingContent pending={discardPending}>Descartar</PendingContent>
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

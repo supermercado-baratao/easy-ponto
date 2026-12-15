@@ -1,4 +1,4 @@
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 
 export const SubmitButton = ({ pending }: { pending: boolean }) => (
@@ -8,6 +8,6 @@ export const SubmitButton = ({ pending }: { pending: boolean }) => (
     disabled={pending}
     focusableWhenDisabled
   >
-    {pending ? <Loader mode="inline" label="Salvar dados" /> : 'Salvar dados'}
+    <PendingContent pending={pending}>Salvar dados</PendingContent>
   </Button>
 )

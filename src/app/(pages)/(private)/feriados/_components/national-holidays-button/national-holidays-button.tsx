@@ -3,7 +3,7 @@
 import { useActionState } from 'react'
 import { toast } from 'sonner'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { showActionError } from '@/app/utils/action-error'
 
@@ -41,8 +41,9 @@ export const NationalHolidaysButton = () => {
         disabled={pending}
         focusableWhenDisabled
       >
-        {pending ? <Loader mode="inline" /> : null}
-        Adicionar feriados nacionais
+        <PendingContent pending={pending}>
+          Adicionar feriados nacionais
+        </PendingContent>
       </Button>
     </form>
   )

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useActionState, useId, useState } from 'react'
 import { toast } from 'sonner'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -107,11 +107,7 @@ const ClosingDialog = ({
               focusableWhenDisabled
               className="w-full"
             >
-              {pending ? (
-                <Loader mode="inline" label={confirmLabel} />
-              ) : (
-                confirmLabel
-              )}
+              <PendingContent pending={pending}>{confirmLabel}</PendingContent>
             </Button>
           </form>
         </AlertDialogFooter>

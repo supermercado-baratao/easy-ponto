@@ -14,7 +14,7 @@ import {
 import { toast } from 'sonner'
 
 import { FormField, Select } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Badge } from '@/app/components/ui/shadcn/badge'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
@@ -197,7 +197,7 @@ const PunchRecordForm = ({
           disabled={pending || reasonOptions.length === 0}
           focusableWhenDisabled={pending}
         >
-          {pending ? <Loader mode="inline" label="Salvar" /> : 'Salvar'}
+          <PendingContent pending={pending}>Salvar</PendingContent>
         </Button>
       </div>
     </form>
@@ -276,11 +276,7 @@ const DisregardForm = ({
           disabled={pending || reasonOptions.length === 0}
           focusableWhenDisabled={pending}
         >
-          {pending ? (
-            <Loader mode="inline" label="Desconsiderar" />
-          ) : (
-            'Desconsiderar'
-          )}
+          <PendingContent pending={pending}>Desconsiderar</PendingContent>
         </Button>
       </div>
     </form>
@@ -336,7 +332,7 @@ const RecordActionButton = ({
         focusableWhenDisabled
         aria-label={accessibleName}
       >
-        {pending ? <Loader mode="inline" label={label} /> : label}
+        <PendingContent pending={pending}>{label}</PendingContent>
       </Button>
     </form>
   )

@@ -4,7 +4,7 @@ import { useActionState, useEffect, useId, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { FormTextarea, Select } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Dialog,
@@ -92,7 +92,7 @@ const RestSwapForm = ({
           Cancelar
         </DialogClose>
         <Button type="submit" disabled={pending} focusableWhenDisabled>
-          {pending ? <Loader mode="inline" label={label} /> : label}
+          <PendingContent pending={pending}>{label}</PendingContent>
         </Button>
       </DialogFooter>
     </form>

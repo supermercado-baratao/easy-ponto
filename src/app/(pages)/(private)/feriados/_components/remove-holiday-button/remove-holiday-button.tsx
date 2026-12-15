@@ -4,7 +4,7 @@ import { Trash2 } from 'lucide-react'
 import { useActionState, useState } from 'react'
 import { toast } from 'sonner'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -74,11 +74,9 @@ export const RemoveHolidayButton = ({
       focusableWhenDisabled
       onClick={() => setSubmitted(fromYear)}
     >
-      {pending && submitted === fromYear ? (
-        <Loader mode="inline" label={text} />
-      ) : (
-        text
-      )}
+      <PendingContent pending={pending && submitted === fromYear}>
+        {text}
+      </PendingContent>
     </Button>
   )
 

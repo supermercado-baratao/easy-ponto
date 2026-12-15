@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { FormField, Select } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   SettingsRow,
   SettingsSection
@@ -59,11 +59,7 @@ export const DeviceForm = ({
           disabled={pending}
           focusableWhenDisabled
         >
-          {pending ? (
-            <Loader mode="inline" label="Salvar conexão" />
-          ) : (
-            'Salvar conexão'
-          )}
+          <PendingContent pending={pending}>Salvar conexão</PendingContent>
         </Button>
       }
     >

@@ -8,7 +8,7 @@ import {
   useState
 } from 'react'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Input } from '@/app/components/ui/shadcn/input'
 import { showActionError } from '@/app/utils/action-error'
@@ -116,7 +116,9 @@ export const ReportImportForm = <TState extends TReportImportState>({
           aria-describedby={descriptionId}
           onClick={() => inputReference.current?.click()}
         >
-          {children}
+          <PendingContent pending={pending && !isDialogOpen}>
+            {children}
+          </PendingContent>
         </Button>
         <Input
           ref={inputReference}
@@ -139,7 +141,6 @@ export const ReportImportForm = <TState extends TReportImportState>({
           onCancel={() => setIsDialogOpen(false)}
         />
       )}
-      <Loader open={pending && !isDialogOpen} />
     </>
   )
 }

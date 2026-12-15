@@ -8,7 +8,7 @@ import {
   FormTextarea,
   Select
 } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import { Label } from '@/app/components/ui/shadcn/label'
@@ -170,7 +170,7 @@ export const PeriodForm = ({
           disabled={pending}
           focusableWhenDisabled
         >
-          {pending ? <Loader mode="inline" label="Salvar" /> : 'Salvar'}
+          <PendingContent pending={pending}>Salvar</PendingContent>
         </Button>
       </SheetFooter>
     </>

@@ -5,7 +5,7 @@ import { useActionState, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   SettingsFooter,
   SettingsSection
@@ -273,11 +273,7 @@ export const JourneyRulesForm = ({
       </SettingsSection>
       <SettingsFooter>
         <Button type="submit" disabled={pending} focusableWhenDisabled>
-          {pending ? (
-            <Loader mode="inline" label="Salvar regras" />
-          ) : (
-            'Salvar regras'
-          )}
+          <PendingContent pending={pending}>Salvar regras</PendingContent>
         </Button>
       </SettingsFooter>
     </form>

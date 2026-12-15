@@ -4,7 +4,7 @@ import { KeyRound } from 'lucide-react'
 import { useActionState, useState } from 'react'
 import { toast } from 'sonner'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -80,11 +80,7 @@ export const ResetPasswordButton = ({
               focusableWhenDisabled
               className="w-full"
             >
-              {pending ? (
-                <Loader mode="inline" label="Redefinir" />
-              ) : (
-                'Redefinir'
-              )}
+              <PendingContent pending={pending}>Redefinir</PendingContent>
             </Button>
           </form>
         </AlertDialogFooter>

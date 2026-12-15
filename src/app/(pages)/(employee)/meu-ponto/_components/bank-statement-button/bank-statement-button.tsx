@@ -4,7 +4,7 @@ import { Download } from 'lucide-react'
 import { useId } from 'react'
 
 import { Select } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { useDownload } from '@/app/hooks/use-download'
 
@@ -44,14 +44,10 @@ export const BankStatementButton = ({
         disabled={pending}
         focusableWhenDisabled
       >
-        {pending ? (
-          <Loader mode="inline" label={BUTTON_LABEL} />
-        ) : (
-          <>
-            <Download aria-hidden="true" />
-            {BUTTON_LABEL}
-          </>
-        )}
+        <PendingContent pending={pending}>
+          <Download aria-hidden="true" />
+          {BUTTON_LABEL}
+        </PendingContent>
       </Button>
     </form>
   )

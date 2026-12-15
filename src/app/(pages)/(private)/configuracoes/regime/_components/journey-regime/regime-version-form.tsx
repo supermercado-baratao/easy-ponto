@@ -4,7 +4,7 @@ import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormField, Select } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import {
@@ -816,11 +816,7 @@ export const RegimeVersionForm = ({
           disabled={pending}
           focusableWhenDisabled
         >
-          {pending ? (
-            <Loader mode="inline" label="Salvar versão" />
-          ) : (
-            'Salvar versão'
-          )}
+          <PendingContent pending={pending}>Salvar versão</PendingContent>
         </Button>
       </SheetFooter>
     </>

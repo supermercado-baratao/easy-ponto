@@ -2,7 +2,7 @@
 
 import { Download } from 'lucide-react'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { useDownload } from '@/app/hooks/use-download'
 
@@ -36,14 +36,10 @@ export const TimeSheetButton = ({
         focusableWhenDisabled
         aria-label={accessibleLabel}
       >
-        {pending ? (
-          <Loader mode="inline" label={accessibleLabel ?? label} />
-        ) : (
-          <>
-            <Download aria-hidden="true" />
-            {label}
-          </>
-        )}
+        <PendingContent pending={pending}>
+          <Download aria-hidden="true" />
+          {label}
+        </PendingContent>
       </Button>
     </form>
   )

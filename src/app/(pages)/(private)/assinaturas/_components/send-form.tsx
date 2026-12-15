@@ -3,7 +3,7 @@
 import { useActionState, useId, useState } from 'react'
 import { toast } from 'sonner'
 
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import { Label } from '@/app/components/ui/shadcn/label'
@@ -124,7 +124,7 @@ export const SendForm = ({
           disabled={pending || selected.length === 0}
           focusableWhenDisabled
         >
-          {pending ? <Loader mode="inline" label="Enviar" /> : 'Enviar'}
+          <PendingContent pending={pending}>Enviar</PendingContent>
         </Button>
       </div>
     </form>

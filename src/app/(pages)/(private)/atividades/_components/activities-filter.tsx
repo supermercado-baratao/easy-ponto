@@ -111,7 +111,7 @@ export const ActivitiesFilter = ({
           Filtrar
         </Button>
       </form>
-      <Loader open={pending} />
+      <Loader mode="content" open={pending} />
     </>
   )
 }

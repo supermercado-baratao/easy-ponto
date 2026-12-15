@@ -5,7 +5,7 @@ import { useActionState, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
@@ -99,7 +99,7 @@ const PayrollCodesForm = ({
           disabled={pending}
           focusableWhenDisabled
         >
-          {pending ? <Loader mode="inline" label="Salvar" /> : 'Salvar'}
+          <PendingContent pending={pending}>Salvar</PendingContent>
         </Button>
       </SheetFooter>
     </>

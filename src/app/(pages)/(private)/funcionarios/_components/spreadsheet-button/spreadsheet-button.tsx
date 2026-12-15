@@ -4,7 +4,7 @@ import { Sheet } from 'lucide-react'
 import { type FormEvent, useId, useRef, useState } from 'react'
 
 import type { TUsersFilterValues } from '@/app/components/blocks/users-filter'
-import { Loader } from '@/app/components/ui/custom/loader'
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -94,11 +94,7 @@ export const SpreadsheetButton = ({
               disabled={pending}
               focusableWhenDisabled
             >
-              {pending ? (
-                <Loader mode="inline" label="Baixar planilha" />
-              ) : (
-                'Baixar planilha'
-              )}
+              <PendingContent pending={pending}>Baixar planilha</PendingContent>
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
