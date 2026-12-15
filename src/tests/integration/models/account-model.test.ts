@@ -102,6 +102,18 @@ describe('Account Model', () => {
       expect(await accountModel.isSetUp()).toBe(false)
     })
 
+    test('Makes the owner the first platform admin', async () => {
+      await accountModel.setup(MOCKED_SETUP)
+
+      const [{ isPlatformAdmin }] = await database.execute<{
+        isPlatformAdmin: boolean
+      }>(
+        sql`SELECT is_platform_admin AS "isPlatformAdmin" FROM auth_users WHERE email = ${MOCKED_ADMIN.email}`,
+        'objects'
+      )
+      expect(isPlatformAdmin).toBe(true)
+    })
+
     test('Makes the owner a member of the company', async () => {
       await accountModel.setup(MOCKED_SETUP)
       const companyId = await orchestrator.findMockedCompanyId()

@@ -25,7 +25,8 @@ const CREDENTIAL_PROVIDER_ID = 'credential'
 export type TAuthUserInsert = Pick<
   AuthUser,
   'name' | 'email' | 'mustChangePassword'
->
+> &
+  Partial<Pick<AuthUser, 'isPlatformAdmin'>>
 
 type TEmployeeAccountInsert = {
   employeeId: string

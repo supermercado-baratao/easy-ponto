@@ -1,14 +1,18 @@
 'use client'
 
-import { ChevronsUpDown, Clock } from 'lucide-react'
+import { Building2, ChevronsUpDown, Clock, Plus } from 'lucide-react'
+import Link from 'next/link'
 import { useTransition } from 'react'
 
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
+  DropdownMenuLinkItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/app/components/ui/shadcn/dropdown-menu'
 import {
@@ -19,6 +23,7 @@ import {
 } from '@/app/components/ui/shadcn/sidebar'
 import { showActionError } from '@/app/utils/action-error'
 import { getRoleLabel } from '@/app/utils/member-role'
+import { CREATE_COMPANY_PATH, PLATFORM_PATH } from '@/app/utils/platform'
 
 import { switchCompany } from './actions'
 import type { TSidebarCompany } from './types'
@@ -39,10 +44,12 @@ const CompanySummary = ({ company }: { company: TSidebarCompany }) => (
 
 const CompanySwitcher = ({
   company,
-  companies
+  companies,
+  isPlatformAdmin
 }: {
   company: TSidebarCompany
   companies: TSidebarCompany[]
+  isPlatformAdmin: boolean
 }) => {
   const [pending, startTransition] = useTransition()
 
@@ -66,7 +73,11 @@ const CompanySwitcher = ({
         }
       >
         <CompanySummary company={company} />
-        <span className="sr-only"> (trocar de empresa)</span>
+        <span className="sr-only">
+          {companies.length > 1
+            ? ' (trocar de empresa)'
+            : ' (menu de empresas)'}
+        </span>
         <ChevronsUpDown aria-hidden="true" className="ml-auto" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-56">
@@ -83,6 +94,24 @@ const CompanySwitcher = ({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
+        {isPlatformAdmin && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Plataforma</DropdownMenuLabel>
+              <DropdownMenuLinkItem render={<Link href={PLATFORM_PATH} />}>
+                <Building2 aria-hidden="true" />
+                Empresas da plataforma
+              </DropdownMenuLinkItem>
+              <DropdownMenuLinkItem
+                render={<Link href={CREATE_COMPANY_PATH} />}
+              >
+                <Plus aria-hidden="true" />
+                Cadastrar empresa
+              </DropdownMenuLinkItem>
+            </DropdownMenuGroup>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -90,17 +119,23 @@ const CompanySwitcher = ({
 
 export const SidebarHeader = ({
   company,
-  companies
+  companies,
+  isPlatformAdmin
 }: {
   company: TSidebarCompany
   companies: TSidebarCompany[]
+  isPlatformAdmin: boolean
 }) => (
   <_SidebarHeader>
     <SidebarMenu>
       <SidebarMenuItem>
-        {/* A single company has nothing to switch to, so it isn't a menu (#255 adds "Cadastrar empresa") */}
-        {companies.length > 1 ? (
-          <CompanySwitcher company={company} companies={companies} />
+        {/* A single company has nothing to switch to, so it is only a menu for the platform admin */}
+        {isPlatformAdmin || companies.length > 1 ? (
+          <CompanySwitcher
+            company={company}
+            companies={companies}
+            isPlatformAdmin={isPlatformAdmin}
+          />
         ) : (
           <div className="flex h-12 items-center gap-2 p-2 text-sm">
             <CompanySummary company={company} />

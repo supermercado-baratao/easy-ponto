@@ -20,7 +20,8 @@ const Layout = async ({
 }: Readonly<{
   children: React.ReactNode
 }>) => {
-  const { user, role, company, companies, canEdit } = await requireCompany()
+  const { user, role, company, companies, canEdit, isPlatformAdmin } =
+    await requireCompany()
   const cookieStore = await cookies()
   const closedGroups = parseClosedGroups(
     cookieStore.get(CLOSED_GROUPS_COOKIE_NAME)?.value
@@ -44,6 +45,7 @@ const Layout = async ({
           variant="inset"
           company={{ id: company.id, name: company.name, role }}
           companies={companies}
+          isPlatformAdmin={isPlatformAdmin}
           account={{ name: user.name, email: user.email }}
           version={PROGRAM_VERSION}
           closedGroups={closedGroups}

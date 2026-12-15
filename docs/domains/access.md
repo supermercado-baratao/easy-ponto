@@ -6,10 +6,16 @@ Code: `src/infra/auth.ts`, `src/entry/session.ts`, `src/models/account/`, `src/m
 
 - Easy Ponto is multi-company: each account belongs to one or more companies and sees only the data of the active one. The top of the sidebar shows the active company and the account's role in it, and switches to another of the account's companies (`switchCompany`, the session's active organization). The company is the organization of better-auth's `organization` plugin (`companies` is its table).
 - The fields of `companies` read from the device stay empty until the first import. The device credentials belong to the company (`companies.device_credentials_id`).
-- There is no public sign-up. `/configuracao-inicial` creates the first company and its owner while no account exists (`accountModel.setup`), and `/entrar` leads there until then, so the page says why it appears.
+- There is no public sign-up. `/configuracao-inicial` creates the first company and its owner while no account exists (`accountModel.setup`), and `/entrar` leads there until then, so the page says why it appears. The setup's account becomes the first platform admin (`auth_users.is_platform_admin`).
 - The setup asks for the code in `SETUP_TOKEN`: until the first account exists, anyone with the app's address reaches it, and whoever gets there first would own the company (#252). Without the variable the page says the setup is blocked and the model refuses it. The code is compared in constant time and, like a password, never travels back in the form's `values`.
 - `/entrar` and `/configuracao-inicial` link back to the landing page, since their header only has the logo. `/trocar-senha` doesn't: the landing page sends a signed-in account back to its home, `/trocar-senha` itself while the password must change.
 - Every way into the private area (the setup, the sign-in, the password change and the landing page) leads to `/registros-de-ponto`. Its `data.ts` sends an editor to `/configuracoes` while the company isn't configured (`isCompanyConfigured`: the device credentials saved, the company imported from the device and the overtime bands of every day kind), and its overview lists the setup steps in order, the next one highlighted, each linking to the page that resolves it (`COMPANY_SETUP_STEP_PATHS`, also used by the pending item). A viewer stays on `/registros-de-ponto`, since `/configuracoes` only edits.
+
+## Platform admin
+
+- The platform admin creates the next companies and their owners (#255), in the `(platform)` pages (`/plataforma`), reached from the company menu at the top of the sidebar, which is a menu for them even with a single company. `requirePlatformAdmin` sends anyone else to their home. The flag is only set by the setup and the migration that marked the account that had already done it: no page grants it.
+- The platform pages sit outside the company pages and ask for no membership. They show only each company's own fields (name, document, owner, creation date, last successful synchronization), never its timekeeping data (LGPD): the platform admin doesn't become a member of the company they create, and only sees its data if its owner adds them in `/membros`.
+- The new company gets the same defaults as the setup (`getCompanyDefaults`). There is no email service, so the owner gets a temporary password to change on the first access, and an email that already has an account only gets the membership, keeping its name and password, as in `/membros`. The owner's membership goes to the new company's activity log, named after the platform admin.
 
 ## Session
 

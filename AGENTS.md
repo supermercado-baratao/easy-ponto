@@ -24,7 +24,7 @@ Each domain's business rules, legal bases and the reasons behind its decisions a
 
 | File                                                          | Code and pages                                                                                                                       |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| [`access.md`](./docs/domains/access.md)                       | `infra/auth.ts`, `entry/session.ts`, `account`, `member`, `company`; `(auth)`, `/membros`, `/meu-ponto`                              |
+| [`access.md`](./docs/domains/access.md)                       | `infra/auth.ts`, `entry/session.ts`, `account`, `member`, `company`, `platform`; `(auth)`, `(platform)`, `/membros`, `/meu-ponto`    |
 | [`device.md`](./docs/domains/device.md)                       | `device`, `device-credentials`, `device-session`, `device-command`; `blocks/device-command/`                                         |
 | [`synchronization.md`](./docs/domains/synchronization.md)     | `src/agent/`, `synchronization`, `synchronization-token`, `app/api/synchronizations/`, `infra/realtime.ts`                           |
 | [`report-import.md`](./docs/domains/report-import.md)         | `time-card-report`, `synchronization/_utils/report.ts` and `shift-pattern.ts`; `/configuracoes/importacao`                           |
@@ -65,7 +65,7 @@ The bare names are folders of `src/models/`. A domain without a file (`status`, 
 ### Project structure
 
 - `src/app` holds frontend-only content. Server code and `src/tests` live directly under `src`. `@/*` resolves to `src/*`.
-- Routes are grouped under `src/app/(pages)` by audience: `(public)` (landing page and `/status`), `(auth)` (`/entrar`, `/configuracao-inicial`, `/trocar-senha`), `(employee)` (`/meu-ponto`) and `(private)` (the company pages, whose layout calls `requireCompany`). The `error.tsx` of `(pages)`, `(private)` and `(employee)` show the error inside each area's layout, with the `digest` support matches to the server log. The root layout lives in `(pages)`, so an unmatched URL reaches `(pages)/not-found.tsx` only through the `[...unknown]` route, which calls `notFound()`.
+- Routes are grouped under `src/app/(pages)` by audience: `(public)` (landing page and `/status`), `(auth)` (`/entrar`, `/configuracao-inicial`, `/trocar-senha`), `(employee)` (`/meu-ponto`), `(platform)` (`/plataforma`, for the platform admin, whose layout calls `requirePlatformAdmin`) and `(private)` (the company pages, whose layout calls `requireCompany`). The `error.tsx` of `(pages)`, `(private)`, `(employee)` and `(platform)` show the error inside each area's layout, with the `digest` support matches to the server log. The root layout lives in `(pages)`, so an unmatched URL reaches `(pages)/not-found.tsx` only through the `[...unknown]` route, which calls `notFound()`.
 - `src/app/components` groups components by role: `ui/` for visual building blocks (shadcn under `ui/shadcn/`, other registries under their own folder, ours under `ui/custom/` and `ui/icons/`), `blocks/` for composed pieces reused across pages, and `providers/` for context providers without UI. Shared client hooks live in `src/app/hooks` (`use-<name>.ts`), and the UI copy and helpers shared across route trees in `src/app/utils`.
 - Everything lives as close as possible to where it is used: a component's Server Action, types and children sit in its folder inside the route's `_components/`. Never import a page's `_components/` from another route tree; a helper shared by a page and a Route Handler goes in `src/app/utils`.
 - There are no `index.ts` barrels: import each module from its file.
@@ -91,7 +91,7 @@ The bare names are folders of `src/models/`. A domain without a file (`status`, 
 
 #### Session and permissions
 
-- Server Actions take the company, the employee, the actor and the device credentials from the session (`requireCompany`, `requireEditor`, `requireEmployee`), never from the client. The device password and the certificate never reach a client component (#54).
+- Server Actions take the company, the employee, the actor and the device credentials from the session (`requireCompany`, `requireEditor`, `requireEmployee`, `requirePlatformAdmin`), never from the client. The device password and the certificate never reach a client component (#54).
 - `requireCompany` redirects by throwing, so an action calls it before its `try`, and an action that redirects after a successful `handleFormAction` does it outside of it.
 - Every Server Action of a private page and every page that only edits calls `requireEditor`. A page's `data.ts` returns `canEdit` and the page passes it down, so the editing controls aren't rendered for the viewer; client components reached without props use `useCanEdit()`, and a sidebar item (or sub-item) that only edits takes `editOnly`, which also keeps it out of the search (Ctrl K).
 

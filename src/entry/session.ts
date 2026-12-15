@@ -34,6 +34,7 @@ export type TCompanySession = {
   actor: TAuditActor
   role: string
   canEdit: boolean
+  isPlatformAdmin: boolean
   company: TCompanyWithDeviceCredentials
   companies: { id: string; name: string; role: string }[]
 }
@@ -97,6 +98,7 @@ export const requireCompany = async (): Promise<TCompanySession> => {
     actor: { id: session.user.id, name: session.user.name },
     role: membership.role,
     canEdit: canEdit(membership.role),
+    isPlatformAdmin: session.user.isPlatformAdmin === true,
     company: membership.company,
     companies: memberships
       .filter(({ role }) => role !== EMPLOYEE_ROLE)
@@ -108,6 +110,21 @@ export const requireEditor = async (): Promise<TCompanySession> => {
   const companySession = await requireCompany()
   if (!companySession.canEdit) redirect(PRIVATE_HOME_PATH)
   return companySession
+}
+
+// The platform pages show no company's data, so they ask for no membership (#255)
+export const requirePlatformAdmin = async (): Promise<{
+  actor: TAuditActor
+  homePath: string | null
+}> => {
+  const session = await requireSession()
+  if (session.user.mustChangePassword) redirect(CHANGE_PASSWORD_PATH)
+  const homePath = await getHomePath()
+  if (!session.user.isPlatformAdmin) redirect(homePath ?? SIGN_IN_PATH)
+  return {
+    actor: { id: session.user.id, name: session.user.name },
+    homePath
+  }
 }
 
 // The employee of /meu-ponto comes from the signed-in account, never from the URL or the client (#227)

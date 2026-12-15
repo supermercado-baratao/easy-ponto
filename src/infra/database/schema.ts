@@ -293,6 +293,8 @@ export const authUsers = pgTable(
     mustChangePassword: boolean('must_change_password')
       .notNull()
       .default(false),
+    // Creates the companies and their owners (#255), without seeing their data unless a member
+    isPlatformAdmin: boolean('is_platform_admin').notNull().default(false),
     ...timestamps()
   },
   (table) => [unique('auth_users_email_key').on(table.email)]

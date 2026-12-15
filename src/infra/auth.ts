@@ -54,6 +54,12 @@ export const auth = betterAuth({
         required: false,
         defaultValue: false,
         input: false
+      },
+      isPlatformAdmin: {
+        type: 'boolean',
+        required: false,
+        defaultValue: false,
+        input: false
       }
     }
   },

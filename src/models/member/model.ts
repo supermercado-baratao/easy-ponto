@@ -4,12 +4,7 @@ import { z } from 'zod'
 import type { TMemberWithUser } from '@/infra/database/types'
 import { ValidationError } from '@/infra/errors'
 import { ADMIN_ROLE, OWNER_ROLE } from '@/models/account/utils'
-import {
-  buildAuditEvent,
-  type TAuditAction,
-  type TAuditActor
-} from '@/models/audit-event/utils'
-import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
+import type { TAuditActor } from '@/models/audit-event/utils'
 import { memberRepository } from '@/repositories/member-repository'
 
 import { addSchema, changeRoleSchema, memberActionSchema } from './schema'
@@ -21,6 +16,7 @@ import type {
   TMemberChangeRoleData
 } from './types'
 import {
+  buildMemberEvent,
   canManageMember,
   canTransferOwnership,
   getAssignableRoles,
@@ -34,33 +30,6 @@ const toMember = ({ id, userId, role, user }: TMemberWithUser): TMember => ({
   name: user.name,
   email: user.email
 })
-
-// The member's account is not an employee, so the event names no `userId`
-const buildMemberEvent = ({
-  actor,
-  companyId,
-  action,
-  member,
-  before,
-  after
-}: {
-  actor: TAuditActor
-  companyId: string
-  action: TAuditAction
-  member: Pick<TMember, 'id' | 'name' | 'email'>
-  before?: { role: string }
-  after?: { role: string }
-}): TAuditEventInsert | null =>
-  buildAuditEvent({
-    actor,
-    companyId,
-    entityType: 'member',
-    entityId: member.id,
-    action,
-    summary: `${member.name} (${member.email})`,
-    before: before && { role: before.role },
-    after: after && { role: after.role }
-  })
 
 const findManyByCompanyId = async (companyId: string): Promise<TMember[]> => {
   const members = await memberRepository.findManyByCompanyId(companyId)

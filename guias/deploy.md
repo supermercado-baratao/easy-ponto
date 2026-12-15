@@ -53,7 +53,7 @@ Guarde o `BETTER_AUTH_SECRET` de produção num lugar seguro: trocá-lo encerra 
 
 Cada mudança na `main` gera um deploy de produção, e cada pull request, um preview. Faça o primeiro deploy e abra `<endereço do app>/status`: a página mostra a versão do Postgres e as conexões abertas, o que confirma que o app alcança o banco.
 
-Depois, abra `<endereço do app>/entrar`. Enquanto não existe nenhuma conta, o app mostra a configuração inicial, que cria a empresa e o seu primeiro administrador com o código do `SETUP_TOKEN` (veja a [instalação](./instalacao.md)).
+Depois, abra `<endereço do app>/entrar`. Enquanto não existe nenhuma conta, o app mostra a configuração inicial, que cria a primeira empresa e a sua conta com o código do `SETUP_TOKEN`. Essa conta é a do administrador da plataforma, que cadastra as próximas empresas e os proprietários delas pelo menu de empresas (veja a [instalação](./instalacao.md)).
 
 ## Limites da Vercel
 
@@ -63,6 +63,6 @@ Depois, abra `<endereço do app>/entrar`. Enquanto não existe nenhuma conta, o 
 
 ## Próximos passos
 
-- [Instalação](./instalacao.md): o primeiro acesso de uma empresa.
+- [Instalação](./instalacao.md): o primeiro acesso de uma empresa e o cadastro das próximas.
 - [Atualização](./atualizacao.md): como o app e o agente recebem as versões novas.
 - [Backup e restauração](./backup.md): as cópias do banco no Neon.

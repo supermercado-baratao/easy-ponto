@@ -11,6 +11,7 @@ import type { TSidebarAccount, TSidebarCompany, TSidebarCounts } from './types'
 export const AppSidebar = ({
   company,
   companies,
+  isPlatformAdmin,
   account,
   version,
   closedGroups,
@@ -19,6 +20,7 @@ export const AppSidebar = ({
 }: React.ComponentProps<typeof Sidebar> & {
   company: TSidebarCompany
   companies: TSidebarCompany[]
+  isPlatformAdmin: boolean
   account: TSidebarAccount
   version: string
   closedGroups: string[]
@@ -26,7 +28,11 @@ export const AppSidebar = ({
 }) => {
   return (
     <Sidebar collapsible="offcanvas" {...props}>
-      <SidebarHeader company={company} companies={companies} />
+      <SidebarHeader
+        company={company}
+        companies={companies}
+        isPlatformAdmin={isPlatformAdmin}
+      />
       <Separator />
       <SidebarContent closedGroups={closedGroups} counts={counts} />
       <Separator />
