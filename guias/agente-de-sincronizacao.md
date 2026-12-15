@@ -34,10 +34,27 @@ curl -fsSL -o compose.yaml https://raw.githubusercontent.com/supermercado-barata
 curl -fsSL -o .env https://raw.githubusercontent.com/supermercado-baratao/easy-ponto/main/.env.agent.example
 ```
 
-Abra o `.env` e preencha:
+Abra o `.env` no editor do terminal:
+
+```bash
+nano .env
+```
+
+Preencha as duas linhas depois do `=`, sem espaços e sem aspas:
 
 - `EASY_PONTO_URL`: o endereço do Easy Ponto, o mesmo que você abre no navegador.
-- `EASY_PONTO_TOKEN`: o token do passo anterior.
+- `EASY_PONTO_TOKEN`: o token do passo anterior. Para colar no terminal, use Ctrl + Shift + V ou o botão direito do mouse.
+
+O arquivo fica assim (com o seu endereço e o seu token):
+
+```dotenv
+EASY_PONTO_URL=https://ponto.suaempresa.com.br
+EASY_PONTO_TOKEN=o-token-gerado-no-easy-ponto
+```
+
+Para salvar, aperte Ctrl + O e depois Enter. Para sair do editor, aperte Ctrl + X. As linhas que começam com `#` são só explicações e podem ficar como estão.
+
+Se o `curl` do `.env` falhou, o `nano .env` cria o arquivo vazio: digite as duas linhas acima e salve do mesmo jeito.
 
 Deixe o arquivo legível só pelo seu usuário e inicie o agente:
 
