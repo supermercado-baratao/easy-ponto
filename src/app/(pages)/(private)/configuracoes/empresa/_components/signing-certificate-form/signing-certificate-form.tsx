@@ -6,6 +6,7 @@ import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
+import { GuideLink } from '@/app/components/ui/custom/guide-link'
 import { Loader } from '@/app/components/ui/custom/loader'
 import {
   SettingsRow,
@@ -132,7 +133,16 @@ export const SigningCertificateForm = ({
   return (
     <SettingsSection
       title="Certificado digital"
-      description="O certificado A1 (e-CPF ou e-CNPJ da ICP-Brasil) que assina o AEJ, como pede a Portaria 671."
+      description={
+        <>
+          O certificado A1 (e-CPF ou e-CNPJ da ICP-Brasil) que assina o AEJ,
+          como pede a Portaria 671. Saiba mais no{' '}
+          <GuideLink guide="timeSheet">
+            guia do Espelho de Ponto e do AEJ
+          </GuideLink>
+          .
+        </>
+      }
       footer={
         <>
           {certificate && <RemoveButton />}

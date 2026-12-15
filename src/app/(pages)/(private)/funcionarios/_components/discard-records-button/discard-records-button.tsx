@@ -1,10 +1,11 @@
 'use client'
 
 import { Download, Trash2 } from 'lucide-react'
-import { useActionState, useId, useState } from 'react'
+import { useActionState, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
+import { GuideLink } from '@/app/components/ui/custom/guide-link'
 import { Loader } from '@/app/components/ui/custom/loader'
 import {
   AlertDialog,
@@ -65,6 +66,7 @@ export const DiscardRecordsButton = ({
     {}
   )
 
+  const exportButtonReference = useRef<HTMLButtonElement>(null)
   const confirmed = exported && confirmation.trim() === name.trim()
   const pending = exportPending || discardPending
 
@@ -87,7 +89,8 @@ export const DiscardRecordsButton = ({
       >
         <Trash2 aria-hidden="true" />
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      {/* The guide link comes first, but the export is what the dialog asks for */}
+      <AlertDialogContent initialFocus={exportButtonReference}>
         <AlertDialogHeader>
           <AlertDialogTitle>Descartar os dados de {name}?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -97,7 +100,11 @@ export const DiscardRecordsButton = ({
             Easy Ponto o funcionário, as batidas, as justificativas, as escalas,
             as férias, o banco de horas e o acesso dele, e não pode ser
             desfeito. O relógio de ponto continua com o AFD original, e os
-            backups antigos continuam com os dados até serem apagados.
+            backups antigos continuam com os dados até serem apagados. Veja o{' '}
+            <GuideLink guide="recordRetention">
+              guia da guarda dos registros
+            </GuideLink>
+            .
           </AlertDialogDescription>
         </AlertDialogHeader>
         <form
@@ -107,6 +114,7 @@ export const DiscardRecordsButton = ({
         >
           <input type="hidden" name="id" value={id} />
           <Button
+            ref={exportButtonReference}
             type="submit"
             variant="outline"
             disabled={pending}
