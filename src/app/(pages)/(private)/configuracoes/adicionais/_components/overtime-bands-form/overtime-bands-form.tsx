@@ -15,7 +15,6 @@ import { Button } from '@/app/components/ui/shadcn/button'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
 import type { OvertimeBand } from '@/infra/database/types'
-import { minutesToTime } from '@/infra/time'
 import { HOLIDAY_PAY_PERCENTAGE } from '@/models/journey-regime/utils'
 import {
   DAY_KIND_LABELS,
@@ -29,24 +28,7 @@ import {
 
 import { save } from './actions'
 import type { TOvertimeBandsFormState } from './types'
-
-const toFormValues = (overtimeBands: OvertimeBand[]): Record<string, string> =>
-  Object.fromEntries(
-    DAY_KINDS.flatMap((dayKind) =>
-      overtimeBands
-        .filter((band) => band.dayKind === dayKind)
-        .flatMap(({ upTo, percentage }, index) => [
-          [
-            getOvertimeBandFieldName(dayKind, index + 1, 'upTo'),
-            upTo === null ? '' : minutesToTime(upTo)
-          ],
-          [
-            getOvertimeBandFieldName(dayKind, index + 1, 'percentage'),
-            String(percentage)
-          ]
-        ])
-    )
-  )
+import { toFormValues } from './utils'
 
 const countBands = (overtimeBands: OvertimeBand[]): Record<TDayKind, number> =>
   Object.fromEntries(
@@ -68,11 +50,11 @@ const getPercentageLabel = (index: number, count: number): string => {
 const HolidayPayWarning = () => (
   <Alert role={undefined}>
     <TriangleAlert aria-hidden="true" />
-    <AlertTitle>{`O adicional do feriado está abaixo de ${HOLIDAY_PAY_PERCENTAGE}%`}</AlertTitle>
+    <AlertTitle>{`Abaixo de ${HOLIDAY_PAY_PERCENTAGE}% só com outra folga no lugar do feriado`}</AlertTitle>
     <AlertDescription>
       O feriado trabalhado é pago em dobro, a não ser que a empresa dê outra
-      folga no lugar dele (Lei 605/1949, art. 9º, e Súmula 146 do TST). Use um
-      adicional menor só se a folga for dada.
+      folga no lugar dele (Lei 605/1949, art. 9º, e Súmula 146 do TST). Se a
+      folga for dada, você pode salvar assim mesmo.
     </AlertDescription>
   </Alert>
 )

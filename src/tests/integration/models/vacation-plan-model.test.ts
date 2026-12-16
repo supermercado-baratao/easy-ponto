@@ -35,6 +35,7 @@ let otherUser: User
 
 const createCompany = async (start: number, end: number) => {
   const { id } = await companyModel.create(orchestrator.createCompanyData())
+  await orchestrator.removeHolidays(id)
   await userModel.createMany(
     mapDeviceUserToUser(deviceUsers.slice(start, end), id)
   )

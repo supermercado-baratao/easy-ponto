@@ -3,6 +3,7 @@ import { CNPJ_LENGTH, CPF_LENGTH } from '@/constants/length'
 import type { Company, OvertimeBand } from '@/infra/database/types'
 import { normalizeLeftZeros } from '@/infra/normalize'
 import type { TDeviceCompany } from '@/models/device/types'
+import { getNationalHolidays } from '@/models/holiday/utils'
 import { DEFAULT_JOURNEY_REGIME_VERSIONS } from '@/models/journey-regime/utils'
 import {
   DEFAULT_JOURNEY_RULES,
@@ -34,7 +35,8 @@ export const getCompanyDefaults = (): Omit<TCompanyCreateData, 'company'> => ({
   justificationTypes: DEFAULT_JUSTIFICATION_TYPES,
   punchReasons: DEFAULT_PUNCH_REASONS,
   journeyRules: DEFAULT_JOURNEY_RULES,
-  journeyRegimeVersions: [...DEFAULT_JOURNEY_REGIME_VERSIONS]
+  journeyRegimeVersions: [...DEFAULT_JOURNEY_REGIME_VERSIONS],
+  holidays: getNationalHolidays()
 })
 
 export const COMPANY_SETUP_STEPS = [

@@ -1,4 +1,5 @@
 import { Header } from '@/app/components/blocks/header'
+import { GuideLink } from '@/app/components/ui/custom/guide-link'
 import {
   SettingsPage,
   SettingsRow,
@@ -18,7 +19,16 @@ const OvertimeBandsSettings = async () => {
       <Header title="Adicionais de hora extra" parent={SETTINGS_PARENT} />
       <SettingsPage
         title="Adicionais de hora extra"
-        description="O adicional de cada tipo de dia, conforme a convenção ou o acordo coletivo da empresa."
+        description={
+          <>
+            O adicional de cada tipo de dia, conforme a convenção ou o acordo
+            coletivo da empresa. Saiba mais no{' '}
+            <GuideLink guide="overtimeBands">
+              guia dos adicionais de hora extra
+            </GuideLink>
+            .
+          </>
+        }
       >
         <SettingsSection
           title="Adicionais por tipo de dia"

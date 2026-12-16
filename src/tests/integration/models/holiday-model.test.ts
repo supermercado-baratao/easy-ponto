@@ -33,11 +33,7 @@ beforeAll(async () => {
 })
 
 describe('Holiday Model', () => {
-  test('Adds the national holidays, with the moveable ones in every year and the optional days off marked as optional', async () => {
-    expect(await holidayModel.addNationalHolidays(companyId, TEST_ACTOR)).toBe(
-      13
-    )
-
+  test('Starts a company with the national holidays, with the moveable ones in every year and the optional days off marked as optional', async () => {
     const holidays = await holidayModel.findManyByYear({
       companyId,
       year: 2027
@@ -65,9 +61,19 @@ describe('Holiday Model', () => {
     ])
   })
 
-  test('Adds only the national holidays not saved yet', async () => {
+  test('Adds back only the national holidays removed', async () => {
     expect(await holidayModel.addNationalHolidays(companyId, TEST_ACTOR)).toBe(
       0
+    )
+    const holidays = await holidayModel.findManyByYear({
+      companyId,
+      year: 2027
+    })
+    const christmas = holidays.find(({ name }) => name === 'Natal')!
+    await holidayModel.remove({ id: christmas.id, companyId }, TEST_ACTOR)
+
+    expect(await holidayModel.addNationalHolidays(companyId, TEST_ACTOR)).toBe(
+      1
     )
   })
 
