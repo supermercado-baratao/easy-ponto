@@ -10,6 +10,6 @@ setup('Signs in as the admin', async ({ page }) => {
   await panel.getByLabel('Senha', { exact: true }).fill(MOCKED_ADMIN.password)
   await panel.getByRole('button', { name: 'Entrar' }).click()
 
-  await expect(page).toHaveURL('/registros-de-ponto')
+  await expect(page).toHaveURL('/dashboard')
   await page.context().storageState({ path: ADMIN_STORAGE_STATE })
 })

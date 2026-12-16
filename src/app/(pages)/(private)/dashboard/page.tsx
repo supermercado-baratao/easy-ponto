@@ -1,6 +1,9 @@
 import { Header } from '@/app/components/blocks/header'
 
-const Dashboard = () => {
+import { getDashboardData } from './data'
+
+const Dashboard = async () => {
+  await getDashboardData()
   return (
     <>
       <Header title="Dashboard" />

@@ -29,12 +29,12 @@ test.describe('Landing Page', () => {
   test.describe('Signed in', () => {
     test.use({ storageState: ADMIN_STORAGE_STATE })
 
-    test('Sends the admin to the punch records', async ({ page }) => {
+    test('Sends the admin to the dashboard', async ({ page }) => {
       await page.goto('/')
 
-      await expect(page).toHaveURL('/registros-de-ponto')
+      await expect(page).toHaveURL('/dashboard')
       await expect(
-        page.getByRole('combobox', { name: 'Funcionário' })
+        page.getByRole('heading', { level: 1, name: 'Dashboard' })
       ).toBeVisible()
     })
   })
