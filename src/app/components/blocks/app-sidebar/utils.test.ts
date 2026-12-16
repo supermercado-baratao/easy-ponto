@@ -7,6 +7,7 @@ import {
   findActiveGroupId,
   findActiveSubItemPath,
   getInitials,
+  getItemPath,
   matchesSearch,
   parseClosedGroups,
   serializeClosedGroups,
@@ -25,7 +26,6 @@ const groups: TNavGroup[] = [
     items: [
       {
         title: 'Configurações',
-        path: '/configuracoes',
         icon: Settings,
         items: [
           { title: 'Visão geral', path: '/configuracoes' },
@@ -58,9 +58,54 @@ describe('filterNavGroups', () => {
     expect(visible.map(({ id }) => id)).toEqual(['application', 'system'])
     const system = visible[1]
     expect(system.items.map(({ title }) => title)).toEqual(['Configurações'])
-    expect(system.items[0].items?.map(({ title }) => title)).toEqual([
-      'Visão geral'
-    ])
+    expect(system.items[0]).toMatchObject({
+      items: [{ title: 'Visão geral' }]
+    })
+  })
+
+  test('Drops an item whose sub-items are all edit-only, for a viewer', () => {
+    const visible = filterNavGroups(
+      [
+        {
+          id: 'system',
+          name: 'Sistema',
+          items: [
+            {
+              title: 'Configurações',
+              icon: Settings,
+              items: [{ title: 'Relógio', path: '/relogio', editOnly: true }]
+            },
+            { title: 'Registros', path: '/registros', icon: Clock }
+          ]
+        }
+      ],
+      false
+    )
+    expect(visible[0].items.map(({ title }) => title)).toEqual(['Registros'])
+  })
+})
+
+describe('getItemPath', () => {
+  test('Leads an item with sub-items to the first one, and any other item to its own path', () => {
+    const [, system] = groups
+    expect(getItemPath(system.items[0])).toBe('/configuracoes')
+    expect(getItemPath(system.items[1])).toBe('/membros')
+  })
+
+  test('Leads to the first sub-item left for a viewer', () => {
+    const item = {
+      title: 'Configurações',
+      icon: Settings,
+      items: [
+        { title: 'Empresa', path: '/configuracoes/empresa', editOnly: true },
+        { title: 'Importação', path: '/configuracoes/importacao' }
+      ]
+    }
+    const [visible] = filterNavGroups(
+      [{ id: 'system', name: 'Sistema', items: [item] }],
+      false
+    )
+    expect(getItemPath(visible.items[0])).toBe('/configuracoes/importacao')
   })
 })
 

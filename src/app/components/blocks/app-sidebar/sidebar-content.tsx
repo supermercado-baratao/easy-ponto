@@ -1,3 +1,4 @@
+import { cn } from 'cn'
 import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -14,6 +15,7 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -23,13 +25,14 @@ import {
 import { useCanEdit } from '@/app/hooks/use-can-edit'
 
 import { CountBadge, CountLabel } from './count'
-import { navGroups, type TNavItem } from './nav-items'
+import { navGroups, type TNavItem, type TNavSubItem } from './nav-items'
 import type { TSidebarCounts } from './types'
 import {
   CLOSED_GROUPS_COOKIE_NAME,
   filterNavGroups,
   findActiveGroupId,
   findActiveSubItemPath,
+  getItemPath,
   isPathActive,
   serializeClosedGroups
 } from './utils'
@@ -52,7 +55,77 @@ const getAriaCurrent = (
 }
 
 const chevronClassName =
-  'ml-auto transition-transform duration-200 group-data-panel-open/collapsible-trigger:rotate-90'
+  'transition-transform duration-200 group-data-panel-open/collapsible-trigger:rotate-90'
+
+const NavItemWithSubItems = ({
+  item,
+  pathname
+}: {
+  item: Extract<TNavItem, { items: TNavSubItem[] }>
+  pathname: string
+}) => {
+  const href = getItemPath(item)
+  const activePath = findActiveSubItemPath(item.items, pathname)
+  const active = activePath !== null
+  const [open, setOpen] = useState(active)
+  const [previousActive, setPreviousActive] = useState(active)
+
+  // Opens when the route enters the item's pages and closes when it leaves them
+  if (active !== previousActive) {
+    setPreviousActive(active)
+    setOpen(active)
+  }
+
+  // With the submenu closed, the item shows where the user is in place of its sub-items
+  const showsLocation = active && !open
+
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      render={<SidebarMenuItem />}
+    >
+      {/* The item always navigates to its first sub-item, so opening and closing the submenu takes a button of its own (#278) */}
+      <SidebarMenuButton
+        isActive={showsLocation}
+        aria-current={
+          showsLocation ? getAriaCurrent(href, pathname) : undefined
+        }
+        render={<Link href={href} />}
+      >
+        <item.icon />
+        <span>{item.title}</span>
+      </SidebarMenuButton>
+      <CollapsibleTrigger
+        aria-label={`Páginas de ${item.title}`}
+        render={<SidebarMenuAction className="group/collapsible-trigger" />}
+      >
+        <ChevronRight aria-hidden="true" className={chevronClassName} />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <SidebarMenuSub>
+          {item.items.map((subItem) => {
+            return (
+              <SidebarMenuSubItem key={subItem.path}>
+                <SidebarMenuSubButton
+                  isActive={subItem.path === activePath}
+                  aria-current={
+                    subItem.path === activePath
+                      ? getAriaCurrent(subItem.path, pathname)
+                      : undefined
+                  }
+                  render={<Link href={subItem.path} />}
+                >
+                  <span>{subItem.title}</span>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            )
+          })}
+        </SidebarMenuSub>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
 
 const NavItem = ({
   item,
@@ -63,46 +136,8 @@ const NavItem = ({
   pathname: string
   counts: TSidebarCounts
 }) => {
-  if (item.items) {
-    const activePath = findActiveSubItemPath(item.items, pathname)
-    const active = activePath !== null
-    return (
-      // Remounted when the route enters or leaves the item, so it opens on its pages
-      <Collapsible
-        key={String(active)}
-        defaultOpen={active}
-        render={<SidebarMenuItem />}
-      >
-        <CollapsibleTrigger
-          render={<SidebarMenuButton className="group/collapsible-trigger" />}
-        >
-          <item.icon />
-          <span>{item.title}</span>
-          <ChevronRight aria-hidden="true" className={chevronClassName} />
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <SidebarMenuSub>
-            {item.items.map((subItem) => {
-              return (
-                <SidebarMenuSubItem key={subItem.path}>
-                  <SidebarMenuSubButton
-                    isActive={subItem.path === activePath}
-                    aria-current={
-                      subItem.path === activePath
-                        ? getAriaCurrent(subItem.path, pathname)
-                        : undefined
-                    }
-                    render={<Link href={subItem.path} />}
-                  >
-                    <span>{subItem.title}</span>
-                  </SidebarMenuSubButton>
-                </SidebarMenuSubItem>
-              )
-            })}
-          </SidebarMenuSub>
-        </CollapsibleContent>
-      </Collapsible>
-    )
+  if ('items' in item) {
+    return <NavItemWithSubItems item={item} pathname={pathname} />
   }
 
   return (
@@ -177,14 +212,17 @@ export const SidebarContent = ({
             }
           >
             {name}
-            <ChevronRight aria-hidden="true" className={chevronClassName} />
+            <ChevronRight
+              aria-hidden="true"
+              className={cn('ml-auto', chevronClassName)}
+            />
           </SidebarGroupLabel>
           <CollapsibleContent>
             <SidebarGroupContent>
               <SidebarMenu>
                 {items.map((item) => (
                   <NavItem
-                    key={item.path}
+                    key={item.title}
                     item={item}
                     pathname={pathname}
                     counts={counts}

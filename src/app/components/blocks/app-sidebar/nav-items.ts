@@ -40,11 +40,13 @@ export type TNavSubItem = {
   editOnly?: boolean
 }
 
-export type TNavItem = TNavSubItem & {
+// An item with sub-items leads to the first one, so it has no path of its own
+export type TNavItem = {
+  title: string
   icon: LucideIcon
   count?: keyof TSidebarCounts
-  items?: TNavSubItem[]
-}
+  editOnly?: boolean
+} & ({ path: string } | { items: TNavSubItem[] })
 
 export type TNavGroup = {
   // Kept in the cookie of the closed groups, so it doesn't change with the name
@@ -217,7 +219,6 @@ export const navGroups: TNavGroup[] = [
       },
       {
         title: 'Configurações',
-        path: SETTINGS_PATHS.overview,
         icon: Settings,
         editOnly: true,
         items: [
