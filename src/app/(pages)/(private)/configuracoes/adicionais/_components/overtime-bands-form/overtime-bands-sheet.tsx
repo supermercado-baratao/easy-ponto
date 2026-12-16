@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 
+import { GuideLink } from '@/app/components/ui/custom/guide-link'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
@@ -27,12 +28,25 @@ export const OvertimeBandsSheet = ({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger render={<Button variant="outline" />}>{label}</SheetTrigger>
-      <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+      <SheetContent
+        // The description links to the guide, which would otherwise take the focus from the first field
+        initialFocus={() =>
+          document.querySelector<HTMLElement>('#overtime-bands-form input')
+        }
+        className="data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+      >
         <SheetHeader>
           <SheetTitle>{label}</SheetTitle>
           <SheetDescription>
             Divida o adicional em faixas quando ele muda com as horas extras do
-            dia, como as 2 primeiras a 50% e as demais a 100%.
+            dia, como as 2 primeiras a 50% e as demais a 100%.{' '}
+            {overtimeBands.length === 0 &&
+              'Os valores sugeridos são os mínimos da lei para a empresa sem convenção: confira os da convenção ou do acordo coletivo da empresa antes de salvar. '}
+            Saiba mais no{' '}
+            <GuideLink guide="overtimeBands">
+              guia dos adicionais de hora extra
+            </GuideLink>
+            .
           </SheetDescription>
         </SheetHeader>
         <OvertimeBandsForm

@@ -12,6 +12,7 @@ import {
   authUsers,
   devices,
   devicesCredentials,
+  holidays,
   members
 } from '@/infra/database/schema'
 import type { Device } from '@/infra/database/types'
@@ -138,6 +139,11 @@ const createDevice = async ({
 }
 
 // Any percentages: the mocked company only needs them to count as configured
+// A new company starts with the national holidays (#282), so a test that sets its own calendar
+// starts from a company without them
+const removeHolidays = async (companyId: string) =>
+  await database.delete(holidays).where(eq(holidays.companyId, companyId))
+
 const createOvertimeBands = async (companyId: string) =>
   await journeyRulesModel.saveOvertimeBands(
     {
@@ -210,6 +216,8 @@ const createRegimeVersion = async ({
 
 const populateDatabaseWithMockedData = async () => {
   const { company: createdCompany } = await accountModel.setup(MOCKED_SETUP)
+  // The E2E tests add the holidays they expect, the national ones from the button
+  await removeHolidays(createdCompany.id)
   const deviceCredentials = await deviceCredentialsModel.upsert(
     {
       model: DEFAULT_DEVICE_MODEL,
@@ -373,6 +381,7 @@ const orchestrator = {
   populateDatabaseWithRealData,
   createDevice,
   createOvertimeBands,
+  removeHolidays,
   enableHoursBank,
   createRegimeVersion,
   populateDatabaseWithMockedData,

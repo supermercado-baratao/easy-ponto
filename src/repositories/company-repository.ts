@@ -7,6 +7,7 @@ import {
 } from '@/infra/database/client'
 import {
   companies,
+  holidays,
   journeyRegimeVersions,
   journeyRules,
   justificationTypes,
@@ -14,6 +15,7 @@ import {
 } from '@/infra/database/schema'
 import type {
   Company,
+  Holiday,
   JourneyRegimeVersion,
   JourneyRules,
   JustificationType,
@@ -31,6 +33,7 @@ export type TCompanyCreateData = {
   punchReasons: Omit<TInputData<PunchReason>, 'companyId'>[]
   journeyRules: Omit<TInputData<JourneyRules>, 'companyId'>
   journeyRegimeVersions: Omit<TInputData<JourneyRegimeVersion>, 'companyId'>[]
+  holidays: Omit<TInputData<Holiday>, 'companyId'>[]
 }
 
 export const companyRepository = {
@@ -40,7 +43,8 @@ export const companyRepository = {
       justificationTypes: types,
       punchReasons: reasons,
       journeyRules: rules,
-      journeyRegimeVersions: regimeVersions
+      journeyRegimeVersions: regimeVersions,
+      holidays: nationalHolidays
     }: TCompanyCreateData,
     transaction?: TTransaction
   ): Promise<Company> =>
@@ -65,6 +69,14 @@ export const companyRepository = {
           companyId: created.id
         }))
       )
+      if (nationalHolidays.length > 0) {
+        await tx.insert(holidays).values(
+          nationalHolidays.map((holiday) => ({
+            ...holiday,
+            companyId: created.id
+          }))
+        )
+      }
       return created
     }),
 

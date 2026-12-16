@@ -51,6 +51,7 @@ beforeAll(async () => {
   ;({ id: companyId } = await companyModel.create(
     orchestrator.createCompanyData()
   ))
+  await orchestrator.removeHolidays(companyId)
   await orchestrator.createRegimeVersion({
     companyId,
     startDate: EXCEPTION_START,

@@ -48,6 +48,30 @@ test.describe('Company without the device', () => {
     await expect(page).toHaveURL('/configuracoes')
   })
 
+  test('Proposes the overtime percentages of the law and saves them as they are', async ({
+    page
+  }) => {
+    await signIn(page, owner)
+    await expect(page).toHaveURL('/configuracoes')
+    await page.goto('/configuracoes/adicionais')
+    await page.getByRole('button', { name: 'Definir adicionais' }).click()
+    const sheet = page.getByRole('dialog')
+    const percentage = (dayKind: string) =>
+      sheet
+        .getByRole('group', { name: dayKind })
+        .getByLabel('Adicional de todas as horas extras (%)')
+
+    await expect(percentage('Dia útil')).toBeFocused()
+    await expect(percentage('Dia útil')).toHaveValue('50')
+    await expect(percentage('Folga')).toHaveValue('100')
+    await expect(percentage('Feriado')).toHaveValue('100')
+    await sheet.getByRole('button', { name: 'Salvar adicionais' }).click()
+
+    await expect(sheet).toBeHidden()
+    await expect(page.getByText('Todas as horas extras: 50%')).toBeVisible()
+    await expect(page.getByText('Todas as horas extras: 100%')).toHaveCount(2)
+  })
+
   test('Keeps the viewer on the dashboard', async ({ page }) => {
     await signIn(page, viewer)
 

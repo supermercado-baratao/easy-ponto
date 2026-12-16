@@ -1,4 +1,5 @@
 import type { JourneyRules, OvertimeBand } from '@/infra/database/types'
+import { HOLIDAY_PAY_PERCENTAGE } from '@/models/journey-regime/utils'
 
 import type { TOvertimeBandField } from './types'
 
@@ -56,6 +57,15 @@ export const MAX_OVERTIME_BANDS = 4
 export const MIN_OVERTIME_PERCENTAGE = 50
 
 export const MAX_OVERTIME_PERCENTAGE = 999
+
+// The percentages without an agreement: CF/88, art. 7º, XVI, and the day off or the holiday worked
+// without another day off in double (Lei 605/1949, art. 9º; TST, Súmula 146). The form only proposes
+// them, since many agreements pay more and each company confirms its own (#105, #282)
+export const LEGAL_OVERTIME_PERCENTAGES: Record<TDayKind, number> = {
+  workday: MIN_OVERTIME_PERCENTAGE,
+  'day-off': HOLIDAY_PAY_PERCENTAGE,
+  holiday: HOLIDAY_PAY_PERCENTAGE
+}
 
 export const OVERTIME_BAND_INDEXES = Array.from(
   { length: MAX_OVERTIME_BANDS },

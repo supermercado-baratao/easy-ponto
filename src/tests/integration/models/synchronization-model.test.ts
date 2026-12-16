@@ -110,6 +110,7 @@ const compareNames = (a: string, b: string): number => a.localeCompare(b)
 
 const populate = async () => {
   const company = await companyModel.create(orchestrator.createCompanyData())
+  await orchestrator.removeHolidays(company.id)
   const credentials = await deviceCredentialsModel.upsert(
     {
       model: DEFAULT_DEVICE_MODEL,

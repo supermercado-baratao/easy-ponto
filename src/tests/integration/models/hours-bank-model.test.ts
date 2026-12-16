@@ -105,6 +105,7 @@ const createCompany = async (): Promise<string> => {
     cei: faker.string.numeric(12),
     registration: faker.string.numeric(12)
   })
+  await orchestrator.removeHolidays(id)
   return id
 }
 

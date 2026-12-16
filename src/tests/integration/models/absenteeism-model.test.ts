@@ -54,6 +54,7 @@ beforeAll(async () => {
   ;({ id: companyId } = await companyModel.create(
     orchestrator.createCompanyData()
   ))
+  await orchestrator.removeHolidays(companyId)
   await userModel.createMany(
     mapDeviceUserToUser(deviceUsers.slice(0, 3), companyId)
   )

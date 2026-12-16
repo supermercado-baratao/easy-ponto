@@ -173,7 +173,7 @@ test.describe('Settings', () => {
       .getByRole('dialog')
       .getByRole('group', { name: 'Feriado' })
     const warning = holiday.getByText(
-      'O adicional do feriado está abaixo de 100%'
+      'Abaixo de 100% só com outra folga no lugar do feriado'
     )
 
     await holiday

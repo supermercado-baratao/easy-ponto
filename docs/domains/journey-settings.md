@@ -13,7 +13,7 @@ Scales, workloads, overtime and the rules of a collective agreement are the comp
 ## Overtime bands
 
 - The percentages are bands per day kind (workday, day off and holiday), each with a limit of overtime minutes in the day (`up_to`) and the last one, without a limit, for the remaining hours (e.g. the first 2 hours at 50% and the rest at 100%). Saving replaces every band of the company.
-- A company is created without bands, since each company follows its own agreement, and isn't configured until every day kind has them.
+- A company is created without bands, since each company follows its own agreement, and isn't configured until every day kind has them. The form of a company without bands proposes the percentages without an agreement (`LEGAL_OVERTIME_PERCENTAGES`: 50% on a workday, CF/88, art. 7º, XVI, and 100% on a day off and a holiday, Lei 605/1949, art. 9º), but saves nothing until the company confirms them: many agreements pay more, and a wrong percentage changes what each employee is paid (#282). The guide `guias/adicionais-de-hora-extra.md` explains the day kinds, the bands and where to find the agreement's.
 - Every band is at least `MIN_OVERTIME_PERCENTAGE` (50%, CF/88, art. 7º, XVI), which no agreement may lower (CLT, art. 611-B, X). The form warns of a holiday band below 100%, which is only due without another day off (TST, Súmula 146), so it doesn't block.
 
 ## Journey regime
