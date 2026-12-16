@@ -47,7 +47,7 @@ const signIn = async (page: Page): Promise<void> => {
   await panel.getByRole('textbox', { name: 'E-mail' }).fill(owner.email)
   await panel.getByLabel('Senha', { exact: true }).fill(owner.password)
   await panel.getByRole('button', { name: 'Entrar' }).click()
-  await expect(page).toHaveURL('/registros-de-ponto')
+  await expect(page).toHaveURL('/dashboard')
 }
 
 test.describe('Device commands', () => {

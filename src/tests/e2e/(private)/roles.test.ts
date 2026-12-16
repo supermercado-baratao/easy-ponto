@@ -27,13 +27,14 @@ test.beforeEach(async ({ page }) => {
   await panel.getByRole('textbox', { name: 'E-mail' }).fill(viewer.email)
   await panel.getByLabel('Senha', { exact: true }).fill(viewer.password)
   await panel.getByRole('button', { name: 'Entrar' }).click()
-  await expect(page).toHaveURL('/registros-de-ponto')
+  await expect(page).toHaveURL('/dashboard')
 })
 
 test.describe('Viewer', () => {
   test('Sees the punch records without the editing actions', async ({
     page
   }) => {
+    await page.goto('/registros-de-ponto')
     await expect(
       page.getByRole('table', { name: 'Registros de ponto' })
     ).toBeVisible()
@@ -99,19 +100,19 @@ test.describe('Viewer', () => {
     ).toHaveCount(0)
   })
 
-  test('Is sent from the settings, the members and the activities to the punch records', async ({
+  test('Is sent from the settings, the members and the activities to the dashboard', async ({
     page
   }) => {
     await expect(page.getByRole('link', { name: 'Membros' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Atividades' })).toHaveCount(0)
 
     await page.goto('/configuracoes')
-    await expect(page).toHaveURL('/registros-de-ponto')
+    await expect(page).toHaveURL('/dashboard')
 
     await page.goto('/membros')
-    await expect(page).toHaveURL('/registros-de-ponto')
+    await expect(page).toHaveURL('/dashboard')
 
     await page.goto('/atividades')
-    await expect(page).toHaveURL('/registros-de-ponto')
+    await expect(page).toHaveURL('/dashboard')
   })
 })

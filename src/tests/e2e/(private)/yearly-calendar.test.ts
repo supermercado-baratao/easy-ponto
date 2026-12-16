@@ -81,7 +81,7 @@ test.describe('Yearly calendar', () => {
     await panel.getByRole('textbox', { name: 'E-mail' }).fill(viewer.email)
     await panel.getByLabel('Senha', { exact: true }).fill(viewer.password)
     await panel.getByRole('button', { name: 'Entrar' }).click()
-    await expect(page).toHaveURL(/\/registros-de-ponto/)
+    await expect(page).toHaveURL('/dashboard')
 
     await page.goto('/calendario?ano=2027')
     const year = page.getByRole('region', { name: employee.name })

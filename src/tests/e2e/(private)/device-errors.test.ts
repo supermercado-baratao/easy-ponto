@@ -41,7 +41,7 @@ test.beforeAll(async () => {
     },
     TEST_ACTOR
   )
-  // A company without them isn't configured, and /registros-de-ponto would send the editor to /configuracoes
+  // A company without them isn't configured, and /dashboard would send the editor to /configuracoes
   await orchestrator.createOvertimeBands(companyId)
   await orchestrator.createMember({ ...owner, companyId, role: OWNER_ROLE })
 })
@@ -52,7 +52,7 @@ const signIn = async (page: Page): Promise<void> => {
   await panel.getByRole('textbox', { name: 'E-mail' }).fill(owner.email)
   await panel.getByLabel('Senha', { exact: true }).fill(owner.password)
   await panel.getByRole('button', { name: 'Entrar' }).click()
-  await expect(page).toHaveURL('/registros-de-ponto')
+  await expect(page).toHaveURL('/dashboard')
 }
 
 test.describe('Device errors', () => {
@@ -60,6 +60,7 @@ test.describe('Device errors', () => {
     page
   }) => {
     await signIn(page)
+    await page.goto('/registros-de-ponto')
 
     await page.getByRole('button', { name: 'Sincronizar' }).click()
     await page.getByRole('menuitem', { name: 'Novas batidas' }).click()
@@ -84,6 +85,7 @@ test.describe('Device errors', () => {
     page
   }) => {
     await signIn(page)
+    await page.goto('/registros-de-ponto')
 
     await page.getByRole('button', { name: 'Sincronizar' }).click()
     await page.getByRole('menuitem', { name: 'Período…' }).click()

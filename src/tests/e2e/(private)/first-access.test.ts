@@ -44,13 +44,13 @@ test.describe('Company without the device', () => {
     await expect(page).toHaveURL('/configuracoes')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Falta/)
 
-    await page.goto('/registros-de-ponto')
+    await page.goto('/dashboard')
     await expect(page).toHaveURL('/configuracoes')
   })
 
-  test('Keeps the viewer on the punch records', async ({ page }) => {
+  test('Keeps the viewer on the dashboard', async ({ page }) => {
     await signIn(page, viewer)
 
-    await expect(page).toHaveURL('/registros-de-ponto')
+    await expect(page).toHaveURL('/dashboard')
   })
 })

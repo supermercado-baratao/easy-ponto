@@ -1,8 +1,5 @@
-import { redirect } from 'next/navigation'
-
 import type { TBulkJustificationUser } from '@/app/components/blocks/bulk-justification/types'
 import { toBulkJustificationUsers } from '@/app/components/blocks/bulk-justification/utils'
-import { SETTINGS_PATHS } from '@/app/utils/settings'
 import { requireCompany } from '@/entry/session'
 import type {
   JobFunction,
@@ -18,12 +15,10 @@ import {
   isRestAbsence,
   type TRestBalance
 } from '@/models/absence/utils'
-import { isCompanyConfigured } from '@/models/company/utils'
 import { employeeRequestModel } from '@/models/employee-request/model'
 import type { TRestSwapAdjustment } from '@/models/employee-request/types'
 import { journeyModel } from '@/models/journey/model'
 import type { TAlertLimits, TJourneyDay } from '@/models/journey/types'
-import { journeyRulesModel } from '@/models/journey-rules/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
@@ -74,16 +69,6 @@ export const getPunchRecordsPageData = async ({
   finalDate?: string
 }): Promise<TPunchRecordsPageData> => {
   const { company, canEdit } = await requireCompany()
-  // Every way into the app lands here, so it sends the editor of a new company to set it up (#94)
-  if (
-    canEdit &&
-    !isCompanyConfigured(
-      company,
-      await journeyRulesModel.findOvertimeBands(company.id)
-    )
-  ) {
-    redirect(SETTINGS_PATHS.overview)
-  }
   // The synchronization saves the former employees of the AFD (#30), who would otherwise be mixed
   // among the active ones and could be the one the page opens on
   const organization = canEdit

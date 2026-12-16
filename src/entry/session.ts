@@ -25,7 +25,7 @@ import { userModel } from '@/models/user/model'
 export const SIGN_IN_PATH = '/entrar'
 export const SETUP_PATH = '/configuracao-inicial'
 export const CHANGE_PASSWORD_PATH = '/trocar-senha'
-export const PRIVATE_HOME_PATH = '/registros-de-ponto'
+export const PRIVATE_HOME_PATH = '/dashboard'
 export const EMPLOYEE_HOME_PATH = '/meu-ponto'
 
 export type TCompanySession = {
