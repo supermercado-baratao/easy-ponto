@@ -13,18 +13,31 @@ export const filterNavGroups = (
   groups: TNavGroup[],
   canEdit: boolean
 ): TNavGroup[] => {
-  const isVisible = ({ editOnly }: TNavSubItem): boolean => canEdit || !editOnly
+  const isVisible = ({ editOnly }: { editOnly?: boolean }): boolean =>
+    canEdit || !editOnly
   return groups
     .map((group) => ({
       ...group,
       items: group.items
         .filter((item) => isVisible(item))
-        .map((item) => ({
-          ...item,
-          items: item.items?.filter((subItem) => isVisible(subItem))
-        }))
+        .map((item) =>
+          'items' in item
+            ? {
+                ...item,
+                items: item.items.filter((subItem) => isVisible(subItem))
+              }
+            : item
+        )
+        .filter((item) => !('items' in item) || item.items.length > 0)
     }))
     .filter(({ items }) => items.length > 0)
+}
+
+export const getItemPath = (item: TNavItem): string => {
+  if (!('items' in item)) return item.path
+  const [first] = item.items
+  if (!first) throw new Error(`The sidebar item ${item.title} has no sub-item`)
+  return first.path
 }
 
 export const isPathActive = (path: string, pathname: string): boolean =>
@@ -41,8 +54,9 @@ export const findActiveSubItemPath = (
     .toSorted((a, b) => b.length - a.length)[0] ?? null
 
 const isItemActive = (item: TNavItem, pathname: string): boolean =>
-  isPathActive(item.path, pathname) ||
-  (item.items ?? []).some(({ path }) => isPathActive(path, pathname))
+  'items' in item
+    ? item.items.some(({ path }) => isPathActive(path, pathname))
+    : isPathActive(item.path, pathname)
 
 export const findActiveGroupId = (
   groups: TNavGroup[],
@@ -59,13 +73,18 @@ export const serializeClosedGroups = (groupIds: string[]): string =>
 
 export const toSearchEntries = (groups: TNavGroup[]): TSearchEntry[] =>
   groups.flatMap(({ name, items }) =>
-    items.flatMap(({ title, path, icon, items: subItems = [] }) => [
-      { group: name, title, path, icon },
-      ...subItems.map((subItem) => ({
+    items.flatMap((item) => [
+      {
         group: name,
-        title: `${title} › ${subItem.title}`,
+        title: item.title,
+        path: getItemPath(item),
+        icon: item.icon
+      },
+      ...('items' in item ? item.items : []).map((subItem) => ({
+        group: name,
+        title: `${item.title} › ${subItem.title}`,
         path: subItem.path,
-        icon
+        icon: item.icon
       }))
     ])
   )
