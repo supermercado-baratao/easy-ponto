@@ -9,7 +9,7 @@ Code: `src/agent/`, `src/models/synchronization/`, `src/models/synchronization-t
 - The agent may import only the device adapters, the runners and the types and utils of the synchronization and the device commands, and `infra` (`no-restricted-imports`), so its bundle (`pnpm agent:build`) holds no code of the database.
 - Its Route Handlers only call `handleSynchronizationRequest`, which takes the company from the token, never from the body, and answers a `KnownError` with its `message`, `action` and status.
 - Every `SYNCHRONIZATION_INTERVAL_HOURS` (2), `runSynchronization` goes through the steps of `TSynchronizationClient`: `start` (`POST /api/synchronizations`) returns the device credentials and where to read from, `sendDevice` the users, the company data and the serial number, `sendRecords` the AFD in batches of `AFD_LINES_PER_BATCH` (the 4.5 MB body limit of Vercel), and `finish` or `fail`.
-- `.github/workflows/release.yml` publishes the agent's image (see the production section of `AGENTS.md`).
+- `.github/workflows/release.yml` publishes the agent's image (see the production section of `AGENTS.md`). On a pull request it only builds the image when a path of `on.pull_request.paths` changes, so a module the agent starts to import, directly or through another module, goes into that list in the same branch, or a change to it breaks the image unnoticed until the next tag (#276). The bundle's own files are listed by `pnpm exec esbuild src/agent/main.ts --bundle --platform=node --metafile=meta.json --outfile=/dev/null` (the `inputs` of `meta.json` outside `node_modules`); a module imported only for its types never reaches the bundle.
 
 ## Synchronizing on demand (#206)
 

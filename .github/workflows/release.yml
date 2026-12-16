@@ -6,13 +6,24 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+'
   pull_request:
     paths:
+      # What the image is built from, the bundle's modules included (docs/domains/synchronization.md)
       - Dockerfile.agent
       - .dockerignore
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.json
       - src/agent/**
       - src/models/device/**
+      - src/models/device-command/_utils/runner.ts
+      - src/models/device-command/utils.ts
       - src/models/synchronization/_utils/runner.ts
       - src/models/synchronization/utils.ts
-      - pnpm-lock.yaml
+      - src/infra/dayjs.ts
+      - src/infra/errors.ts
+      - src/infra/normalize.ts
+      - src/constants/document-type.ts
+      - src/constants/length.ts
       - .github/workflows/release.yml
 
 permissions:
