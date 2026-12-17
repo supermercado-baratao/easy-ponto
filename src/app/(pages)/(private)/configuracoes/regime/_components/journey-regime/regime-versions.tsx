@@ -109,7 +109,7 @@ export const RegimeVersions = ({
                     <div className="flex justify-end gap-1">
                       <RegimeVersionSheet
                         label={`Editar a versão de ${startDate}`}
-                        description={`Versão de ${startDate}`}
+                        description={`Versão de ${startDate}.`}
                         defaultValues={toFormValues(version)}
                         percentages={percentages}
                       />

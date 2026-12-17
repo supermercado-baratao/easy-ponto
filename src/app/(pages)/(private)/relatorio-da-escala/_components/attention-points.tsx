@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 
 import {
   Alert,
@@ -37,8 +37,8 @@ export const AttentionPoints = ({
   points: TAttentionPoint[]
   canEdit: boolean
 }) => (
-  <Alert>
-    <CircleAlert aria-hidden="true" />
+  <Alert variant="warning">
+    <TriangleAlert aria-hidden="true" />
     <AlertTitle>Pontos de atenção</AlertTitle>
     <AlertDescription>
       <ul className="flex list-disc flex-col gap-1 pl-4">

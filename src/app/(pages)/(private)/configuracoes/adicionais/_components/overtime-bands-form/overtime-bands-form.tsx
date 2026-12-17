@@ -48,7 +48,7 @@ const getPercentageLabel = (index: number, count: number): string => {
 }
 
 const HolidayPayWarning = () => (
-  <Alert role={undefined}>
+  <Alert variant="warning" role={undefined}>
     <TriangleAlert aria-hidden="true" />
     <AlertTitle>{`Abaixo de ${HOLIDAY_PAY_PERCENTAGE}% só com outra folga no lugar do feriado`}</AlertTitle>
     <AlertDescription>

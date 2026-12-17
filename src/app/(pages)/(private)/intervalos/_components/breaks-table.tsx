@@ -196,7 +196,7 @@ const BreaksText = ({
         </dd>
       </dl>
       {row.offScheduleBreak && (
-        <p className="flex items-center gap-1 text-xs font-medium text-destructive">
+        <p className="flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
           <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
           {getAlertLabel('off-schedule-break', limits)}
         </p>

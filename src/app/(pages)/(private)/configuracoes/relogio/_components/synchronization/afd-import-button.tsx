@@ -161,7 +161,7 @@ const DeviceConfirmation = ({
         </AlertDialogDescription>
       </AlertDialogHeader>
       <div className="grid gap-4 text-sm">
-        <Alert role={undefined} id={warningId}>
+        <Alert variant="warning" role={undefined} id={warningId}>
           <TriangleAlert aria-hidden="true" />
           <AlertTitle>De qual relógio da empresa é este AFD?</AlertTitle>
           <AlertDescription>

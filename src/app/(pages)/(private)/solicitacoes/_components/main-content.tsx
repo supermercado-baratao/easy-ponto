@@ -154,7 +154,7 @@ export const MainContent = ({
                           </span>
                         )}
                         {row.warnings.length > 0 && (
-                          <div className="mt-1 text-xs font-medium text-destructive">
+                          <div className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">
                             <p>Aprovar a troca causa:</p>
                             <ul className="flex flex-col gap-1">
                               {row.warnings.map((warning, index) => (

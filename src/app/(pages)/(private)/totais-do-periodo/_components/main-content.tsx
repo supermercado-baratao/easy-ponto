@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react'
+import { Info } from 'lucide-react'
 import Link from 'next/link'
 
 import { Header } from '@/app/components/blocks/header'
@@ -94,7 +94,7 @@ export const MainContent = ({
         </p>
         {report.crossesClosing && (
           <Alert role="status">
-            <TriangleAlert aria-hidden="true" />
+            <Info aria-hidden="true" />
             <AlertTitle>O período tem dias de um fechamento</AlertTitle>
             <AlertDescription>
               Os valores são os calculados com os dados de hoje, não os salvos

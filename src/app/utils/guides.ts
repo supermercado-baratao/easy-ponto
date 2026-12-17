@@ -9,7 +9,9 @@ export const GUIDE_URLS = {
   agent: getGuideUrl('agente-de-sincronizacao'),
   timeSheet: getGuideUrl('espelho-de-ponto-e-aej'),
   recordRetention: getGuideUrl('guarda-dos-registros'),
-  overtimeBands: getGuideUrl('adicionais-de-hora-extra')
+  overtimeBands: getGuideUrl('adicionais-de-hora-extra'),
+  journeyRules: getGuideUrl('regras-da-jornada'),
+  journeyRegime: getGuideUrl('regime-de-jornada')
 } as const
 
 export type TGuide = keyof typeof GUIDE_URLS

@@ -62,7 +62,7 @@ const isAbove = (value: string | undefined, limit: number): boolean =>
   !!value?.trim() && Number(value) > limit
 
 const ToleranceWarning = () => (
-  <Alert role={undefined}>
+  <Alert variant="warning" role={undefined}>
     <TriangleAlert aria-hidden="true" />
     <AlertTitle>A tolerância passa do limite da CLT</AlertTitle>
     <AlertDescription>

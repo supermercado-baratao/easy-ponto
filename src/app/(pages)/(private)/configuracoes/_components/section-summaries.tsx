@@ -27,7 +27,9 @@ export const SectionSummaries = ({
               key={text}
               className={cn(
                 'flex items-start gap-2',
-                warning ? 'text-destructive' : 'text-muted-foreground'
+                warning
+                  ? 'text-amber-700 dark:text-amber-400'
+                  : 'text-muted-foreground'
               )}
             >
               {warning && (

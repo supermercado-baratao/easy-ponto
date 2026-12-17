@@ -122,7 +122,7 @@ const RemoveAssignmentButton = ({
 
 const RestBreaks = ({ breaks }: { breaks: TAssignmentRestBreak[] }) => (
   <div className="flex flex-col gap-1 text-sm">
-    <p className="flex items-center gap-1 font-medium text-destructive">
+    <p className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
       <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />A folga da
       escala quebra restrições entre funcionários
     </p>
