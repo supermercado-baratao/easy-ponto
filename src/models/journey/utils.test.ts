@@ -96,7 +96,7 @@ const overtime = (percentage: number, minutes: number): TOvertime =>
   minutes === 0 ? [] : [{ percentage, minutes }]
 
 const justification = (
-  effect: 'deduct' | 'excuse',
+  effect: 'deduct' | 'excuse' | 'salary',
   times?: [string, string],
   typeId: string = effect
 ): TJustificationWithType =>
@@ -1943,6 +1943,7 @@ describe('sumDays', () => {
       suppressedRest: 0,
       night: [],
       salaryAbsence: 0,
+      salaryJustified: [],
       lostWeeklyRests: 0,
       lostHolidays: []
     })
@@ -2292,5 +2293,58 @@ describe('getOvertimePercentages', () => {
         overtimes: [[{ percentage: 60, minutes: 30 }], []]
       })
     ).toEqual([50, 60, 100])
+  })
+})
+
+describe('calculateDay with the time discounted from the salary', () => {
+  test('Keeps the whole day out of the absences and the excused time', () => {
+    expect(
+      calculate({ justifications: [justification('salary')] })
+    ).toMatchObject({
+      kind: 'excused',
+      expected: 0,
+      absence: 0,
+      excused: [],
+      salaryJustified: [{ typeId: 'salary', minutes: 480 }],
+      salaryJustifiedDay: true
+    })
+  })
+
+  test('Takes the justified time out of the hours due without counting a whole day', () => {
+    expect(
+      calculate({
+        justifications: [justification('salary', ['13:00', '17:00'])],
+        punchRecords: punches(MONDAY, '07:00', '11:00')
+      })
+    ).toMatchObject({
+      expected: 240,
+      lateness: 0,
+      earlyLeave: 0,
+      salaryJustified: [{ typeId: 'salary', minutes: 240 }],
+      salaryJustifiedDay: false
+    })
+  })
+
+  test('Splits the time covered by an excuse and a salary discount', () => {
+    expect(
+      calculate({
+        justifications: [
+          justification('excuse', ['07:00', '11:00']),
+          justification('salary', ['13:00', '17:00'])
+        ]
+      })
+    ).toMatchObject({
+      expected: 0,
+      absence: 0,
+      excused: [{ typeId: 'excuse', minutes: 240 }],
+      salaryJustified: [{ typeId: 'salary', minutes: 240 }],
+      salaryJustifiedDay: false
+    })
+  })
+
+  test('Keeps the paid rest of the week', () => {
+    const journey = calculate({ justifications: [justification('salary')] })
+
+    expect(getLostRestWeeks([{ date: MONDAY, journey }])).toEqual([])
   })
 })

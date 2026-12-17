@@ -230,7 +230,10 @@ const getAfterBalanceColumns = (
       getPercentageMinutes(row.night, percentage)
   })),
   // The absences discounted from the salary are outside the balance, for the accountant (#136)
-  ...(rows.some(({ salaryAbsenceDays }) => salaryAbsenceDays !== 0)
+  ...(rows.some(
+    ({ salaryAbsence, salaryAbsenceDays }) =>
+      salaryAbsence !== 0 || salaryAbsenceDays !== 0
+  )
     ? [
         {
           key: 'salary-absence',

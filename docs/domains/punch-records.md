@@ -18,7 +18,7 @@ Code: `src/models/punch-record/`, `src/models/punch-reason/`, `/registros-de-pon
 
 ## Punch reasons
 
-- The reason is picked from the company's punch reasons (`/motivos-de-batida`), each with a name (unique per company whatever the case), an optional description and the treatments it allows (`inclusion`, `disregard`, at least one). A company is created with `DEFAULT_PUNCH_REASONS`, editable and removable.
+- The reason is picked from the company's punch reasons (`/motivos-de-batida`), each with a name (unique per company whatever the case), an optional description and the treatments it allows (`inclusion`, `disregard`, at least one). A company is created with `DEFAULT_PUNCH_REASONS`, editable and removable. No default reason may read as disregarding a true punch to shorten the journey: the disregard ones cover a punch the employee didn't mean as work (a duplicate, a test, a punch on a day off or after the journey, or a punch the device gave to another employee). The defaults added later reach the companies created before them by a data migration that skips a reason of the same name, whatever the case (#290).
 - The punch keeps the reason's text, not a link to it, since the AEJ records the reason given when the punch was treated: editing or removing a reason changes no punch, and the form shows the saved text of a punch treated before the list had it.
 - The punches of a report import are `included`, with the reason resolved for the report's motive (see [report import](./report-import.md)).
 

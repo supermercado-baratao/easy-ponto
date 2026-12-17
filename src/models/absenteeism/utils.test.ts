@@ -37,6 +37,8 @@ const day = (
       compensation: 0,
       compensations: [],
       excused: [],
+      salaryJustified: [],
+      salaryJustifiedDay: false,
       ...journey
     }
   }) as unknown as TJourneyDay

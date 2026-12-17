@@ -6,7 +6,7 @@ The reports read the calculated days (see [journey](./journey.md)) and the hours
 
 ## Period totals (#217)
 
-- `/totais-do-periodo` sums, for any period (`?inicio=`, `?fim=`, the current month by default, up to `MAX_PERIOD_MONTHS`, 12), the calculated days of each employee: the expected and worked hours, the absences in hours and days, the lateness, the early leaves, the compensation, the excused time by justification type, the overtime and the night hours by percentage, the suppressed break and rest, the holiday days off, the weekly rests lost and the dates of the holidays lost (a column only when there are any), with the total row, which counts the holidays lost, since the dates don't add up.
+- `/totais-do-periodo` sums, for any period (`?inicio=`, `?fim=`, the current month by default, up to `MAX_PERIOD_MONTHS`, 12), the calculated days of each employee: the expected and worked hours, the absences in hours and days, the lateness, the early leaves, the compensation, the excused time and the time discounted from the salary by justification type (#290), the overtime and the night hours by percentage, the suppressed break and rest, the holiday days off, the weekly rests lost and the dates of the holidays lost (a column only when there are any), with the total row, which counts the holidays lost, since the dates don't add up.
 - Today is still open and stays out, and so do the employees outside the journey control.
 - The values are always the calculated ones, never the ones saved by a closing, so the page warns when the period has days of a closing (the start of the bank left out).
 - The page prints and downloads the same table as an `.xlsx`, both reading `PERIOD_TOTALS_FIELDS`.
@@ -14,7 +14,7 @@ The reports read the calculated days (see [journey](./journey.md)) and the hours
 ## Absenteeism (#223)
 
 - `/absenteismo` reads the same days for a period of up to 12 months (the last 12 months up to yesterday by default) and reuses the fields of the period totals.
-- The rate is the hours of absence (the unjustified absences, the lateness, the early leaves and the justified time of the types marked `counts_as_absence`) divided by the expected hours with the excused time added back, since the expected hours leave it out and a medical leave would lower its own base.
+- The rate is the hours of absence (the unjustified absences, the lateness, the early leaves and the justified time of the types marked `counts_as_absence`) divided by the expected hours with the excused time and the time discounted from the salary added back, since the expected hours leave it out and a medical leave would lower its own base.
 - It is shown by month (every month of the period), by employee and by group (a group counts the members of its descendants, and an employee of two groups counts in both).
 - The totals by justification type read the excused time and the compensation by type, a whole day being one whose schedule the type covered entirely, and the holidays with punches mark each employee whose 12x36 covers the holiday.
 - The page prints and downloads an `.xlsx` with a sheet per table.

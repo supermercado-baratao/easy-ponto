@@ -105,6 +105,7 @@ export const JustificationTypeForm = ({
           name="effect"
           label="Efeito"
           placeholder="Selecione o efeito"
+          description="Desconta do salário: o tempo não entra no banco de horas e vai para as faltas no salário do relatório de horas, sem tirar o descanso semanal remunerado."
           options={EFFECT_OPTIONS}
           defaultValue={values.effect}
           error={state.errors?.effect}

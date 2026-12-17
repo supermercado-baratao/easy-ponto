@@ -300,6 +300,11 @@ const getExcusedMinutes = (
   return [...minutesByType].map(([typeId, minutes]) => ({ typeId, minutes }))
 }
 
+const EXCUSING_EFFECTS: ReadonlySet<string> = new Set(['excuse', 'salary'])
+
+export const sumExcused = (excused: TExcusedMinutes): number =>
+  excused.reduce((total, { minutes }) => total + minutes, 0)
+
 // The compensation stops at the hours due, so the types past them are trimmed, the last ones first
 const capExcused = (
   excused: TExcusedMinutes,
@@ -601,6 +606,8 @@ const calculateJourney = ({
     compensation: 0,
     compensations: [],
     excused: [],
+    salaryJustified: [],
+    salaryJustifiedDay: false,
     absenceTreatment: null,
     canUseRest: false,
     salaryDiscounted: false,
@@ -663,18 +670,40 @@ const calculateJourney = ({
     }
   }
 
-  const excuses = justifications.filter(({ type }) => type.effect === 'excuse')
-  const excused = getExcusedMinutes(scheduled, excuses)
+  // The time discounted from the salary leaves the hours due like an excused one, but is kept apart (#290)
+  const excuses = justifications.filter(({ type }) =>
+    EXCUSING_EFFECTS.has(type.effect)
+  )
+  const covered = getExcusedMinutes(scheduled, excuses)
+  const salaryTypeIds = new Set(
+    excuses
+      .filter(({ type }) => type.effect === 'salary')
+      .map(({ type }) => type.id)
+  )
+  const excused = covered.filter(({ typeId }) => !salaryTypeIds.has(typeId))
+  const salaryJustified = covered.filter(({ typeId }) =>
+    salaryTypeIds.has(typeId)
+  )
+  const salaryJustifiedDay =
+    salaryJustified.length > 0 &&
+    sumExcused(salaryJustified) >= sumIntervals(scheduled)
   if (excuses.some(({ startTime }) => startTime === null)) {
     return {
       ...journey,
       kind: 'excused',
       excused,
+      salaryJustified,
+      salaryJustifiedDay,
       overtime: getOvertime(worked, 'workday')
     }
   }
 
-  const workdayJourney: TJourney = { ...journey, excused }
+  const workdayJourney: TJourney = {
+    ...journey,
+    excused,
+    salaryJustified,
+    salaryJustifiedDay
+  }
   const expected = Math.max(
     0,
     sumIntervals(scheduled) -
@@ -1170,6 +1199,7 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     earlyLeave: 0,
     compensation: 0,
     excused: [],
+    salaryJustified: [],
     overtime: [],
     holidayRest: 0,
     suppressedBreak: 0,
@@ -1189,6 +1219,10 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
     totals.earlyLeave += journey.earlyLeave
     totals.compensation += journey.compensation
     totals.excused = mergeExcused(totals.excused, journey.excused)
+    totals.salaryJustified = mergeExcused(
+      totals.salaryJustified,
+      journey.salaryJustified
+    )
     totals.overtime = mergeByPercentage(totals.overtime, journey.overtime)
     totals.holidayRest += journey.holidayRest
     totals.suppressedBreak += journey.suppressedBreak

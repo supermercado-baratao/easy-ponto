@@ -62,10 +62,15 @@ export const getValueColumns = ({
   overtimePercentages,
   nightPercentages,
   excusedTypes,
+  salaryJustifiedTypes,
   totals
 }: Pick<
   TPeriodTotals,
-  'overtimePercentages' | 'nightPercentages' | 'excusedTypes' | 'totals'
+  | 'overtimePercentages'
+  | 'nightPercentages'
+  | 'excusedTypes'
+  | 'salaryJustifiedTypes'
+  | 'totals'
 >): TColumn[] => [
   {
     key: 'expected',
@@ -113,6 +118,14 @@ export const getValueColumns = ({
     label: 'Horas abonadas',
     getValue: ({ excused }) => formatMinutes(sumMinutes(excused))
   },
+  ...salaryJustifiedTypes.map(({ id, name }) => ({
+    key: `salary-justified-${id}`,
+    label: `Descontadas do salário (${name})`,
+    getValue: ({ salaryJustified }: TPeriodTotalsValues) =>
+      formatMinutes(
+        sumMinutes(salaryJustified.filter(({ typeId }) => typeId === id))
+      )
+  })),
   ...overtimePercentages.map((percentage) => ({
     key: `overtime-${percentage}`,
     label: getOvertimeLabel(percentage, { plural: true }),

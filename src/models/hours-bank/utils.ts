@@ -11,6 +11,7 @@ import {
   getWeekStart,
   isSalaryAbsence,
   mergeByPercentage,
+  sumExcused,
   UNBANDED_PERCENTAGE
 } from '@/models/journey/utils'
 import {
@@ -85,6 +86,9 @@ export const sumJourneys = (days: TJourneyDay[]): TJourneyTotals => {
     } else {
       totals.absence += journey.absence
     }
+    // The time justified by a type that discounts it from the salary goes with these absences (#290)
+    totals.salaryAbsence += sumExcused(journey.salaryJustified)
+    if (journey.salaryJustifiedDay) totals.salaryAbsenceDays += 1
     totals.holidayRest += journey.holidayRest
     totals.suppressedBreak += journey.suppressedBreak
     totals.suppressedRest += journey.suppressedRest

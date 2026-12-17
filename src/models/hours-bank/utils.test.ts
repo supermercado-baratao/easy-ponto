@@ -21,6 +21,8 @@ const day = (journey: Partial<TJourney>): TJourneyDay =>
   ({
     journey: {
       absence: 0,
+      salaryJustified: [],
+      salaryJustifiedDay: false,
       lateness: 0,
       earlyLeave: 0,
       compensation: 0,
@@ -87,6 +89,26 @@ describe('sumJourneys', () => {
       salaryAbsence: 1440,
       salaryAbsenceDays: 3,
       lostWeeklyRests: 2
+    })
+  })
+
+  test('Adds the time of the salary discount types to the absences discounted from the salary', () => {
+    expect(
+      sumJourneys([
+        bankDay('2026-11-02', {
+          salaryJustified: [{ typeId: 'suspension', minutes: 480 }],
+          salaryJustifiedDay: true
+        }),
+        bankDay('2026-11-03', {
+          salaryJustified: [{ typeId: 'unpaid-leave', minutes: 120 }]
+        }),
+        bankDay('2026-11-04', { absence: 480, absenceTreatment: 'salary' })
+      ] as TJourneyDay[])
+    ).toMatchObject({
+      absence: 0,
+      salaryAbsence: 1080,
+      salaryAbsenceDays: 2,
+      lostWeeklyRests: 1
     })
   })
 })
