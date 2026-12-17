@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type {
   HoursBankAdjustment,
   HoursBankClosing,
+  HoursBankPayment,
   HoursBankTermination,
   JourneyRegimeVersion,
   THoursBankClosingWithBalances,
@@ -12,6 +13,7 @@ import type {
 } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
+import { minutesToTime } from '@/infra/time'
 import {
   buildAuditEvent,
   formatAuditDate,
@@ -52,6 +54,7 @@ import {
 import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
+import { hoursBankPaymentRepository } from '@/repositories/hours-bank-payment-repository'
 import {
   hoursBankTerminationRepository,
   type THoursBankTerminationSaveData
@@ -64,6 +67,8 @@ import {
   BankStatementEmptyError,
   HoursBankAdjustmentClosedError,
   HoursBankCloseError,
+  HoursBankPaymentClosedError,
+  HoursBankPaymentNotStartedError,
   HoursBankReopenError,
   HoursBankStartError,
   HoursBankTerminationClosedError,
@@ -72,13 +77,16 @@ import {
 import {
   closeSchema,
   createAdjustmentSchema,
+  createPaymentSchema,
   generateSchema,
   removeAdjustmentSchema,
+  removePaymentSchema,
   reopenSchema,
   startSchema,
   statementSchema,
   terminationSchema,
   updateAdjustmentSchema,
+  updatePaymentSchema,
   userStatementSchema
 } from './schema'
 import type {
@@ -92,6 +100,9 @@ import type {
   THoursBankAdjustmentUpdateData,
   THoursBankCloseParams,
   THoursBankGenerateParams,
+  THoursBankPaymentCreateData,
+  THoursBankPaymentRemoveParams,
+  THoursBankPaymentUpdateData,
   THoursBankReopenParams,
   THoursBankReport,
   THoursBankRow,
@@ -169,6 +180,7 @@ const toSavedRows = (
       expired: balance.expired,
       overCeiling: balance.overCeiling,
       underFloor: balance.underFloor,
+      paid: balance.paid,
       payable: balance.payable,
       lots: balance.lots,
       balance: balance.balance,
@@ -207,6 +219,7 @@ const toTerminationRow = (
   expired: termination.expired,
   overCeiling: termination.overCeiling,
   underFloor: termination.underFloor,
+  paid: termination.paid,
   payable: termination.payable,
   lots: [],
   balance: 0,
@@ -230,6 +243,7 @@ const calculateRows = async ({
   contracts,
   period,
   adjustments,
+  payments,
   rules,
   regimeVersions
 }: {
@@ -237,6 +251,7 @@ const calculateRows = async ({
   contracts: TContract[]
   period: TPunchRecordPeriod
   adjustments: HoursBankAdjustment[]
+  payments: HoursBankPayment[]
   rules: TJourneyCalculationRules
   regimeVersions: JourneyRegimeVersion[]
 }): Promise<TCalculatedRows> => {
@@ -287,9 +302,15 @@ const calculateRows = async ({
     const { user } = contract
     const contractPeriod = getContractPeriod(contract, period)
     const days = findDays(contract)
-    const userAdjustments = adjustments.filter(
-      ({ userId, date }) =>
-        userId === user.id && date >= contractPeriod.initialDate
+    const isContractItem = ({
+      userId,
+      date
+    }: {
+      userId: string
+      date: string
+    }): boolean => userId === user.id && date >= contractPeriod.initialDate
+    const userAdjustments = adjustments.filter((adjustment) =>
+      isContractItem(adjustment)
     )
     // A balance closed before the contract started belongs to the previous one, which its termination settled
     const previous =
@@ -307,6 +328,7 @@ const calculateRows = async ({
       previousLots: previous?.lots ?? [],
       days,
       adjustments: userAdjustments,
+      payments: payments.filter((payment) => isContractItem(payment)),
       regimeVersions,
       initialDate: contractPeriod.initialDate,
       finalDate: period.finalDate,
@@ -414,8 +436,12 @@ const calculateTermination = async ({
     }),
     finalDate: dismissalDate
   }
-  const [adjustments, rules, regimeVersions] = await Promise.all([
+  const [adjustments, payments, rules, regimeVersions] = await Promise.all([
     hoursBankAdjustmentRepository.findManyInPeriod({
+      userIds: [user.id],
+      ...period
+    }),
+    hoursBankPaymentRepository.findManyInPeriod({
       userIds: [user.id],
       ...period
     }),
@@ -427,6 +453,7 @@ const calculateTermination = async ({
     contracts: [contract],
     period,
     adjustments,
+    payments,
     rules,
     regimeVersions
   })
@@ -464,6 +491,7 @@ const calculateTermination = async ({
     expired: row.expired,
     overCeiling: row.overCeiling,
     underFloor: row.underFloor,
+    paid: row.paid,
     payable: settlement.payable,
     finalBalance: settlement.finalBalance,
     months: row.months,
@@ -520,6 +548,8 @@ const getTerminationHash = (
         ...(termination.overCeiling || termination.underFloor
           ? [termination.overCeiling, termination.underFloor]
           : []),
+        // Left out while there are none, so the hashes kept before #286 still match
+        ...(termination.paid ? [termination.paid] : []),
         // Left out while there are none, so the hashes kept before #225 still match
         ...(termination.lostHolidays.length > 0
           ? [
@@ -604,6 +634,7 @@ const buildRows = async ({
   users,
   period,
   adjustments,
+  payments,
   rules,
   regimeVersions,
   terminations,
@@ -643,6 +674,7 @@ const buildRows = async ({
       ),
       period,
       adjustments,
+      payments,
       rules,
       regimeVersions
     }),
@@ -695,10 +727,11 @@ const generate = async (
       (initialDate && initialDate > today() ? initialDate : undefined)
   })
   const users = await userRepository.findManyByCompanyId(companyId)
-  const adjustments = await hoursBankAdjustmentRepository.findManyInPeriod({
-    userIds: users.map(({ id }) => id),
-    ...period
-  })
+  const userIds = users.map(({ id }) => id)
+  const [adjustments, payments] = await Promise.all([
+    hoursBankAdjustmentRepository.findManyInPeriod({ userIds, ...period }),
+    hoursBankPaymentRepository.findManyInPeriod({ userIds, ...period })
+  ])
   const closing = await hoursBankClosingRepository.findUniqueByPeriod({
     companyId,
     startDate: period.initialDate,
@@ -716,6 +749,7 @@ const generate = async (
         users,
         period,
         adjustments,
+        payments,
         rules,
         regimeVersions,
         terminations,
@@ -740,7 +774,8 @@ const generate = async (
       overtimeBands: [],
       overtimes: rows.map(({ payable }) => payable)
     }),
-    adjustments
+    adjustments,
+    payments
   }
 }
 
@@ -851,15 +886,17 @@ const close = async (
   if (issue) throw new HoursBankCloseError(issue)
 
   const users = await userRepository.findManyByCompanyId(companyId)
-  const adjustments = await hoursBankAdjustmentRepository.findManyInPeriod({
-    userIds: users.map(({ id }) => id),
-    ...period
-  })
+  const userIds = users.map(({ id }) => id)
+  const [adjustments, payments] = await Promise.all([
+    hoursBankAdjustmentRepository.findManyInPeriod({ userIds, ...period }),
+    hoursBankPaymentRepository.findManyInPeriod({ userIds, ...period })
+  ])
   const { rows } = await buildRows({
     companyId,
     users,
     period,
     adjustments,
+    payments,
     rules: await journeyRulesModel.findByCompanyId(companyId),
     regimeVersions: await journeyRegimeModel.findManyByCompanyId(companyId),
     terminations:
@@ -899,6 +936,7 @@ const close = async (
         expired: row.expired,
         overCeiling: row.overCeiling,
         underFloor: row.underFloor,
+        paid: row.paid,
         payable: row.payable,
         lots: row.lots,
         balance: row.balance,
@@ -1061,6 +1099,215 @@ const removeAdjustment = async (
     })
   )
   return adjustment
+}
+
+const toPaymentSnapshot = (payment: HoursBankPayment): TAuditSnapshot => ({
+  date: payment.date,
+  minutes: payment.minutes,
+  note: payment.note
+})
+
+const buildPaymentEvent = ({
+  actor,
+  companyId,
+  action,
+  before,
+  after
+}: {
+  actor: TAuditActor
+  companyId: string
+  action: TAuditAction
+  before?: HoursBankPayment
+  after?: HoursBankPayment
+}): TAuditEventInsert | null => {
+  const payment = (after ?? before)!
+  return buildAuditEvent({
+    actor,
+    companyId,
+    entityType: 'hours-bank-payment',
+    entityId: payment.id,
+    action,
+    summary: `Pagamento de horas do saldo em ${formatAuditDate(payment.date)}`,
+    before: before && toPaymentSnapshot(before),
+    after: after && toPaymentSnapshot(after),
+    userId: payment.userId
+  })
+}
+
+const findOwnedPayment = async ({
+  id,
+  companyId
+}: {
+  id: string
+  companyId: string
+}): Promise<HoursBankPayment> => {
+  const payment = await hoursBankPaymentRepository.findUniqueById(id)
+  if (payment) {
+    const user = await userRepository.findUniqueById(payment.userId)
+    if (user?.companyId === companyId) return payment
+  }
+  throw new NotFoundError({
+    message: 'O pagamento de horas do saldo não foi encontrado.',
+    cause: `HoursBankPayment ${id} not found in company ${companyId}`
+  })
+}
+
+const assertOpenPayment = async (
+  payment: HoursBankPayment,
+  companyId: string
+): Promise<void> => {
+  const lastClosing = await hoursBankClosingRepository.findLast(companyId)
+  if (isInClosedPeriod(payment.date, lastClosing)) {
+    throw new HoursBankPaymentClosedError()
+  }
+}
+
+const throwPaymentIssue = (
+  path: 'date' | 'minutes',
+  message: string,
+  input: string | number
+): never => {
+  throw new z.ZodError([{ code: 'custom', path: [path], message, input }])
+}
+
+// The balance comes from the open period, which starts after a closing: without one, the report's period is any
+// the editor picks, and the balance before it is unknown
+const assertPayableBalance = async ({
+  companyId,
+  userId,
+  date,
+  minutes,
+  ignoredId
+}: {
+  companyId: string
+  userId: string
+  date: string
+  minutes: number
+  ignoredId?: string
+}): Promise<void> => {
+  const lastClosing = await hoursBankClosingRepository.findLast(companyId)
+  const initialDate = getNextStartDate(lastClosing)
+  if (!initialDate) throw new HoursBankPaymentNotStartedError()
+  if (date < initialDate) {
+    throwPaymentIssue(
+      'date',
+      `A data está num período fechado (até ${dayjs(lastClosing?.endDate).format('DD/MM/YYYY')})`,
+      date
+    )
+  }
+  if (date > today()) {
+    throwPaymentIssue('date', 'A data não pode ser depois de hoje', date)
+  }
+  const user = await userRepository.findUniqueById(userId)
+  if (user?.companyId !== companyId) {
+    throw new NotFoundError({
+      message: 'O funcionário não foi encontrado.',
+      cause: `User ${userId} not found in company ${companyId}`
+    })
+  }
+  if (isUntracked(user)) {
+    throwPaymentIssue(
+      'date',
+      'O funcionário está fora do controle de jornada e não tem banco de horas',
+      date
+    )
+  }
+  // The termination already paid the balance of the contract
+  if (user.dismissalDate && date >= user.dismissalDate) {
+    throwPaymentIssue(
+      'date',
+      `A data deve ser antes do desligamento (${dayjs(user.dismissalDate).format('DD/MM/YYYY')})`,
+      date
+    )
+  }
+  const period = { initialDate, finalDate: date }
+  const [contracts, adjustments, payments, rules, regimeVersions] =
+    await Promise.all([
+      loadContracts([user]),
+      hoursBankAdjustmentRepository.findManyInPeriod({
+        userIds: [userId],
+        ...period
+      }),
+      hoursBankPaymentRepository.findManyInPeriod({
+        userIds: [userId],
+        ...period
+      }),
+      journeyRulesModel.findByCompanyId(companyId),
+      journeyRegimeModel.findManyByCompanyId(companyId)
+    ])
+  const { rows } = await calculateRows({
+    companyId,
+    contracts: [contracts.get(userId)!.at(-1)!],
+    period,
+    adjustments,
+    payments: payments.filter(({ id }) => id !== ignoredId),
+    rules,
+    regimeVersions
+  })
+  const balance = Math.max(rows[0]?.balance ?? 0, 0)
+  if (minutes > balance) {
+    throwPaymentIssue(
+      'minutes',
+      balance === 0
+        ? `O funcionário não tem saldo positivo em ${dayjs(date).format('DD/MM/YYYY')}`
+        : `O saldo positivo em ${dayjs(date).format('DD/MM/YYYY')} é de ${minutesToTime(balance)}`,
+      minutes
+    )
+  }
+}
+
+const createPayment = async (
+  data: THoursBankPaymentCreateData,
+  actor: TAuditActor
+): Promise<HoursBankPayment> => {
+  const { companyId, ...validData } = createPaymentSchema.parse(data)
+  await assertPayableBalance({ companyId, ...validData })
+  return await hoursBankPaymentRepository.create(validData, (row) =>
+    buildPaymentEvent({ actor, companyId, action: 'create', after: row })
+  )
+}
+
+const updatePayment = async (
+  data: THoursBankPaymentUpdateData,
+  actor: TAuditActor
+): Promise<HoursBankPayment> => {
+  const { companyId, ...validData } = updatePaymentSchema.parse(data)
+  const saved = await findOwnedPayment({ id: validData.id, companyId })
+  await assertOpenPayment(saved, companyId)
+  await assertPayableBalance({
+    companyId,
+    ...validData,
+    ignoredId: validData.id
+  })
+  const payment = await hoursBankPaymentRepository.update(validData, (row) =>
+    buildPaymentEvent({
+      actor,
+      companyId,
+      action: 'update',
+      before: saved,
+      after: row
+    })
+  )
+  if (!payment) {
+    throw new NotFoundError({
+      message: 'O pagamento de horas do saldo não foi encontrado.',
+      cause: `HoursBankPayment ${validData.id} not found`
+    })
+  }
+  return payment
+}
+
+const removePayment = async (
+  params: THoursBankPaymentRemoveParams,
+  actor: TAuditActor
+): Promise<HoursBankPayment> => {
+  const { id, companyId } = removePaymentSchema.parse(params)
+  const payment = await findOwnedPayment({ id, companyId })
+  await assertOpenPayment(payment, companyId)
+  await hoursBankPaymentRepository.remove(id, () =>
+    buildPaymentEvent({ actor, companyId, action: 'remove', before: payment })
+  )
+  return payment
 }
 
 const assertTerminationDate = async ({
@@ -1340,6 +1587,9 @@ export const hoursBankModel = {
   createAdjustment,
   updateAdjustment,
   removeAdjustment,
+  createPayment,
+  updatePayment,
+  removePayment,
   prepareTermination,
   assertTerminationOpen,
   findOutdatedTerminations,

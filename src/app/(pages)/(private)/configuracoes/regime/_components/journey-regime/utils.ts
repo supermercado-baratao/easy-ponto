@@ -83,12 +83,18 @@ export const formatOvertimeDestination = (
 
 const formatDeadline = ({
   bankDeadlineMode,
-  bankDeadlineMonths
-}: Pick<JourneyRegimeVersion, 'bankDeadlineMode' | 'bankDeadlineMonths'>):
-  string | null => {
+  bankDeadlineMonths,
+  bankDeadlineDays
+}: Pick<
+  JourneyRegimeVersion,
+  'bankDeadlineMode' | 'bankDeadlineMonths' | 'bankDeadlineDays'
+>): string | null => {
   if (bankDeadlineMode === 'same-month') return 'o mesmo mês'
   if (bankDeadlineMode === 'months' && bankDeadlineMonths) {
     return bankDeadlineMonths === 1 ? '1 mês' : `${bankDeadlineMonths} meses`
+  }
+  if (bankDeadlineMode === 'days' && bankDeadlineDays) {
+    return bankDeadlineDays === 1 ? '1 dia' : `${bankDeadlineDays} dias`
   }
   return null
 }
@@ -99,6 +105,7 @@ export const formatHoursBank = (
     | 'bankBasis'
     | 'bankDeadlineMode'
     | 'bankDeadlineMonths'
+    | 'bankDeadlineDays'
     | 'bankCeiling'
     | 'bankFloor'
   >
@@ -145,6 +152,9 @@ export const toFormValues = (
   bankDeadlineMode: version.bankDeadlineMode ?? '',
   bankDeadlineMonths: version.bankDeadlineMonths
     ? String(version.bankDeadlineMonths)
+    : '',
+  bankDeadlineDays: version.bankDeadlineDays
+    ? String(version.bankDeadlineDays)
     : '',
   bankCeiling:
     version.bankCeiling === null ? '' : minutesToTime(version.bankCeiling),

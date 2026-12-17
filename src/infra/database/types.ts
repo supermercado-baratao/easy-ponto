@@ -9,6 +9,7 @@ export type DeviceSession = typeof schema.devicesSessions.$inferSelect
 export type Holiday = typeof schema.holidays.$inferSelect
 export type HoursBankAdjustment =
   typeof schema.hoursBankAdjustments.$inferSelect
+export type HoursBankPayment = typeof schema.hoursBankPayments.$inferSelect
 export type HoursBankBalance = typeof schema.hoursBankBalances.$inferSelect
 export type HoursBankClosing = typeof schema.hoursBankClosings.$inferSelect
 export type HoursBankTermination =
@@ -59,6 +60,7 @@ export type UngrantedBreak = typeof schema.ungrantedBreaks.$inferSelect
 export type ScheduleAcceptance = typeof schema.scheduleAcceptances.$inferSelect
 
 export type ExceptionAbsence = typeof schema.exceptionAbsences.$inferSelect
+export type SalaryAbsence = typeof schema.salaryAbsences.$inferSelect
 export type ShiftAssignment = typeof schema.shiftAssignments.$inferSelect
 export type NursingBreakPeriod = typeof schema.nursingBreakPeriods.$inferSelect
 export type StandbyPeriod = typeof schema.standbyPeriods.$inferSelect

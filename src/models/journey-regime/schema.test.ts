@@ -41,6 +41,7 @@ describe('createSchema', () => {
       womenSundayRestInterval: 2,
       overtimePolicies: [],
       bankDeadlineMonths: 12,
+      bankDeadlineDays: null,
       bankCeiling: null,
       bankFloor: null,
       absenceFallback: null,
@@ -272,6 +273,35 @@ describe('createSchema', () => {
       expect(
         getPaths({ bankBasis, bankDeadlineMode: 'months', bankDeadlineMonths })
       ).toBeUndefined()
+    }
+  )
+
+  test('Converts a deadline in days and ignores the months', () => {
+    expect(
+      createSchema.parse({
+        ...DATA,
+        bankDeadlineMode: 'days',
+        bankDeadlineMonths: '6',
+        bankDeadlineDays: '40'
+      })
+    ).toMatchObject({
+      bankDeadlineMode: 'days',
+      bankDeadlineMonths: null,
+      bankDeadlineDays: 40
+    })
+  })
+
+  test.each([
+    ['collective', ''],
+    ['collective', '0'],
+    ['collective', '366'],
+    ['written-individual', '181']
+  ])(
+    'Refuses a deadline of %j days under the %s basis',
+    (bankBasis, bankDeadlineDays) => {
+      expect(
+        getPaths({ bankBasis, bankDeadlineMode: 'days', bankDeadlineDays })
+      ).toEqual(['bankDeadlineDays'])
     }
   )
 

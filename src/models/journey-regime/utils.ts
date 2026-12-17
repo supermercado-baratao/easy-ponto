@@ -77,13 +77,21 @@ export const BANK_BASES = [
 
 export type TBankBasis = (typeof BANK_BASES)[number]
 
-export const BANK_DEADLINE_MODES = ['same-month', 'months'] as const
+export const BANK_DEADLINE_MODES = ['same-month', 'months', 'days'] as const
 
 export type TBankDeadlineMode = (typeof BANK_DEADLINE_MODES)[number]
 
 export const MAX_BANK_DEADLINE_MONTHS: Record<TBankBasis, number> = {
   collective: 12,
   'written-individual': 6,
+  'same-month': 0
+}
+
+// An agreement may count the deadline in days, such as the 40 of the supermarkets of Brumado (CCT
+// SINDSUPER × FECOMBASE 2025/2026, cl. 18, § 2º), within the months of its basis (#286)
+export const MAX_BANK_DEADLINE_DAYS: Record<TBankBasis, number> = {
+  collective: 365,
+  'written-individual': 180,
   'same-month': 0
 }
 
@@ -223,6 +231,7 @@ const LEGAL_VERSION = {
   bankBasis: null,
   bankDeadlineMode: null,
   bankDeadlineMonths: null,
+  bankDeadlineDays: null,
   bankCeiling: null,
   bankFloor: null,
   absenceTreatment: 'salary',
@@ -316,8 +325,12 @@ export const getOvertimePolicy = (
 export const getBankExpiryDate = (
   {
     bankDeadlineMode,
-    bankDeadlineMonths
-  }: Pick<JourneyRegimeVersion, 'bankDeadlineMode' | 'bankDeadlineMonths'>,
+    bankDeadlineMonths,
+    bankDeadlineDays
+  }: Pick<
+    JourneyRegimeVersion,
+    'bankDeadlineMode' | 'bankDeadlineMonths' | 'bankDeadlineDays'
+  >,
   date: string
 ): string | null => {
   if (bankDeadlineMode === 'same-month') {
@@ -328,6 +341,10 @@ export const getBankExpiryDate = (
       .add(bankDeadlineMonths, 'month')
       .subtract(1, 'day')
       .format(DATE_FORMAT)
+  }
+  // The hour may still be compensated on the last day of the count after the day worked
+  if (bankDeadlineMode === 'days' && bankDeadlineDays) {
+    return dayjs(date).add(bankDeadlineDays, 'day').format(DATE_FORMAT)
   }
   return null
 }

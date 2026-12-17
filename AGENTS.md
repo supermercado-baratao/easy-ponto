@@ -31,7 +31,7 @@ Each domain's business rules, legal bases and the reasons behind its decisions a
 | [`punch-records.md`](./docs/domains/punch-records.md)         | `punch-record`, `punch-reason`; `/registros-de-ponto`, `/motivos-de-batida`, `blocks/punch-records-table.tsx`, `blocks/day-actions/` |
 | [`journey.md`](./docs/domains/journey.md)                     | `journey`, `schedule-acceptance`, `exception-absence`, `ungranted-break`, `nursing-break-period`                                     |
 | [`journey-settings.md`](./docs/domains/journey-settings.md)   | `journey-rules`, `journey-regime`; `/configuracoes/regras-da-jornada`, `/adicionais`, `/regime`                                      |
-| [`hours-bank.md`](./docs/domains/hours-bank.md)               | `hours-bank`; `/relatorio-de-horas`, the bank statement                                                                              |
+| [`hours-bank.md`](./docs/domains/hours-bank.md)               | `hours-bank`, `salary-absence`; `/relatorio-de-horas`, the bank statement                                                            |
 | [`employees.md`](./docs/domains/employees.md)                 | `user`, `contract-limit`, `user-group`, `job-function`, `employee-list`, `record-retention`; `/funcionarios`, `/grupos`, `/funcoes`  |
 | [`shift-patterns.md`](./docs/domains/shift-patterns.md)       | `shift-pattern`, `shift-assignment`, `absence`, `workload-calendar`; `/escalas`, `/calendario`, `/expedientes`                       |
 | [`rest-rules.md`](./docs/domains/rest-rules.md)               | `rest-rule`, `rest-restriction`, `schedule-report`; `/regras-de-folga`, `/relatorio-da-escala`                                       |

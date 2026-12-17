@@ -188,6 +188,7 @@ export const journeyRegimeVersions = pgTable(
     bankBasis: text('bank_basis'),
     bankDeadlineMode: text('bank_deadline_mode'),
     bankDeadlineMonths: integer('bank_deadline_months'),
+    bankDeadlineDays: integer('bank_deadline_days'),
     // The limits of the balance a collective agreement may set (#224), in minutes, the floor as a positive number
     bankCeiling: integer('bank_ceiling'),
     bankFloor: integer('bank_floor'),
@@ -846,6 +847,26 @@ export const exceptionAbsences = pgTable(
   ]
 )
 
+// The absences discounted from the salary case by case instead of going to the hours bank (#286), which also
+// take the paid rest of the week (Lei 605/1949, art. 6º)
+export const salaryAbsences = pgTable(
+  'salary_absences',
+  {
+    id: id(),
+    date: dateOnly('date').notNull(),
+    userId: text('user_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('salary_absences_user_id_date_key').on(table.userId, table.date),
+    foreignKey({
+      name: 'salary_absences_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
 // The time at the disposal of the company outside the journey (CLT art. 244, §§ 2º and 3º, #168): the on-call
 // time at home (sobreaviso) and the standby time at the company (prontidão)
 export const standbyPeriods = pgTable(
@@ -1239,6 +1260,8 @@ export const hoursBankBalances = pgTable(
     // The hours over the ceiling of the regime, paid, and under its floor, discounted from the salary (#224)
     overCeiling: integer('over_ceiling').notNull().default(0),
     underFloor: integer('under_floor').notNull().default(0),
+    // The balance hours the editor chose to pay, which leave the oldest lots (#286)
+    paid: integer('paid').notNull().default(0),
     payable: jsonb('payable')
       .$type<{ percentage: number; minutes: number }[]>()
       .notNull()
@@ -1288,6 +1311,8 @@ export const hoursBankBalances = pgTable(
           // Missing in the months saved before #224
           overCeiling?: number
           underFloor?: number
+          // Missing in the months saved before #286
+          paid?: number
           balance: number
         }[]
       >()
@@ -1356,6 +1381,7 @@ export const hoursBankTerminations = pgTable(
     expired: integer('expired').notNull(),
     overCeiling: integer('over_ceiling').notNull().default(0),
     underFloor: integer('under_floor').notNull().default(0),
+    paid: integer('paid').notNull().default(0),
     payable: jsonb('payable')
       .$type<{ percentage: number; minutes: number }[]>()
       .notNull(),
@@ -1372,6 +1398,8 @@ export const hoursBankTerminations = pgTable(
           // Missing in the months saved before #224
           overCeiling?: number
           underFloor?: number
+          // Missing in the months saved before #286
+          paid?: number
           balance: number
         }[]
       >()
@@ -1423,6 +1451,27 @@ export const hoursBankAdjustments = pgTable(
     index('hours_bank_adjustments_user_id_idx_6c952402').on(table.userId),
     foreignKey({
       name: 'hours_bank_adjustments_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
+// The balance hours paid case by case, in the minutes of the bank (#286)
+export const hoursBankPayments = pgTable(
+  'hours_bank_payments',
+  {
+    id: id(),
+    date: dateOnly('date').notNull(),
+    minutes: integer('minutes').notNull(),
+    note: text('note'),
+    userId: text('user_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    index('hours_bank_payments_user_id_idx').on(table.userId),
+    foreignKey({
+      name: 'hours_bank_payments_user_id_fkey',
       columns: [table.userId],
       foreignColumns: [users.id]
     }).onDelete('cascade')

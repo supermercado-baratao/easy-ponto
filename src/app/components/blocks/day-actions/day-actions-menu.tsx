@@ -32,6 +32,7 @@ import { useJustificationActions } from './justification/justification-provider'
 import { PunchRecordsSheet } from './punch-record/punch-records-sheet'
 import type { TPunchReasonOption } from './punch-record/types'
 import { RestSwapDialog } from './rest-swap/rest-swap-dialog'
+import { SalaryAbsenceMenuItem } from './salary-absence/salary-absence-menu-item'
 import { RemoveScheduleAcceptanceMenuItem } from './schedule-acceptance/remove-schedule-acceptance-menu-item'
 import { ScheduleAcceptanceDialog } from './schedule-acceptance/schedule-acceptance-dialog'
 import { UngrantedBreakMenuItem } from './ungranted-break/ungranted-break-menu-item'
@@ -40,6 +41,7 @@ import {
   getDayActionsId,
   type TBreakAction,
   type TExceptionAction,
+  type TSalaryAction,
   type TScheduleAction
 } from './utils'
 
@@ -53,6 +55,7 @@ export const DayActionsMenu = ({
   punchHistory,
   breakAction,
   exceptionAction,
+  salaryAction,
   scheduleAction,
   restBalance,
   restSwap = null,
@@ -70,6 +73,8 @@ export const DayActionsMenu = ({
   breakAction: TBreakAction | null
   // Only a day without punches under the records by exception gets an action
   exceptionAction: TExceptionAction | null
+  // Only an absence sent to the hours bank, or one already discounted from the salary, gets an action
+  salaryAction: TSalaryAction | null
   // Only a day with punches out of the schedule, or one already accepted, gets an action
   scheduleAction: TScheduleAction | null
   // Only an absence a day off may replace, in a month with one still to come, gets the balance, so the menu
@@ -135,6 +140,14 @@ export const DayActionsMenu = ({
               userId={userId}
               date={date}
               action={exceptionAction}
+              startTransition={startTransition}
+            />
+          )}
+          {salaryAction && (
+            <SalaryAbsenceMenuItem
+              userId={userId}
+              date={date}
+              action={salaryAction}
               startTransition={startTransition}
             />
           )}

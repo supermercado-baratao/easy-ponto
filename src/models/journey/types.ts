@@ -159,6 +159,8 @@ export type TJourney = {
   excused: TExcusedMinutes
   absenceTreatment: TAbsenceFallback | null
   canUseRest: boolean
+  // The editor discounted the absence from the salary instead of the hours bank (#286)
+  salaryDiscounted: boolean
   // The lateness or the early leave of the day takes the paid rest of its week, by the option of the regime (#225)
   restLostByLateness: boolean
   overtime: TOvertime
@@ -222,6 +224,7 @@ export type TJourneyDayInput = {
   // The records by exception are in effect on the day and the employee is under contract
   exceptionRecords?: boolean
   exceptionAbsence?: boolean
+  salaryAbsence?: boolean
   scheduleAcceptance?: TScheduleAcceptance | null
   // The minutes of the day's schedule past the weekly hours of a part-time contract, which are overtime
   // even though the schedule has them (CLT art. 58-A, § 3º)
@@ -268,6 +271,7 @@ export type TJourneyCalculateDaysParams = {
   ungrantedBreakDates?: string[]
   nursingBreakPeriods?: TNursingBreakPeriod[]
   exceptionAbsenceDates?: string[]
+  salaryAbsenceDates?: string[]
   scheduleAcceptances?: TScheduleAcceptanceDay[]
   user?: TContractUser & TEmploymentUser & TPaidBreakUser
   // The employee's previous contracts (#182)

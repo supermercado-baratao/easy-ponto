@@ -16,6 +16,8 @@ export const AUDIT_ENTITY_TYPES = [
   'rest-rule-generation',
   'hours-bank-closing',
   'hours-bank-adjustment',
+  'hours-bank-payment',
+  'salary-absence',
   'hours-bank-termination',
   'user',
   'user-employment',

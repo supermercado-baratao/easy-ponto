@@ -113,6 +113,7 @@ const regimeVersion = (
   bankBasis: 'collective',
   bankDeadlineMode: 'months',
   bankDeadlineMonths: 12,
+  bankDeadlineDays: null,
   bankCeiling: null,
   bankFloor: null,
   absenceTreatment: 'bank',

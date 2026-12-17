@@ -317,6 +317,26 @@ describe('calculateDay', () => {
     })
   })
 
+  test('Discounts from the salary an absence the editor took out of the bank', () => {
+    expect(
+      calculate({
+        absenceRegime: { absenceTreatment: 'rest', absenceFallback: 'bank' },
+        salaryAbsence: true
+      })
+    ).toMatchObject({
+      absence: 480,
+      absenceTreatment: 'salary',
+      canUseRest: false,
+      salaryDiscounted: true
+    })
+    expect(
+      calculate({
+        absenceRegime: { absenceTreatment: 'salary', absenceFallback: null },
+        salaryAbsence: true
+      })
+    ).toMatchObject({ absenceTreatment: 'salary', salaryDiscounted: false })
+  })
+
   test('Treats only a workday without punches as an absence', () => {
     const absenceRegime = {
       absenceTreatment: 'salary',

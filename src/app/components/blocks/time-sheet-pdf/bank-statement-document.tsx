@@ -69,6 +69,7 @@ const COLUMNS: {
   { key: 'credit', label: 'Crédito', format: minutesToTime },
   { key: 'debit', label: 'Débito', format: minutesToTime },
   { key: 'adjustment', label: 'Ajuste', format: formatBalance },
+  { key: 'paid', label: 'Pagas', format: minutesToTime },
   { key: 'expired', label: 'Vencidas', format: minutesToTime },
   { key: 'overCeiling', label: 'Extras acima do teto', format: minutesToTime },
   {
@@ -81,11 +82,16 @@ const COLUMNS: {
 
 type TColumn = (typeof COLUMNS)[number]
 
-// The limits of the balance depend on the agreement (#224), so their columns only show when they were reached
-const LIMIT_COLUMNS = new Set<TColumn['key']>(['overCeiling', 'underFloor'])
+// The limits of the balance depend on the agreement (#224) and the payment of the balance on the company (#286), so
+// their columns only show when there are any
+const OPTIONAL_COLUMNS = new Set<TColumn['key']>([
+  'paid',
+  'overCeiling',
+  'underFloor'
+])
 
 const getColumns = (totals: TBankStatementTotals): TColumn[] =>
-  COLUMNS.filter(({ key }) => !LIMIT_COLUMNS.has(key) || totals[key] !== 0)
+  COLUMNS.filter(({ key }) => !OPTIONAL_COLUMNS.has(key) || totals[key] !== 0)
 
 const Values = ({
   columns,
@@ -186,6 +192,12 @@ const Months = ({
           e folgas de feriado trabalhado.
         </Text>
         <Text>Débito: faltas, atrasos, saídas antecipadas e compensações.</Text>
+        {totals.paid !== 0 && (
+          <Text>
+            Pagas: horas do saldo que a empresa pagou como horas extras, tiradas
+            das horas mais antigas do banco.
+          </Text>
+        )}
         <Text>
           Vencidas: horas que passaram do prazo do banco, saíram do saldo e são
           pagas como horas extras.

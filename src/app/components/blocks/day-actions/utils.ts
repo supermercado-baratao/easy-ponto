@@ -60,6 +60,18 @@ export const getExceptionAction = ({
   return exception === 'absence' ? 'remove' : 'create'
 }
 
+export type TSalaryAction = 'create' | 'remove'
+
+// Only an absence the regime sends to the bank may be discounted from the salary instead (#286)
+export const getSalaryAction = ({
+  absence,
+  absenceTreatment,
+  salaryDiscounted
+}: TJourney): TSalaryAction | null => {
+  if (salaryDiscounted) return 'remove'
+  return absenceTreatment === 'bank' && absence > 0 ? 'create' : null
+}
+
 export const getRestBalanceOfDay = (
   balances: TRestBalance[],
   date: string,

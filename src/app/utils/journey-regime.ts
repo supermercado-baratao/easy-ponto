@@ -51,7 +51,8 @@ export const BANK_BASIS_LABELS: Record<TBankBasis, string> = {
 
 export const BANK_DEADLINE_MODE_LABELS: Record<TBankDeadlineMode, string> = {
   'same-month': 'O mesmo mês',
-  months: 'Um número de meses'
+  months: 'Um número de meses',
+  days: 'Um número de dias'
 }
 
 export const ABSENCE_TREATMENT_LABELS: Record<TAbsenceTreatment, string> = {

@@ -12,7 +12,10 @@ import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { formatHolidayDates } from '@/app/utils/holiday'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import { getPunchRecordsHref } from '@/app/utils/punch-record'
-import type { HoursBankAdjustment } from '@/infra/database/types'
+import type {
+  HoursBankAdjustment,
+  HoursBankPayment
+} from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { THoursBankRow } from '@/models/hours-bank/types'
 import { BANK_TRANSITION_DATE } from '@/models/hours-bank/utils'
@@ -84,6 +87,16 @@ const getTotalColumns = (
       ]
     : []),
   { key: 'adjustment', label: 'Ajustes', getMinutes: (row) => row.adjustment },
+  // The balance hours the editor chose to pay, which are also among the hours to pay (#286)
+  ...(rows.some(({ paid }) => paid !== 0)
+    ? [
+        {
+          key: 'paid',
+          label: 'Horas do saldo pagas',
+          getMinutes: (row: THoursBankRow) => row.paid
+        }
+      ]
+    : []),
   ...(rows.some(({ expired }) => expired !== 0)
     ? [
         {
@@ -264,6 +277,7 @@ export const HoursReportTable = ({
   overtimePercentages,
   payablePercentages,
   adjustments,
+  payments,
   editable
 }: {
   rows: THoursBankRow[]
@@ -271,6 +285,7 @@ export const HoursReportTable = ({
   overtimePercentages: number[]
   payablePercentages: number[]
   adjustments: HoursBankAdjustment[]
+  payments: HoursBankPayment[]
   editable: boolean
 }) => {
   const totalColumns = getTotalColumns(rows, overtimePercentages)
@@ -357,6 +372,7 @@ export const HoursReportTable = ({
                     )}
                     user={{ id: row.userId, name: row.name }}
                     adjustments={filterRowAdjustments(adjustments, row, rows)}
+                    payments={filterRowAdjustments(payments, row, rows)}
                     terminationDate={row.termination?.date ?? null}
                     sharedRow={hasSharedRow(row, rows)}
                   />

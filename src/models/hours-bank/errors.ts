@@ -73,3 +73,25 @@ export class BankStatementEmptyError extends ValidationError {
     this.name = 'BankStatementEmptyError'
   }
 }
+
+export class HoursBankPaymentClosedError extends ValidationError {
+  constructor() {
+    super({
+      message: 'Esse pagamento está num período fechado.',
+      action: 'Reabra o período para mudar o pagamento.'
+    })
+    this.name = 'HoursBankPaymentClosedError'
+  }
+}
+
+export class HoursBankPaymentNotStartedError extends ValidationError {
+  constructor() {
+    super({
+      message:
+        'O saldo só pode ser pago depois do início ou de um fechamento do banco de horas.',
+      action:
+        'Inicie o banco de horas ou feche um período no relatório de horas.'
+    })
+    this.name = 'HoursBankPaymentNotStartedError'
+  }
+}

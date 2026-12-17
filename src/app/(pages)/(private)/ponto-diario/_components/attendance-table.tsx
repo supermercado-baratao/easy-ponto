@@ -6,6 +6,7 @@ import type { TPunchReasonOption } from '@/app/components/blocks/day-actions/pun
 import {
   getBreakAction,
   getExceptionAction,
+  getSalaryAction,
   getScheduleAction
 } from '@/app/components/blocks/day-actions/utils'
 import {
@@ -206,6 +207,7 @@ export const AttendanceTable = ({
                   punchHistory={row.punchHistory}
                   breakAction={getBreakAction(row.day.journey)}
                   exceptionAction={getExceptionAction(row.day.journey)}
+                  salaryAction={getSalaryAction(row.day.journey)}
                   scheduleAction={getScheduleAction(row.day.journey)}
                   restBalance={row.restBalance}
                 />
