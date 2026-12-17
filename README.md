@@ -33,24 +33,25 @@ As credenciais do aparelho real usadas pelos testes externos e pelo `pnpm test:m
 
 ## Scripts
 
-| Script                                      | O que faz                                                                      |
-| ------------------------------------------- | ------------------------------------------------------------------------------ |
-| `pnpm dev`                                  | Sobe o banco, roda as migrations e inicia o servidor                           |
-| `pnpm build` / `pnpm start`                 | Gera e serve o build de produção                                               |
-| `pnpm test` / `pnpm test:watch`             | Roda os testes unitários (uma vez ou em modo watch)                            |
-| `pnpm test:integration`                     | Sobe os bancos, roda as migrations no de testes e roda os testes de integração |
-| `pnpm test:external`                        | Roda os testes que usam o relógio de ponto real (fora do CI)                   |
-| `pnpm test:e2e` / `pnpm test:e2e:ui`        | Roda os testes end-to-end (ou na interface do Playwright)                      |
-| `pnpm test:mocks:create`                    | Gera os dados falsos de `src/tests/_mocks` a partir do aparelho real           |
-| `pnpm agent:dev`                            | Roda o agente de sincronização com o `.env.agent.local`                        |
-| `pnpm agent:build`                          | Gera o agente de sincronização num único arquivo, em `dist/agent/main.cjs`     |
-| `pnpm services:up` / `stop` / `down`        | Sobe, para ou remove os containers                                             |
-| `pnpm migrations:generate <nome>`           | Gera uma migration a partir de `src/infra/database/schema.ts`                  |
-| `pnpm migrations:up`                        | Roda as migrations pendentes no banco local                                    |
-| `pnpm eslint:check` / `pnpm eslint:fix`     | Verifica (e corrige) com ESLint                                                |
-| `pnpm prettier:check` / `pnpm prettier:fix` | Verifica (e reescreve) a formatação                                            |
-| `pnpm type-check`                           | Gera os tipos das rotas e roda o `tsc --noEmit`                                |
-| `pnpm shadcn:add <componente>`              | Adiciona um componente do shadcn/ui                                            |
+| Script                                      | O que faz                                                                        |
+| ------------------------------------------- | -------------------------------------------------------------------------------- |
+| `pnpm dev`                                  | Sobe o banco, roda as migrations e inicia o servidor                             |
+| `pnpm build` / `pnpm start`                 | Gera e serve o build de produção                                                 |
+| `pnpm remote:dev`                           | Roda o app na porta `3002` contra o banco de produção, com o `.env.remote.local` |
+| `pnpm test` / `pnpm test:watch`             | Roda os testes unitários (uma vez ou em modo watch)                              |
+| `pnpm test:integration`                     | Sobe os bancos, roda as migrations no de testes e roda os testes de integração   |
+| `pnpm test:external`                        | Roda os testes que usam o relógio de ponto real (fora do CI)                     |
+| `pnpm test:e2e` / `pnpm test:e2e:ui`        | Roda os testes end-to-end (ou na interface do Playwright)                        |
+| `pnpm test:mocks:create`                    | Gera os dados falsos de `src/tests/_mocks` a partir do aparelho real             |
+| `pnpm agent:dev`                            | Roda o agente de sincronização com o `.env.agent.local`                          |
+| `pnpm agent:build`                          | Gera o agente de sincronização num único arquivo, em `dist/agent/main.cjs`       |
+| `pnpm services:up` / `stop` / `down`        | Sobe, para ou remove os containers                                               |
+| `pnpm migrations:generate <nome>`           | Gera uma migration a partir de `src/infra/database/schema.ts`                    |
+| `pnpm migrations:up`                        | Roda as migrations pendentes no banco local                                      |
+| `pnpm eslint:check` / `pnpm eslint:fix`     | Verifica (e corrige) com ESLint                                                  |
+| `pnpm prettier:check` / `pnpm prettier:fix` | Verifica (e reescreve) a formatação                                              |
+| `pnpm type-check`                           | Gera os tipos das rotas e roda o `tsc --noEmit`                                  |
+| `pnpm shadcn:add <componente>`              | Adiciona um componente do shadcn/ui                                              |
 
 ## Convenções do projeto
 
@@ -84,6 +85,7 @@ As convenções completas estão no [`AGENTS.md`](./AGENTS.md), as regras de cad
 
 - Postgres com Drizzle ORM. O schema fica em `src/infra/database/schema.ts`, e as migrations são geradas a partir dele em `src/infra/database/migrations`.
 - Os testes usam outro container (`database-test`, porta `5433`, em memória), com o `.env.test`, então nunca mexem nos dados de desenvolvimento.
+- Os testes, as migrations locais e o `clearDatabase` se recusam a rodar num banco que não seja local, então nunca alcançam o de produção. Para consultar os dados reais, o `pnpm remote:dev` lê as credenciais de produção do `.env.remote.local`, que nem o Next nem os testes carregam sozinhos, e só inicia quando as migrations locais são as mesmas aplicadas em produção. Como montar o arquivo e o usuário só de leitura do Neon está no [`AGENTS.md`](./AGENTS.md).
 
 ### Produção
 
