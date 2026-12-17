@@ -24,7 +24,10 @@ Sem convenção, a CLT não tem banco de horas, então essas versões pagam as h
 ## Os limites e os descansos
 
 - **Limite diário** e **Limite semanal:** a jornada máxima da escala. O limite semanal é medido em cada semana (segunda a domingo) ou pela média semanal do mês, quando a convenção permite compensar as horas dentro do mês. As escalas compensadas no mês, como a 12x36, sempre usam a média do mês.
-- **Descansos por semana:** contados em cada semana ou pela média do mês, que é o regime compensatório de um acordo ou convenção coletiva. Na média do mês, para 2 descansos por semana, são 9 nos meses de 30 ou 31 dias e 8 em fevereiro, com no máximo 6 dias de trabalho seguidos.
+- **Descansos por semana:** contados de três formas:
+  - **Cada semana:** os descansos de cada semana, de segunda a domingo.
+  - **Média do mês:** o regime compensatório de um acordo ou convenção coletiva. Para 2 descansos por semana, são 9 nos meses de 29, 30 ou 31 dias e 8 em fevereiro de 28 dias, com no máximo 6 dias de trabalho seguidos.
+  - **Cada semana, com a folga movida compensada no mesmo mês:** a escala tem os descansos de cada semana, e cada folga da escala que vira trabalho tem outra folga num dia de trabalho do mesmo mês, com no máximo 6 dias de trabalho seguidos. Serve para quem move a folga fixa para outra semana do mês, como nas regras de folga. A Portaria mede a média do mês pelo total de folgas, então confirme esta opção com a contabilidade.
 - **Domingo de descanso, no máximo a cada quantas semanas:** para todos, 4 pela regra geral e 3 no comércio (Lei 10.101/2000). Para as mulheres, 2, já que o descanso delas no domingo é quinzenal (CLT, art. 386).
 
 ## As horas extras e o banco de horas

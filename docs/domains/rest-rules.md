@@ -21,7 +21,7 @@ Code: `src/models/rest-rule/`, `src/models/rest-restriction/`, `src/models/sched
 
 ## Schedule report
 
-- `/relatorio-da-escala` covers a period of up to 12 months (`?de=`, `?ate=`, `?limite=` and `?versao=gerencia` for the management summary), from the plan of `planMonths`. A month whose saved rule adjustments differ is out of date and shows as an attention point.
+- `/relatorio-da-escala` covers a period of up to 12 months (`?de=`, `?ate=`, `?limite=` and `?versao=gerencia` for the management summary), from the plan of `planMonths`. A month whose saved rule adjustments differ is out of date and shows as an attention point. The weekly rest breaks of each employee, by the regime (`findWeeklyRestBreaks`), are attention points too, so a rule that moves the rests out of their week shows what the regime refuses.
 - Every table is computed from those days (`buildScheduleReport`, pure): the cycle rests are the days off of the base days not adjusted, and the balance is the load of the planned days minus the base ones, with no load on a holiday the pattern doesn't cover.
 - The presence counts who works at the half of each hour (a shift past midnight counts in the next day), leaving the holidays out, except the ones a 12x36 covers: such a date enters the average with the employees whose pattern covers it, since everyone else is off. A group counts the members of its descendants.
 - Printing hides the sidebar and the controls.

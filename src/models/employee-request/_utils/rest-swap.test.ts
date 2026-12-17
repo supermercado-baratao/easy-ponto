@@ -86,7 +86,7 @@ const REGIME = {
   womenSundayRestInterval: 2
 }
 
-const DAY: Omit<TResolvedDay, 'date' | 'kind' | 'pairs'> = {
+const DAY: Omit<TResolvedDay, 'date' | 'kind' | 'scheduledKind' | 'pairs'> = {
   adjusted: false,
   usualMinutes: 480,
   monthlyCompensation: false,
@@ -101,12 +101,13 @@ const buildMonth = (
   Array.from({ length: 31 }, (_, index) => {
     const date = dayjs('2026-12-01').add(index, 'day')
     const key = date.format('YYYY-MM-DD')
-    const kind =
-      swaps[key] ?? (date.day() === 0 || date.day() === 6 ? 'off' : 'work')
+    const scheduledKind = date.day() === 0 || date.day() === 6 ? 'off' : 'work'
+    const kind = swaps[key] ?? scheduledKind
     return {
       ...DAY,
       date: key,
       kind,
+      scheduledKind,
       pairs: kind === 'work' ? [{ entry: 480, exit: 960 }] : [],
       adjusted: Object.hasOwn(swaps, key)
     }
@@ -200,6 +201,40 @@ describe('findRestSwapWarnings', () => {
         alert: 'contract-daily-limit',
         date: '2026-12-12'
       })
+    ])
+  })
+
+  test('Accepts a swap compensated in the same month and lists one that is not, in the week-compensated mode', () => {
+    const findWeeklyRests = (
+      after: TResolvedDay[]
+    ): ReturnType<typeof findRestSwapWarnings> =>
+      findRestSwapWarnings({
+        userId: 'ana',
+        female: false,
+        contract: null,
+        regimeVersions: [
+          {
+            ...REGIME,
+            weeklyLimit: 48 * 60,
+            weeklyRestMode: 'week-compensated'
+          }
+        ],
+        restrictions: [],
+        userNames: new Map(),
+        before: [{ userId: 'ana', days: buildMonth() }],
+        after: [{ userId: 'ana', days: after }],
+        ...PERIOD
+      }).filter(({ type }) => type === 'weekly-rest')
+
+    expect(findWeeklyRests(buildMonth(SWAP))).toEqual([])
+    expect(findWeeklyRests(buildMonth({ '2026-12-12': 'work' }))).toEqual([
+      {
+        type: 'weekly-rest',
+        kind: 'moved-rest',
+        date: '2026-12-01',
+        movedRests: 1,
+        compensatedRests: 0
+      }
     ])
   })
 })

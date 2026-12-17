@@ -22,8 +22,14 @@ export type TWeeklyLimitMode = (typeof WEEKLY_LIMIT_MODES)[number]
 
 // "week" counts the rests of each Monday to Sunday week and "month-average" the compensatory regime of a
 // collective agreement, an average of the weekly rests in the calendar month with at most 6 workdays in
-// a row (Portaria MTE 2.041/2026, art. 5º)
-export const WEEKLY_REST_MODES = ['week', 'month-average'] as const
+// a row (Portaria MTE 2.041/2026, art. 5º). "week-compensated" counts the weeks of the schedule and takes
+// a rest moved to another week when it is compensated in the same month, which a company may agree on
+// without the extra rest of the month average (#285)
+export const WEEKLY_REST_MODES = [
+  'week',
+  'month-average',
+  'week-compensated'
+] as const
 
 export type TWeeklyRestMode = (typeof WEEKLY_REST_MODES)[number]
 
@@ -686,39 +692,52 @@ type TRestRegime = Pick<
 
 type TRestDay = Pick<TResolvedDay, 'date' | 'kind'>
 
-// Portaria MTE 2.041/2026, art. 5º: the average of the weekly rests in the month, 9 in a month of 30
-// or 31 days and 8 in February for 2 rests a week
+type TWeeklyRestDay = Pick<TResolvedDay, 'date' | 'kind' | 'scheduledKind'>
+
+// Portaria MTE 2.041/2026, art. 4º, § 4º (as rectified on 25/11/2026): the rests of the month round up,
+// 9 in a month of 29, 30 or 31 days and 8 in a February of 28 days for 2 rests a week
 export const getMonthlyRests = (weeklyRests: number, date: string): number =>
-  Math.round((dayjs(date).daysInMonth() * weeklyRests) / DAYS_PER_WEEK)
+  Math.ceil((dayjs(date).daysInMonth() * weeklyRests) / DAYS_PER_WEEK)
 
-export type TWeeklyRestBreak = { date: string } & (
-  | { kind: 'week' | 'month'; rests: number; requiredRests: number }
-  | { kind: 'workdays-in-a-row'; days: number }
-)
+export type TWeeklyRestBreak = { date: string } &
+  // The week-compensated mode checks the weeks of the schedule, since a rest moved in the month leaves
+  // its week with fewer (#285)
+  (
+    | {
+        kind: 'week' | 'scheduled-week' | 'month'
+        rests: number
+        requiredRests: number
+      }
+    | { kind: 'moved-rest'; movedRests: number; compensatedRests: number }
+    | { kind: 'workdays-in-a-row'; days: number }
+  )
 
-const countRests = (
-  daysByDate: Map<string, TRestDay>,
+// A day without a schedule says nothing about the rests, which another pending item points out
+const getPeriodDays = (
+  daysByDate: Map<string, TWeeklyRestDay>,
   initialDate: string,
   length: number
-): number | null => {
-  let rests = 0
+): TWeeklyRestDay[] | null => {
+  const days: TWeeklyRestDay[] = []
   for (let offset = 0; offset < length; offset++) {
     const day = daysByDate.get(
       dayjs(initialDate).add(offset, 'day').format(DATE_FORMAT)
     )
-    // A day without a schedule says nothing about the rests, which another pending item points out
-    if (!day || day.kind === 'unassigned') return null
-    if (day.kind === 'off') rests++
+    if (!day || day.kind === 'unassigned' || day.scheduledKind === 'unassigned')
+      return null
+    days.push(day)
   }
-  return rests
+  return days
 }
 
-const isRestMode = (
+// Portaria MTE 2.041/2026, art. 5º: a rest out of its week can't leave more than 6 workdays in a row
+const hasWorkdaysInARowLimit = (
   versions: TRestRegime[],
-  date: string,
-  mode: TWeeklyRestMode
-): boolean =>
-  selectRegimeVersionInEffect(versions, date)?.weeklyRestMode === mode
+  date: string
+): boolean => {
+  const mode = selectRegimeVersionInEffect(versions, date)?.weeklyRestMode
+  return mode !== undefined && mode !== 'week'
+}
 
 // A break counts when the day that makes it (the end of the week or the month, or the 7th workday in a
 // row) is on or after `initialDate`, so the days before it only complete it
@@ -729,7 +748,7 @@ export const findWeeklyRestBreaks = ({
   finalDate
 }: {
   versions: TRestRegime[]
-  days: TRestDay[]
+  days: TWeeklyRestDay[]
   initialDate: string
   finalDate: string
 }): TWeeklyRestBreak[] => {
@@ -744,11 +763,15 @@ export const findWeeklyRestBreaks = ({
     monday = dayjs(monday).add(DAYS_PER_WEEK, 'day').format(DATE_FORMAT)
   ) {
     const version = selectRegimeVersionInEffect(versions, monday)
-    if (version?.weeklyRestMode !== 'week') continue
-    const rests = countRests(daysByDate, monday, DAYS_PER_WEEK)
-    if (rests !== null && rests < version.weeklyRests) {
+    if (!version || version.weeklyRestMode === 'month-average') continue
+    const week = getPeriodDays(daysByDate, monday, DAYS_PER_WEEK)
+    if (!week) continue
+    const kindOf = (day: TWeeklyRestDay): TWeeklyRestDay['kind'] =>
+      version.weeklyRestMode === 'week' ? day.kind : day.scheduledKind
+    const rests = week.filter((day) => kindOf(day) === 'off').length
+    if (rests < version.weeklyRests) {
       breaks.push({
-        kind: 'week',
+        kind: version.weeklyRestMode === 'week' ? 'week' : 'scheduled-week',
         date: monday,
         rests,
         requiredRests: version.weeklyRests
@@ -763,11 +786,25 @@ export const findWeeklyRestBreaks = ({
   ) {
     const date = month.format(DATE_FORMAT)
     const version = selectRegimeVersionInEffect(versions, date)
-    if (version?.weeklyRestMode !== 'month-average') continue
-    const rests = countRests(daysByDate, date, month.daysInMonth())
-    const requiredRests = getMonthlyRests(version.weeklyRests, date)
-    if (rests !== null && rests < requiredRests) {
-      breaks.push({ kind: 'month', date, rests, requiredRests })
+    if (!version || version.weeklyRestMode === 'week') continue
+    const monthDays = getPeriodDays(daysByDate, date, month.daysInMonth())
+    if (!monthDays) continue
+    if (version.weeklyRestMode === 'month-average') {
+      const rests = monthDays.filter(({ kind }) => kind === 'off').length
+      const requiredRests = getMonthlyRests(version.weeklyRests, date)
+      if (rests < requiredRests) {
+        breaks.push({ kind: 'month', date, rests, requiredRests })
+      }
+      continue
+    }
+    const movedRests = monthDays.filter(
+      ({ kind, scheduledKind }) => scheduledKind === 'off' && kind === 'work'
+    ).length
+    const compensatedRests = monthDays.filter(
+      ({ kind, scheduledKind }) => scheduledKind === 'work' && kind === 'off'
+    ).length
+    if (compensatedRests < movedRests) {
+      breaks.push({ kind: 'moved-rest', date, movedRests, compensatedRests })
     }
   }
 
@@ -789,7 +826,7 @@ export const findWeeklyRestBreaks = ({
     if (
       run.days > MAX_WORKDAYS_IN_A_ROW &&
       day.date >= initialDate &&
-      isRestMode(versions, day.date, 'month-average')
+      hasWorkdaysInARowLimit(versions, day.date)
     ) {
       run.reported = true
     }

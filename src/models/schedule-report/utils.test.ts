@@ -38,6 +38,7 @@ const createDays = ({
     return {
       date,
       kind: isOff ? 'off' : 'work',
+      scheduledKind: isOff ? 'off' : 'work',
       pairs: isOff ? [] : pairs,
       adjusted: adjusted.includes(date),
       usualMinutes: 0,
@@ -50,6 +51,7 @@ const createDays = ({
 const UNASSIGNED: TResolvedDay[] = createDays().map((day) => ({
   ...day,
   kind: 'unassigned',
+  scheduledKind: 'unassigned',
   pairs: []
 }))
 
@@ -111,6 +113,7 @@ const build = ({
   rules = [],
   restrictions = [],
   holidays = [],
+  regimeVersions = [],
   limit = null
 }: {
   months: TReportMonthInput[]
@@ -119,6 +122,7 @@ const build = ({
   rules?: { windowStartDay: number; windowEndDay: number }[]
   restrictions?: TRestRestrictionInput[]
   holidays?: string[]
+  regimeVersions?: Parameters<typeof buildScheduleReport>[0]['regimeVersions']
   limit?: number | null
 }): ReturnType<typeof buildScheduleReport> =>
   buildScheduleReport({
@@ -128,6 +132,7 @@ const build = ({
     rules,
     restrictions,
     isHoliday: (date) => holidays.includes(date),
+    regimeVersions,
     limit
   })
 
@@ -365,6 +370,42 @@ describe('buildScheduleReport', () => {
     expect(report.attentionPoints).toEqual([
       { kind: 'single-member-group', groupName: 'Loja › Padaria' }
     ])
+  })
+
+  test("Points out the weeks below the rests of each employee's regime", () => {
+    const days = createDays({ off: ['2027-03-07'] })
+    const report = build({
+      months: [
+        createMonth({
+          users: [
+            { userId: 'b', baseDays: days, days },
+            { userId: 'a', baseDays: days, days }
+          ]
+        })
+      ],
+      regimeVersions: [
+        {
+          startDate: '1988-10-05',
+          weeklyRests: 2,
+          weeklyRestMode: 'week',
+          sundayRestInterval: 3,
+          womenSundayRestInterval: 2
+        }
+      ]
+    })
+
+    expect(report.attentionPoints).toEqual(
+      ['Funcionário a', 'Funcionário b'].map((name) => ({
+        kind: 'weekly-rest',
+        userName: name,
+        restBreak: {
+          kind: 'week',
+          date: '2027-03-01',
+          rests: 1,
+          requiredRests: 2
+        }
+      }))
+    )
   })
 
   test('Counts the load of a holiday in the balance only when the 12x36 covers it', () => {

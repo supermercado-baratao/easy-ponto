@@ -65,6 +65,8 @@ export type TResolvedDay = {
   kind: 'work' | 'off' | 'unassigned'
   pairs: TShiftPair[]
   adjusted: boolean
+  // The pattern's day without the adjustments, which a rest moved in the month is compensated against (#285)
+  scheduledKind: 'work' | 'off' | 'unassigned'
   // The day off credited for a worked holiday may last the workday without the holiday's adjustment,
   // which is usually a shorter shift (#137)
   usualMinutes: number
@@ -190,7 +192,10 @@ const getPreAssignedBreaks = (
 
 type TResolvedDayBase = Pick<
   TResolvedDay,
-  'usualMinutes' | 'monthlyCompensation' | 'compensatedHolidays'
+  | 'scheduledKind'
+  | 'usualMinutes'
+  | 'monthlyCompensation'
+  | 'compensatedHolidays'
 >
 
 const toResolvedDay = (
@@ -248,6 +253,14 @@ const resolveAdjustment = (
   return toResolvedDay(date, [], true, [], base)
 }
 
+const getScheduledKind = (
+  inEffect: TShiftAssignmentInput[],
+  basePairs: TShiftPair[]
+): TResolvedDay['scheduledKind'] => {
+  if (inEffect.length === 0) return 'unassigned'
+  return basePairs.length > 0 ? 'work' : 'off'
+}
+
 export const resolveDay = ({
   date,
   assignments,
@@ -265,6 +278,7 @@ export const resolveDay = ({
     return day ? toPairs(day) : []
   })
   const base: TResolvedDayBase = {
+    scheduledKind: getScheduledKind(inEffect, basePairs),
     usualMinutes: getUsualMinutes(inEffect, basePairs, date),
     monthlyCompensation: inEffect.some(
       ({ shiftPattern }) => shiftPattern.monthlyCompensation
@@ -284,6 +298,7 @@ export const resolveDay = ({
       kind: 'unassigned',
       pairs: [],
       adjusted: false,
+      scheduledKind: 'unassigned',
       usualMinutes: 0,
       monthlyCompensation: false,
       compensatedHolidays: false,

@@ -54,6 +54,7 @@ const pairs = (...times: string[]): TResolvedDay['pairs'] =>
 const WORKDAY: TResolvedDay = {
   date: MONDAY,
   kind: 'work',
+  scheduledKind: 'work',
   pairs: pairs('07:00', '11:00', '13:00', '17:00'),
   adjusted: false,
   usualMinutes: 480,
@@ -65,6 +66,7 @@ const WORKDAY: TResolvedDay = {
 const DAY_OFF: TResolvedDay = {
   date: SUNDAY,
   kind: 'off',
+  scheduledKind: 'off',
   pairs: [],
   adjusted: false,
   usualMinutes: 480,

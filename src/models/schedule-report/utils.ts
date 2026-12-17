@@ -2,6 +2,10 @@ import { WEEKDAYS } from '@/constants/time'
 import type { UserGroup } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import {
+  findWeeklyRestBreaks,
+  type TWeeklyRestBreak
+} from '@/models/journey-regime/utils'
+import {
   findRestBreaks,
   type TRestRestrictionInput,
   type TRestRestrictionSummary
@@ -105,6 +109,7 @@ export type TAttentionPoint =
       restriction: TRestRestrictionSummary
       date: string
     }
+  | { kind: 'weekly-rest'; userName: string; restBreak: TWeeklyRestBreak }
   | { kind: 'single-member-group'; groupName: string }
   | { kind: 'without-schedule'; userName: string }
 
@@ -407,6 +412,7 @@ const findAttentionPoints = ({
   months,
   moves,
   breaks,
+  weeklyRestBreaks,
   groupRests,
   usersWithoutSchedule,
   names
@@ -414,6 +420,7 @@ const findAttentionPoints = ({
   months: TReportMonthInput[]
   moves: TRestMove[]
   breaks: ReturnType<typeof findRestBreaks>
+  weeklyRestBreaks: { userId: string; restBreak: TWeeklyRestBreak }[]
   groupRests: TWeekdayRests[]
   usersWithoutSchedule: TReportUser[]
   names: Map<string, string>
@@ -447,6 +454,17 @@ const findAttentionPoints = ({
       .values()
       .toArray()
       .toSorted((a, b) => a.date.localeCompare(b.date)),
+    ...weeklyRestBreaks
+      .map(({ userId, restBreak }) => ({
+        kind: 'weekly-rest' as const,
+        userName: names.get(userId) ?? '',
+        restBreak
+      }))
+      .toSorted(
+        (a, b) =>
+          a.restBreak.date.localeCompare(b.restBreak.date) ||
+          compareNames(a.userName, b.userName)
+      ),
     ...groupRests
       .filter(({ members }) => members === 1)
       .map(({ name }) => ({
@@ -467,6 +485,7 @@ export const buildScheduleReport = ({
   rules,
   restrictions,
   isHoliday,
+  regimeVersions,
   limit
 }: {
   months: TReportMonthInput[]
@@ -475,6 +494,7 @@ export const buildScheduleReport = ({
   rules: Pick<TRestRuleInput, 'windowStartDay' | 'windowEndDay'>[]
   restrictions: TRestRestrictionInput[]
   isHoliday: (date: string) => boolean
+  regimeVersions: Parameters<typeof findWeeklyRestBreaks>[0]['versions']
   limit: number | null
 }): TScheduleReport => {
   const initialDate = months[0].initialDate
@@ -616,6 +636,14 @@ export const buildScheduleReport = ({
       months,
       moves,
       breaks,
+      weeklyRestBreaks: employees.flatMap(({ user, days }) =>
+        findWeeklyRestBreaks({
+          versions: regimeVersions,
+          days,
+          initialDate,
+          finalDate
+        }).map((restBreak) => ({ userId: user.id, restBreak }))
+      ),
       groupRests,
       usersWithoutSchedule: all
         .filter(({ user }) => !employeeIds.has(user.id))

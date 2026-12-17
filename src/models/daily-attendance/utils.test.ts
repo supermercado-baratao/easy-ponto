@@ -44,6 +44,7 @@ const shiftDay = (
 ): TResolvedDay => ({
   date,
   kind,
+  scheduledKind: kind,
   pairs: shiftPairs,
   adjusted: false,
   usualMinutes: 480,

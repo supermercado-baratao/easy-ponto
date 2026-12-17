@@ -20,6 +20,7 @@ const MONDAY = '2027-03-01'
 const day = (kind: TResolvedDay['kind'], adjusted = false): TResolvedDay => ({
   date: MONDAY,
   kind,
+  scheduledKind: kind,
   pairs: [],
   adjusted,
   usualMinutes: 0,
