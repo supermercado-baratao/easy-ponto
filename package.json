@@ -8,6 +8,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm services:up && pnpm services:wait:database && pnpm migrations:up && next dev",
+    "remote:dev": "tsx src/infra/scripts/remote-development.ts",
     "build": "next build",
     "start": "next start",
     "agent:dev": "tsx --env-file=.env.agent.local src/agent/main.ts",

@@ -10,6 +10,7 @@ import { CPF } from 'validation-br/cpf'
 
 import { TIME_FIELDS } from '@/constants/time'
 import { database } from '@/infra/database/client'
+import { isLocalTestDatabase } from '@/infra/database/guards'
 import {
   authAccounts,
   authUsers,
@@ -68,9 +69,10 @@ const waitForAllServices = async () => {
 }
 
 const clearDatabase = async () => {
-  const databaseName = new URL(process.env.DATABASE_URL!).pathname.slice(1)
-  if (!databaseName.endsWith('_test')) {
-    throw new Error(`Refusing to clear the database ${databaseName}`)
+  if (!isLocalTestDatabase(process.env.DATABASE_URL)) {
+    throw new Error(
+      'Refusing to clear a database that is not local and named *_test'
+    )
   }
 
   await database.execute(sql`

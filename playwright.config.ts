@@ -1,10 +1,12 @@
 import { defineConfig, devices } from '@playwright/test'
 
+import { assertTestDatabase } from './src/infra/database/guards'
 import { ADMIN_STORAGE_STATE } from './src/tests/_utils/e2e-auth'
 
 // Loaded first because a loaded variable is never overwritten: the E2E server and the setup must not
 // touch the development database. The server inherits these variables
 process.loadEnvFile('.env.test')
+assertTestDatabase(process.env)
 
 const PORT = 3001
 const BASE_URL = `http://localhost:${PORT}`
