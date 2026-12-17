@@ -3,6 +3,7 @@
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 
+import { GuideLink } from '@/app/components/ui/custom/guide-link'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
@@ -49,7 +50,13 @@ export const RegimeVersionSheet = ({
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
-          <SheetDescription>{description}</SheetDescription>
+          <SheetDescription>
+            {description} Saiba mais no{' '}
+            <GuideLink guide="journeyRegime">
+              guia do regime de jornada
+            </GuideLink>
+            .
+          </SheetDescription>
         </SheetHeader>
         <RegimeVersionForm
           defaultValues={defaultValues}

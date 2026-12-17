@@ -32,7 +32,11 @@ export const OutdatedTerminations = ({
           ? `${employeeName} de ${formatDate(termination?.date ?? '')}`
           : employeeName
         return (
-          <Alert key={`${userId}:${termination?.date}`} role="status">
+          <Alert
+            key={`${userId}:${termination?.date}`}
+            variant="warning"
+            role="status"
+          >
             <TriangleAlert aria-hidden="true" />
             <AlertTitle>{`A rescisão de ${name} está desatualizada`}</AlertTitle>
             <AlertDescription>

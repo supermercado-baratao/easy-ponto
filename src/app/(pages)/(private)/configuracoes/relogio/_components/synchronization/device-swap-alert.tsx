@@ -113,7 +113,7 @@ export const DeviceSwapAlert = ({
   const serialNumber = <span className="font-mono">{pendingSerialNumber}</span>
 
   return (
-    <Alert role="status">
+    <Alert variant="warning" role="status">
       <TriangleAlert aria-hidden="true" />
       <AlertTitle>O agente encontrou outro relógio de ponto</AlertTitle>
       <AlertDescription>

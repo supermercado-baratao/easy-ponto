@@ -27,7 +27,7 @@ const IssuesAlert = ({
   issues: TPayrollExportIssues
   canEdit: boolean
 }) => (
-  <Alert id={ISSUES_ID} role="status">
+  <Alert variant="warning" id={ISSUES_ID} role="status">
     <TriangleAlert aria-hidden="true" />
     <AlertTitle>A exportação não sai enquanto faltar algum dado</AlertTitle>
     <AlertDescription>

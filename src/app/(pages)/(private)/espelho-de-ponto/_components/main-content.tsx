@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
 
 import { Header } from '@/app/components/blocks/header'
@@ -69,8 +69,8 @@ export const MainContent = ({
       </Header>
       <_MainContent className="flex flex-col gap-4">
         {aejIssue && (
-          <Alert role="status" className="max-w-2xl">
-            <Info aria-hidden="true" />
+          <Alert variant="warning" role="status" className="max-w-2xl">
+            <TriangleAlert aria-hidden="true" />
             <AlertTitle>O AEJ ainda não pode ser gerado</AlertTitle>
             <AlertDescription>
               <p>
@@ -91,8 +91,8 @@ export const MainContent = ({
           </Alert>
         )}
         {!hasSerialNumber && (
-          <Alert role="status" className="max-w-2xl">
-            <Info aria-hidden="true" />
+          <Alert variant="warning" role="status" className="max-w-2xl">
+            <TriangleAlert aria-hidden="true" />
             <AlertTitle>
               O número de fabricação do relógio não foi lido
             </AlertTitle>

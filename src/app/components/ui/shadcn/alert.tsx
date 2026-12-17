@@ -9,7 +9,11 @@ const alertVariants = cva(
       variant: {
         default: 'bg-card text-card-foreground',
         destructive:
-          'bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current'
+          'bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current',
+        // Tailwind's amber as it comes, since the theme has no warning token; 700 keeps the contrast of the
+        // text on the light card
+        warning:
+          'bg-card text-amber-700 *:data-[slot=alert-description]:text-amber-700 dark:text-amber-400 dark:*:data-[slot=alert-description]:text-amber-400/90 *:[svg]:text-current'
       }
     },
     defaultVariants: {

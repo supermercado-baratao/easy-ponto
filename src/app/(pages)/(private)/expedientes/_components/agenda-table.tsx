@@ -74,7 +74,7 @@ const AgendaDay = ({
       {day.alerts.length > 0 && (
         <ul
           aria-label="Alertas"
-          className="flex flex-col gap-1 text-xs font-medium text-destructive"
+          className="flex flex-col gap-1 text-xs font-medium text-amber-700 dark:text-amber-400"
         >
           {day.alerts.map((alert) => (
             <li key={alert} className="flex items-center gap-1">

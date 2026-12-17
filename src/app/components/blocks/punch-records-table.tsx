@@ -238,7 +238,7 @@ const WorkedCell = ({ journey }: { journey: TJourney }) => (
         <>
           <TriangleAlert
             aria-hidden="true"
-            className="size-4 text-destructive"
+            className="size-4 text-amber-700 dark:text-amber-400"
           />
           <span className="sr-only">{` (${ODD_PUNCHES_LABEL.toLowerCase()})`}</span>
         </>
@@ -295,7 +295,7 @@ const AlertsCell = ({
 }) => (
   <TableCell>
     {journey.alerts.length > 0 && (
-      <ul className="flex flex-col gap-1 text-xs font-medium text-destructive">
+      <ul className="flex flex-col gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
         {journey.alerts.map((alert) => (
           <li key={alert} className="flex items-center gap-1">
             <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
@@ -402,7 +402,7 @@ export const PunchRecordsTable = ({
               <li className="flex items-center gap-1">
                 <TriangleAlert
                   aria-hidden="true"
-                  className="size-4 text-destructive"
+                  className="size-4 text-amber-700 dark:text-amber-400"
                 />
                 {ODD_PUNCHES_LABEL}
               </li>

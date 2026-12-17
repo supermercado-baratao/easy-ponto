@@ -74,7 +74,7 @@ As convenções completas estão no [`AGENTS.md`](./AGENTS.md), as regras de cad
 
 ### Interface
 
-- shadcn/ui (sobre Base UI) e Tailwind CSS v4, com o tema do shadcn e a paleta do Tailwind como vêm. Componentes novos entram com `pnpm shadcn:add <componente>`.
+- shadcn/ui (sobre Base UI) e Tailwind CSS v4, com o tema do shadcn e a paleta do Tailwind como vêm. Componentes novos entram com `pnpm shadcn:add <componente>`. Um aviso é informação (neutro), aviso que deixa seguir (âmbar) ou falha e bloqueio (vermelho), conforme o [`AGENTS.md`](./AGENTS.md#styling--ui).
 - Componentes compartilhados ficam em `src/app/components`, hooks compartilhados do cliente em `src/app/hooks` e textos e helpers da interface usados por mais de uma rota (como os rótulos de situação e dos dias da semana) em `src/app/utils`.
 - Um seletor de arquivo é um `Button` que abre um `<input type="file">` escondido, para ser acessível pelo teclado.
 - O dark mode usa o `next-themes`: segue o sistema por padrão e pode ser trocado no cabeçalho das páginas sem o menu lateral e, nas demais, no menu da conta, no rodapé do menu.
@@ -87,7 +87,7 @@ As convenções completas estão no [`AGENTS.md`](./AGENTS.md), as regras de cad
 
 ### Produção
 
-- O app roda na Vercel (`vercel.json`, funções em São Paulo), com o banco no Neon, e cada mudança na `main` vai para produção. Cada pull request ganha um preview, com um branch do banco só dele pela integração do Neon. O agente de sincronização roda na loja com o `compose.agent.yaml`. Os guias de [deploy](./guias/deploy.md), [instalação](./guias/instalacao.md), [agente de sincronização](./guias/agente-de-sincronizacao.md), [atualização](./guias/atualizacao.md), [backup](./guias/backup.md), [guarda dos registros](./guias/guarda-dos-registros.md) e [adicionais de hora extra](./guias/adicionais-de-hora-extra.md) estão em `guias/`.
+- O app roda na Vercel (`vercel.json`, funções em São Paulo), com o banco no Neon, e cada mudança na `main` vai para produção. Cada pull request ganha um preview, com um branch do banco só dele pela integração do Neon. O agente de sincronização roda na loja com o `compose.agent.yaml`. Os guias de [deploy](./guias/deploy.md), [instalação](./guias/instalacao.md), [agente de sincronização](./guias/agente-de-sincronizacao.md), [atualização](./guias/atualizacao.md), [backup](./guias/backup.md), [guarda dos registros](./guias/guarda-dos-registros.md), [adicionais de hora extra](./guias/adicionais-de-hora-extra.md), [regras da jornada](./guias/regras-da-jornada.md) e [regime de jornada](./guias/regime-de-jornada.md) estão em `guias/`.
 - O build de cada deploy aplica as migrations pendentes (`pnpm migrations:up && pnpm build`), pela conexão direta do Neon (`DATABASE_URL_UNPOOLED`). O app usa a conexão com pool (`DATABASE_URL`).
 - A Vercel recusa uma requisição acima de 4,5 MB, então o relatório importado vai até 4 MB, e o app avisa quando o arquivo passa disso.
 - Para publicar uma versão do agente, atualize a `version` do `package.json` e crie a tag `vX.Y.Z` correspondente. O `.github/workflows/release.yml` gera a imagem do agente para `linux/amd64` e `linux/arm64`, testa a imagem, publica no GHCR e cria o release.
