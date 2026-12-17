@@ -72,6 +72,27 @@ export const DEFAULT_PUNCH_REASONS: Pick<
     disregard: true
   },
   {
+    name: 'Identificação errada',
+    description:
+      'O relógio confundiu a digital, o rosto ou o crachá e registrou a batida em outro funcionário. Desconsidere a batida no funcionário errado e inclua no certo.',
+    inclusion: true,
+    disregard: true
+  },
+  {
+    name: 'Batida fora do trabalho',
+    description:
+      'O funcionário bateu o ponto sem estar trabalhando: depois de encerrar a jornada, numa folga, nas férias ou num afastamento, como ao vir fazer compras.',
+    inclusion: false,
+    disregard: true
+  },
+  {
+    name: 'Funcionário sem cadastro no relógio',
+    description:
+      'O funcionário ainda não estava cadastrado no relógio, ou foi removido dele, e não conseguiu bater o ponto.',
+    inclusion: true,
+    disregard: false
+  },
+  {
     name: 'Horário corrigido',
     description:
       'A batida foi registrada num horário diferente do real. Desconsidere a registrada e inclua a do horário correto.',

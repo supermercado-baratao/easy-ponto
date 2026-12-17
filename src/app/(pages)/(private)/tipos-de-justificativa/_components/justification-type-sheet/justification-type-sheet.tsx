@@ -58,7 +58,7 @@ export const JustificationTypeSheet = ({
           <SheetDescription>
             {type
               ? type.name
-              : 'O efeito diz se a ausência desconta do banco de horas ou é abonada.'}
+              : 'O efeito diz se a ausência desconta do banco de horas, é abonada ou desconta do salário.'}
           </SheetDescription>
         </SheetHeader>
         <JustificationTypeForm

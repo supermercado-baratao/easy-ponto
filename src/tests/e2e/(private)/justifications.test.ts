@@ -32,8 +32,11 @@ test.describe('Justifications', () => {
       'Ausência legal',
       'Benefício do INSS',
       'Compensação',
+      'Declaração de comparecimento',
       'Férias',
-      'Licença'
+      'Licença',
+      'Licença não remunerada',
+      'Suspensão disciplinar'
     ])
 
     for (const { name, effect } of [
@@ -106,7 +109,7 @@ test.describe('Justifications', () => {
     await expect(
       page.getByText('Tipo de justificativa removido com sucesso!')
     ).toBeVisible()
-    await expect(table.locator('tbody tr')).toHaveCount(8)
+    await expect(table.locator('tbody tr')).toHaveCount(11)
   })
 
   test('Justifies, edits and removes the absence of a day', async ({

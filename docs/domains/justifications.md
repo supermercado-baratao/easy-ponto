@@ -4,11 +4,14 @@ Code: `src/models/justification/`, `src/models/justification-type/`, `/tipos-de-
 
 ## Types
 
-- A company is created with the default types: "Compensação", which deducts from the hours bank, and "Abono", "Atestado médico", "Ausência legal", "Férias", "Licença" and "Benefício do INSS", which excuse. They are editable and removable like any other. The list is a product organization, not a legal one.
+- A company is created with the default types: "Compensação", which deducts from the hours bank; "Abono", "Atestado médico", "Declaração de comparecimento", "Ausência legal", "Férias", "Licença" and "Benefício do INSS", which excuse; and "Suspensão disciplinar" and "Licença não remunerada", which discount from the salary. They are editable and removable like any other. The list is a product organization, not a legal one.
+- The default types added later reach the companies created before them by a data migration that skips a type of the same name, whatever the case (#290).
+- "Declaração de comparecimento" excuses by default, but the law only guarantees the cases of CLT art. 473, so each company decides whether it excuses or deducts it.
 - A type has only a name, unique per company whatever the case: the codes of a report are linked to the types by the import (see [report import](./report-import.md#justification-codes)), so a type needs no code of its own.
 - Its optional description says what it is and when to use it, and the default types come with one. A change to a default description goes in a data migration that only updates the rows still holding the previous text, so a description the company edited is kept.
+- The effect says where the justified time goes: `deduct` takes it from the hours bank (a compensation), `excuse` forgives it, and `salary` (#290) leaves it out of the bank and discounts it from the salary, with the absences discounted from the salary (see [hours bank](./hours-bank.md#absences-and-the-weekly-rest)). A day the employee isn't paid, such as a suspension or an unpaid leave, is neither a debt in the bank nor a forgiven absence. The collective vacations only take the `excuse` types.
 - `counts_as_absence` says whether the absenteeism counts it, apart from its effect on the hours bank (on by default in "Atestado médico", "Licença", "Ausência legal" and "Benefício do INSS", set for the companies created before it by a data migration that matches the names).
-- `requestable` (off by default) says whether the employee may ask for it in `/meu-ponto` (see [employee requests](./employee-requests.md)).
+- `requestable` (off by default, on in the default "Compensação" and "Atestado médico", the most common requests; the migration of #290 leaves the existing companies' flags alone, so what the employee sees only changes by the company's decision) says whether the employee may ask for it in `/meu-ponto` (see [employee requests](./employee-requests.md)).
 - `vacation_effect` says how its whole days count for the vacation (see [vacations](./vacations.md#leaves-of-art-133-165)).
 - "Folga" is only the weekly rest of the schedule; a day deducted from the hours bank is a compensation.
 

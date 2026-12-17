@@ -103,7 +103,7 @@ describe('Justification Type Model', () => {
   test('Creates, updates and lists the types of the company ordered by name', async () => {
     const type = await justificationTypeModel.create({
       companyId,
-      name: 'Declaração',
+      name: 'Curso',
       description: '  ',
       effect: 'excuse'
     })
@@ -118,8 +118,8 @@ describe('Justification Type Model', () => {
     await justificationTypeModel.update({
       id: type.id,
       companyId,
-      name: 'Declaração de comparecimento',
-      description: ' Comparecimento a uma consulta, sem atestado. ',
+      name: 'Curso externo',
+      description: ' Curso fora da empresa, sem desconto. ',
       effect: 'excuse'
     })
 
@@ -127,18 +127,13 @@ describe('Justification Type Model', () => {
     const created = types.filter(({ name }) => !DEFAULT_NAMES.has(name))
     expect(created.map(({ name, description }) => [name, description])).toEqual(
       [
-        [
-          'Declaração de comparecimento',
-          'Comparecimento a uma consulta, sem atestado.'
-        ],
+        ['Curso externo', 'Curso fora da empresa, sem desconto.'],
         ['Folga', null]
       ]
     )
     const otherTypes =
       await justificationTypeModel.findManyByCompanyId(otherCompanyId)
-    expect(otherTypes.map(({ name }) => name)).not.toContain(
-      'Declaração de comparecimento'
-    )
+    expect(otherTypes.map(({ name }) => name)).not.toContain('Curso externo')
   })
 
   test('Rejects a name already used in the company, whatever the case', async () => {
@@ -223,7 +218,7 @@ describe('Justification Model', () => {
       finalDate: '2026-11-30'
     })
     expect(justifications).toMatchObject([
-      { id: justification.id, type: { name: 'Declaração de comparecimento' } }
+      { id: justification.id, type: { name: 'Curso externo' } }
     ])
 
     await justificationModel.remove(
@@ -283,7 +278,7 @@ describe('Justification Model', () => {
         {
           path: ['startDate'],
           message:
-            'Já existe uma justificativa nesse período: Declaração de comparecimento (01/12/2026)'
+            'Já existe uma justificativa nesse período: Curso externo (01/12/2026)'
         }
       ]
     })
@@ -309,7 +304,7 @@ describe('Justification Model', () => {
     const promise = justificationTypeModel.remove({ id: typeId, companyId })
     await expect(promise).rejects.toBeInstanceOf(JustificationTypeInUseError)
     await expect(promise).rejects.toThrow(
-      'O tipo Declaração de comparecimento está em uso em justificativas.'
+      'O tipo Curso externo está em uso em justificativas.'
     )
 
     const types = await justificationTypeModel.findManyByCompanyId(companyId)

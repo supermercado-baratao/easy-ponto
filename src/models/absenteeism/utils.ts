@@ -39,8 +39,11 @@ const sumMinutes = (items: { minutes: number }[]): number =>
 // The excused time left the expected hours, so the hours to compare with take it back, or a medical leave
 // would lower its own base
 const getScheduledMinutes = (
-  journey: Pick<TJourney, 'expected' | 'excused'>
-): number => journey.expected + sumMinutes(journey.excused)
+  journey: Pick<TJourney, 'expected' | 'excused' | 'salaryJustified'>
+): number =>
+  journey.expected +
+  sumMinutes(journey.excused) +
+  sumMinutes(journey.salaryJustified)
 
 export const getDayAbsenteeism = (
   journey: Pick<
@@ -50,6 +53,7 @@ export const getDayAbsenteeism = (
     | 'lateness'
     | 'earlyLeave'
     | 'excused'
+    | 'salaryJustified'
     | 'compensations'
   >,
   absenceTypeIds: ReadonlySet<string>
@@ -59,9 +63,11 @@ export const getDayAbsenteeism = (
   lateness: journey.lateness,
   earlyLeave: journey.earlyLeave,
   justified: sumMinutes(
-    [...journey.excused, ...journey.compensations].filter(({ typeId }) =>
-      absenceTypeIds.has(typeId)
-    )
+    [
+      ...journey.excused,
+      ...journey.salaryJustified,
+      ...journey.compensations
+    ].filter(({ typeId }) => absenceTypeIds.has(typeId))
   )
 })
 
@@ -155,6 +161,7 @@ export const sumJustificationTypes = (
     const scheduled = getScheduledMinutes(journey)
     for (const { typeId, minutes } of mergeExcused(
       journey.excused,
+      journey.salaryJustified,
       journey.compensations
     )) {
       const total = totals.get(typeId) ?? { typeId, days: 0, minutes: 0 }

@@ -27,6 +27,8 @@ const day = (date: string, journey: Partial<TJourney>): TJourneyDay =>
       earlyLeave: 0,
       compensation: 0,
       excused: [],
+      salaryJustified: [],
+      salaryJustifiedDay: false,
       overtime: [],
       holidayRest: 0,
       suppressedBreak: 0,

@@ -157,6 +157,11 @@ export type TJourney = {
   // The compensation by justification type, so the reports tell the types apart (#223)
   compensations: TExcusedMinutes
   excused: TExcusedMinutes
+  // The time of the types that discount it from the salary, by type: out of the hours bank, and without taking
+  // the paid rest of the week, which the law ties to the unjustified absence (Lei 605/1949, art. 6º, #290)
+  salaryJustified: TExcusedMinutes
+  // The payroll also counts the days discounted, and only a day those types cover entirely is one
+  salaryJustifiedDay: boolean
   absenceTreatment: TAbsenceFallback | null
   canUseRest: boolean
   // The editor discounted the absence from the salary instead of the hours bank (#286)
@@ -188,6 +193,7 @@ export type TJourneyTotals = Pick<
   | 'earlyLeave'
   | 'compensation'
   | 'excused'
+  | 'salaryJustified'
   | 'overtime'
   | 'holidayRest'
   | 'suppressedBreak'

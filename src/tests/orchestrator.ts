@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+
 import { faker } from '@faker-js/faker'
 import retry from 'async-retry'
 import { hashPassword } from 'better-auth/crypto'
@@ -374,6 +377,22 @@ const createActor = async (
   return { actorId, actorName }
 }
 
+// A data migration already ran on the test database, so a test runs it again over the data it set up
+const runMigration = async (name: string): Promise<void> => {
+  const file = await readFile(
+    path.join(
+      process.cwd(),
+      'src/infra/database/migrations',
+      name,
+      'migration.sql'
+    ),
+    'utf8'
+  )
+  for (const statement of file.split('--> statement-breakpoint')) {
+    await database.execute(sql.raw(statement))
+  }
+}
+
 const orchestrator = {
   waitForAllServices,
   clearDatabase,
@@ -389,7 +408,8 @@ const orchestrator = {
   findMockedDeviceId,
   assignShift,
   createMember,
-  createActor
+  createActor,
+  runMigration
 }
 
 export default orchestrator

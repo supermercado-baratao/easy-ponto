@@ -74,6 +74,9 @@ const generate = async (
     }))
   const totals = sumPeriodRows(rows)
   const excusedTypeIds = new Set(totals.excused.map(({ typeId }) => typeId))
+  const salaryJustifiedTypeIds = new Set(
+    totals.salaryJustified.map(({ typeId }) => typeId)
+  )
   return {
     period,
     rows: rows.toSorted((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
@@ -88,6 +91,9 @@ const generate = async (
     }),
     excusedTypes: justificationTypes
       .filter(({ id }) => excusedTypeIds.has(id))
+      .map(({ id, name }) => ({ id, name })),
+    salaryJustifiedTypes: justificationTypes
+      .filter(({ id }) => salaryJustifiedTypeIds.has(id))
       .map(({ id, name }) => ({ id, name })),
     crossesClosing
   }

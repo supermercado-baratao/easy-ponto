@@ -1,10 +1,11 @@
-export const JUSTIFICATION_EFFECTS = ['deduct', 'excuse'] as const
+export const JUSTIFICATION_EFFECTS = ['deduct', 'excuse', 'salary'] as const
 
 export type TJustificationEffect = (typeof JUSTIFICATION_EFFECTS)[number]
 
 export const EFFECT_LABELS: Record<TJustificationEffect, string> = {
   deduct: 'Desconta do banco de horas',
-  excuse: 'Abona'
+  excuse: 'Abona',
+  salary: 'Desconta do salário'
 }
 
 export const getEffectLabel = (effect: string): string =>
@@ -46,7 +47,7 @@ export const DEFAULT_JUSTIFICATION_TYPES: {
     effect: 'deduct',
     vacationEffect: 'none',
     countsAsAbsence: false,
-    requestable: false
+    requestable: true
   },
   {
     name: 'Abono',
@@ -60,7 +61,16 @@ export const DEFAULT_JUSTIFICATION_TYPES: {
   {
     name: 'Atestado médico',
     description:
-      'Ausência por doença, comprovada por atestado médico ou odontológico que afasta o funcionário do trabalho, por dias ou horas. Não desconta do banco de horas. A declaração de comparecimento, que só informa o horário em que ele esteve na consulta, não é atestado.',
+      'Ausência por doença, comprovada por atestado médico ou odontológico que afasta o funcionário do trabalho, por dias ou horas. Não desconta do banco de horas. A declaração de comparecimento, que só informa o horário em que ele esteve na consulta, não é atestado: use o tipo Declaração de comparecimento.',
+    effect: 'excuse',
+    vacationEffect: 'none',
+    countsAsAbsence: true,
+    requestable: true
+  },
+  {
+    name: 'Declaração de comparecimento',
+    description:
+      'Consulta, exame ou acompanhamento de familiar comprovados por uma declaração que só informa o horário em que o funcionário esteve lá. Fora dos casos do art. 473 da CLT, a lei não garante o abono, então a empresa decide se abona ou desconta.',
     effect: 'excuse',
     vacationEffect: 'none',
     countsAsAbsence: true,
@@ -69,7 +79,7 @@ export const DEFAULT_JUSTIFICATION_TYPES: {
   {
     name: 'Ausência legal',
     description:
-      'Faltas permitidas por lei sem desconto (art. 473 da CLT), como casamento, falecimento de cônjuge, pais, avós, filhos, netos, irmãos ou dependente, doação de sangue, comparecimento à Justiça, até 2 dias para acompanhar consultas e exames da esposa ou companheira grávida, 1 dia por ano para acompanhar filho de até 6 anos em consulta médica e até 3 dias a cada 12 meses para exames preventivos de câncer. Use com o comprovante. Ausências fora desses casos são abono.',
+      'Faltas permitidas por lei sem desconto (art. 473 da CLT), como casamento, falecimento de cônjuge, pais, avós, filhos, netos, irmãos ou dependente, doação de sangue, comparecimento à Justiça, até 2 dias para acompanhar consultas e exames da esposa ou companheira grávida, 1 dia por ano para acompanhar filho de até 6 anos em consulta médica, até 3 dias a cada 12 meses para exames preventivos de câncer, até 2 dias para o alistamento eleitoral, o tempo das exigências do serviço militar, os dias de prova do vestibular e o tempo da representação sindical em reunião oficial de organismo internacional. O mesário e quem serve à Justiça Eleitoral têm 2 dias de folga para cada dia de convocação (art. 98 da Lei 9.504/1997). Use com o comprovante. Ausências fora desses casos são abono.',
     effect: 'excuse',
     vacationEffect: 'none',
     countsAsAbsence: true,
@@ -100,6 +110,24 @@ export const DEFAULT_JUSTIFICATION_TYPES: {
     effect: 'excuse',
     vacationEffect: 'inss-benefit',
     countsAsAbsence: true,
+    requestable: false
+  },
+  {
+    name: 'Suspensão disciplinar',
+    description:
+      'Dias em que o funcionário foi suspenso como punição, sem salário, por até 30 dias seguidos (art. 474 da CLT). Não desconta do banco de horas: o tempo é descontado do salário.',
+    effect: 'salary',
+    vacationEffect: 'none',
+    countsAsAbsence: false,
+    requestable: false
+  },
+  {
+    name: 'Licença não remunerada',
+    description:
+      'Afastamento pedido pelo funcionário e aceito pela empresa, sem salário. Não desconta do banco de horas: o tempo é descontado do salário.',
+    effect: 'salary',
+    vacationEffect: 'none',
+    countsAsAbsence: false,
     requestable: false
   }
 ]

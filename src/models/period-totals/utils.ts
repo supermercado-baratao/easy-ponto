@@ -71,6 +71,7 @@ export const sumPeriodDays = (days: TJourneyDay[]): TPeriodTotalsValues => {
     earlyLeave: totals.earlyLeave,
     compensation: totals.compensation,
     excused: totals.excused,
+    salaryJustified: totals.salaryJustified,
     overtime: totals.overtime,
     holidayRest: totals.holidayRest,
     suppressedBreak: totals.suppressedBreak,
@@ -96,6 +97,7 @@ export const sumPeriodRows = (
     earlyLeave: 0,
     compensation: 0,
     excused: [],
+    salaryJustified: [],
     overtime: [],
     holidayRest: 0,
     suppressedBreak: 0,
@@ -113,6 +115,10 @@ export const sumPeriodRows = (
     totals.earlyLeave += row.earlyLeave
     totals.compensation += row.compensation
     totals.excused = mergeExcused(totals.excused, row.excused)
+    totals.salaryJustified = mergeExcused(
+      totals.salaryJustified,
+      row.salaryJustified
+    )
     totals.overtime = mergeByPercentage(totals.overtime, row.overtime)
     totals.holidayRest += row.holidayRest
     totals.suppressedBreak += row.suppressedBreak

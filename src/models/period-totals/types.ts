@@ -20,6 +20,7 @@ export type TPeriodTotals = {
   overtimePercentages: number[]
   nightPercentages: number[]
   excusedTypes: Pick<JustificationType, 'id' | 'name'>[]
+  salaryJustifiedTypes: Pick<JustificationType, 'id' | 'name'>[]
   crossesClosing: boolean
 }
 

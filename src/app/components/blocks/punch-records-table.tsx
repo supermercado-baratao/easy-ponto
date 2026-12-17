@@ -212,7 +212,11 @@ const ExpectedCell = ({ journey }: { journey: TJourney }) => {
       return <TableCell className="text-muted-foreground">Folga</TableCell>
     }
     case 'excused': {
-      return <TableCell className="text-muted-foreground">Abonado</TableCell>
+      return (
+        <TableCell className="text-muted-foreground">
+          {journey.salaryJustifiedDay ? 'Descontado do salário' : 'Abonado'}
+        </TableCell>
+      )
     }
     case 'no-schedule': {
       return <TableCell className="text-muted-foreground">Sem escala</TableCell>
