@@ -1,20 +1,28 @@
 # Hours bank
 
-Code: `src/models/hours-bank/`, `/relatorio-de-horas`, `blocks/time-sheet-pdf/bank-statement-document.tsx`.
+Code: `src/models/hours-bank/`, `src/models/salary-absence/`, `/relatorio-de-horas`, `blocks/day-actions/salary-absence/`, `blocks/time-sheet-pdf/bank-statement-document.tsx`.
 
 Easy Ponto delivers the hours to pay and the discounts, and the accountant computes the payroll effects.
 
 ## Balance
 
-- The hours report sums the calculated days by employee: balance = previous + banked overtime + holiday days off + adjustments − absences − lateness − early leaves − compensation − expired hours − hours over the ceiling + hours under the floor.
+- The hours report sums the calculated days by employee: balance = previous + banked overtime + holiday days off + adjustments − absences − lateness − early leaves − compensation − paid hours − expired hours − hours over the ceiling + hours under the floor.
 - `runBankLedger` (pure) goes through the days in order: the regime version in effect on each day says whether each percentage is paid or banked, and at which ratio (see [journey settings](./journey-settings.md#overtime-and-the-hours-bank)).
 - The banked hours become lots by the day they were made, the oldest ones are compensated first, and a negative balance is a debt the new hours pay before becoming lots.
 - A `pay` holiday goes to `payable` whatever the overtime destination, and the day off of a `rest` holiday becomes a lot of 100% at ratio 1, so an expired one is paid in double.
 - A lot past the deadline of the regime in effect on its day leaves the balance and is paid at its percentage, at the amount before the ratio.
 - With a ceiling or a floor (#224, in minutes, the floor as a positive number): after each day, the balance past the ceiling of the regime in effect leaves the newest lots and goes to `payable` the same way (`overCeiling`), and the debt past the floor leaves the balance as a salary discount in hours (`underFloor`), apart from the absences discounted from the salary and without losing the weekly rest.
-- The report shows the hours to pay by percentage (`payable`: the paid, the expired and the over the ceiling ones) and the balance made before `BANK_TRANSITION_DATE` (16/12/2026), which keeps the rules of the agreement that created the bank (Portaria MTE 2.041/2026).
+- The report shows the hours to pay by percentage (`payable`: the paid, the balance hours paid case by case, the expired and the over the ceiling ones) and the balance made before `BANK_TRANSITION_DATE` (16/12/2026), which keeps the rules of the agreement that created the bank (Portaria MTE 2.041/2026).
 - The suppressed break, the suppressed rest, the night hours (by percentage) and the on-call and standby hours are kept apart, outside the balance, for the accountant.
 - The employees outside the journey control are left out, so they have no termination and never reach the accounting report.
+
+## Case by case (#286)
+
+The regime decides for every day, and the editor may still choose another destination for one case, without changing the regime:
+
+- **Paying balance hours** ("Pagar horas do saldo" in the row menu of `/relatorio-de-horas`, `hours_bank_payments`): the editor gives the date and the minutes of the bank to pay. On that date, after the day's movements and before the ceiling, they leave the oldest lots, the next ones to expire, and go to `payable` at the percentage of each lot and the amount before the ratio, like the expired ones, so they reach the accounting report, the payroll export and the bank statement ("Pagas") with no change of their own. The row keeps the minutes of the bank apart (`paid`), and the AEJ lists them as a debit of the day.
+- The payment is refused over the positive balance of its date, which comes from the open period: without a closing or the start of the bank, the report's period is any the editor picks and the balance before it unknown, so a payment needs one (`HoursBankPaymentNotStartedError`). It is also refused after today, from the dismissal date (the termination pays the balance) and for an employee outside the journey control. A later change of the data that leaves fewer hours on the date pays only the ones left. It can be edited and removed, except in a closed period.
+- **Discounting an absence from the salary** ("Descontar do salário" in the day menu, `salary_absences`, one per employee and date): only for an absence the regime sends to the bank, the `rest` treatment's `bank` fallback included. The day becomes an absence discounted from the salary (`salaryDiscounted`), with the weekly rest and the holidays of its week (see below), and no day off may replace it any more. It has no effect once the day stops being an absence, and it is undone ("Desfazer o desconto do salário") or refused in a closed period like the other treatments.
 
 ## Absences and the weekly rest
 
@@ -30,9 +38,9 @@ Easy Ponto delivers the hours to pay and the discounts, and the accountant compu
 
 ## Closings
 
-- Closing a period saves each employee's balance (`hours_bank_balances`: the overtime by percentage, the banked, holiday rest, expired, over the ceiling, under the floor and payable totals, the night hours, the on-call and standby hours, the remaining lots and the calendar months), which becomes the previous balance of the next period.
+- Closing a period saves each employee's balance (`hours_bank_balances`: the overtime by percentage, the banked, holiday rest, paid, expired, over the ceiling, under the floor and payable totals, the night hours, the on-call and standby hours, the remaining lots and the calendar months), which becomes the previous balance of the next period.
 - A closed period shows the saved values instead of recalculating, the next one must start the day after it, only the last closing can be reopened, and the adjustments dated inside a closed period can't change.
-- The treatments of a day that the hours bank already counted are refused inside a closed period, each domain with its own error: the punches, the bulk justification, the schedule acceptance, the absence by exception, the ungranted break, the swap of an absence, the nursing and standby periods and the employee requests.
+- The treatments of a day that the hours bank already counted are refused inside a closed period, each domain with its own error: the punches, the bulk justification, the schedule acceptance, the absence by exception, the absence discounted from the salary, the ungranted break, the swap of an absence, the nursing and standby periods and the employee requests.
 - A period with days of odd punches is closed anyway: the closing shows them as a warning without blocking, since the editor may know the day is right. The pending items point them out before the closing (#216).
 - A period can't be closed while a termination is outdated.
 
@@ -49,7 +57,7 @@ Easy Ponto delivers the hours to pay and the discounts, and the accountant compu
 
 ## Bank statement (#219)
 
-- The document the employee signs to agree with the balance. The ledger also returns the calendar months of the period, cut at its limits, each with the previous balance, the credit (the banked overtime at the ratio and the holiday days off), the debit (the absences sent to the bank, the lateness, the early leaves and the compensations), the adjustments, the expired hours (taken out in the month their deadline ends), the hours over the ceiling and under the floor and the balance.
-- A closing usually ends in the middle of a month, so the closing and the termination save the months and a closed period shows the saved ones, even when the data changed after it. A closing saved without them is a single row; the months saved before #224 read the ceiling and the floor as zero, and the PDF shows them only when there are any.
+- The document the employee signs to agree with the balance. The ledger also returns the calendar months of the period, cut at its limits, each with the previous balance, the credit (the banked overtime at the ratio and the holiday days off), the debit (the absences sent to the bank, the lateness, the early leaves and the compensations), the adjustments, the balance hours paid, the expired hours (taken out in the month their deadline ends), the hours over the ceiling and under the floor and the balance.
+- A closing usually ends in the middle of a month, so the closing and the termination save the months and a closed period shows the saved ones, even when the data changed after it. A closing saved without them is a single row; the months saved before #224 read the ceiling and the floor as zero, and the ones before #286 the paid hours, and the PDF shows these three only when there are any.
 - The employee outside the journey control, and the one whose period had no movement under regime versions that don't use the bank, get "Sem banco de horas no período", and a termination adds its settlement.
 - "Extrato do banco" in `/relatorio-de-horas` downloads the period on screen (one page per employee with the declaration and the signatures), and `/meu-ponto` the employee's statement of a closed period, with the employee taken from the signed-in account. The statement lists the time sheets of its months the employee agreed with (see [time sheet](./time-sheet.md#signature-229)).

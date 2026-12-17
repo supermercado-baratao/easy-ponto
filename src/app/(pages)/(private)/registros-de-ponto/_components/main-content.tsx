@@ -7,6 +7,7 @@ import {
   getBreakAction,
   getExceptionAction,
   getRestBalanceOfDay,
+  getSalaryAction,
   getScheduleAction
 } from '@/app/components/blocks/day-actions/utils'
 import { Header } from '@/app/components/blocks/header'
@@ -119,6 +120,7 @@ export const MainContent = ({
                         punchHistory={punchHistory[date] ?? []}
                         breakAction={getBreakAction(journey)}
                         exceptionAction={getExceptionAction(journey)}
+                        salaryAction={getSalaryAction(journey)}
                         scheduleAction={getScheduleAction(journey)}
                         restBalance={getRestBalanceOfDay(
                           restBalances,

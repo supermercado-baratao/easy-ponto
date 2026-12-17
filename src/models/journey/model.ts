@@ -23,6 +23,7 @@ import { holidayRepository } from '@/repositories/holiday-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
 import { nursingBreakPeriodRepository } from '@/repositories/nursing-break-period-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
+import { salaryAbsenceRepository } from '@/repositories/salary-absence-repository'
 import { scheduleAcceptanceRepository } from '@/repositories/schedule-acceptance-repository'
 import { ungrantedBreakRepository } from '@/repositories/ungranted-break-repository'
 import { userEmploymentRepository } from '@/repositories/user-employment-repository'
@@ -79,6 +80,7 @@ const calculateDays = ({
   ungrantedBreakDates = [],
   nursingBreakPeriods = [],
   exceptionAbsenceDates = [],
+  salaryAbsenceDates = [],
   scheduleAcceptances = [],
   user,
   employments = [],
@@ -115,6 +117,7 @@ const calculateDays = ({
           !!regime?.exceptionBasis &&
           (!user || isUnderContract(user, employments, day.date)),
         exceptionAbsence: exceptionAbsenceDates.includes(day.date),
+        salaryAbsence: salaryAbsenceDates.includes(day.date),
         scheduleAcceptance: getScheduleAcceptance(
           scheduleAcceptances,
           day.date
@@ -158,6 +161,7 @@ const findUserDays = async ({
     regimeVersions,
     ungrantedBreaks,
     exceptionAbsences,
+    salaryAbsences,
     scheduleAcceptances,
     nursingBreakPeriods,
     employments
@@ -179,6 +183,10 @@ const findUserDays = async ({
       ...calculatedPeriod
     }),
     exceptionAbsenceRepository.findManyInPeriodByUserIds({
+      userIds: [user.id],
+      ...calculatedPeriod
+    }),
+    salaryAbsenceRepository.findManyInPeriodByUserIds({
       userIds: [user.id],
       ...calculatedPeriod
     }),
@@ -205,6 +213,7 @@ const findUserDays = async ({
     ungrantedBreakDates: ungrantedBreaks.map(({ date }) => date),
     nursingBreakPeriods,
     exceptionAbsenceDates: exceptionAbsences.map(({ date }) => date),
+    salaryAbsenceDates: salaryAbsences.map(({ date }) => date),
     scheduleAcceptances,
     user,
     employments
@@ -246,6 +255,7 @@ const findCompanyDays = async ({
     holidays,
     ungrantedBreaks,
     exceptionAbsences,
+    salaryAbsences,
     scheduleAcceptances,
     nursingBreakPeriods,
     employments
@@ -270,6 +280,10 @@ const findCompanyDays = async ({
       ...withDaysBefore(period)
     }),
     exceptionAbsenceRepository.findManyInPeriodByUserIds({
+      userIds: users.map(({ id }) => id),
+      ...withDaysBefore(period)
+    }),
+    salaryAbsenceRepository.findManyInPeriodByUserIds({
       userIds: users.map(({ id }) => id),
       ...withDaysBefore(period)
     }),
@@ -312,6 +326,9 @@ const findCompanyDays = async ({
           ({ userId }) => userId === user.id
         ),
         exceptionAbsenceDates: exceptionAbsences
+          .filter(({ userId }) => userId === user.id)
+          .map(({ date }) => date),
+        salaryAbsenceDates: salaryAbsences
           .filter(({ userId }) => userId === user.id)
           .map(({ date }) => date),
         scheduleAcceptances: scheduleAcceptances.filter(

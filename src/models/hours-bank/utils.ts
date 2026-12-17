@@ -1,6 +1,7 @@
 import type {
   HoursBankAdjustment,
-  HoursBankClosing
+  HoursBankClosing,
+  HoursBankPayment
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { TJourneyDay, TOvertime } from '@/models/journey/types'
@@ -101,6 +102,7 @@ const DEFAULT_BANK_REGIME: Omit<TBankRegime, 'startDate'> = {
   overtimePolicies: [],
   bankDeadlineMode: null,
   bankDeadlineMonths: null,
+  bankDeadlineDays: null,
   bankCeiling: null,
   bankFloor: null,
   partTimeOvertimeDestination: 'pay'
@@ -152,11 +154,15 @@ type TBankEntry = {
   holidayRest: number
   debit: number
   adjustment: number
+  payment: number
 }
+
+export type TBankPayment = Pick<HoursBankPayment, 'date' | 'minutes'>
 
 const toEntries = (
   days: TBankDay[],
-  adjustments: Pick<HoursBankAdjustment, 'date' | 'minutes'>[]
+  adjustments: Pick<HoursBankAdjustment, 'date' | 'minutes'>[],
+  payments: TBankPayment[]
 ): TBankEntry[] => {
   const entries = new Map<string, TBankEntry>()
   const getEntry = (date: string): TBankEntry => {
@@ -166,7 +172,8 @@ const toEntries = (
       paid: [],
       holidayRest: 0,
       debit: 0,
-      adjustment: 0
+      adjustment: 0,
+      payment: 0
     }
     entries.set(date, entry)
     return entry
@@ -193,6 +200,7 @@ const toEntries = (
   }
   for (const { date, minutes } of adjustments)
     getEntry(date).adjustment += minutes
+  for (const { date, minutes } of payments) getEntry(date).payment += minutes
   return entries
     .values()
     .toArray()
@@ -206,16 +214,18 @@ export type TBankMovement = { date: string; credit: number; debit: number }
 export const getBankMovements = ({
   days,
   adjustments,
+  payments = [],
   regimeVersions,
   partTime = false
 }: {
   days: TBankDay[]
   adjustments: Pick<HoursBankAdjustment, 'date' | 'minutes'>[]
+  payments?: TBankPayment[]
   regimeVersions: TBankRegime[]
   partTime?: boolean
 }): TBankMovement[] =>
-  toEntries(days, adjustments)
-    .map(({ date, overtime, holidayRest, debit, adjustment }) => {
+  toEntries(days, adjustments, payments)
+    .map(({ date, overtime, holidayRest, debit, adjustment, payment }) => {
       const regime =
         selectRegimeVersionInEffect(regimeVersions, date) ?? DEFAULT_BANK_REGIME
       let credit = holidayRest + Math.max(adjustment, 0)
@@ -228,7 +238,11 @@ export const getBankMovements = ({
         })
         if (!paid) credit += Math.round(minutes * ratio)
       }
-      return { date, credit, debit: debit + Math.max(-adjustment, 0) }
+      return {
+        date,
+        credit,
+        debit: debit + Math.max(-adjustment, 0) + payment
+      }
     })
     .filter(({ credit, debit }) => credit > 0 || debit > 0)
 
@@ -263,6 +277,7 @@ const toEmptyMonth = (
   expired: 0,
   overCeiling: 0,
   underFloor: 0,
+  paid: 0,
   balance
 })
 
@@ -271,6 +286,7 @@ export const runBankLedger = ({
   previousLots,
   days,
   adjustments,
+  payments = [],
   regimeVersions,
   initialDate,
   finalDate,
@@ -280,6 +296,7 @@ export const runBankLedger = ({
   previousLots: TBankLot[]
   days: TBankDay[]
   adjustments: Pick<HoursBankAdjustment, 'date' | 'minutes'>[]
+  payments?: TBankPayment[]
   regimeVersions: TBankRegime[]
   initialDate: string
   finalDate: string
@@ -295,6 +312,7 @@ export const runBankLedger = ({
   let expired = 0
   let overCeiling = 0
   let underFloor = 0
+  let paid = 0
   let payable: TOvertime = []
   const getBalance = (): number => sumLots(lots) + debt
   const periodMonths = splitIntoMonths({ initialDate, finalDate })
@@ -360,6 +378,24 @@ export const runBankLedger = ({
     }
   }
 
+  // The editor pays the oldest hours, the next ones to expire, at the amount before the ratio (#286). The model
+  // refuses a payment over the balance, and a payment whose hours a later change took away pays only the hours left
+  const pay = (minutes: number): void => {
+    let remaining = minutes
+    for (const lot of lots) {
+      const used = Math.min(lot.minutes, remaining)
+      if (used === 0) continue
+      lot.minutes -= used
+      remaining -= used
+      paid += used
+      month.paid += used
+      payable = mergeByPercentage(payable, [
+        { percentage: lot.percentage, minutes: Math.round(used / lot.ratio) }
+      ])
+    }
+    lots = lots.filter(({ minutes: lotMinutes }) => lotMinutes > 0)
+  }
+
   const applyFloor = (floor: number): void => {
     if (debt >= -floor) return
     underFloor += -floor - debt
@@ -373,7 +409,8 @@ export const runBankLedger = ({
     paid,
     holidayRest,
     debit: debitMinutes,
-    adjustment
+    adjustment,
+    payment
   }: TBankEntry): void => {
     expireBefore(date)
     payable = mergeByPercentage(payable, paid)
@@ -418,6 +455,7 @@ export const runBankLedger = ({
       minutes: adjustment
     })
     debit(debitMinutes)
+    if (payment > 0) pay(payment)
     const { bankCeiling, bankFloor } = getRegime(date)
     if (bankCeiling !== null) applyCeiling(bankCeiling)
     if (bankFloor !== null) applyFloor(bankFloor)
@@ -430,11 +468,13 @@ export const runBankLedger = ({
     ledgerMonths.push({ ...month, balance: getBalance() })
   }
   // An entry outside the period goes to the closest month, so the months still sum to the period
-  const entriesByMonth = Map.groupBy(toEntries(days, adjustments), ({ date }) =>
-    Math.max(
-      months.findLastIndex(({ initialDate: start }) => start <= date),
-      0
-    )
+  const entriesByMonth = Map.groupBy(
+    toEntries(days, adjustments, payments),
+    ({ date }) =>
+      Math.max(
+        months.findLastIndex(({ initialDate: start }) => start <= date),
+        0
+      )
   )
   for (const [index, monthPeriod] of months.entries()) {
     if (index > 0) month = toEmptyMonth(monthPeriod, getBalance())
@@ -448,6 +488,7 @@ export const runBankLedger = ({
     expired,
     overCeiling,
     underFloor,
+    paid,
     payable,
     lots,
     balance: getBalance(),
@@ -554,6 +595,7 @@ export const getStatementMonths = (
     | 'expired'
     | 'overCeiling'
     | 'underFloor'
+    | 'paid'
     | 'balance'
     | 'termination'
   >,
@@ -572,6 +614,7 @@ export const getStatementMonths = (
           expired: row.expired,
           overCeiling: row.overCeiling,
           underFloor: row.underFloor,
+          paid: row.paid,
           balance: row.termination?.finalBalance ?? row.balance
         }
       ]
@@ -592,6 +635,7 @@ export const sumStatementMonths = (
     (total, { underFloor = 0 }) => total + underFloor,
     0
   ),
+  paid: months.reduce((total, { paid = 0 }) => total + paid, 0),
   balance: months.at(-1)?.balance ?? 0
 })
 
@@ -604,6 +648,7 @@ const hasMovement = (month: TBankMonth): boolean =>
     month.expired,
     month.overCeiling ?? 0,
     month.underFloor ?? 0,
+    month.paid ?? 0,
     month.balance
   ].some((minutes) => minutes !== 0)
 

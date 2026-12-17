@@ -15,6 +15,7 @@ import {
   HOLIDAY_REST_MODES,
   HOLIDAY_TREATMENTS,
   MAX_BANK_BALANCE_LIMIT,
+  MAX_BANK_DEADLINE_DAYS,
   MAX_BANK_DEADLINE_MONTHS,
   MAX_COMPENSATION_RATIO,
   MAX_NIGHT_PERCENTAGE,
@@ -162,21 +163,37 @@ const parseBankDeadlineMonths = (
     : null
 }
 
+const parseBankDeadlineDays = (
+  basis: TBankBasis,
+  value: string | undefined
+): number | null => {
+  const days = Number(value)
+  return value &&
+    Number.isSafeInteger(days) &&
+    days >= 1 &&
+    days <= MAX_BANK_DEADLINE_DAYS[basis]
+    ? days
+    : null
+}
+
 const toBankDeadline = (
   version: THoursBankUse,
   {
     bankBasis,
     bankDeadlineMode,
-    bankDeadlineMonths
+    bankDeadlineMonths,
+    bankDeadlineDays
   }: {
     bankBasis: string | undefined
     bankDeadlineMode: string | undefined
     bankDeadlineMonths: string | undefined
+    bankDeadlineDays: string | undefined
   }
 ): {
   bankBasis: TBankBasis | null
   bankDeadlineMode: TBankDeadlineMode | null
   bankDeadlineMonths: number | null
+  bankDeadlineDays: number | null
 } => {
   const basis = usesHoursBank(version) ? parseBankBasis(bankBasis) : null
   const mode = basis && parseBankDeadlineMode(basis, bankDeadlineMode)
@@ -186,6 +203,10 @@ const toBankDeadline = (
     bankDeadlineMonths:
       basis && mode === 'months'
         ? parseBankDeadlineMonths(basis, bankDeadlineMonths)
+        : null,
+    bankDeadlineDays:
+      basis && mode === 'days'
+        ? parseBankDeadlineDays(basis, bankDeadlineDays)
         : null
   }
 }
@@ -217,6 +238,7 @@ const dataSchema = z
     bankBasis: z.string().trim().optional(),
     bankDeadlineMode: z.string().trim().optional(),
     bankDeadlineMonths: z.string().trim().optional(),
+    bankDeadlineDays: z.string().trim().optional(),
     bankCeiling: z.string().trim().optional(),
     bankFloor: z.string().trim().optional(),
     absenceTreatment: z.enum(ABSENCE_TREATMENTS, {
@@ -319,6 +341,15 @@ const dataSchema = z
           path: ['bankDeadlineMonths'],
           message: `Informe um número inteiro de meses entre 1 e ${MAX_BANK_DEADLINE_MONTHS[basis]} ${BANK_BASIS_ARTICLES[basis]}`
         })
+      } else if (
+        parseBankDeadlineMode(basis, data.bankDeadlineMode) === 'days' &&
+        parseBankDeadlineDays(basis, data.bankDeadlineDays) === null
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: ['bankDeadlineDays'],
+          message: `Informe um número inteiro de dias entre 1 e ${MAX_BANK_DEADLINE_DAYS[basis]} ${BANK_BASIS_ARTICLES[basis]}`
+        })
       }
     }
 
@@ -398,6 +429,7 @@ const dataSchema = z
       bankBasis,
       bankDeadlineMode,
       bankDeadlineMonths,
+      bankDeadlineDays,
       bankCeiling,
       bankFloor,
       absenceFallback,
@@ -430,7 +462,8 @@ const dataSchema = z
           {
             bankBasis,
             bankDeadlineMode,
-            bankDeadlineMonths
+            bankDeadlineMonths,
+            bankDeadlineDays
           }
         ),
         bankCeiling: usesBank ? parseBalanceLimit(bankCeiling) : null,

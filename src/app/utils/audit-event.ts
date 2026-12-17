@@ -46,6 +46,8 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<TAuditEntityType, string> = {
   'rest-rule-generation': 'Geração das folgas',
   'hours-bank-closing': 'Fechamento do banco de horas',
   'hours-bank-adjustment': 'Ajuste do banco de horas',
+  'hours-bank-payment': 'Pagamento de horas do saldo',
+  'salary-absence': 'Falta descontada do salário',
   'hours-bank-termination': 'Rescisão',
   user: 'Cadastro do funcionário',
   'user-employment': 'Contrato anterior',
@@ -67,6 +69,8 @@ export const AUDIT_ENTITY_TYPE_PARAMS: Record<TAuditEntityType, string> = {
   'rest-rule-generation': 'geracao-das-folgas',
   'hours-bank-closing': 'fechamento-do-banco',
   'hours-bank-adjustment': 'ajuste-do-banco',
+  'hours-bank-payment': 'pagamento-do-saldo',
+  'salary-absence': 'falta-descontada',
   'hours-bank-termination': 'rescisao',
   user: 'funcionario',
   'user-employment': 'contrato-anterior',
@@ -247,6 +251,7 @@ const FIELDS: Record<string, TField> = {
     values: BANK_DEADLINE_MODE_LABELS
   },
   bankDeadlineMonths: { label: 'Meses do prazo do banco de horas' },
+  bankDeadlineDays: { label: 'Dias do prazo do banco de horas' },
   bankCeiling: { label: 'Teto do saldo', format: 'duration' },
   bankFloor: { label: 'Piso do saldo negativo', format: 'duration' },
   absenceTreatment: {

@@ -48,10 +48,14 @@ O banco de horas só existe com um acordo, e cada um limita o prazo da compensa�
 | Acordo individual escrito (§ 5º)                          | 6 meses      |
 | Acordo individual, tácito ou escrito, no mesmo mês (§ 6º) | O mesmo mês  |
 
+O **prazo do banco de horas** é o mesmo mês, um número de meses ou um número de dias, contados do dia trabalhado, até o máximo da base: 365 dias no acordo coletivo e 180 no individual escrito. Use os dias quando a convenção conta o prazo assim, como "a folga em até 40 dias depois do trabalho": com 40 dias, a hora feita em 10/01 pode ser compensada até 19/02.
+
 A hora que vence sem ser compensada sai do banco e é paga pelo seu adicional. A convenção pode ainda limitar o saldo:
 
 - **Teto do saldo:** o que passar dele sai do banco e é pago como hora extra.
 - **Piso do saldo negativo:** o que passar dele sai do banco e é descontado do salário.
+
+O regime vale para todos os dias, mas cada caso ainda pode ter outro destino: em **Relatório de horas**, **Pagar horas do saldo** paga parte do saldo positivo de um funcionário, tirada das horas extras mais antigas do banco, e no menu do dia de uma falta que iria para o banco, **Descontar do salário** a desconta do salário, com a perda do descanso semanal da semana.
 
 **Hora extra do tempo parcial:** a hora extra do contrato de tempo parcial é paga ou, se o regime escolher, compensada até o fim da semana seguinte, quando a que sobrar é paga (CLT, art. 58-A, §§ 3º e 5º).
 

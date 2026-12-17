@@ -109,7 +109,11 @@ describe('getBankExpiryDate', () => {
   test('Has no expiry when the version has no bank', () => {
     expect(
       getBankExpiryDate(
-        { bankDeadlineMode: null, bankDeadlineMonths: null },
+        {
+          bankDeadlineMode: null,
+          bankDeadlineMonths: null,
+          bankDeadlineDays: null
+        },
         '2026-11-10'
       )
     ).toBeNull()
@@ -118,7 +122,11 @@ describe('getBankExpiryDate', () => {
   test('Expires on the last day of the month', () => {
     expect(
       getBankExpiryDate(
-        { bankDeadlineMode: 'same-month', bankDeadlineMonths: null },
+        {
+          bankDeadlineMode: 'same-month',
+          bankDeadlineMonths: null,
+          bankDeadlineDays: null
+        },
         '2027-02-10'
       )
     ).toBe('2027-02-28')
@@ -127,10 +135,27 @@ describe('getBankExpiryDate', () => {
   test('Expires the day before the same date some months later', () => {
     expect(
       getBankExpiryDate(
-        { bankDeadlineMode: 'months', bankDeadlineMonths: 6 },
+        {
+          bankDeadlineMode: 'months',
+          bankDeadlineMonths: 6,
+          bankDeadlineDays: null
+        },
         '2026-12-16'
       )
     ).toBe('2027-06-15')
+  })
+
+  test('Expires on the last day of the count after the day worked', () => {
+    expect(
+      getBankExpiryDate(
+        {
+          bankDeadlineMode: 'days',
+          bankDeadlineMonths: null,
+          bankDeadlineDays: 40
+        },
+        '2027-01-10'
+      )
+    ).toBe('2027-02-19')
   })
 
   test('Has no version without versions', () => {

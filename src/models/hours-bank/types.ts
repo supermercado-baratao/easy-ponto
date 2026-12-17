@@ -4,6 +4,7 @@ import type {
   HoursBankAdjustment,
   HoursBankBalance,
   HoursBankClosing,
+  HoursBankPayment,
   HoursBankTermination,
   JourneyRegimeVersion,
   User
@@ -17,13 +18,16 @@ import type { TDismissalReason } from '@/models/user/utils'
 import {
   closeSchema,
   createAdjustmentSchema,
+  createPaymentSchema,
   generateSchema,
   removeAdjustmentSchema,
+  removePaymentSchema,
   reopenSchema,
   startSchema,
   statementSchema,
   terminationSchema,
   updateAdjustmentSchema,
+  updatePaymentSchema,
   userStatementSchema
 } from './schema'
 import { HOURS_BANK_ORDERS } from './utils'
@@ -39,6 +43,7 @@ export type TBankRegime = Pick<
   | 'overtimePolicies'
   | 'bankDeadlineMode'
   | 'bankDeadlineMonths'
+  | 'bankDeadlineDays'
   | 'bankCeiling'
   | 'bankFloor'
   | 'partTimeOvertimeDestination'
@@ -53,6 +58,8 @@ export type TBankLedger = {
   // from the absences and without losing the weekly rest (#224)
   overCeiling: number
   underFloor: number
+  // The balance hours the editor chose to pay, also in `payable` by percentage (#286)
+  paid: number
   payable: TOvertime
   lots: TBankLot[]
   balance: number
@@ -120,6 +127,7 @@ export type THoursBankReport = {
   overtimePercentages: number[]
   payablePercentages: number[]
   adjustments: HoursBankAdjustment[]
+  payments: HoursBankPayment[]
 }
 
 export type TOddPunchUser = { name: string; days: number }
@@ -155,6 +163,12 @@ export type THoursBankAdjustmentRemoveParams = z.infer<
   typeof removeAdjustmentSchema
 >
 
+export type THoursBankPaymentCreateData = z.input<typeof createPaymentSchema>
+
+export type THoursBankPaymentUpdateData = z.input<typeof updatePaymentSchema>
+
+export type THoursBankPaymentRemoveParams = z.infer<typeof removePaymentSchema>
+
 export type THoursBankStartParams = z.input<typeof startSchema>
 
 export type TBankStatementParams = z.input<typeof statementSchema>
@@ -178,7 +192,7 @@ export type TBankStatementTotals = Pick<
   TBankMonth,
   'previousBalance' | 'credit' | 'debit' | 'adjustment' | 'expired' | 'balance'
 > &
-  Required<Pick<TBankMonth, 'overCeiling' | 'underFloor'>>
+  Required<Pick<TBankMonth, 'overCeiling' | 'underFloor' | 'paid'>>
 
 export type TBankStatement = {
   company: TTimeSheetCompany

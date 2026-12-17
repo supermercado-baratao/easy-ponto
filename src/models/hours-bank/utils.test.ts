@@ -97,6 +97,7 @@ const REGIME: TBankRegime = {
   overtimePolicies: [],
   bankDeadlineMode: 'months',
   bankDeadlineMonths: 12,
+  bankDeadlineDays: null,
   bankCeiling: null,
   bankFloor: null,
   partTimeOvertimeDestination: 'pay'
@@ -572,6 +573,87 @@ describe('runBankLedger limits', () => {
   })
 })
 
+describe('runBankLedger payments', () => {
+  test('Pays the oldest lots at the amount before the ratio of each one', () => {
+    const result = ledger({
+      previousBalance: 30,
+      previousLots: [
+        { date: '2026-10-15', percentage: 100, ratio: 2, minutes: 30 }
+      ],
+      regimeVersions: [
+        {
+          ...REGIME,
+          overtimePolicies: [{ percentage: 50, paid: false, ratio: 1.5 }]
+        }
+      ],
+      days: [
+        bankDay('2026-11-03', { overtime: [{ percentage: 50, minutes: 60 }] }),
+        bankDay('2026-11-12', { overtime: [{ percentage: 50, minutes: 40 }] })
+      ],
+      payments: [{ date: '2026-11-10', minutes: 75 }]
+    })
+
+    expect(result).toMatchObject({
+      banked: 150,
+      paid: 75,
+      payable: [
+        { percentage: 50, minutes: 30 },
+        { percentage: 100, minutes: 15 }
+      ],
+      lots: [
+        { date: '2026-11-03', percentage: 50, minutes: 45 },
+        { date: '2026-11-12', percentage: 50, minutes: 60 }
+      ],
+      balance: 105
+    })
+    expect(result.months).toMatchObject([{ paid: 75, balance: 105 }])
+  })
+
+  test('Pays only the hours left when the balance fell after the payment', () => {
+    const result = ledger({
+      days: [
+        bankDay('2026-11-03', { overtime: [{ percentage: 50, minutes: 60 }] }),
+        bankDay('2026-11-05', { lateness: 40 })
+      ],
+      payments: [{ date: '2026-11-05', minutes: 60 }]
+    })
+
+    expect(result).toMatchObject({
+      paid: 20,
+      payable: [{ percentage: 50, minutes: 20 }],
+      balance: 0
+    })
+  })
+
+  test('Keeps the hours until the last day of a deadline in days', () => {
+    const input = {
+      regimeVersions: [
+        {
+          ...REGIME,
+          bankDeadlineMode: 'days',
+          bankDeadlineMonths: null,
+          bankDeadlineDays: 40
+        }
+      ],
+      days: [
+        bankDay('2026-10-10', { overtime: [{ percentage: 50, minutes: 60 }] })
+      ],
+      initialDate: '2026-10-01'
+    }
+
+    expect(ledger({ ...input, finalDate: '2026-11-18' })).toMatchObject({
+      expired: 0,
+      balance: 60
+    })
+    // The hours leave the balance once their last day ends, like the period does
+    expect(ledger({ ...input, finalDate: '2026-11-19' })).toMatchObject({
+      expired: 60,
+      payable: [{ percentage: 50, minutes: 60 }],
+      balance: 0
+    })
+  })
+})
+
 describe('runBankLedger months', () => {
   test('Splits the movements by calendar month, each starting from the balance of the one before', () => {
     const result = ledger({
@@ -609,6 +691,7 @@ describe('runBankLedger months', () => {
         expired: 0,
         overCeiling: 0,
         underFloor: 0,
+        paid: 0,
         balance: 110
       },
       {
@@ -621,6 +704,7 @@ describe('runBankLedger months', () => {
         expired: 0,
         overCeiling: 0,
         underFloor: 0,
+        paid: 0,
         balance: 55
       }
     ])
@@ -676,6 +760,7 @@ describe('getStatementMonths', () => {
     expired: 30,
     overCeiling: 0,
     underFloor: 0,
+    paid: 0,
     balance: 95,
     termination: null
   }
@@ -693,6 +778,7 @@ describe('getStatementMonths', () => {
         expired: 30,
         overCeiling: 0,
         underFloor: 0,
+        paid: 0,
         balance: 95
       }
     ])
@@ -752,6 +838,7 @@ describe('sumStatementMonths', () => {
       expired: 0,
       overCeiling: 0,
       underFloor: 0,
+      paid: 0,
       balance: 55
     })
   })
@@ -934,7 +1021,7 @@ describe('findCloseIssue', () => {
 })
 
 describe('getBankMovements', () => {
-  test('Credits the banked hours at the ratio and debits the deducted ones, by day', () => {
+  test('Credits the banked hours at the ratio and debits the deducted and paid ones, by day', () => {
     expect(
       getBankMovements({
         days: [
@@ -951,6 +1038,7 @@ describe('getBankMovements', () => {
           bankDay('2026-11-15', { holidayTreatment: 'rest', holidayRest: 480 })
         ],
         adjustments: [{ date: '2026-11-06', minutes: -30 }],
+        payments: [{ date: '2026-11-06', minutes: 20 }],
         regimeVersions: [
           {
             ...REGIME,
@@ -966,7 +1054,7 @@ describe('getBankMovements', () => {
       { date: '2026-11-02', credit: 90, debit: 0 },
       { date: '2026-11-03', credit: 0, debit: 75 },
       { date: '2026-11-05', credit: 0, debit: 440 },
-      { date: '2026-11-06', credit: 0, debit: 30 },
+      { date: '2026-11-06', credit: 0, debit: 50 },
       { date: '2026-11-15', credit: 480, debit: 0 }
     ])
   })

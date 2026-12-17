@@ -12,6 +12,8 @@ import { holidayModel } from '@/models/holiday/model'
 import {
   HoursBankAdjustmentClosedError,
   HoursBankCloseError,
+  HoursBankPaymentClosedError,
+  HoursBankPaymentNotStartedError,
   HoursBankReopenError,
   HoursBankStartError
 } from '@/models/hours-bank/errors'
@@ -22,6 +24,11 @@ import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchRecordModel } from '@/models/punch-record/model'
+import {
+  SalaryAbsenceClosedError,
+  SalaryAbsenceUnavailableError
+} from '@/models/salary-absence/errors'
+import { salaryAbsenceModel } from '@/models/salary-absence/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
 import type {
@@ -214,6 +221,7 @@ describe('Hours Bank Model', () => {
       expired: 0,
       overCeiling: 0,
       underFloor: 0,
+      paid: 0,
       payable: [],
       lots: [],
       balance: -390,
@@ -227,6 +235,7 @@ describe('Hours Bank Model', () => {
           expired: 0,
           overCeiling: 0,
           underFloor: 0,
+          paid: 0,
           balance: -390
         }
       ],
@@ -691,6 +700,194 @@ describe('Hours Bank Balance Limits', () => {
   })
 })
 
+describe('Hours Bank Payments and Salary Absences', () => {
+  const FIRST_WEEK = { initialDate: '2026-10-01', finalDate: '2026-10-11' }
+  const SECOND_WEEK = { initialDate: '2026-10-12', finalDate: '2026-10-18' }
+  let paymentCompanyId: string
+  let employee: User
+
+  const generateRow = async (
+    period: typeof FIRST_WEEK
+  ): Promise<ReturnType<typeof findRow>> => {
+    const { rows } = await hoursBankModel.generate({
+      companyId: paymentCompanyId,
+      ...period
+    })
+    return findRow(rows, employee.id)
+  }
+
+  beforeAll(async () => {
+    paymentCompanyId = await createCompany()
+    await userModel.createMany(
+      mapDeviceUserToUser(deviceUsers.slice(3, 4), paymentCompanyId)
+    )
+    ;[employee] = await userModel.findManyByCompanyId(paymentCompanyId)
+    await orchestrator.createOvertimeBands(paymentCompanyId)
+    await orchestrator.assignShift({
+      companyId: paymentCompanyId,
+      userId: employee.id,
+      startDate: '2026-01-05',
+      days: [['07:00', '11:00'], [], [], [], [], [], []]
+    })
+    const versions =
+      await journeyRegimeModel.findManyByCompanyId(paymentCompanyId)
+    const oldest = versions.at(-1)!
+    await journeyRegimeModel.update(
+      {
+        id: oldest.id,
+        companyId: paymentCompanyId,
+        startDate: oldest.startDate,
+        dailyLimit: '08:00',
+        weeklyLimit: '44:00',
+        weeklyLimitMode: 'week',
+        weeklyRests: '1',
+        weeklyRestMode: 'week',
+        sundayRestInterval: '3',
+        womenSundayRestInterval: '2',
+        overtimeDestination: 'bank',
+        policyPercentages: ['50'],
+        policyRatios: ['1,5'],
+        bankBasis: 'collective',
+        bankDeadlineMode: 'days',
+        bankDeadlineDays: '40',
+        absenceTreatment: 'bank',
+        holidayTreatment: 'overtime'
+      },
+      TEST_ACTOR
+    )
+    await hoursBankModel.start(
+      { companyId: paymentCompanyId, date: FIRST_WEEK.initialDate },
+      TEST_ACTOR
+    )
+
+    companyId = paymentCompanyId
+    await punch(employee.pis, '2026-10-05', '07:00', '14:00')
+  })
+
+  test('Pays the oldest balance hours at the amount before the ratio, and edits and removes the payment', async () => {
+    const data = {
+      companyId: paymentCompanyId,
+      userId: employee.id,
+      date: '2026-10-06'
+    }
+    await expect(
+      hoursBankModel.createPayment({ ...data, minutes: '04:31' }, TEST_ACTOR)
+    ).rejects.toThrow(z.ZodError)
+
+    const payment = await hoursBankModel.createPayment(
+      { ...data, minutes: '01:30', note: 'Acerto de dezembro' },
+      TEST_ACTOR
+    )
+    expect(await generateRow(FIRST_WEEK)).toMatchObject({
+      banked: 270,
+      paid: 90,
+      payable: [{ percentage: 50, minutes: 60 }],
+      balance: 180
+    })
+
+    await hoursBankModel.updatePayment(
+      { ...data, id: payment.id, minutes: '04:30' },
+      TEST_ACTOR
+    )
+    expect(await generateRow(FIRST_WEEK)).toMatchObject({
+      paid: 270,
+      payable: [{ percentage: 50, minutes: 180 }],
+      balance: 0
+    })
+
+    await hoursBankModel.removePayment(
+      { id: payment.id, companyId: paymentCompanyId },
+      TEST_ACTOR
+    )
+    expect(await generateRow(FIRST_WEEK)).toMatchObject({
+      paid: 0,
+      payable: [],
+      balance: 270
+    })
+  })
+
+  test('Refuses a payment before the start of the bank or in a closed period', async () => {
+    await expect(
+      hoursBankModel.createPayment(
+        {
+          companyId: otherCompanyId,
+          userId: otherUser.id,
+          date: '2026-10-06',
+          minutes: '01:00'
+        },
+        TEST_ACTOR
+      )
+    ).rejects.toThrow(HoursBankPaymentNotStartedError)
+
+    const data = {
+      companyId: paymentCompanyId,
+      userId: employee.id,
+      date: '2026-10-06',
+      minutes: '01:00'
+    }
+    const payment = await hoursBankModel.createPayment(data, TEST_ACTOR)
+    await hoursBankModel.close(
+      { companyId: paymentCompanyId, ...FIRST_WEEK },
+      TEST_ACTOR
+    )
+    expect(await generateRow(FIRST_WEEK)).toMatchObject({
+      paid: 60,
+      balance: 210
+    })
+    await expect(
+      hoursBankModel.updatePayment({ ...data, id: payment.id }, TEST_ACTOR)
+    ).rejects.toThrow(HoursBankPaymentClosedError)
+    await expect(
+      hoursBankModel.removePayment(
+        { id: payment.id, companyId: paymentCompanyId },
+        TEST_ACTOR
+      )
+    ).rejects.toThrow(HoursBankPaymentClosedError)
+    await expect(
+      hoursBankModel.createPayment(data, TEST_ACTOR)
+    ).rejects.toThrow(z.ZodError)
+  })
+
+  test('Discounts an absence from the salary instead of the bank, with the weekly rest, until undone', async () => {
+    const data = {
+      companyId: paymentCompanyId,
+      userId: employee.id,
+      date: '2026-10-12'
+    }
+    expect(await generateRow(SECOND_WEEK)).toMatchObject({
+      absence: 240,
+      salaryAbsence: 0,
+      balance: -30
+    })
+
+    await salaryAbsenceModel.create(data, TEST_ACTOR)
+    expect(await generateRow(SECOND_WEEK)).toMatchObject({
+      absence: 0,
+      salaryAbsence: 240,
+      salaryAbsenceDays: 1,
+      lostWeeklyRests: 1,
+      balance: 210
+    })
+
+    await salaryAbsenceModel.remove(data, TEST_ACTOR)
+    expect(await generateRow(SECOND_WEEK)).toMatchObject({
+      absence: 240,
+      salaryAbsence: 0,
+      lostWeeklyRests: 0
+    })
+  })
+
+  test('Refuses to discount a day without an absence sent to the bank or in a closed period', async () => {
+    const data = { companyId: paymentCompanyId, userId: employee.id }
+    await expect(
+      salaryAbsenceModel.create({ ...data, date: '2026-10-13' }, TEST_ACTOR)
+    ).rejects.toThrow(SalaryAbsenceUnavailableError)
+    await expect(
+      salaryAbsenceModel.create({ ...data, date: '2026-10-05' }, TEST_ACTOR)
+    ).rejects.toThrow(SalaryAbsenceClosedError)
+  })
+})
+
 describe('Hours Bank Worked Holiday', () => {
   // Monday, November 2, 2026
   const HOLIDAY = '2026-11-02'
@@ -1131,6 +1328,7 @@ describe('Hours Bank Termination', () => {
             expired: 0,
             overCeiling: 0,
             underFloor: 0,
+            paid: 0,
             balance: 300
           }
         ],
@@ -1754,6 +1952,7 @@ describe('Hours Bank Statement', () => {
     expired: 0,
     overCeiling: 0,
     underFloor: 0,
+    paid: 0,
     balance: 60
   }
   const OCTOBER = {
@@ -1766,6 +1965,7 @@ describe('Hours Bank Statement', () => {
     expired: 0,
     overCeiling: 0,
     underFloor: 0,
+    paid: 0,
     balance: 60
   }
 

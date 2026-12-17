@@ -20,6 +20,7 @@ import { SigningCertificateNotFoundError } from '@/models/signing-certificate/er
 import { signingCertificateModel } from '@/models/signing-certificate/model'
 import { deviceRepository } from '@/repositories/device-repository'
 import { hoursBankAdjustmentRepository } from '@/repositories/hours-bank-adjustment-repository'
+import { hoursBankPaymentRepository } from '@/repositories/hours-bank-payment-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
 import { userRepository } from '@/repositories/user-repository'
 
@@ -84,7 +85,7 @@ const find = async (params: TTimeSheetFindParams): Promise<TTimeSheet> => {
     journeyRegimeModel.findManyByCompanyId(companyId)
   ])
   const userIds = users.map(({ id }) => id)
-  const [companyDays, shiftDays, justifications, adjustments] =
+  const [companyDays, shiftDays, justifications, adjustments, payments] =
     await Promise.all([
       journeyModel.findCompanyDays({
         companyId,
@@ -98,7 +99,8 @@ const find = async (params: TTimeSheetFindParams): Promise<TTimeSheet> => {
         userIds,
         ...period
       }),
-      hoursBankAdjustmentRepository.findManyInPeriod({ userIds, ...period })
+      hoursBankAdjustmentRepository.findManyInPeriod({ userIds, ...period }),
+      hoursBankPaymentRepository.findManyInPeriod({ userIds, ...period })
     ])
 
   const employees = users
@@ -134,6 +136,7 @@ const find = async (params: TTimeSheetFindParams): Promise<TTimeSheet> => {
           adjustments: adjustments.filter(
             (adjustment) => adjustment.userId === user.id
           ),
+          payments: payments.filter((payment) => payment.userId === user.id),
           regimeVersions,
           partTime: isCountedPartTime(user)
         })

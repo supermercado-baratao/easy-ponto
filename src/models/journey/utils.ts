@@ -9,6 +9,7 @@ import {
   getHolidayTreatment,
   getNightWork,
   HOLIDAY_PAY_PERCENTAGE,
+  type TAbsenceRegime,
   type TNightWork,
   type TPaidBreakRegime
 } from '@/models/journey-regime/utils'
@@ -551,6 +552,7 @@ const calculateJourney = ({
   nursingBreakTimes = [],
   exceptionRecords = false,
   exceptionAbsence = false,
+  salaryAbsence = false,
   scheduleAcceptance = null,
   overContract = 0,
   unbandedPercentage,
@@ -601,6 +603,7 @@ const calculateJourney = ({
     excused: [],
     absenceTreatment: null,
     canUseRest: false,
+    salaryDiscounted: false,
     restLostByLateness: false,
     overtime: [],
     holidayTreatment: null,
@@ -733,8 +736,7 @@ const calculateJourney = ({
       expected,
       ...deducted,
       absence: due,
-      absenceTreatment: getAbsenceTreatment(regime),
-      canUseRest: regime.absenceTreatment === 'rest'
+      ...getDayAbsenceTreatment(regime, salaryAbsence)
     }
   }
 
@@ -1083,6 +1085,21 @@ export const calculateDay = (input: TJourneyDayInput): TJourney => {
     suppressedBreak: legal.suppressedBreak,
     suppressedRest: legal.suppressedRest
   }
+}
+
+// The editor may discount an absence the regime sends to the bank from the salary instead, case by case (#286)
+const getDayAbsenceTreatment = (
+  regime: TAbsenceRegime,
+  salaryAbsence: boolean
+): Pick<TJourney, 'absenceTreatment' | 'canUseRest' | 'salaryDiscounted'> => {
+  const absenceTreatment = getAbsenceTreatment(regime)
+  return salaryAbsence && absenceTreatment === 'bank'
+    ? { absenceTreatment: 'salary', canUseRest: false, salaryDiscounted: true }
+    : {
+        absenceTreatment,
+        canUseRest: regime.absenceTreatment === 'rest',
+        salaryDiscounted: false
+      }
 }
 
 export const isSalaryAbsence = ({

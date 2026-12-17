@@ -10,6 +10,7 @@ import { AdjustmentProvider } from './adjustment/adjustment-provider'
 import { BankStatementForm } from './bank-statement/bank-statement-form'
 import { ClosingSection } from './closing/closing-section'
 import { HoursReportTable } from './hours-report-table/hours-report-table'
+import { PaymentProvider } from './payment/payment-provider'
 import { PeriodFilter } from './period-filter/period-filter'
 import { OutdatedTerminations } from './termination/outdated-terminations'
 import { formatPeriod, getHoursReportHref, getStatementUsers } from './utils'
@@ -85,14 +86,17 @@ export const MainContent = ({
             ))}
           </nav>
           <AdjustmentProvider defaultDate={report.period.finalDate}>
-            <HoursReportTable
-              rows={report.rows}
-              period={report.period}
-              overtimePercentages={report.overtimePercentages}
-              payablePercentages={report.payablePercentages}
-              adjustments={report.adjustments}
-              editable={canEdit && report.closing === null}
-            />
+            <PaymentProvider defaultDate={report.period.finalDate}>
+              <HoursReportTable
+                rows={report.rows}
+                period={report.period}
+                overtimePercentages={report.overtimePercentages}
+                payablePercentages={report.payablePercentages}
+                adjustments={report.adjustments}
+                payments={report.payments}
+                editable={canEdit && report.closing === null}
+              />
+            </PaymentProvider>
           </AdjustmentProvider>
         </section>
       ) : (

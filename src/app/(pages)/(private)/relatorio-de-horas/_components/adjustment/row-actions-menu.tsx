@@ -22,8 +22,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/app/components/ui/shadcn/dropdown-menu'
-import type { HoursBankAdjustment, User } from '@/infra/database/types'
+import type {
+  HoursBankAdjustment,
+  HoursBankPayment,
+  User
+} from '@/infra/database/types'
 
+import { usePaymentActions } from '../payment/payment-provider'
+import { getPaymentLabel, getPaymentShortLabel } from '../payment/utils'
 import { recalculateTermination } from '../termination/actions'
 import { TerminationButton } from '../termination/termination-button'
 import { formatDate } from '../utils'
@@ -34,17 +40,20 @@ export const RowActionsMenu = ({
   id,
   user,
   adjustments,
+  payments,
   terminationDate,
   sharedRow
 }: {
   id: string
   user: Pick<User, 'id' | 'name'>
   adjustments: HoursBankAdjustment[]
+  payments: HoursBankPayment[]
   terminationDate: string | null
   // Whether the employee has another row in the period, the new contract of a readmission (#182)
   sharedRow: boolean
 }) => {
   const { openForm, openRemoval } = useAdjustmentActions()
+  const payment = usePaymentActions()
   const name =
     sharedRow && terminationDate
       ? `${user.name} (rescisão em ${formatDate(terminationDate)})`
@@ -71,6 +80,14 @@ export const RowActionsMenu = ({
           {!(sharedRow && terminationDate) && (
             <DropdownMenuItem onClick={() => openForm({ user, triggerId: id })}>
               Adicionar ajuste
+            </DropdownMenuItem>
+          )}
+          {/* The termination already paid the balance of the contract */}
+          {!terminationDate && (
+            <DropdownMenuItem
+              onClick={() => payment.openForm({ user, triggerId: id })}
+            >
+              Pagar horas do saldo
             </DropdownMenuItem>
           )}
           {terminationDate && (
@@ -101,6 +118,38 @@ export const RowActionsMenu = ({
                     }
                   >
                     Remover ajuste de {label}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </Fragment>
+            )
+          })}
+          {payments.map((item) => {
+            const label = getPaymentShortLabel(item)
+            return (
+              <Fragment key={item.id}>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="sr-only">
+                    {getPaymentLabel(item)}
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      payment.openForm({ user, payment: item, triggerId: id })
+                    }
+                  >
+                    Editar pagamento de {label}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() =>
+                      payment.openRemoval({
+                        user,
+                        payment: item,
+                        triggerId: id
+                      })
+                    }
+                  >
+                    Remover pagamento de {label}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </Fragment>

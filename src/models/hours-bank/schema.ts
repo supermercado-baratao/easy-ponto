@@ -34,6 +34,39 @@ export const removeAdjustmentSchema = z.object({
   companyId: z.uuidv4()
 })
 
+const PAYMENT_PATTERN = /^(\d{1,4}):([0-5]\d)$/
+
+const paymentDataSchema = z.object({
+  companyId: z.uuidv4(),
+  userId: z.uuidv4(),
+  date: z.iso.date({ error: 'Informe uma data válida' }),
+  minutes: z
+    .string()
+    .trim()
+    .regex(PAYMENT_PATTERN, 'Informe as horas no formato hh:mm')
+    .transform((value) => {
+      const [, hours, minutes] = PAYMENT_PATTERN.exec(value) ?? []
+      return Number(hours) * 60 + Number(minutes)
+    })
+    .refine((minutes) => minutes > 0, 'Informe um tempo maior que zero'),
+  note: z
+    .string()
+    .trim()
+    .optional()
+    .transform((note) => (note === undefined || note === '' ? null : note))
+})
+
+export const createPaymentSchema = paymentDataSchema
+
+export const updatePaymentSchema = paymentDataSchema.safeExtend({
+  id: z.uuidv4()
+})
+
+export const removePaymentSchema = z.object({
+  id: z.uuidv4(),
+  companyId: z.uuidv4()
+})
+
 const periodSchema = z.object({
   companyId: z.uuidv4(),
   initialDate: z.iso.date(),

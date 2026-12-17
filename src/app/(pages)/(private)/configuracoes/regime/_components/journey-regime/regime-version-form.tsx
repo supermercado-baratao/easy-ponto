@@ -42,6 +42,7 @@ import {
   getBankDeadlineModes,
   HOLIDAY_REST_MODES,
   HOLIDAY_TREATMENTS,
+  MAX_BANK_DEADLINE_DAYS,
   MAX_BANK_DEADLINE_MONTHS,
   MAX_NIGHT_PERCENTAGE,
   MAX_SUNDAY_REST_INTERVAL,
@@ -203,6 +204,7 @@ export const RegimeVersionForm = ({
   })
   const deadlineModes = bankBasis ? getBankDeadlineModes(bankBasis) : []
   const maxMonths = bankBasis ? MAX_BANK_DEADLINE_MONTHS[bankBasis] : 0
+  const maxDays = bankBasis ? MAX_BANK_DEADLINE_DAYS[bankBasis] : 0
   const [ratios, setRatios] = useState(() =>
     Object.fromEntries(
       percentages.map((percentage) => {
@@ -601,6 +603,20 @@ export const RegimeVersionForm = ({
             description={`No máximo ${maxMonths}.`}
             defaultValue={values.bankDeadlineMonths}
             error={state.errors?.bankDeadlineMonths}
+          />
+        )}
+        {hasBank && bankBasis && maxDays > 0 && deadlineMode === 'days' && (
+          <FormField
+            id={`${id}-bank-deadline-days`}
+            name="bankDeadlineDays"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={maxDays}
+            label="Dias"
+            description={`Contados do dia trabalhado: a hora pode ser compensada até o último dia. No máximo ${maxDays}.`}
+            defaultValue={values.bankDeadlineDays}
+            error={state.errors?.bankDeadlineDays}
           />
         )}
         {/* Hidden like the basis, so the limits survive switching the bank off and on */}
