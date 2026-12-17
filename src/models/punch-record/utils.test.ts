@@ -30,6 +30,7 @@ const createRecord = (
 const workday = (date: string, ...times: string[]): TResolvedDay => ({
   date,
   kind: 'work',
+  scheduledKind: 'work',
   pairs: Array.from({ length: times.length / 2 }, (_, index) => ({
     entry: timeToMinutes(times[index * 2]),
     exit: timeToMinutes(times[index * 2 + 1])
@@ -46,6 +47,7 @@ const MAX_CONTINUOUS_WORK = 6 * 60
 const dayOff = (date: string): TResolvedDay => ({
   date,
   kind: 'off',
+  scheduledKind: 'off',
   pairs: [],
   adjusted: false,
   usualMinutes: 0,

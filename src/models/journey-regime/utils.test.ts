@@ -419,14 +419,19 @@ const restVersion = (
 
 const KINDS = { W: 'work', O: 'off', U: 'unassigned' } as const
 
-// One letter per day from `initialDate`: W works, O rests and U has no schedule
+type TDayKind = (typeof KINDS)[keyof typeof KINDS]
+
+// One letter per day from `initialDate`: W works, O rests and U has no schedule. The schedule without
+// the adjustments of the day is the same, unless `scheduled` gives it
 const buildDays = (
   initialDate: string,
-  pattern: string
-): { date: string; kind: 'work' | 'off' | 'unassigned' }[] =>
+  pattern: string,
+  scheduled = pattern
+): { date: string; kind: TDayKind; scheduledKind: TDayKind }[] =>
   [...pattern].map((letter, index) => ({
     date: dayjs(initialDate).add(index, 'day').format('YYYY-MM-DD'),
-    kind: KINDS[letter as keyof typeof KINDS]
+    kind: KINDS[letter as keyof typeof KINDS],
+    scheduledKind: KINDS[scheduled[index] as keyof typeof KINDS]
   }))
 
 const repeat = (week: string, length: number): string =>
@@ -437,8 +442,8 @@ describe('getMonthlyRests', () => {
     ['2026-12-01', 9],
     ['2026-11-01', 9],
     ['2027-02-01', 8],
-    ['2028-02-01', 8]
-  ])('Averages 2 weekly rests in the month of %s as %i', (date, rests) => {
+    ['2028-02-01', 9]
+  ])('Rounds 2 weekly rests in the month of %s up to %i', (date, rests) => {
     expect(getMonthlyRests(2, date)).toBe(rests)
   })
 })
@@ -522,6 +527,110 @@ describe('findWeeklyRestBreaks', () => {
         finalDate: '2026-12-05'
       }).filter(({ kind }) => kind === 'workdays-in-a-row')
     ).toEqual([{ kind: 'workdays-in-a-row', date: '2026-11-27', days: 8 }])
+  })
+})
+
+// From Monday, November 30, 2026: a 5x2 resting on Saturday and Sunday
+const SCHEDULE = repeat('WWWWWOO', 35)
+
+// The schedule with the days given moved, as a rest rule would move them
+const moveRests = (dates: Record<string, 'W' | 'O'>): string =>
+  [...SCHEDULE]
+    .map((letter, index) => {
+      const date = dayjs('2026-11-30').add(index, 'day').format('YYYY-MM-DD')
+      return dates[date] ?? letter
+    })
+    .join('')
+
+describe('findWeeklyRestBreaks in the week-compensated mode', () => {
+  const WEEK_COMPENSATED = [restVersion('1988-10-05', 2, 'week-compensated')]
+
+  const find = (pattern: string): ReturnType<typeof findWeeklyRestBreaks> =>
+    findWeeklyRestBreaks({
+      versions: WEEK_COMPENSATED,
+      days: buildDays('2026-11-30', pattern, SCHEDULE),
+      initialDate: '2026-12-01',
+      finalDate: '2026-12-31'
+    })
+
+  test('Accepts a rest moved to another week of the same month, with a single rest in its week', () => {
+    expect(find(moveRests({ '2026-12-12': 'W', '2026-12-16': 'O' }))).toEqual(
+      []
+    )
+  })
+
+  test('Lists a month whose rests of the schedule that became work were not all compensated in it', () => {
+    expect(
+      find(
+        moveRests({
+          '2026-12-12': 'W',
+          '2026-12-19': 'W',
+          '2026-12-16': 'O'
+        })
+      )
+    ).toEqual([
+      {
+        kind: 'moved-rest',
+        date: '2026-12-01',
+        movedRests: 2,
+        compensatedRests: 1
+      }
+    ])
+  })
+
+  test('Lists a moved rest that is only compensated in the next month', () => {
+    const days = buildDays(
+      '2026-11-30',
+      moveRests({ '2026-12-26': 'W', '2027-01-04': 'O' }),
+      SCHEDULE
+    )
+    expect(
+      findWeeklyRestBreaks({
+        versions: WEEK_COMPENSATED,
+        days,
+        initialDate: '2026-12-01',
+        finalDate: '2027-01-31'
+      })
+    ).toEqual([
+      {
+        kind: 'moved-rest',
+        date: '2026-12-01',
+        movedRests: 1,
+        compensatedRests: 0
+      }
+    ])
+  })
+
+  test('Checks the weeks of the schedule, without the adjustments of the day', () => {
+    const days = buildDays('2026-11-30', SCHEDULE, repeat('WWWWWWO', 35))
+    expect(
+      findWeeklyRestBreaks({
+        versions: WEEK_COMPENSATED,
+        days,
+        initialDate: '2026-12-01',
+        finalDate: '2026-12-13'
+      })
+    ).toEqual(
+      ['2026-11-30', '2026-12-07'].map((date) => ({
+        kind: 'scheduled-week',
+        date,
+        rests: 1,
+        requiredRests: 2
+      }))
+    )
+  })
+
+  test('Lists the runs of more than 6 workdays', () => {
+    expect(
+      find(
+        moveRests({
+          '2026-12-12': 'W',
+          '2026-12-13': 'W',
+          '2026-12-16': 'O',
+          '2026-12-17': 'O'
+        })
+      )
+    ).toEqual([{ kind: 'workdays-in-a-row', date: '2026-12-07', days: 9 }])
   })
 })
 

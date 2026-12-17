@@ -64,6 +64,7 @@ const toShiftDays = (week: string[][]): TResolvedDay[] =>
   week.map((times, index) => ({
     date: WEEK[index],
     kind: times.length > 0 ? 'work' : 'off',
+    scheduledKind: times.length > 0 ? 'work' : 'off',
     pairs: toPairs(times),
     adjusted: false,
     usualMinutes: 0,

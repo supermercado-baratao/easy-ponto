@@ -18,10 +18,13 @@ import type { TRegimeVersionFormValues } from './types'
 export const formatWeeklyRests = ({
   weeklyRests,
   weeklyRestMode
-}: Pick<JourneyRegimeVersion, 'weeklyRests' | 'weeklyRestMode'>): string =>
-  weeklyRestMode === 'month-average'
-    ? `${weeklyRests} por semana, na média do mês`
-    : `${weeklyRests} por semana`
+}: Pick<JourneyRegimeVersion, 'weeklyRests' | 'weeklyRestMode'>): string => {
+  if (weeklyRestMode === 'month-average')
+    return `${weeklyRests} por semana, na média do mês`
+  if (weeklyRestMode === 'week-compensated')
+    return `${weeklyRests} por semana, com a folga movida compensada no mês`
+  return `${weeklyRests} por semana`
+}
 
 const BANK_BASIS_SHORT_LABELS: Record<TBankBasis, string> = {
   collective: 'Acordo coletivo',

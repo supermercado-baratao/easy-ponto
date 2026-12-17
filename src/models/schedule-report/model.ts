@@ -1,6 +1,7 @@
 import type { TRestRuleWithRelations } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { findHoliday } from '@/models/holiday/utils'
+import { journeyRegimeModel } from '@/models/journey-regime/model'
 import {
   toRestRestrictionSummary,
   type TRestRestrictionSummary
@@ -60,10 +61,11 @@ const findReport = async (
   const { companyId, initialMonth, finalMonth, limit } =
     findReportSchema.parse(params)
   const months = getReportMonths(initialMonth, finalMonth)
-  const [plan, groups, members] = await Promise.all([
+  const [plan, groups, members, regimeVersions] = await Promise.all([
     restRuleModel.planMonths({ companyId, months }),
     userGroupModel.findManyByCompanyId(companyId),
-    userGroupModel.findMembersByCompanyId(companyId)
+    userGroupModel.findMembersByCompanyId(companyId),
+    journeyRegimeModel.findManyByCompanyId(companyId)
   ])
   const initialDate = plan.months[0].initialDate
   const finalDate = plan.months.at(-1)!.finalDate
@@ -98,6 +100,7 @@ const findReport = async (
     rules: plan.rules.map((rule) => toRestRuleInput(rule)),
     restrictions: plan.restrictions,
     isHoliday: (date) => !!findHoliday(date, plan.holidays),
+    regimeVersions,
     limit
   })
   return {

@@ -63,6 +63,7 @@ const FIVE_BY_TWO = assignment([WORK, WORK, WORK, WORK, WORK, OFF, OFF])
 const day = (date: string, kind: TResolvedDay['kind']): TResolvedDay => ({
   date,
   kind,
+  scheduledKind: kind,
   pairs: [],
   adjusted: false,
   usualMinutes: 0,

@@ -25,6 +25,7 @@ const day = (
 ): TResolvedDay => ({
   date,
   kind,
+  scheduledKind: kind,
   pairs,
   adjusted: false,
   usualMinutes: 0,

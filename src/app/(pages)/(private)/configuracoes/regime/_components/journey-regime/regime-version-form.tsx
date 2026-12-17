@@ -324,7 +324,7 @@ export const RegimeVersionForm = ({
           placeholder="Selecione como contar"
           options={WEEKLY_REST_MODE_OPTIONS}
           defaultValue={values.weeklyRestMode}
-          description={`A média do mês é o regime compensatório de um acordo ou convenção coletiva, com no máximo ${MAX_WORKDAYS_IN_A_ROW} dias de trabalho seguidos. Por exemplo, para 2 por semana: 9 descansos nos meses de 30 ou 31 dias e 8 em fevereiro.`}
+          description={`A média do mês é o regime compensatório de um acordo ou convenção coletiva. Por exemplo, para 2 por semana: 9 descansos nos meses de 29, 30 ou 31 dias e 8 em fevereiro de 28 dias. Com a folga movida compensada no mesmo mês, a escala tem os descansos de cada semana, e cada folga da escala que vira trabalho tem outra no mesmo mês. Nos dois casos, são no máximo ${MAX_WORKDAYS_IN_A_ROW} dias de trabalho seguidos.`}
           error={state.errors?.weeklyRestMode}
         />
         <fieldset className="flex flex-col gap-2">

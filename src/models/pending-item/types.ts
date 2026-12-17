@@ -200,7 +200,7 @@ export type TPendingItemContext = {
   // them, so a day off counts on the day it moved to
   plannedDays: {
     userId: string
-    days: Pick<TResolvedDay, 'date' | 'kind' | 'pairs'>[]
+    days: Pick<TResolvedDay, 'date' | 'kind' | 'scheduledKind' | 'pairs'>[]
   }[]
   plannedFinalDate: string
   femaleUserIds: ReadonlySet<string>

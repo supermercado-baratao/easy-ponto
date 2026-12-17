@@ -188,6 +188,7 @@ describe('resolveDay', () => {
       kind: 'work',
       pairs: pairs('08:00', '12:00', '13:00', '17:00'),
       adjusted: false,
+      scheduledKind: 'work',
       usualMinutes: 480,
       preAssignedBreaks: [],
       monthlyCompensation: false,
@@ -293,9 +294,15 @@ describe('resolveDay', () => {
     })
     const [off, swapped, custom] = [days[0], days[3], days[4]]
 
-    expect(off).toMatchObject({ kind: 'off', pairs: [], adjusted: true })
+    expect(off).toMatchObject({
+      kind: 'off',
+      scheduledKind: 'work',
+      pairs: [],
+      adjusted: true
+    })
     expect(swapped).toMatchObject({
       kind: 'work',
+      scheduledKind: 'off',
       pairs: pairs('08:00', '12:00', '13:00', '17:00'),
       adjusted: true
     })

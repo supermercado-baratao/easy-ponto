@@ -32,6 +32,7 @@ const WORKDAY_PAIRS = [
 const schedule = (date: string, kind: TResolvedDay['kind']): TResolvedDay => ({
   date,
   kind,
+  scheduledKind: kind,
   pairs: kind === 'work' ? WORKDAY_PAIRS : [],
   adjusted: false,
   usualMinutes: 0,

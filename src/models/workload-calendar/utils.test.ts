@@ -23,6 +23,7 @@ const MORNING = [
 const workday = (date: string, adjusted = false): TResolvedDay => ({
   date,
   kind: 'work',
+  scheduledKind: 'work',
   pairs: MORNING,
   adjusted,
   usualMinutes: 0,
@@ -34,6 +35,7 @@ const workday = (date: string, adjusted = false): TResolvedDay => ({
 const dayOff = (date: string, adjusted = false): TResolvedDay => ({
   date,
   kind: 'off',
+  scheduledKind: 'off',
   pairs: [],
   adjusted,
   usualMinutes: 0,
@@ -218,6 +220,7 @@ describe('summarizeCalendarDays', () => {
         {
           date: '2035-08-18',
           kind: 'unassigned',
+          scheduledKind: 'unassigned',
           pairs: [],
           adjusted: false,
           usualMinutes: 0,

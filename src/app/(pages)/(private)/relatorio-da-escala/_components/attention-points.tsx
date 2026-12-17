@@ -6,6 +6,7 @@ import {
   AlertTitle
 } from '@/app/components/ui/shadcn/alert'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
+import { getWeeklyRestLabel } from '@/app/utils/schedule-break'
 import type { TAttentionPoint } from '@/models/schedule-report/utils'
 
 import { formatDate, formatMonth } from './utils'
@@ -20,6 +21,9 @@ const getText = (point: TAttentionPoint, canEdit: boolean): string => {
     }
     case 'required-restriction-break': {
       return `${formatDate(point.date)}: a folga da escala quebra a restrição obrigatória "${getRestRestrictionLabel(point.restriction)}".`
+    }
+    case 'weekly-rest': {
+      return `${point.userName}: ${getWeeklyRestLabel(point.restBreak)}.`
     }
     case 'single-member-group': {
       return `O grupo ${point.groupName} tem uma só pessoa na escala, então fica sem ninguém nas folgas dela.`

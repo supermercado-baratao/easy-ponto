@@ -110,7 +110,7 @@ export const PENDING_ITEM_GROUPS: Record<
   },
   'weekly-rest': {
     title: 'Descansos semanais abaixo do regime',
-    description: `Semanas e meses, de hoje até o fim do próximo mês, em que o funcionário tem menos descansos que o regime de jornada, contando a escala, os ajustes do dia e as regras de folga. Na média do mês, também as sequências de mais de ${MAX_WORKDAYS_IN_A_ROW} dias de trabalho.`
+    description: `Semanas e meses, de hoje até o fim do próximo mês, em que o funcionário tem menos descansos que o regime de jornada, contando a escala, os ajustes do dia e as regras de folga. Na média do mês e com a folga movida compensada no mesmo mês, também as sequências de mais de ${MAX_WORKDAYS_IN_A_ROW} dias de trabalho.`
   },
   'sunday-rest': {
     title: 'Funcionários sem domingo de descanso',

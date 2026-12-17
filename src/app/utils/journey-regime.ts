@@ -22,7 +22,8 @@ export const WEEKLY_LIMIT_MODE_LABELS: Record<TWeeklyLimitMode, string> = {
 
 export const WEEKLY_REST_MODE_LABELS: Record<TWeeklyRestMode, string> = {
   week: 'Cada semana (segunda a domingo)',
-  'month-average': 'Média do mês (regime compensatório)'
+  'month-average': 'Média do mês (regime compensatório)',
+  'week-compensated': 'Cada semana, com a folga movida compensada no mesmo mês'
 }
 
 export const OVERTIME_DESTINATION_LABELS: Record<TOvertimeDestination, string> =

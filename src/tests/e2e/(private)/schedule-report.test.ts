@@ -115,7 +115,15 @@ test.describe('Schedule report', () => {
     await expect(
       page.getByRole('table', { name: 'Funcionários' })
     ).toBeVisible()
-    await expect(page.getByText('Pontos de atenção')).toBeHidden()
+    await expect(page.getByText(/As folgas de março de 2027/)).toBeHidden()
+    // The 6x1 has a single rest a week, below the 2 of the default regime since 16/12/2026
+    await expect(
+      page
+        .getByText(
+          new RegExp(`${employee.name}: Semana de .*, abaixo de 2 descansos`)
+        )
+        .first()
+    ).toBeVisible()
 
     await page.getByRole('link', { name: 'Gerência' }).click()
     await expect(page).toHaveURL(/versao=gerencia/)
