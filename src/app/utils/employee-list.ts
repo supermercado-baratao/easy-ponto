@@ -24,7 +24,8 @@ export const EMPLOYEE_LIST_FIELDS = [
   'situacao',
   'contrato',
   'grupo',
-  'funcao'
+  'funcao',
+  'escala'
 ] as const
 
 type TEmployeeListField = (typeof EMPLOYEE_LIST_FIELDS)[number]
@@ -37,7 +38,8 @@ export const toEmployeeListFilters = (
   status: getStatusFromParameter(getValue('situacao')),
   contractType: getContractTypeFromParameter(getValue('contrato')),
   group: getValue('grupo')?.trim() || undefined,
-  jobFunction: getValue('funcao')?.trim() || undefined
+  jobFunction: getValue('funcao')?.trim() || undefined,
+  shiftPattern: getValue('escala')?.trim() || undefined
 })
 
 const formatDate = (date: string | null): string | null =>

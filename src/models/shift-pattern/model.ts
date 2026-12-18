@@ -4,6 +4,7 @@ import type {
   ShiftPattern,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
 import {
   buildAuditEvent,
   formatAuditDate,
@@ -13,12 +14,14 @@ import {
   type TAuditSnapshot,
   type TAuditSource
 } from '@/models/audit-event/utils'
+import { buildAssignmentEvent } from '@/models/shift-assignment/model'
 import { toPairs } from '@/models/shift-assignment/utils'
 import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
 import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
 import { shiftPatternRepository } from '@/repositories/shift-pattern-repository'
 
 import {
+  AssignmentsAfterShiftPatternEndError,
   LastShiftPatternVersionError,
   ShiftPatternInUseError,
   ShiftPatternNotFoundError,
@@ -57,6 +60,7 @@ const toSnapshot = (
   compensatedHolidays: shiftPattern.monthlyCompensation
     ? shiftPattern.compensatedHolidays
     : null,
+  endDate: shiftPattern.endDate,
   versions: shiftPattern.versions
     .toSorted((a, b) => a.startDate.localeCompare(b.startDate))
     .map((version) => formatVersion(version))
@@ -90,7 +94,7 @@ export const buildShiftPatternEvent = ({
 }
 
 const throwFieldError = (
-  path: 'name' | 'startDate',
+  path: 'name' | 'startDate' | 'endDate',
   message: string,
   input: string
 ): never => {
@@ -114,6 +118,36 @@ const assertUniqueName = async ({
     )
   )
     throwFieldError('name', 'Já existe uma escala com esse nome', name)
+}
+
+// The end applies to every version and closes the links past it, so no version and no link may start
+// after it (#293)
+const assertEndDate = async (
+  {
+    endDate,
+    version
+  }: { endDate: string | null; version: { id?: string; startDate: string } },
+  shiftPattern: TShiftPatternWithVersions
+): Promise<void> => {
+  if (endDate === null) return
+  const lastStartDate = [
+    ...shiftPattern.versions
+      .filter(({ id }) => id !== version.id)
+      .map(({ startDate }) => startDate),
+    version.startDate
+  ].toSorted((a, b) => b.localeCompare(a))[0]
+  if (lastStartDate > endDate) {
+    throwFieldError(
+      'endDate',
+      `O fim não pode ser antes do início da última versão, em ${dayjs(lastStartDate).format('DD/MM/YYYY')}`,
+      endDate
+    )
+  }
+  const count = await shiftAssignmentRepository.countStartingAfter({
+    shiftPatternId: shiftPattern.id,
+    date: endDate
+  })
+  if (count > 0) throw new AssignmentsAfterShiftPatternEndError(count)
 }
 
 const findManyByCompanyId = async (
@@ -158,6 +192,7 @@ const update = async (
     )
   }
   await assertUniqueName(validData)
+  await assertEndDate(validData, shiftPattern)
   if (
     shiftPattern.versions.some(
       ({ id, startDate }) =>
@@ -170,14 +205,28 @@ const update = async (
       version.startDate
     )
   }
-  return await shiftPatternRepository.update(validData, (row) =>
-    buildShiftPatternEvent({
-      actor,
-      action: 'update',
-      before: shiftPattern,
-      after: row
-    })
+  const { shiftPattern: updated } = await shiftPatternRepository.update(
+    validData,
+    ({ shiftPattern: row, closedAssignments }) => [
+      buildShiftPatternEvent({
+        actor,
+        action: 'update',
+        before: shiftPattern,
+        after: row
+      }),
+      ...closedAssignments.map(({ before, after }) =>
+        buildAssignmentEvent({
+          actor,
+          companyId,
+          action: 'update',
+          shiftPatternName: row.name,
+          before: { assignment: before, shiftPatternName: row.name },
+          after
+        })
+      )
+    ]
   )
+  return updated
 }
 
 const removeVersion = async (

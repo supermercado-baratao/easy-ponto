@@ -90,7 +90,7 @@ O agente avisa no log quando se conecta para receber os pedidos e quando perde a
 
 O Easy Ponto envia ao relógio os funcionários e a hora, sem precisar mexer no próprio relógio:
 
-- Admissão: em `Funcionários`, clique em `Novo funcionário`, preencha o nome, o PIS, o CPF e a matrícula e clique em `Cadastrar`. Depois, no botão `Relógio de ponto` do funcionário, clique em `Enviar para o relógio`. A biometria (digital ou face) continua sendo cadastrada no próprio relógio.
+- Admissão: em `Funcionários`, clique em `Cadastrar funcionário`, preencha o nome, o PIS, o CPF e a matrícula e clique em `Cadastrar`. Depois, no botão `Relógio de ponto` do funcionário, clique em `Enviar para o relógio`. A biometria (digital ou face) continua sendo cadastrada no próprio relógio.
 - Alteração: corrija o nome, o PIS ou a matrícula no cadastro do funcionário e envie-o para o relógio de novo. Até o envio, cada sincronização traz de volta os dados do relógio. O PIS identifica o funcionário no relógio e nas batidas, então só muda antes da primeira batida e com o funcionário fora do relógio.
 - Desligamento: no botão `Relógio de ponto` do funcionário, clique em `Remover do relógio`. A remoção apaga também a biometria dele no relógio, e as batidas continuam no Easy Ponto. Ao salvar um desligamento, o Easy Ponto lembra de remover o funcionário do relógio, e `Pendências` lista os desligados que continuam nele.
 - Data e hora: em `Configurações › Relógio de ponto`, na seção "Agente de sincronização", clique em `Acertar data e hora do relógio`. O agente acerta o relógio com a hora de Brasília no momento em que executa o pedido.

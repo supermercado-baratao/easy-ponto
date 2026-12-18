@@ -114,6 +114,8 @@ const findSavedPattern = (
   startDate: string
 ): TShiftPatternWithVersions | undefined =>
   savedPatterns.find((shiftPattern) => {
+    // The imported links have no end, so a pattern with one can't take them (#293)
+    if (shiftPattern.endDate !== null) return false
     const version = selectVersionInEffect(shiftPattern.versions, startDate)
     return (
       version?.cycleLength === WEEK_LENGTH && getDaysKey(version.days) === key

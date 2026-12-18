@@ -6,6 +6,7 @@ import type {
   TShiftAssignmentWithPattern,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
 import {
   buildAuditEvent,
@@ -18,6 +19,7 @@ import {
 } from '@/models/audit-event/utils'
 import { ShiftPatternNotFoundError } from '@/models/shift-pattern/errors'
 import { selectVersionInEffect } from '@/models/shift-pattern/utils'
+import { INACTIVE_USER_STATUSES } from '@/models/user/utils'
 import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
 import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
 import { shiftPatternRepository } from '@/repositories/shift-pattern-repository'
@@ -191,6 +193,24 @@ const validateAssignment = async ({
     throw new ShiftPatternNotFoundError(
       `ShiftPattern ${shiftPatternId} not found in company ${companyId}`
     )
+  }
+  // A day past the pattern's end follows no version, so a link can't reach it (#293)
+  if (shiftPattern.endDate !== null) {
+    const patternEnd = dayjs(shiftPattern.endDate).format('DD/MM/YYYY')
+    if (startDate > shiftPattern.endDate) {
+      throwFieldError(
+        'startDate',
+        `A escala termina em ${patternEnd}`,
+        startDate
+      )
+    }
+    if (endDate === null || endDate > shiftPattern.endDate) {
+      throwFieldError(
+        'endDate',
+        `O vínculo vai além do fim da escala, em ${patternEnd}`,
+        endDate ?? ''
+      )
+    }
   }
   const version = selectVersionInEffect(shiftPattern.versions, startDate)
   if (version && cycleStartDay > version.cycleLength) {
@@ -446,9 +466,21 @@ const removeAdjustment = async (
   return adjustment
 }
 
+// Counts the employees /funcionarios lists by default, so the link of /escalas shows the same number (#293)
+const countUsersInEffectByShiftPattern = async (
+  companyId: string,
+  date: string
+): Promise<Record<string, number>> =>
+  await shiftAssignmentRepository.countUsersInEffectByShiftPattern({
+    companyId: z.uuidv4().parse(companyId),
+    date: z.iso.date().parse(date),
+    excludedStatuses: [...INACTIVE_USER_STATUSES]
+  })
+
 export const shiftAssignmentModel = {
   findManyByUserId,
   findManyByUserIds,
+  countUsersInEffectByShiftPattern,
   create,
   update,
   remove,

@@ -36,6 +36,7 @@ const assignment = (
   shiftPattern: {
     monthlyCompensation: false,
     compensatedHolidays: false,
+    endDate: null,
     versions: [
       {
         id: 'version',

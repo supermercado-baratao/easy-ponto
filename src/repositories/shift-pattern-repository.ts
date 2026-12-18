@@ -1,12 +1,14 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, gt, isNull, lte, or } from 'drizzle-orm'
 
 import { database, type TTransaction } from '@/infra/database/client'
 import {
+  shiftAssignments,
   shiftPatterns,
   shiftPatternVersionDays,
   shiftPatternVersions
 } from '@/infra/database/schema'
 import type {
+  ShiftAssignment,
   ShiftPattern,
   ShiftPatternVersionDay,
   TInputData,
@@ -24,9 +26,14 @@ type TCompanyScopedId = { id: string; companyId: string }
 // The columns have a default, so the report import doesn't need to send them
 type TShiftPatternInsert = Omit<
   TInputData<ShiftPattern>,
-  'monthlyCompensation' | 'compensatedHolidays'
+  'monthlyCompensation' | 'compensatedHolidays' | 'endDate'
 > &
-  Partial<Pick<ShiftPattern, 'monthlyCompensation' | 'compensatedHolidays'>>
+  Partial<
+    Pick<
+      ShiftPattern,
+      'monthlyCompensation' | 'compensatedHolidays' | 'endDate'
+    >
+  >
 
 export type TShiftPatternVersionData = {
   id?: string
@@ -34,6 +41,16 @@ export type TShiftPatternVersionData = {
   cycleLength: number
   preAssignedBreak: boolean
   days: Omit<TInputData<ShiftPatternVersionDay>, 'versionId'>[]
+}
+
+export type TClosedAssignment = {
+  before: ShiftAssignment
+  after: ShiftAssignment
+}
+
+export type TShiftPatternUpdateResult = {
+  shiftPattern: TShiftPatternWithVersions
+  closedAssignments: TClosedAssignment[]
 }
 
 const withVersions = {
@@ -87,6 +104,33 @@ const saveVersion = async (
     .values(days.map((day) => ({ ...day, versionId })))
 }
 
+// The links past the pattern's end close on it, so the history and the employee's links show the end (#293)
+const closeAssignments = async (
+  tx: TTransaction,
+  shiftPatternId: string,
+  endDate: string
+): Promise<TClosedAssignment[]> => {
+  const where = and(
+    eq(shiftAssignments.shiftPatternId, shiftPatternId),
+    lte(shiftAssignments.startDate, endDate),
+    or(isNull(shiftAssignments.endDate), gt(shiftAssignments.endDate, endDate))
+  )
+  const before = await tx.select().from(shiftAssignments).where(where)
+  if (before.length === 0) return []
+  const after = await tx
+    .update(shiftAssignments)
+    .set({ endDate })
+    .where(where)
+    .returning()
+  const beforeById = new Map(
+    before.map((assignment) => [assignment.id, assignment])
+  )
+  return after.map((closed) => ({
+    before: beforeById.get(closed.id)!,
+    after: closed
+  }))
+}
+
 const getSaved = async (
   tx: TTransaction,
   scopedId: TCompanyScopedId
@@ -132,6 +176,7 @@ export const shiftPatternRepository = {
       name,
       monthlyCompensation,
       compensatedHolidays,
+      endDate,
       version
     }: TShiftPatternInsert & {
       version: TShiftPatternVersionData
@@ -144,7 +189,13 @@ export const shiftPatternRepository = {
       async (tx) => {
         const [{ id }] = await tx
           .insert(shiftPatterns)
-          .values({ companyId, name, monthlyCompensation, compensatedHolidays })
+          .values({
+            companyId,
+            name,
+            monthlyCompensation,
+            compensatedHolidays,
+            endDate
+          })
           .returning({ id: shiftPatterns.id })
         await saveVersion(tx, id, version)
         return await getSaved(tx, { id, companyId })
@@ -159,19 +210,20 @@ export const shiftPatternRepository = {
       name,
       monthlyCompensation,
       compensatedHolidays,
+      endDate,
       version
     }: TInputData<ShiftPattern> & {
       id: string
       version: TShiftPatternVersionData
     },
-    audit?: TAuditBuild<TShiftPatternWithVersions>
-  ): Promise<TShiftPatternWithVersions> =>
+    audit?: TAuditBuild<TShiftPatternUpdateResult>
+  ): Promise<TShiftPatternUpdateResult> =>
     await writeAudited(
       undefined,
       async (tx) => {
         await tx
           .update(shiftPatterns)
-          .set({ name, monthlyCompensation, compensatedHolidays })
+          .set({ name, monthlyCompensation, compensatedHolidays, endDate })
           .where(
             and(
               eq(shiftPatterns.id, id),
@@ -179,7 +231,12 @@ export const shiftPatternRepository = {
             )
           )
         await saveVersion(tx, id, version)
-        return await getSaved(tx, { id, companyId })
+        return {
+          shiftPattern: await getSaved(tx, { id, companyId }),
+          closedAssignments: endDate
+            ? await closeAssignments(tx, id, endDate)
+            : []
+        }
       },
       audit
     ),

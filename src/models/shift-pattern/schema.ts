@@ -211,6 +211,26 @@ const toVersion = ({
 
 const nameSchema = z.string().trim().min(1, 'Informe o nome')
 
+const endDateSchema = z
+  .union([z.literal(''), z.iso.date({ error: 'Informe uma data válida' })])
+  .optional()
+  .transform((value) => (value === undefined || value === '' ? null : value))
+
+// The end applies to every version, so the version saved with it must start by then; the model checks
+// the others (#293)
+const refineEndDate = (
+  { startDate, endDate }: { startDate: string; endDate: string | null },
+  context: z.RefinementCtx
+): void => {
+  if (endDate !== null && startDate > endDate) {
+    context.addIssue({
+      code: 'custom',
+      path: ['startDate'],
+      message: 'A versão deve começar até o fim da escala'
+    })
+  }
+}
+
 const monthlyCompensationSchema = z.stringbool().default(false)
 
 // CLT art. 59-A, parágrafo único: the 12x36 pay covers the holidays, but some decisions still apply the
@@ -234,20 +254,24 @@ export const createSchema = z
     name: nameSchema,
     monthlyCompensation: monthlyCompensationSchema,
     compensatedHolidays: compensatedHolidaysSchema,
+    endDate: endDateSchema,
     ...versionShape
   })
   .superRefine(refineCycle)
+  .superRefine(refineEndDate)
   .transform(
     ({
       companyId,
       name,
       monthlyCompensation,
       compensatedHolidays,
+      endDate,
       ...version
     }) => ({
       companyId,
       name,
       ...toCompensationFlags({ monthlyCompensation, compensatedHolidays }),
+      endDate,
       version: toVersion(version)
     })
   )
@@ -260,9 +284,11 @@ export const updateSchema = z
     name: nameSchema,
     monthlyCompensation: monthlyCompensationSchema,
     compensatedHolidays: compensatedHolidaysSchema,
+    endDate: endDateSchema,
     ...versionShape
   })
   .superRefine(refineCycle)
+  .superRefine(refineEndDate)
   .transform(
     ({
       id,
@@ -271,12 +297,14 @@ export const updateSchema = z
       name,
       monthlyCompensation,
       compensatedHolidays,
+      endDate,
       ...version
     }) => ({
       id,
       companyId,
       name,
       ...toCompensationFlags({ monthlyCompensation, compensatedHolidays }),
+      endDate,
       version: { id: versionId, ...toVersion(version) }
     })
   )

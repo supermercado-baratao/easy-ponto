@@ -200,6 +200,15 @@ export const ShiftPatternForm = ({
             </p>
           </div>
         )}
+        <FormField
+          id={`${id}-end-date`}
+          name="endDate"
+          type="date"
+          label="Vigente até"
+          description="Opcional, vale para todas as versões. Depois dessa data, ninguém segue a escala, e os vínculos que vão além dela terminam nela."
+          defaultValue={values.endDate}
+          error={state.errors?.endDate}
+        />
         <Select
           key={`template-${templateKey}`}
           id={`${id}-template`}

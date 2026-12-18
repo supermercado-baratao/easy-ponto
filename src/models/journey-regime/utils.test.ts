@@ -180,9 +180,18 @@ const work = (entry: number, exit: number): TCycleDayTimes => ({
 
 const pattern = (
   days: TCycleDayTimes[],
-  { monthlyCompensation = false, startDate = '2026-01-01' } = {}
+  {
+    monthlyCompensation = false,
+    startDate = '2026-01-01',
+    endDate = null
+  }: {
+    monthlyCompensation?: boolean
+    startDate?: string
+    endDate?: string | null
+  } = {}
 ): TInput['shiftPattern'] => ({
   monthlyCompensation,
+  endDate,
   versions: [
     {
       id: 'version',
@@ -285,6 +294,17 @@ describe('findRegimeLimitBreaks', () => {
         minutes: 6 * 440
       })
     ])
+  })
+
+  test('Skips the days after the end of the pattern', () => {
+    expect(
+      findRegimeLimitBreaks({
+        shiftPattern: pattern(fiveByTwo, { endDate: '2026-11-30' }),
+        regimeVersions: [regime('forty', '1988-10-05', 40 * 60)],
+        initialDate: '2026-12-01',
+        finalDate: '2026-12-31'
+      })
+    ).toEqual([])
   })
 
   test('Skips the days before the first version of the pattern', () => {

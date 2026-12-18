@@ -476,7 +476,7 @@ export type TRegimeLimitBreak = {
 }
 
 type TRegimeLimitInput = {
-  shiftPattern: Pick<ShiftPattern, 'monthlyCompensation'> & {
+  shiftPattern: Pick<ShiftPattern, 'monthlyCompensation' | 'endDate'> & {
     versions: (Pick<
       TShiftPatternVersionWithDays,
       'id' | 'startDate' | 'cycleLength'
@@ -507,7 +507,11 @@ const findPeriods = ({
 }: TRegimeLimitInput): TPeriod[] => {
   const versions = sortByStartDateDesc(shiftPattern.versions)
   const periods = new Map<string, TPeriod>()
-  const end = dayjs(finalDate)
+  const end = dayjs(
+    shiftPattern.endDate !== null && shiftPattern.endDate < finalDate
+      ? shiftPattern.endDate
+      : finalDate
+  )
   for (
     let day = dayjs(initialDate);
     !day.isAfter(end);

@@ -57,8 +57,8 @@ test.describe('Device commands', () => {
     await signIn(page)
     await page.goto('/funcionarios')
 
-    await page.getByRole('button', { name: 'Novo funcionário' }).click()
-    const sheet = page.getByRole('dialog', { name: 'Novo funcionário' })
+    await page.getByRole('button', { name: 'Cadastrar funcionário' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Cadastrar funcionário' })
     await sheet.getByLabel('Nome').fill('Maria Teste')
     await sheet.getByLabel('PIS').fill('123.45678.90-1')
     await sheet.getByRole('button', { name: 'Cadastrar' }).click()

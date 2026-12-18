@@ -2,6 +2,7 @@ import { TIME_PAIRS } from '@/constants/time'
 import type {
   ShiftAdjustment,
   ShiftAssignment,
+  ShiftPattern,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
@@ -46,7 +47,7 @@ export type TShiftAssignmentInput = Pick<
 > & {
   shiftPattern: Pick<
     TShiftPatternWithVersions,
-    'versions' | 'monthlyCompensation' | 'compensatedHolidays'
+    'versions' | 'monthlyCompensation' | 'compensatedHolidays' | 'endDate'
   >
 }
 
@@ -81,10 +82,48 @@ export type TResolvedDay = {
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
+type TAssignmentPeriod = Pick<ShiftAssignment, 'startDate' | 'endDate'> & {
+  shiftPattern?: Pick<ShiftPattern, 'endDate'>
+}
+
+// Saving the pattern's end closes the links past it, but a link stays bound by it anyway, so no day
+// after the end follows the pattern (#293)
+export const getEffectiveEndDate = ({
+  endDate,
+  shiftPattern
+}: TAssignmentPeriod): string | null => {
+  const endDates = [endDate, shiftPattern?.endDate ?? null].filter(
+    (date) => date !== null
+  )
+  return endDates.toSorted((a, b) => a.localeCompare(b))[0] ?? null
+}
+
 export const isInEffect = (
-  { startDate, endDate }: Pick<ShiftAssignment, 'startDate' | 'endDate'>,
+  assignment: TAssignmentPeriod,
   date: string
-): boolean => startDate <= date && (endDate === null || date <= endDate)
+): boolean => {
+  const endDate = getEffectiveEndDate(assignment)
+  return assignment.startDate <= date && (endDate === null || date <= endDate)
+}
+
+export const filterUsersFollowing = <T extends { id: string }>(
+  users: T[],
+  shiftPatternId: string,
+  assignments: (TAssignmentPeriod &
+    Pick<ShiftAssignment, 'userId' | 'shiftPatternId'>)[],
+  date: string
+): T[] => {
+  const userIds = new Set(
+    assignments
+      .filter(
+        (assignment) =>
+          assignment.shiftPatternId === shiftPatternId &&
+          isInEffect(assignment, date)
+      )
+      .map(({ userId }) => userId)
+  )
+  return users.filter(({ id }) => userIds.has(id))
+}
 
 export const getCycleDay = (
   {
@@ -373,11 +412,16 @@ const getConflictCheckEndDate = (
   others: TShiftAssignmentInput[]
 ): string => {
   const involved = [assignment, ...others]
-  const events = involved.flatMap(({ startDate, endDate, shiftPattern }) => [
-    startDate,
-    ...(endDate ? [endDate] : []),
-    ...shiftPattern.versions.map(({ startDate }) => startDate)
-  ])
+  const events = involved.flatMap((involvedAssignment) => {
+    const endDate = getEffectiveEndDate(involvedAssignment)
+    return [
+      involvedAssignment.startDate,
+      ...(endDate ? [endDate] : []),
+      ...involvedAssignment.shiftPattern.versions.map(
+        ({ startDate }) => startDate
+      )
+    ]
+  })
   const lastEvent = events.toSorted((a, b) => a.localeCompare(b)).at(-1)!
   let period = 1
   for (const { shiftPattern } of involved) {
@@ -388,9 +432,8 @@ const getConflictCheckEndDate = (
   const periodicEnd = dayjs(lastEvent)
     .add(Math.max(period, MAX_CYCLE_LENGTH), 'day')
     .format(DATE_FORMAT)
-  return assignment.endDate && assignment.endDate < periodicEnd
-    ? assignment.endDate
-    : periodicEnd
+  const endDate = getEffectiveEndDate(assignment)
+  return endDate && endDate < periodicEnd ? endDate : periodicEnd
 }
 
 // Pairs of patterns in effect on the same day add up, so they must not overlap and must fit the
@@ -399,11 +442,14 @@ export const findShiftConflict = (
   assignment: TShiftAssignmentInput,
   others: TShiftAssignmentInput[]
 ): TShiftConflict | null => {
-  const overlapping = others.filter(
-    (other) =>
-      (other.endDate === null || other.endDate >= assignment.startDate) &&
-      (assignment.endDate === null || other.startDate <= assignment.endDate)
-  )
+  const endDate = getEffectiveEndDate(assignment)
+  const overlapping = others.filter((other) => {
+    const otherEndDate = getEffectiveEndDate(other)
+    return (
+      (otherEndDate === null || otherEndDate >= assignment.startDate) &&
+      (endDate === null || other.startDate <= endDate)
+    )
+  })
   if (overlapping.length === 0) return null
 
   const assignments = [assignment, ...overlapping]

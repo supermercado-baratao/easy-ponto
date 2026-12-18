@@ -25,6 +25,7 @@ export type TEmployeeListRow = Pick<
 export type TEmployeeListFilters = TUserFilters & {
   group?: string
   jobFunction?: string
+  shiftPattern?: string
 }
 
 export type TEmployeeListParams = {

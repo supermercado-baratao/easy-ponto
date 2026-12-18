@@ -1,4 +1,16 @@
-import { and, countDistinct, eq, inArray } from 'drizzle-orm'
+import {
+  and,
+  count,
+  countDistinct,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  notInArray,
+  or
+} from 'drizzle-orm'
 
 import {
   database,
@@ -8,6 +20,7 @@ import {
 import {
   shiftAdjustments,
   shiftAssignments,
+  shiftPatterns,
   users
 } from '@/infra/database/schema'
 import type {
@@ -99,6 +112,70 @@ export const shiftAssignmentRepository = {
       .from(shiftAssignments)
       .where(eq(shiftAssignments.shiftPatternId, shiftPatternId))
     return count
+  },
+
+  countStartingAfter: async ({
+    shiftPatternId,
+    date
+  }: {
+    shiftPatternId: string
+    date: string
+  }): Promise<number> => {
+    const [{ total }] = await database
+      .select({ total: count() })
+      .from(shiftAssignments)
+      .where(
+        and(
+          eq(shiftAssignments.shiftPatternId, shiftPatternId),
+          gt(shiftAssignments.startDate, date)
+        )
+      )
+    return total
+  },
+
+  countUsersInEffectByShiftPattern: async ({
+    companyId,
+    date,
+    excludedStatuses
+  }: {
+    companyId: string
+    date: string
+    excludedStatuses: string[]
+  }): Promise<Record<string, number>> => {
+    const assignmentEndsFrom = or(
+      isNull(shiftAssignments.endDate),
+      gte(shiftAssignments.endDate, date)
+    )
+    const patternEndsFrom = or(
+      isNull(shiftPatterns.endDate),
+      gte(shiftPatterns.endDate, date)
+    )
+    const rows = await database
+      .select({
+        shiftPatternId: shiftAssignments.shiftPatternId,
+        total: countDistinct(shiftAssignments.userId)
+      })
+      .from(shiftAssignments)
+      .innerJoin(users, eq(users.id, shiftAssignments.userId))
+      .innerJoin(
+        shiftPatterns,
+        eq(shiftPatterns.id, shiftAssignments.shiftPatternId)
+      )
+      .where(
+        and(
+          eq(shiftPatterns.companyId, companyId),
+          lte(shiftAssignments.startDate, date),
+          assignmentEndsFrom,
+          patternEndsFrom,
+          excludedStatuses.length > 0
+            ? notInArray(users.status, excludedStatuses)
+            : undefined
+        )
+      )
+      .groupBy(shiftAssignments.shiftPatternId)
+    return Object.fromEntries(
+      rows.map(({ shiftPatternId, total }) => [shiftPatternId, total])
+    )
   },
 
   create: async (

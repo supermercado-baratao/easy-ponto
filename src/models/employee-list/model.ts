@@ -1,5 +1,6 @@
 import { wallClockNow } from '@/infra/dayjs'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
+import { filterUsersFollowing } from '@/models/shift-assignment/utils'
 import { userModel } from '@/models/user/model'
 import {
   filterUsers,
@@ -17,21 +18,30 @@ const generate = async (
 ): Promise<TEmployeeListRow[]> => {
   const { companyId, filters } = generateSchema.parse(params)
   const organization = await userModel.findManyWithOrganization(companyId)
-  const users = filterUsersByOrganization(
+  const filteredUsers = filterUsersByOrganization(
     filterUsers(organization.users, filters),
     resolveOrganizationFilters(organization, filters),
     organization
   )
   const assignments = await shiftAssignmentModel.findManyByUserIds(
-    users.map(({ id }) => id)
+    filteredUsers.map(({ id }) => id)
   )
+  const today = wallClockNow().format('YYYY-MM-DD')
+  const users = filters.shiftPattern
+    ? filterUsersFollowing(
+        filteredUsers,
+        filters.shiftPattern,
+        assignments,
+        today
+      )
+    : filteredUsers
   return buildEmployeeListRows({
     users,
     groups: organization.groups,
     jobFunctions: organization.jobFunctions,
     shiftPatterns: assignments.map(({ shiftPattern }) => shiftPattern),
     assignments,
-    today: wallClockNow().format('YYYY-MM-DD')
+    today
   })
 }
 
