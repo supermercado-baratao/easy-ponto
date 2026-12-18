@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ae9ab54d-b550-44aa-bedf-f929d0a61097",
+  "prevIds": [
+    "def3d359-f379-456f-a2a2-7da0321790d2"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_patterns",
+        "end_date"
+      ],
+      "writes": [
+        "s|col|public.shift_patterns.end_date",
+        "n|col|public.shift_patterns.end_date",
+        "e|col|public.shift_patterns.end_date"
+      ],
+      "reads": [
+        "n|tbl|public.shift_patterns",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_patterns",
+        "name": "end_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

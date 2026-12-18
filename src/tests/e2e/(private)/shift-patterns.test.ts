@@ -148,9 +148,9 @@ test.describe('Shift patterns', () => {
     await table.getByRole('button', { name: `Escalas de ${name}` }).click()
     const sheet = page.getByRole('dialog')
     await expect(
-      sheet.getByText('Nenhuma escala ligada a este funcionário')
+      sheet.getByText('Nenhuma escala vinculada a este funcionário')
     ).toBeVisible()
-    await sheet.getByRole('button', { name: 'Ligar a uma escala' }).click()
+    await sheet.getByRole('button', { name: 'Vincular a uma escala' }).click()
     await expect(sheet.getByRole('combobox', { name: 'Escala' })).toBeFocused()
     await sheet.getByRole('combobox', { name: 'Escala' }).click()
     await page.getByRole('option', { name: 'Plantão 12x36' }).click()
@@ -201,7 +201,7 @@ test.describe('Shift patterns', () => {
       .getByRole('button', { name: 'Remover' })
       .click()
     await expect(
-      page.getByText('A escala Plantão 12x36 está ligada a 1 funcionário.')
+      page.getByText('A escala Plantão 12x36 está vinculada a 1 funcionário.')
     ).toBeVisible()
 
     await page.goto('/funcionarios')
@@ -219,10 +219,10 @@ test.describe('Shift patterns', () => {
       page.getByText('Escala removida do funcionário com sucesso!')
     ).toBeVisible()
     await expect(
-      sheet.getByRole('button', { name: 'Ligar a uma escala' })
+      sheet.getByRole('button', { name: 'Vincular a uma escala' })
     ).toBeFocused()
     await expect(
-      sheet.getByText('Nenhuma escala ligada a este funcionário')
+      sheet.getByText('Nenhuma escala vinculada a este funcionário')
     ).toBeVisible()
 
     await page.goto('/escalas')

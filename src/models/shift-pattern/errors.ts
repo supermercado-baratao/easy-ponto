@@ -29,11 +29,25 @@ export class ShiftPatternInUseError extends ValidationError {
     super({
       message:
         count === 1
-          ? `A escala ${name} está ligada a 1 funcionário.`
-          : `A escala ${name} está ligada a ${count} funcionários.`,
+          ? `A escala ${name} está vinculada a 1 funcionário.`
+          : `A escala ${name} está vinculada a ${count} funcionários.`,
       action:
         'Remova os vínculos em Funcionários antes: o histórico deles depende da escala.'
     })
     this.name = 'ShiftPatternInUseError'
+  }
+}
+
+export class AssignmentsAfterShiftPatternEndError extends ValidationError {
+  constructor(count: number) {
+    super({
+      message:
+        count === 1
+          ? '1 vínculo com a escala começa depois do fim.'
+          : `${count} vínculos com a escala começam depois do fim.`,
+      action:
+        'Remova esses vínculos em Funcionários ou escolha um fim a partir do início deles.'
+    })
+    this.name = 'AssignmentsAfterShiftPatternEndError'
   }
 }

@@ -2,10 +2,8 @@ import Link from 'next/link'
 
 import { Header } from '@/app/components/blocks/header'
 import { PrintButton } from '@/app/components/blocks/print-button'
-import {
-  type TUsersFilterValues,
-  UsersFilter
-} from '@/app/components/blocks/users-filter'
+import { UsersFilter } from '@/app/components/blocks/users-filter'
+import { Select } from '@/app/components/ui/custom/form'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import { Typography } from '@/app/components/ui/custom/typography'
 import type {
@@ -22,6 +20,7 @@ import type { TRecordRetention } from '@/models/record-retention/types'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
 import type { TUserWithOrganization } from '@/models/user/types'
 
+import type { TUsersPageFilters } from '../data'
 import { CreateUserSheet } from './create-user-sheet/create-user-sheet'
 import { EmployeeListPrint } from './employee-list-print'
 import { SpreadsheetButton } from './spreadsheet-button/spreadsheet-button'
@@ -51,7 +50,7 @@ export const MainContent = ({
   positions: string[]
   groups: UserGroup[]
   jobFunctions: JobFunction[]
-  filters: TUsersFilterValues
+  filters: TUsersPageFilters
   shiftPatterns: TShiftPatternWithVersions[]
   assignments: ShiftAssignment[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
@@ -86,7 +85,25 @@ export const MainContent = ({
               groups={groups}
               jobFunctions={jobFunctions}
               filters={filters}
-            />
+            >
+              {shiftPatterns.length > 0 && (
+                <Select
+                  id="escala"
+                  name="escala"
+                  label="Escala"
+                  placeholder="Escala"
+                  options={[
+                    { value: null, label: 'Todas' },
+                    ...shiftPatterns.map(({ id, name }) => ({
+                      value: id,
+                      label: name
+                    }))
+                  ]}
+                  defaultValue={filters.shiftPattern}
+                  className="w-56"
+                />
+              )}
+            </UsersFilter>
           </div>
           {users.length > 0 ? (
             <>
@@ -121,8 +138,8 @@ export const MainContent = ({
           </Typography>
           {canEdit && (
             <Typography component="p" variant="base">
-              Cadastre um funcionário em Novo funcionário ou importe os
-              funcionários do relógio em{' '}
+              Cadastre um funcionário no botão Cadastrar funcionário ou importe
+              os funcionários do relógio em{' '}
               <Link
                 href="/registros-de-ponto"
                 className="underline underline-offset-4"

@@ -225,6 +225,24 @@ describe('createSchema with the holidays of the 12x36', () => {
   })
 })
 
+describe('createSchema with the end of the pattern', () => {
+  test('Leaves the end empty by default', () => {
+    expect(parse(DAY_TIMES).data?.endDate).toBeNull()
+  })
+
+  test('Requires the version to start by the end', () => {
+    expect(parse({ ...DAY_TIMES, endDate: '2026-01-01' }).data?.endDate).toBe(
+      '2026-01-01'
+    )
+    expect(getIssues({ ...DAY_TIMES, endDate: '2025-12-31' })).toEqual([
+      {
+        path: 'startDate',
+        message: 'A versão deve começar até o fim da escala'
+      }
+    ])
+  })
+})
+
 describe('updateSchema', () => {
   test('Keeps the version id, or leaves it out for a new version', () => {
     const data = {

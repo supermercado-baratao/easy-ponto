@@ -7,10 +7,12 @@ import { ShiftPatternSheet } from './shift-pattern-sheet/shift-pattern-sheet'
 
 export const MainContent = ({
   shiftPatterns,
+  userCounts,
   today,
   canEdit
 }: {
   shiftPatterns: TShiftPatternWithVersions[]
+  userCounts: Record<string, number>
   today: string
   canEdit: boolean
 }) => (
@@ -30,6 +32,7 @@ export const MainContent = ({
           <ShiftPatternSection
             key={shiftPattern.id}
             shiftPattern={shiftPattern}
+            userCount={userCounts[shiftPattern.id] ?? 0}
             today={today}
             canEdit={canEdit}
           />

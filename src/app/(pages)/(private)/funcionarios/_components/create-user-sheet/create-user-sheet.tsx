@@ -119,11 +119,11 @@ export const CreateUserSheet = () => {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger render={<Button />}>
         <UserPlus aria-hidden="true" />
-        Novo funcionário
+        Cadastrar funcionário
       </SheetTrigger>
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>Novo funcionário</SheetTitle>
+          <SheetTitle>Cadastrar funcionário</SheetTitle>
           <SheetDescription>
             Cadastre a admissão no Easy Ponto e envie o funcionário para o
             relógio. A situação, o contrato, a escala e o resto do cadastro são

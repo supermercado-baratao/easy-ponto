@@ -142,6 +142,7 @@ const sixByOne: TShiftPatternWithVersions = {
   name: '6x1',
   monthlyCompensation: false,
   compensatedHolidays: false,
+  endDate: null,
   companyId: 'company',
   ...TIMESTAMPS,
   versions: [
@@ -777,6 +778,7 @@ describe('detectUnmovedRests', () => {
     shiftPattern: {
       monthlyCompensation: false,
       compensatedHolidays: false,
+      endDate: null,
       versions: []
     }
   }

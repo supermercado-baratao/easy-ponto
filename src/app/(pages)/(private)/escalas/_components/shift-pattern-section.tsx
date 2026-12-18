@@ -1,17 +1,23 @@
+import Link from 'next/link'
+
 import { Badge } from '@/app/components/ui/shadcn/badge'
 import type {
   TShiftPatternVersionWithDays,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
-import { selectVersionInEffect } from '@/models/shift-pattern/utils'
 
 import { CycleTable } from './cycle-table'
 import { RemoveButton } from './remove-button/remove-button'
 import { ShiftPatternSheet } from './shift-pattern-sheet/shift-pattern-sheet'
 import type { TShiftPatternFormValues } from './shift-pattern-sheet/types'
 import { getDayFormValues } from './shift-pattern-sheet/utils'
-import { getCycleSummary, getPatternFormValues } from './utils'
+import {
+  getCycleSummary,
+  getPatternFormValues,
+  getVersionEndDate,
+  getVersionStatus
+} from './utils'
 
 const formatDate = (date: string): string => dayjs(date).format('DD/MM/YYYY')
 
@@ -23,27 +29,32 @@ const getVersionFormValues = (
   ...getDayFormValues(version.days)
 })
 
-const getVersionStatus = (
-  version: TShiftPatternVersionWithDays,
-  versionInEffect: TShiftPatternVersionWithDays | null,
-  today: string
-): string | undefined => {
-  if (version.id === versionInEffect?.id && version.startDate <= today)
-    return 'Em vigor'
-  if (version.startDate > today) return 'Futura'
-}
+const formatPeriod = (startDate: string, endDate: string | null): string =>
+  endDate
+    ? `De ${formatDate(startDate)} a ${formatDate(endDate)}`
+    : `A partir de ${formatDate(startDate)}`
+
+const formatUserCount = (count: number): string =>
+  count === 1
+    ? '1 funcionário segue a escala hoje'
+    : `${count} funcionários seguem a escala hoje`
 
 export const ShiftPatternSection = ({
   shiftPattern,
+  userCount,
   today,
   canEdit
 }: {
   shiftPattern: TShiftPatternWithVersions
+  userCount: number
   today: string
   canEdit: boolean
 }) => {
   const titleId = `shift-pattern-${shiftPattern.id}-title`
-  const versionInEffect = selectVersionInEffect(shiftPattern.versions, today)
+  const { endDate } = shiftPattern
+  const isEnded = endDate !== null && endDate < today
+  // A new version takes the times of the latest one, the one a change usually starts from
+  const [latestVersion] = shiftPattern.versions
   const hasManyVersions = shiftPattern.versions.length > 1
   const newVersionButtonId = `shift-pattern-${shiftPattern.id}-new-version`
 
@@ -63,10 +74,14 @@ export const ShiftPatternSection = ({
           {shiftPattern.compensatedHolidays && (
             <Badge variant="outline">Feriados compensados</Badge>
           )}
+          {isEnded && <Badge variant="secondary">Encerrada</Badge>}
+          {endDate && !isEnded && (
+            <Badge variant="outline">{`Vigente até ${formatDate(endDate)}`}</Badge>
+          )}
         </div>
         {canEdit && (
           <div className="flex items-center gap-1">
-            {versionInEffect && (
+            {!isEnded && latestVersion && (
               <ShiftPatternSheet
                 mode="new-version"
                 label={`Nova versão de ${shiftPattern.name}`}
@@ -75,7 +90,7 @@ export const ShiftPatternSection = ({
                 defaultValues={{
                   ...getPatternFormValues(shiftPattern),
                   startDate: today,
-                  ...getVersionFormValues(versionInEffect)
+                  ...getVersionFormValues(latestVersion)
                 }}
               />
             )}
@@ -89,10 +104,27 @@ export const ShiftPatternSection = ({
           </div>
         )}
       </div>
-      {shiftPattern.versions.map((version) => {
+      <p className="-mt-2 text-sm text-muted-foreground">
+        {userCount > 0 ? (
+          <Link
+            href={`/funcionarios?escala=${shiftPattern.id}`}
+            className="text-foreground underline underline-offset-4"
+          >
+            {formatUserCount(userCount)}
+          </Link>
+        ) : (
+          'Nenhum funcionário segue a escala hoje'
+        )}
+      </p>
+      {shiftPattern.versions.map((version, index) => {
         const versionTitleId = `shift-pattern-version-${version.id}-title`
         const startDate = formatDate(version.startDate)
-        const status = getVersionStatus(version, versionInEffect, today)
+        const versionEndDate = getVersionEndDate(
+          shiftPattern.versions,
+          index,
+          endDate
+        )
+        const status = getVersionStatus(version, versionEndDate, today)
 
         return (
           <section
@@ -103,7 +135,7 @@ export const ShiftPatternSection = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-col gap-0.5">
                 <h3 id={versionTitleId} className="text-sm font-medium">
-                  {`A partir de ${startDate}`}
+                  {formatPeriod(version.startDate, versionEndDate)}
                   {status && (
                     <span className="font-normal text-muted-foreground">
                       {` · ${status}`}

@@ -24,6 +24,7 @@ import type { TRecordRetention } from '@/models/record-retention/types'
 import { restRestrictionModel } from '@/models/rest-restriction/model'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
+import { filterUsersFollowing } from '@/models/shift-assignment/utils'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { userModel } from '@/models/user/model'
 import type { TUserWithOrganization } from '@/models/user/types'
@@ -34,6 +35,10 @@ import {
   resolveOrganizationFilters
 } from '@/models/user/utils'
 
+export type TUsersPageFilters = TUsersFilterValues & {
+  shiftPattern: string | null
+}
+
 type TUsersPageData = {
   users: TUserWithOrganization[]
   employeeList: TEmployeeListRow[]
@@ -41,7 +46,7 @@ type TUsersPageData = {
   positions: string[]
   groups: UserGroup[]
   jobFunctions: JobFunction[]
-  filters: TUsersFilterValues
+  filters: TUsersPageFilters
   shiftPatterns: TShiftPatternWithVersions[]
   assignments: ShiftAssignment[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
@@ -60,6 +65,7 @@ export const getUsersPageData = async (searchParameters: {
   contractType?: string
   group?: string
   jobFunction?: string
+  shiftPattern?: string
 }): Promise<TUsersPageData> => {
   const {
     company: { id: companyId },
@@ -97,7 +103,7 @@ export const getUsersPageData = async (searchParameters: {
     organization,
     searchParameters
   )
-  const users = filterUsersByOrganization(
+  const filteredUsers = filterUsersByOrganization(
     filterUsers(allUsers, {
       name,
       position: position ?? undefined,
@@ -108,6 +114,12 @@ export const getUsersPageData = async (searchParameters: {
     organization
   )
   const today = wallClockNow().format('YYYY-MM-DD')
+  const shiftPatternId =
+    shiftPatterns.find(({ id }) => id === searchParameters.shiftPattern?.trim())
+      ?.id ?? null
+  const users = shiftPatternId
+    ? filterUsersFollowing(filteredUsers, shiftPatternId, assignments, today)
+    : filteredUsers
   return {
     users,
     employeeList: buildEmployeeListRows({
@@ -128,7 +140,8 @@ export const getUsersPageData = async (searchParameters: {
       status: status ? STATUS_PARAMS[status] : null,
       contractType: contractType ? CONTRACT_TYPE_PARAMS[contractType] : null,
       group: organizationFilters.group,
-      jobFunction: organizationFilters.jobFunction
+      jobFunction: organizationFilters.jobFunction,
+      shiftPattern: shiftPatternId
     },
     shiftPatterns,
     // The page reads the patterns once, so each link leaves its copy out

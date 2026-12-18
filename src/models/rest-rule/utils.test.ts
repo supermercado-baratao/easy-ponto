@@ -90,6 +90,7 @@ const createAssignment = (
   shiftPattern: {
     monthlyCompensation: compensatedHolidays,
     compensatedHolidays,
+    endDate: null,
     versions: [
       {
         id: 'version',

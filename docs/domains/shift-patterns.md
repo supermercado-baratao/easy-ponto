@@ -8,6 +8,16 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 - A time before the previous one is past midnight and is saved above 1440 minutes, in the day the shift starts: a day crosses midnight at most once, lasts under 24 hours and ends before the next cycle day starts.
 - `SHIFT_PATTERN_TEMPLATES` (6x1, 5x2 and 12x36) only fill the form: Easy Ponto never creates a pattern on its own, since each company builds its own (the report import is the exception, see [report import](./report-import.md#imported-schedules)).
 - A pattern linked to an employee can't be removed, since the links are the employee's history.
+- Each pattern in `/escalas` shows how many employees follow it today, the ones `/funcionarios` lists by default (the inactive ones left out), with a link to `/funcionarios?escala=<id>`.
+
+### End of a pattern (#293)
+
+- A pattern may have an end ("Vigente até"), the same for every version: a version already ends the day before the next one, so an end per version would leave gaps between them. "Nova versão" is another thing: it changes the times from a date, and the employees stay on the pattern.
+- The end can't be before the start of the last version, so a new version after the end is refused too: whoever continues the pattern moves or clears the end first.
+- After the end no day follows the pattern: the link stops being in effect there, so the day is `unassigned` in the journey, the calendar, the agenda, the rest rules, the schedule report and the pending items, and the regime limit stops checking it.
+- Saving the end closes on it, in the same transaction, the links that go past it, each with its event in the activity log, so the history and the employee's links show the right end. It is refused while a link starts after the end, which can't close on it: the editor removes that link first.
+- Moving the end later or clearing it doesn't reopen the closed links: the editor reopens them in the employee's links. A link to a pattern with an end can't start after it or go past it.
+- The report import only reuses a pattern without an end, since its links have none.
 
 ### 12x36 (#160)
 
@@ -21,7 +31,7 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 
 ## Links
 
-- Each employee is linked to the patterns with a start date, an optional end date and the cycle day the employee is in on the start date, which is what gives each employee a different day off on the same pattern. Changing pattern ends the link instead of removing it, so the history stays.
+- Each employee is linked ("Vincular a uma escala") to the patterns with a start date, an optional end date and the cycle day the employee is in on the start date, which is what gives each employee a different day off on the same pattern. Changing pattern ends the link instead of removing it, so the history stays.
 - An employee may follow several patterns at once: the pairs of the patterns in effect on a day add up, so a link is refused (`ShiftConflictError`) when, on any day, they overlap, the day passes 3 pairs or a shift starts before the night shift of the day before ends (checked up to the dates after which the days repeat).
 - The cycle day counts from the link's start date, modulo the cycle of the version in effect, so a change in the cycle length takes a new link.
 - `resolveDay` turns the links, the versions and the adjustments into the day (`work` with the pairs, `off` or `unassigned`), with the pre-assigned breaks, the 12x36 flags and the usual minutes.

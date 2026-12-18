@@ -62,11 +62,13 @@ const version = (
   }))
 })
 
-const assignment = (
-  data: Partial<Omit<TShiftAssignmentInput, 'shiftPattern'>> & {
-    versions: TShiftAssignmentInput['shiftPattern']['versions']
-  }
-): TShiftAssignmentInput => ({
+const assignment = ({
+  patternEndDate = null,
+  ...data
+}: Partial<Omit<TShiftAssignmentInput, 'shiftPattern'>> & {
+  versions: TShiftAssignmentInput['shiftPattern']['versions']
+  patternEndDate?: string | null
+}): TShiftAssignmentInput => ({
   id: 'assignment',
   startDate: '2026-11-02',
   endDate: null,
@@ -75,6 +77,7 @@ const assignment = (
   shiftPattern: {
     monthlyCompensation: false,
     compensatedHolidays: false,
+    endDate: patternEndDate,
     versions: data.versions.toSorted((a, b) =>
       b.startDate.localeCompare(a.startDate)
     )
@@ -167,6 +170,23 @@ describe('resolveDay', () => {
     expect(
       resolveDay({ date: '2026-11-06', assignments, adjustments: [] }).kind
     ).toBe('unassigned')
+  })
+
+  test('Leaves the days after the end of the pattern unassigned, even on a link without an end', () => {
+    const assignments = [
+      assignment({
+        startDate: '2026-11-02',
+        patternEndDate: '2026-11-05',
+        versions: [version('2026-01-01', [MORNING])]
+      })
+    ]
+
+    expect(
+      resolveDay({ date: '2026-11-05', assignments, adjustments: [] }).kind
+    ).toBe('work')
+    expect(
+      resolveDay({ date: '2026-11-06', assignments, adjustments: [] })
+    ).toMatchObject({ kind: 'unassigned', scheduledKind: 'unassigned' })
   })
 
   test('Adds up the pairs of the patterns in effect on the same day, in order', () => {
@@ -450,6 +470,17 @@ describe('findShiftConflict', () => {
       id: 'other',
       startDate: '2026-10-01',
       endDate: '2026-11-01'
+    })
+
+    expect(findShiftConflict(link([MORNING]), [ended])).toBeNull()
+  })
+
+  test('Ignores the links whose pattern ended before the new one starts', () => {
+    const ended = assignment({
+      id: 'other',
+      startDate: '2026-10-01',
+      patternEndDate: '2026-11-01',
+      versions: [version('2026-01-01', [MORNING])]
     })
 
     expect(findShiftConflict(link([MORNING]), [ended])).toBeNull()

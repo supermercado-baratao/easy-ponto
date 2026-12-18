@@ -1,0 +1,1 @@
+ALTER TABLE "shift_patterns" ADD COLUMN "end_date" date;

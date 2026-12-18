@@ -138,7 +138,7 @@ const RestBreaks = ({ breaks }: { breaks: TAssignmentRestBreak[] }) => (
 
 const getTitle = (editing: TShiftAssignmentFormValues | null): string => {
   if (!editing) return 'Escalas do funcionário'
-  return editing.id ? 'Editar escala do funcionário' : 'Ligar a uma escala'
+  return editing.id ? 'Editar escala do funcionário' : 'Vincular a uma escala'
 }
 
 const toFormValues = (
@@ -288,7 +288,7 @@ export const ShiftAssignmentsSheet = ({
               </ul>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Nenhuma escala ligada a este funcionário
+                Nenhuma escala vinculada a este funcionário
               </p>
             )}
             {shiftPatterns.length > 0 ? (
@@ -298,7 +298,7 @@ export const ShiftAssignmentsSheet = ({
                 className="self-start"
                 onClick={() => openForm(toFormValues(userId), createButtonId)}
               >
-                Ligar a uma escala
+                Vincular a uma escala
               </Button>
             ) : (
               <p className="text-sm">

@@ -642,6 +642,9 @@ export const shiftPatterns = pgTable(
     compensatedHolidays: boolean('compensated_holidays')
       .notNull()
       .default(false),
+    // The end belongs to the pattern, not to each version: a version already ends the day before the
+    // next one, so an end per version would leave gaps between them (#293)
+    endDate: dateOnly('end_date'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },

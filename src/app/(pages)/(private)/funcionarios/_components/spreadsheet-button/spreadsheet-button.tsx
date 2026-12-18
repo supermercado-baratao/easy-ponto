@@ -3,7 +3,6 @@
 import { Sheet } from 'lucide-react'
 import { type FormEvent, useId, useRef, useState } from 'react'
 
-import type { TUsersFilterValues } from '@/app/components/blocks/users-filter'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -17,12 +16,14 @@ import {
 import { Button } from '@/app/components/ui/shadcn/button'
 import { useDownload } from '@/app/hooks/use-download'
 
+import type { TUsersPageFilters } from '../../data'
+
 // The spreadsheet holds personal data (LGPD), so the download asks first; before hydration the
 // form still posts natively and downloads without the dialog (#222)
 export const SpreadsheetButton = ({
   filters
 }: {
-  filters: TUsersFilterValues
+  filters: TUsersPageFilters
 }) => {
   const formId = useId()
   // Safari doesn't focus a clicked button, so the dialog can't rely on the previously focused element
@@ -36,7 +37,8 @@ export const SpreadsheetButton = ({
     situacao: filters.status,
     contrato: filters.contractType,
     grupo: filters.group,
-    funcao: filters.jobFunction
+    funcao: filters.jobFunction,
+    escala: filters.shiftPattern
   }
 
   const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
