@@ -1,7 +1,6 @@
 import Link from 'next/link'
 
 import { BulkJustificationSheet } from '@/app/components/blocks/bulk-justification/bulk-justification-sheet'
-import type { TBulkJustificationUser } from '@/app/components/blocks/bulk-justification/types'
 import { JustificationProvider } from '@/app/components/blocks/day-actions/justification/justification-provider'
 import type { TPunchReasonOption } from '@/app/components/blocks/day-actions/punch-record/types'
 import { DAY_ACTIONS_FALLBACK_FOCUS } from '@/app/components/blocks/day-actions/utils'
@@ -11,6 +10,7 @@ import { MainContent as _MainContent } from '@/app/components/ui/custom/main-con
 import { Typography } from '@/app/components/ui/custom/typography'
 import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
+import type { TSheetUser } from '@/app/utils/sheet-users'
 import type {
   JobFunction,
   JustificationType,
@@ -70,7 +70,7 @@ export const MainContent = ({
   today: string
   justificationTypes: JustificationType[]
   punchReasons: TPunchReasonOption[]
-  bulkJustificationUsers: TBulkJustificationUser[]
+  bulkJustificationUsers: TSheetUser[]
   canEdit: boolean
 }) => (
   <>

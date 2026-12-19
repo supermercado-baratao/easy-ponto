@@ -89,6 +89,21 @@ export const shiftAssignmentRepository = {
     userIds: string[]
   ): Promise<TShiftAssignmentWithPattern[]> => await findManyByUserIds(userIds),
 
+  findUserIdsInCompany: async ({
+    userIds,
+    companyId
+  }: {
+    userIds: string[]
+    companyId: string
+  }): Promise<string[]> => {
+    if (userIds.length === 0) return []
+    const users = await database.query.users.findMany({
+      where: { id: { in: userIds }, companyId },
+      columns: { id: true }
+    })
+    return users.map(({ id }) => id)
+  },
+
   findUnique: async ({
     id,
     companyId
@@ -191,6 +206,40 @@ export const shiftAssignmentRepository = {
           .values(data)
           .returning()
         return assignment
+      },
+      audit
+    ),
+
+  // The links ended on the eve and the new ones are saved together, so either the whole change is saved or none (#294)
+  createMany: async (
+    {
+      closings,
+      assignments
+    }: {
+      closings: { ids: string[]; endDate: string } | null
+      assignments: TInputData<ShiftAssignment>[]
+    },
+    audit?: TAuditBuild<{
+      created: ShiftAssignment[]
+      closed: ShiftAssignment[]
+    }>
+  ): Promise<{ created: ShiftAssignment[]; closed: ShiftAssignment[] }> =>
+    await writeAudited(
+      undefined,
+      async (tx) => {
+        const closed =
+          closings && closings.ids.length > 0
+            ? await tx
+                .update(shiftAssignments)
+                .set({ endDate: closings.endDate })
+                .where(inArray(shiftAssignments.id, closings.ids))
+                .returning()
+            : []
+        const created = await tx
+          .insert(shiftAssignments)
+          .values(assignments)
+          .returning()
+        return { created, closed }
       },
       audit
     ),

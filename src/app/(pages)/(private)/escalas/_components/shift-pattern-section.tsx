@@ -8,6 +8,8 @@ import type {
 import { dayjs } from '@/infra/dayjs'
 
 import { CycleTable } from './cycle-table'
+import { LinkEmployeesSheet } from './link-employees-sheet/link-employees-sheet'
+import type { TLinkableEmployees } from './link-employees-sheet/types'
 import { RemoveButton } from './remove-button/remove-button'
 import { ShiftPatternSheet } from './shift-pattern-sheet/shift-pattern-sheet'
 import type { TShiftPatternFormValues } from './shift-pattern-sheet/types'
@@ -42,11 +44,13 @@ const formatUserCount = (count: number): string =>
 export const ShiftPatternSection = ({
   shiftPattern,
   userCount,
+  employees,
   today,
   canEdit
 }: {
   shiftPattern: TShiftPatternWithVersions
   userCount: number
+  employees: TLinkableEmployees
   today: string
   canEdit: boolean
 }) => {
@@ -80,7 +84,14 @@ export const ShiftPatternSection = ({
           )}
         </div>
         {canEdit && (
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
+            {!isEnded && (
+              <LinkEmployeesSheet
+                shiftPattern={shiftPattern}
+                {...employees}
+                today={today}
+              />
+            )}
             {!isEnded && latestVersion && (
               <ShiftPatternSheet
                 mode="new-version"

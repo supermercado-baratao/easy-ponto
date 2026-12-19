@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { TShiftAssignmentWithPattern } from '@/infra/database/types'
 
 import {
+  createManySchema,
   createSchema,
   findCompanyDaysParamsSchema,
   findManyByUserIdParamsSchema,
@@ -15,6 +16,17 @@ import {
 import type { TResolvedDay } from './utils'
 
 export type TShiftAssignmentCreateData = z.input<typeof createSchema>
+
+export type TShiftAssignmentCreateManyData = z.input<typeof createManySchema>
+
+// A refused employee keeps every link from being saved, so the result lists each refusal (#294)
+export type TShiftAssignmentRefusal = { userId: string; message: string }
+
+export type TShiftAssignmentCreateManyResult = {
+  refused: TShiftAssignmentRefusal[]
+  created: number
+  closed: number
+}
 
 export type TShiftAssignmentUpdateData = z.input<typeof updateSchema>
 

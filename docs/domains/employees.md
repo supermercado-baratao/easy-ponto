@@ -61,7 +61,7 @@ Code: `src/models/user/`, `src/models/contract-limit/`, `src/models/user-group/`
 
 ## Filters
 
-- `blocks/users-filter.tsx` filters by name, payroll position, function (the active ones, the payroll position included), group, status and contract type, by name in the URL (`?grupo=`, `?funcao=`, `?contrato=`, ...). It is used by `/funcionarios`, `/expedientes`, `/calendario` and the reports.
+- `blocks/users-filter.tsx` filters by name, payroll position, function (the active ones, the payroll position included), group, status and contract type, by name in the URL (`?grupo=`, `?funcao=`, `?contrato=`, ...). It is used by `/funcionarios`, `/expedientes`, `/calendario` and the reports, and, without the URL, by the sheets that pick employees (`src/app/utils/sheet-users.ts`): "Justificar vários" and "Vincular funcionários" of `/escalas`, which lists only the active employees and so leaves the status out.
 - `/funcionarios` also filters by pattern (`?escala=<id>`, the id since a pattern may be renamed): the employees with a link to it in effect today, the same ones `/escalas` counts and links to (see [shift patterns](./shift-patterns.md#end-of-a-pattern-293)). The spreadsheet and the print follow it too. It stays out of the shared filter, since the other pages pick the employees for a period, not for today.
 - In "Justificar vários" it filters on the client without the URL (see [justifications](./justifications.md#bulk-justification-221)).
 

@@ -238,4 +238,87 @@ test.describe('Shift patterns', () => {
       page.getByRole('region', { name: 'Plantão 12x36' })
     ).toHaveCount(0)
   })
+
+  test('Links many employees to a pattern, each from a cycle day of their own', async ({
+    page
+  }) => {
+    const [first, second] = deviceUsers
+    await page.goto('/escalas')
+    await page.getByRole('button', { name: 'Cadastrar escala' }).click()
+    const createSheet = page.getByRole('dialog', { name: 'Cadastrar escala' })
+    await createSheet.getByLabel('Nome').fill('Escala em lote')
+    await createSheet.getByLabel('Vigente a partir de').fill('2019-01-01')
+    await createSheet.getByRole('combobox', { name: 'Modelo' }).click()
+    await page.getByRole('option', { name: '5x2 (44 horas semanais)' }).click()
+    await createSheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(createSheet).toBeHidden()
+
+    await page
+      .getByRole('region', { name: 'Escala em lote' })
+      .getByRole('button', { name: 'Vincular funcionários a Escala em lote' })
+      .click()
+    const sheet = page.getByRole('dialog', { name: 'Vincular funcionários' })
+    await sheet.getByLabel('Início', { exact: true }).fill('2019-01-07')
+    await sheet.getByLabel('Fim (opcional)').fill('2019-01-31')
+    for (const { name } of [first, second]) {
+      await sheet.getByRole('searchbox', { name: 'Nome' }).fill(name)
+      await sheet.getByRole('button', { name: 'Filtrar' }).click()
+      await sheet.getByRole('checkbox', { name }).check()
+    }
+    const firstRow = sheet.getByRole('group', { name: first.name })
+    await firstRow
+      .getByRole('combobox', { name: 'Dia do ciclo no início' })
+      .click()
+    await page.getByRole('option', { name: /^Dia 1:/ }).click()
+    await expect(firstRow.getByText('Folgas: sábado e domingo')).toBeVisible()
+
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    const secondRow = sheet.getByRole('group', { name: second.name })
+    const secondCycleDay = secondRow.getByRole('combobox', {
+      name: 'Dia do ciclo no início'
+    })
+    await expect(secondCycleDay).toHaveAttribute('aria-invalid', 'true')
+    await secondCycleDay.click()
+    await page.getByRole('option', { name: 'Dia 6: folga' }).click()
+    await expect(secondRow.getByText('Folgas: segunda e terça')).toBeVisible()
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(sheet).toBeHidden()
+    await expect(
+      page.getByText('2 funcionários vinculados à escala!')
+    ).toBeVisible()
+
+    await page
+      .getByRole('region', { name: 'Escala em lote' })
+      .getByRole('button', { name: 'Vincular funcionários a Escala em lote' })
+      .click()
+    await sheet.getByLabel('Início', { exact: true }).fill('2019-01-07')
+    await sheet.getByLabel('Fim (opcional)').fill('2019-01-31')
+    await sheet.getByRole('searchbox', { name: 'Nome' }).fill(first.name)
+    await sheet.getByRole('button', { name: 'Filtrar' }).click()
+    await sheet.getByRole('checkbox', { name: first.name }).check()
+    await firstRow
+      .getByRole('combobox', { name: 'Dia do ciclo no início' })
+      .click()
+    await page.getByRole('option', { name: /^Dia 1:/ }).click()
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    const refusal = sheet.getByRole('alert')
+    await expect(refusal).toContainText('Nenhum vínculo foi salvo')
+    await expect(refusal).toContainText(`${first.name}: Em 07/01/2019,`)
+    await expect(refusal).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+
+    await page.goto('/funcionarios')
+    await page
+      .getByRole('table', { name: 'Funcionários' })
+      .getByRole('button', { name: `Escalas de ${second.name}` })
+      .click()
+    await expect(
+      page
+        .getByRole('dialog')
+        .getByRole('list', { name: 'Histórico de escalas' })
+    ).toContainText(
+      /Escala em lote\s*De 07\/01\/2019 a 31\/01\/2019, a partir do dia 6 do ciclo/
+    )
+  })
 })

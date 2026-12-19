@@ -40,6 +40,50 @@ const refinePeriod = (
 
 export const createSchema = z.object(assignmentShape).superRefine(refinePeriod)
 
+const cycleStartDaySchema = z.coerce.number().int().min(1).max(MAX_CYCLE_LENGTH)
+
+// Each employee keeps a cycle day of their own, which is what gives each one a different day off (#294)
+export const createManySchema = z
+  .object({
+    companyId: assignmentShape.companyId,
+    shiftPatternId: assignmentShape.shiftPatternId,
+    startDate: assignmentShape.startDate,
+    endDate: optionalDateSchema,
+    closeCurrent: z.stringbool().default(false),
+    userIds: z
+      .array(z.uuidv4(), { error: 'Marque ao menos um funcionário' })
+      .min(1, 'Marque ao menos um funcionário'),
+    cycleStartDays: z.array(z.string()).default([])
+  })
+  .superRefine((data, context) => {
+    refinePeriod(data, context)
+    if (new Set(data.userIds).size !== data.userIds.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['userIds'],
+        message: 'Um funcionário foi marcado mais de uma vez'
+      })
+    }
+    const missing = data.userIds.some(
+      (_, index) =>
+        !cycleStartDaySchema.safeParse(data.cycleStartDays[index] ?? '').success
+    )
+    if (missing) {
+      context.addIssue({
+        code: 'custom',
+        path: ['cycleStartDays'],
+        message: 'Selecione o dia do ciclo de cada funcionário marcado'
+      })
+    }
+  })
+  .transform(({ userIds, cycleStartDays, ...data }) => ({
+    ...data,
+    assignments: userIds.map((userId, index) => ({
+      userId,
+      cycleStartDay: cycleStartDaySchema.parse(cycleStartDays[index])
+    }))
+  }))
+
 export const updateSchema = z
   .object({ id: z.uuidv4(), ...assignmentShape })
   .superRefine(refinePeriod)

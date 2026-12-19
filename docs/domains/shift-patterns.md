@@ -37,6 +37,13 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 - `resolveDay` turns the links, the versions and the adjustments into the day (`work` with the pairs, `off` or `unassigned`), with the pre-assigned breaks, the 12x36 flags and the usual minutes.
 - The sheet also lists the days off of the schedule that break a rest restriction (see [rest rules](./rest-rules.md#restrictions-between-employees)).
 
+### Linking many employees (#294)
+
+- "Vincular funcionários", in each pattern of `/escalas` not yet ended, links several active employees at once, for the switch of a whole store between patterns: one start and one optional end for everyone, and a cycle day for each one, since it is what gives each employee a different day off. The cycle days come from the version in effect on the start, and each one shows the days off of its first week (the weekdays in a 7-day cycle, the dates in another one, whose days off move each week).
+- It only creates links: an employee's link is still edited in the "Escalas de ..." sheet.
+- "Encerrar os vínculos em vigor" ends on the eve of the start every link of the employee in effect on it, of any pattern, so the switch doesn't run into the conflict between the patterns. A link that starts on the start or later has no eve to end on, so it stays and the conflict refuses the new link.
+- The links are checked one by one with the ended links already applied, and a refused employee (a conflict, another company) keeps every link from being saved: the sheet lists who was refused and why. Otherwise the ended links and the new ones are saved in one transaction, each with its event in the activity log.
+
 ## Day adjustments
 
 - An adjustment (`shift_adjustments`, one per employee and date) replaces the whole day: `off`, `custom` (its own pairs) or `work` (a swapped day off with the pairs of the most frequent workday of one of the links in effect). It is planning, not an hours bank deduction, which stays in the compensation justifications.
