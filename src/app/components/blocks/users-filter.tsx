@@ -67,6 +67,7 @@ export const UsersFilter = <T extends TUsersFilterValues>({
   groups,
   jobFunctions,
   filters,
+  withStatus = true,
   children
 }: (
   | { path: string; onFilter?: never }
@@ -78,6 +79,8 @@ export const UsersFilter = <T extends TUsersFilterValues>({
   groups: UserGroup[]
   jobFunctions: JobFunction[]
   filters: T
+  // A sheet that lists only the active employees has no status to filter
+  withStatus?: boolean
   children?: ReactNode
 }) => {
   const router = useRouter()
@@ -171,15 +174,17 @@ export const UsersFilter = <T extends TUsersFilterValues>({
             className="w-56"
           />
         )}
-        <Select
-          id={`${idPrefix}situacao`}
-          name="situacao"
-          label="Situação"
-          placeholder="Situação"
-          options={STATUS_OPTIONS}
-          defaultValue={filters.status}
-          className="w-44"
-        />
+        {withStatus && (
+          <Select
+            id={`${idPrefix}situacao`}
+            name="situacao"
+            label="Situação"
+            placeholder="Situação"
+            options={STATUS_OPTIONS}
+            defaultValue={filters.status}
+            className="w-44"
+          />
+        )}
         <Select
           id={`${idPrefix}contrato`}
           name="contrato"

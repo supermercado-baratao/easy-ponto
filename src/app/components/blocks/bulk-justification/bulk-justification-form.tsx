@@ -31,6 +31,7 @@ import {
 import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import { filterSheetUsers, type TSheetUser } from '@/app/utils/sheet-users'
 import type {
   JobFunction,
   JustificationType,
@@ -41,14 +42,11 @@ import { previewBulkJustification, saveBulkJustification } from './actions'
 import { BulkJustificationPreview } from './bulk-justification-preview'
 import type {
   TBulkJustificationFormValues,
-  TBulkJustificationUser,
   TPreviewState,
   TSaveState
 } from './types'
-import { filterBulkJustificationUsers } from './utils'
 
-const getIds = (users: TBulkJustificationUser[]): string[] =>
-  users.map(({ id }) => id)
+const getIds = (users: TSheetUser[]): string[] => users.map(({ id }) => id)
 
 const getSavedMessage = (saved: number, excluded: number): string => {
   const message =
@@ -72,7 +70,7 @@ export const BulkJustificationForm = ({
   defaultValues,
   onSaved
 }: {
-  users: TBulkJustificationUser[]
+  users: TSheetUser[]
   positions: string[]
   groups: UserGroup[]
   jobFunctions: JobFunction[]
@@ -89,7 +87,7 @@ export const BulkJustificationForm = ({
   const previewReference = useRef<HTMLDivElement>(null)
   const organization = { groups, jobFunctions }
   const [filters, setFilters] = useState(defaultFilters)
-  const listed = filterBulkJustificationUsers(users, filters, organization)
+  const listed = filterSheetUsers(users, filters, organization)
   const [selected, setSelected] = useState(() => getIds(listed))
   const [reviewing, setReviewing] = useState(false)
   // The fields the save refused, shown on the form it goes back to
@@ -203,9 +201,7 @@ export const BulkJustificationForm = ({
   // Filtering marks everyone it finds, so only the employees on the screen are ever marked
   const handleFilter = (nextFilters: TUsersFilterValues): void => {
     setFilters(nextFilters)
-    setSelected(
-      getIds(filterBulkJustificationUsers(users, nextFilters, organization))
-    )
+    setSelected(getIds(filterSheetUsers(users, nextFilters, organization)))
   }
 
   const toggle = (userId: string, checked: boolean): void =>

@@ -8,6 +8,7 @@ import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import { formatDayTimes } from '@/app/utils/shift-pattern'
 import type {
   TShiftPatternVersionWithDays,
   TShiftPatternWithVersions
@@ -19,7 +20,6 @@ import type {
   TShiftAssignmentFormState,
   TShiftAssignmentFormValues
 } from './types'
-import { formatDayTimes } from './utils'
 
 export const ShiftAssignmentForm = ({
   shiftPatterns,

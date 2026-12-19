@@ -13,6 +13,7 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
+import type { TSheetUser } from '@/app/utils/sheet-users'
 import type {
   JobFunction,
   JustificationType,
@@ -20,10 +21,7 @@ import type {
 } from '@/infra/database/types'
 
 import { BulkJustificationForm } from './bulk-justification-form'
-import type {
-  TBulkJustificationFormValues,
-  TBulkJustificationUser
-} from './types'
+import type { TBulkJustificationFormValues } from './types'
 
 const NO_FILTERS: TUsersFilterValues = {
   name: '',
@@ -43,7 +41,7 @@ export const BulkJustificationSheet = ({
   defaultFilters = NO_FILTERS,
   defaultValues = {}
 }: {
-  users: TBulkJustificationUser[]
+  users: TSheetUser[]
   positions: string[]
   groups: UserGroup[]
   jobFunctions: JobFunction[]

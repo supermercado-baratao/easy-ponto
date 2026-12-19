@@ -31,6 +31,7 @@ import {
   ShiftConflictError
 } from './errors'
 import {
+  createManySchema,
   createSchema,
   findCompanyDaysParamsSchema,
   findManyByUserIdParamsSchema,
@@ -44,9 +45,12 @@ import type {
   TShiftAdjustmentRemoveParams,
   TShiftAdjustmentSaveData,
   TShiftAssignmentCreateData,
+  TShiftAssignmentCreateManyData,
+  TShiftAssignmentCreateManyResult,
   TShiftAssignmentFindCompanyDaysParams,
   TShiftAssignmentFindManyByUserIdParams,
   TShiftAssignmentFindUserDaysParams,
+  TShiftAssignmentRefusal,
   TShiftAssignmentRemoveParams,
   TShiftAssignmentUpdateData,
   TUserShiftDays
@@ -54,6 +58,7 @@ import type {
 import {
   findShiftConflict,
   isInEffect,
+  planEveClosings,
   resolveDays,
   SHIFT_ADJUSTMENT_KIND_LABELS,
   toPairs,
@@ -172,28 +177,32 @@ const assertUserInCompany = async (params: {
   }
 }
 
-const validateAssignment = async ({
-  id,
-  companyId,
-  userId,
-  shiftPatternId,
-  startDate,
-  endDate,
-  cycleStartDay
-}: Omit<ShiftAssignment, 'id' | 'createdAt' | 'updatedAt'> & {
-  id?: string
+const findShiftPattern = async (
+  id: string,
   companyId: string
-}): Promise<TShiftPatternWithVersions> => {
-  await assertUserInCompany({ userId, companyId })
+): Promise<TShiftPatternWithVersions> => {
   const shiftPattern = await shiftPatternRepository.findUnique({
-    id: shiftPatternId,
+    id,
     companyId
   })
   if (!shiftPattern) {
     throw new ShiftPatternNotFoundError(
-      `ShiftPattern ${shiftPatternId} not found in company ${companyId}`
+      `ShiftPattern ${id} not found in company ${companyId}`
     )
   }
+  return shiftPattern
+}
+
+// The pattern's end and cycle are the same for every employee, so a link many employees share checks them once
+const assertFitsShiftPattern = (
+  shiftPattern: TShiftPatternWithVersions,
+  {
+    startDate,
+    endDate,
+    cycleStartDays
+  }: { startDate: string; endDate: string | null; cycleStartDays: number[] },
+  cycleStartDayPath: string
+): void => {
   // A day past the pattern's end follows no version, so a link can't reach it (#293)
   if (shiftPattern.endDate !== null) {
     const patternEnd = dayjs(shiftPattern.endDate).format('DD/MM/YYYY')
@@ -213,15 +222,39 @@ const validateAssignment = async ({
     }
   }
   const version = selectVersionInEffect(shiftPattern.versions, startDate)
-  if (version && cycleStartDay > version.cycleLength) {
+  const outside = version
+    ? cycleStartDays.find((day) => day > version.cycleLength)
+    : undefined
+  if (version && outside !== undefined) {
     throwFieldError(
-      'cycleStartDay',
+      cycleStartDayPath,
       version.cycleLength === 1
         ? 'O ciclo da escala tem 1 dia'
         : `O ciclo da escala tem ${version.cycleLength} dias`,
-      cycleStartDay
+      outside
     )
   }
+}
+
+const validateAssignment = async ({
+  id,
+  companyId,
+  userId,
+  shiftPatternId,
+  startDate,
+  endDate,
+  cycleStartDay
+}: Omit<ShiftAssignment, 'id' | 'createdAt' | 'updatedAt'> & {
+  id?: string
+  companyId: string
+}): Promise<TShiftPatternWithVersions> => {
+  await assertUserInCompany({ userId, companyId })
+  const shiftPattern = await findShiftPattern(shiftPatternId, companyId)
+  assertFitsShiftPattern(
+    shiftPattern,
+    { startDate, endDate, cycleStartDays: [cycleStartDay] },
+    'cycleStartDay'
+  )
 
   const saved = await shiftAssignmentRepository.findManyByUserIds([userId])
   const others = saved.filter((assignment) => assignment.id !== id)
@@ -274,6 +307,120 @@ const create = async (
         after: row
       })
   )
+}
+
+const createMany = async (
+  data: TShiftAssignmentCreateManyData,
+  actor: TAuditActor
+): Promise<TShiftAssignmentCreateManyResult> => {
+  const {
+    companyId,
+    shiftPatternId,
+    startDate,
+    endDate,
+    closeCurrent,
+    assignments
+  } = createManySchema.parse(data)
+  const shiftPattern = await findShiftPattern(shiftPatternId, companyId)
+  assertFitsShiftPattern(
+    shiftPattern,
+    {
+      startDate,
+      endDate,
+      cycleStartDays: assignments.map(({ cycleStartDay }) => cycleStartDay)
+    },
+    'cycleStartDays'
+  )
+
+  const userIds = assignments.map(({ userId }) => userId)
+  const [companyUserIds, saved] = await Promise.all([
+    shiftAssignmentRepository.findUserIdsInCompany({ userIds, companyId }),
+    shiftAssignmentRepository.findManyByUserIds(userIds)
+  ])
+  const inCompany = new Set(companyUserIds)
+  const refused: TShiftAssignmentRefusal[] = []
+  const closings: {
+    before: TShiftAssignmentWithPattern
+    after: TShiftAssignmentWithPattern
+  }[] = []
+  for (const { userId, cycleStartDay } of assignments) {
+    if (!inCompany.has(userId)) {
+      refused.push({ userId, message: 'O funcionário não foi encontrado.' })
+      continue
+    }
+    const userAssignments = saved.filter(
+      (assignment) => assignment.userId === userId
+    )
+    const userClosings = closeCurrent
+      ? planEveClosings(userAssignments, startDate)
+      : []
+    const others = userAssignments.map(
+      (assignment) =>
+        userClosings.find(({ before }) => before.id === assignment.id)?.after ??
+        assignment
+    )
+    const conflict = findShiftConflict(
+      { id: '', startDate, endDate, cycleStartDay, shiftPattern },
+      others
+    )
+    if (conflict) {
+      refused.push({
+        userId,
+        message: new ShiftConflictError(conflict).message
+      })
+      continue
+    }
+    closings.push(...userClosings)
+  }
+  if (refused.length > 0) return { refused, created: 0, closed: 0 }
+
+  const closedBefore = new Map(
+    closings.map(({ before }) => [before.id, before])
+  )
+  const { created, closed } = await shiftAssignmentRepository.createMany(
+    {
+      closings:
+        closings.length > 0
+          ? {
+              ids: closings.map(({ before }) => before.id),
+              endDate: closings[0].after.endDate!
+            }
+          : null,
+      assignments: assignments.map(({ userId, cycleStartDay }) => ({
+        userId,
+        shiftPatternId,
+        startDate,
+        endDate,
+        cycleStartDay
+      }))
+    },
+    ({ created, closed }) => [
+      ...closed.map((row) => {
+        const before = closedBefore.get(row.id)!
+        return buildAssignmentEvent({
+          actor,
+          companyId,
+          action: 'update',
+          shiftPatternName: before.shiftPattern.name,
+          before: {
+            assignment: before,
+            shiftPatternName: before.shiftPattern.name
+          },
+          after: row
+        })
+      }),
+      ...created.map((row) =>
+        buildAssignmentEvent({
+          actor,
+          companyId,
+          action: 'create',
+          shiftPatternName: shiftPattern.name,
+          after: row
+        })
+      )
+    ]
+  )
+  return { refused: [], created: created.length, closed: closed.length }
 }
 
 const findAssignment = async (params: {
@@ -482,6 +629,7 @@ export const shiftAssignmentModel = {
   findManyByUserIds,
   countUsersInEffectByShiftPattern,
   create,
+  createMany,
   update,
   remove,
   findUserDays,

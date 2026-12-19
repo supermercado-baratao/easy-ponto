@@ -2,17 +2,20 @@ import { Header } from '@/app/components/blocks/header'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import type { TShiftPatternWithVersions } from '@/infra/database/types'
 
+import type { TLinkableEmployees } from './link-employees-sheet/types'
 import { ShiftPatternSection } from './shift-pattern-section'
 import { ShiftPatternSheet } from './shift-pattern-sheet/shift-pattern-sheet'
 
 export const MainContent = ({
   shiftPatterns,
   userCounts,
+  employees,
   today,
   canEdit
 }: {
   shiftPatterns: TShiftPatternWithVersions[]
   userCounts: Record<string, number>
+  employees: TLinkableEmployees
   today: string
   canEdit: boolean
 }) => (
@@ -33,6 +36,7 @@ export const MainContent = ({
             key={shiftPattern.id}
             shiftPattern={shiftPattern}
             userCount={userCounts[shiftPattern.id] ?? 0}
+            employees={employees}
             today={today}
             canEdit={canEdit}
           />

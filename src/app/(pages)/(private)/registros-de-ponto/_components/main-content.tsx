@@ -1,5 +1,4 @@
 import { BulkJustificationSheet } from '@/app/components/blocks/bulk-justification/bulk-justification-sheet'
-import type { TBulkJustificationUser } from '@/app/components/blocks/bulk-justification/types'
 import { DayActionsMenu } from '@/app/components/blocks/day-actions/day-actions-menu'
 import { JustificationProvider } from '@/app/components/blocks/day-actions/justification/justification-provider'
 import type { TPunchReasonOption } from '@/app/components/blocks/day-actions/punch-record/types'
@@ -14,6 +13,7 @@ import { Header } from '@/app/components/blocks/header'
 import { PunchRecordsTable } from '@/app/components/blocks/punch-records-table'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import { Typography } from '@/app/components/ui/custom/typography'
+import type { TSheetUser } from '@/app/utils/sheet-users'
 import type {
   JobFunction,
   JustificationType,
@@ -68,7 +68,7 @@ export const MainContent = ({
   restSwaps: TRestSwapAdjustment[]
   punchHistory: Record<string, TPunchRecordHistoryEvent[]>
   bulkJustification: {
-    users: TBulkJustificationUser[]
+    users: TSheetUser[]
     positions: string[]
     groups: UserGroup[]
     jobFunctions: JobFunction[]

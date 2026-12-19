@@ -9,11 +9,20 @@ import {
   resolveOrganizationFilters
 } from '@/models/user/utils'
 
-import type { TBulkJustificationUser } from './types'
+// Only what the filters read, so a sheet that picks employees takes no document of theirs to the client
+export type TSheetUser = Pick<
+  TUserWithOrganization,
+  | 'id'
+  | 'name'
+  | 'position'
+  | 'payrollPositionActive'
+  | 'status'
+  | 'contractType'
+  | 'groupIds'
+  | 'jobFunctions'
+>
 
-export const toBulkJustificationUsers = (
-  users: TUserWithOrganization[]
-): TBulkJustificationUser[] =>
+export const toSheetUsers = (users: TUserWithOrganization[]): TSheetUser[] =>
   users.map(
     ({
       id,
@@ -37,11 +46,11 @@ export const toBulkJustificationUsers = (
   )
 
 // The same filters the pages read from the URL, applied inside the sheet
-export const filterBulkJustificationUsers = (
-  users: TBulkJustificationUser[],
+export const filterSheetUsers = (
+  users: TSheetUser[],
   filters: TUsersFilterValues,
   organization: { groups: UserGroup[]; jobFunctions: JobFunction[] }
-): TBulkJustificationUser[] =>
+): TSheetUser[] =>
   filterUsersByOrganization(
     filterUsers(users, {
       name: filters.name,

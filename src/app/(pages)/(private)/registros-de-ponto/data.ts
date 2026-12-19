@@ -1,5 +1,5 @@
-import type { TBulkJustificationUser } from '@/app/components/blocks/bulk-justification/types'
-import { toBulkJustificationUsers } from '@/app/components/blocks/bulk-justification/utils'
+import type { TSheetUser } from '@/app/utils/sheet-users'
+import { toSheetUsers } from '@/app/utils/sheet-users'
 import { requireCompany } from '@/entry/session'
 import type {
   JobFunction,
@@ -34,7 +34,7 @@ import { getPositions, isInactiveUser } from '@/models/user/utils'
 
 // Only an editor justifies several employees, so only their page reads the groups and the functions
 type TBulkJustificationData = {
-  users: TBulkJustificationUser[]
+  users: TSheetUser[]
   positions: string[]
   groups: UserGroup[]
   jobFunctions: JobFunction[]
@@ -154,7 +154,7 @@ export const getPunchRecordsPageData = async ({
     restSwaps,
     punchHistory,
     bulkJustification: organization && {
-      users: toBulkJustificationUsers(organization.users),
+      users: toSheetUsers(organization.users),
       positions: getPositions(organization.users),
       groups: organization.groups,
       jobFunctions: organization.jobFunctions

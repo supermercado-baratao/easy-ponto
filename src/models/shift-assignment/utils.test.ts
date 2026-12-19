@@ -5,6 +5,8 @@ import type { TCycleDayTimes } from '@/models/shift-pattern/utils'
 import {
   findShiftConflict,
   getCycleDay,
+  listFirstWeekDaysOff,
+  planEveClosings,
   resolveDay,
   resolveDays,
   type TShiftAdjustmentInput,
@@ -484,5 +486,105 @@ describe('findShiftConflict', () => {
     })
 
     expect(findShiftConflict(link([MORNING]), [ended])).toBeNull()
+  })
+})
+
+const period = (
+  id: string,
+  startDate: string,
+  endDate: string | null,
+  patternEndDate: string | null = null
+): {
+  id: string
+  startDate: string
+  endDate: string | null
+  shiftPattern: { endDate: string | null }
+} => ({ id, startDate, endDate, shiftPattern: { endDate: patternEndDate } })
+
+describe('planEveClosings', () => {
+  test('ends on the eve the links in effect on the start', () => {
+    const closings = planEveClosings(
+      [
+        period('open', '2026-01-01', null),
+        period('ends-later', '2026-01-01', '2026-12-31'),
+        period('ends-on-start', '2026-01-01', '2026-03-01')
+      ],
+      '2026-03-01'
+    )
+    expect(
+      closings.map(({ before, after }) => [before.id, after.endDate])
+    ).toEqual([
+      ['open', '2026-02-28'],
+      ['ends-later', '2026-02-28'],
+      ['ends-on-start', '2026-02-28']
+    ])
+  })
+
+  test('leaves the links already ended before the start', () => {
+    expect(
+      planEveClosings(
+        [
+          period('ended', '2026-01-01', '2026-02-28'),
+          period('pattern-ended', '2026-01-01', null, '2026-02-15')
+        ],
+        '2026-03-01'
+      )
+    ).toEqual([])
+  })
+
+  test('leaves the links that start on the start or later', () => {
+    expect(
+      planEveClosings(
+        [
+          period('same-day', '2026-03-01', null),
+          period('later', '2026-04-01', null)
+        ],
+        '2026-03-01'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('listFirstWeekDaysOff', () => {
+  // 5x2: works on days 1 to 5, rests on days 6 and 7
+  const fiveByTwo = version('2026-01-01', [
+    MORNING,
+    MORNING,
+    MORNING,
+    MORNING,
+    MORNING,
+    OFF,
+    OFF
+  ])
+
+  test('lists the dates of the first week that fall on a day off', () => {
+    // 2026-03-02 is a Monday, so day 1 gives Saturday and Sunday off
+    expect(
+      listFirstWeekDaysOff({
+        version: fiveByTwo,
+        startDate: '2026-03-02',
+        cycleStartDay: 1
+      })
+    ).toEqual(['2026-03-07', '2026-03-08'])
+  })
+
+  test('moves the days off with the cycle day of the start', () => {
+    expect(
+      listFirstWeekDaysOff({
+        version: fiveByTwo,
+        startDate: '2026-03-02',
+        cycleStartDay: 6
+      })
+    ).toEqual(['2026-03-02', '2026-03-03'])
+  })
+
+  test('repeats a shorter cycle within the week', () => {
+    expect(
+      listFirstWeekDaysOff({
+        version: version('2026-01-01', TWELVE_BY_THIRTY_SIX),
+        startDate: '2026-03-02',
+        cycleStartDay: 1
+      })
+    ).toEqual(['2026-03-03', '2026-03-05', '2026-03-07'])
   })
 })

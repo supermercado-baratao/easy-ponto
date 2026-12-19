@@ -1,13 +1,13 @@
 import { z } from 'zod'
 
-import type { TBulkJustificationUser } from '@/app/components/blocks/bulk-justification/types'
-import { toBulkJustificationUsers } from '@/app/components/blocks/bulk-justification/utils'
 import type { TPunchReasonOption } from '@/app/components/blocks/day-actions/punch-record/types'
 import { getRestBalanceOfDay } from '@/app/components/blocks/day-actions/utils'
 import {
   CONTRACT_TYPE_PARAMS,
   getContractTypeFromParameter
 } from '@/app/utils/contract-type'
+import type { TSheetUser } from '@/app/utils/sheet-users'
+import { toSheetUsers } from '@/app/utils/sheet-users'
 import { getStatusFromParameter, STATUS_PARAMS } from '@/app/utils/user-status'
 import { requireCompany } from '@/entry/session'
 import type {
@@ -59,7 +59,7 @@ type TDailyAttendancePageData = {
   justificationTypes: JustificationType[]
   punchReasons: TPunchReasonOption[]
   // Only an editor justifies several employees
-  bulkJustificationUsers: TBulkJustificationUser[]
+  bulkJustificationUsers: TSheetUser[]
   canEdit: boolean
 }
 
@@ -179,7 +179,7 @@ export const getDailyAttendancePageData = async (searchParameters: {
     today,
     justificationTypes,
     punchReasons,
-    bulkJustificationUsers: canEdit ? toBulkJustificationUsers(allUsers) : [],
+    bulkJustificationUsers: canEdit ? toSheetUsers(allUsers) : [],
     canEdit
   }
 }

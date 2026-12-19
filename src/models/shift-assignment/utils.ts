@@ -3,6 +3,7 @@ import type {
   ShiftAdjustment,
   ShiftAssignment,
   ShiftPattern,
+  TShiftPatternVersionWithDays,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
@@ -469,3 +470,43 @@ export const findShiftConflict = (
   }
   return null
 }
+
+// A link that starts on the new start or later has no day before it to end on, so it stays and the
+// conflict check refuses the new link instead (#294)
+export const planEveClosings = <T extends TAssignmentPeriod>(
+  assignments: T[],
+  startDate: string
+): { before: T; after: T }[] => {
+  const eve = dayjs(startDate).subtract(1, 'day').format(DATE_FORMAT)
+  return assignments
+    .filter((assignment) => {
+      const endDate = getEffectiveEndDate(assignment)
+      return (
+        assignment.startDate < startDate &&
+        (endDate === null || endDate >= startDate)
+      )
+    })
+    .map((before) => ({ before, after: { ...before, endDate: eve } }))
+}
+
+// The days off of the first week, which a 7-day cycle repeats on the same weekdays (#294)
+export const listFirstWeekDaysOff = ({
+  version,
+  startDate,
+  cycleStartDay
+}: {
+  version: Pick<TShiftPatternVersionWithDays, 'cycleLength' | 'days'>
+  startDate: string
+  cycleStartDay: number
+}): string[] =>
+  Array.from({ length: 7 }, (_, index) =>
+    dayjs(startDate).add(index, 'day').format(DATE_FORMAT)
+  ).filter((date) => {
+    const cycleDay = getCycleDay(
+      { startDate, cycleStartDay },
+      version.cycleLength,
+      date
+    )
+    const day = version.days.find((item) => item.cycleDay === cycleDay)
+    return !day || isDayOff(day)
+  })
