@@ -94,6 +94,8 @@ export type TPendingItem = { key: string } & (
   | ({
       type: 'regime-limit'
       shiftPattern: Pick<ShiftPattern, 'id' | 'name'>
+      // The weekly limit is checked by each link, whose fixed days off change the week (#299)
+      user: TPendingItemUser | null
     } & Omit<TRegimeLimitBreak, 'versionId' | 'regimeVersionId'>)
   | {
       type: 'holiday-limit'

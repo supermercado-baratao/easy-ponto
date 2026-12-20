@@ -69,6 +69,17 @@ describe('createSchema', () => {
     ])
   })
 
+  test('Takes whole weeks in a weekly pattern', () => {
+    expect(
+      getIssues({ ...DAY_TIMES, kind: 'weekly', cycleLength: '10' })
+    ).toEqual([
+      { path: 'cycleLength', message: 'A escala semanal tem semanas inteiras' }
+    ])
+    expect(
+      parse({ ...DAY_TIMES, kind: 'weekly', cycleLength: '14' }).data
+    ).toMatchObject({ kind: 'weekly', version: { cycleLength: 14 } })
+  })
+
   test('Limits the cycle from 1 to 35 days', () => {
     expect(getIssues({ ...DAY_TIMES, cycleLength: '0' })).toEqual([
       { path: 'cycleLength', message: 'O ciclo deve ter pelo menos 1 dia' }

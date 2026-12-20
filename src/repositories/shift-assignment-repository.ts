@@ -38,7 +38,12 @@ import {
 
 type TAssignmentUpdateData = Pick<
   ShiftAssignment,
-  'id' | 'shiftPatternId' | 'startDate' | 'endDate' | 'cycleStartDay'
+  | 'id'
+  | 'shiftPatternId'
+  | 'startDate'
+  | 'endDate'
+  | 'cycleStartDay'
+  | 'daysOff'
 >
 
 // The origins of the swaps, whose two days are linked, so removing one of them removes the other

@@ -636,6 +636,8 @@ export const shiftPatterns = pgTable(
   {
     id: id(),
     name: text('name').notNull(),
+    // A weekly pattern starts its cycle on Monday, so each link's cycle day follows the weekday (#299)
+    kind: text('kind').notNull().default('cycle'),
     monthlyCompensation: boolean('monthly_compensation')
       .notNull()
       .default(false),
@@ -727,6 +729,9 @@ export const shiftAssignments = pgTable(
     startDate: dateOnly('start_date').notNull(),
     endDate: dateOnly('end_date'),
     cycleStartDay: integer('cycle_start_day').notNull(),
+    // The weekdays the employee is off beyond the pattern's days off, so one pattern serves several
+    // employees (#299)
+    daysOff: integer('days_off').array().notNull().default([]),
     userId: text('user_id').notNull(),
     shiftPatternId: text('shift_pattern_id').notNull(),
     ...timestamps()

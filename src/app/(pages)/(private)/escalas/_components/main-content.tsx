@@ -11,21 +11,24 @@ export const MainContent = ({
   userCounts,
   employees,
   today,
-  canEdit
+  canEdit,
+  openCreate
 }: {
   shiftPatterns: TShiftPatternWithVersions[]
   userCounts: Record<string, number>
   employees: TLinkableEmployees
   today: string
   canEdit: boolean
+  openCreate: boolean
 }) => (
   <>
     <Header title="Escalas">
       {canEdit && (
         <ShiftPatternSheet
           mode="create"
-          description="A escala repete um ciclo de dias de trabalho e de folga."
-          defaultValues={{ startDate: today }}
+          description="A escala repete uma semana (ou um ciclo de dias) de trabalho e de folga."
+          defaultValues={{ startDate: today, kind: 'weekly' }}
+          defaultOpen={openCreate}
         />
       )}
     </Header>

@@ -23,17 +23,12 @@ import {
 
 type TCompanyScopedId = { id: string; companyId: string }
 
+type TDefaultColumn =
+  'kind' | 'monthlyCompensation' | 'compensatedHolidays' | 'endDate'
+
 // The columns have a default, so the report import doesn't need to send them
-type TShiftPatternInsert = Omit<
-  TInputData<ShiftPattern>,
-  'monthlyCompensation' | 'compensatedHolidays' | 'endDate'
-> &
-  Partial<
-    Pick<
-      ShiftPattern,
-      'monthlyCompensation' | 'compensatedHolidays' | 'endDate'
-    >
-  >
+type TShiftPatternInsert = Omit<TInputData<ShiftPattern>, TDefaultColumn> &
+  Partial<Pick<ShiftPattern, TDefaultColumn>>
 
 export type TShiftPatternVersionData = {
   id?: string
@@ -174,6 +169,7 @@ export const shiftPatternRepository = {
     {
       companyId,
       name,
+      kind,
       monthlyCompensation,
       compensatedHolidays,
       endDate,
@@ -192,6 +188,7 @@ export const shiftPatternRepository = {
           .values({
             companyId,
             name,
+            kind,
             monthlyCompensation,
             compensatedHolidays,
             endDate
@@ -208,6 +205,7 @@ export const shiftPatternRepository = {
       id,
       companyId,
       name,
+      kind,
       monthlyCompensation,
       compensatedHolidays,
       endDate,
@@ -223,7 +221,13 @@ export const shiftPatternRepository = {
       async (tx) => {
         await tx
           .update(shiftPatterns)
-          .set({ name, monthlyCompensation, compensatedHolidays, endDate })
+          .set({
+            name,
+            kind,
+            monthlyCompensation,
+            compensatedHolidays,
+            endDate
+          })
           .where(
             and(
               eq(shiftPatterns.id, id),

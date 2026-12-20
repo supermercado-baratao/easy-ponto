@@ -6,6 +6,7 @@ import type {
   TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import { isWeekly, selectVersionInEffect } from '@/models/shift-pattern/utils'
 
 import { CycleTable } from './cycle-table'
 import { LinkEmployeesSheet } from './link-employees-sheet/link-employees-sheet'
@@ -60,6 +61,9 @@ export const ShiftPatternSection = ({
   // A new version takes the times of the latest one, the one a change usually starts from
   const [latestVersion] = shiftPattern.versions
   const hasManyVersions = shiftPattern.versions.length > 1
+  const weekly = isWeekly(shiftPattern)
+  // A copy starts from the times followed today, without the end and the links of the original
+  const copiedVersion = selectVersionInEffect(shiftPattern.versions, today)
   const newVersionButtonId = `shift-pattern-${shiftPattern.id}-new-version`
 
   return (
@@ -102,6 +106,24 @@ export const ShiftPatternSection = ({
                   ...getPatternFormValues(shiftPattern),
                   startDate: today,
                   ...getVersionFormValues(latestVersion)
+                }}
+              />
+            )}
+            {copiedVersion && (
+              <ShiftPatternSheet
+                mode="duplicate"
+                label={`Duplicar ${shiftPattern.name}`}
+                description={`Uma nova escala com os horários de ${shiftPattern.name}.`}
+                defaultValues={{
+                  name: `${shiftPattern.name} (cópia)`,
+                  kind: shiftPattern.kind,
+                  monthlyCompensation: String(shiftPattern.monthlyCompensation),
+                  compensatedHolidays: String(
+                    !shiftPattern.monthlyCompensation ||
+                      shiftPattern.compensatedHolidays
+                  ),
+                  startDate: today,
+                  ...getVersionFormValues(copiedVersion)
                 }}
               />
             )}
@@ -154,7 +176,7 @@ export const ShiftPatternSection = ({
                   )}
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  {getCycleSummary(version)}
+                  {getCycleSummary(version, weekly)}
                 </p>
                 {version.preAssignedBreak && (
                   <Badge variant="outline">Intervalo pré-assinalado</Badge>
@@ -188,6 +210,7 @@ export const ShiftPatternSection = ({
             </div>
             <CycleTable
               version={version}
+              weekly={weekly}
               labelledBy={`${titleId} ${versionTitleId}`}
             />
           </section>

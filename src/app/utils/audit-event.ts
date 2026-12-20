@@ -125,6 +125,11 @@ const FIELDS: Record<string, TField> = {
   note: { label: 'Observação' },
   shiftPattern: { label: 'Escala' },
   cycleStartDay: { label: 'Dia do ciclo no início' },
+  daysOff: { label: 'Folga fixa' },
+  patternKind: {
+    label: 'Tipo da escala',
+    values: { weekly: 'Semanal', cycle: 'Ciclo em dias' }
+  },
   kind: { label: 'Dia', values: SHIFT_ADJUSTMENT_KIND_LABELS },
   pairs: { label: 'Horários' },
   origin: {

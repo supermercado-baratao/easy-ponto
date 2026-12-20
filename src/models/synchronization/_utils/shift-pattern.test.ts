@@ -7,7 +7,7 @@ import type {
 } from '@/infra/database/types'
 import type { TReportSchedule } from '@/models/time-card-report/types'
 
-import { getShiftPatternsToImport, getWeekCycleDay } from './shift-pattern'
+import { getShiftPatternsToImport } from './shift-pattern'
 
 const COMPANY_ID = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
 
@@ -68,6 +68,7 @@ const toSavedPattern = ({
 >['shiftPatterns'][number]): TShiftPatternWithVersions => ({
   id: SAVED_ID,
   name,
+  kind: 'weekly',
   monthlyCompensation: false,
   compensatedHolidays: false,
   endDate: null,
@@ -92,14 +93,6 @@ const toSavedPattern = ({
       }))
     }
   ]
-})
-
-describe('getWeekCycleDay', () => {
-  test('Counts the week cycle from Monday', () => {
-    expect(getWeekCycleDay('2026-11-02')).toBe(1)
-    expect(getWeekCycleDay('2026-11-07')).toBe(6)
-    expect(getWeekCycleDay('2026-11-08')).toBe(7)
-  })
 })
 
 describe('getShiftPatternsToImport', () => {
@@ -209,6 +202,7 @@ describe('getShiftPatternsToImport', () => {
           endDate: null,
           // 2026-10-01 is a Thursday
           cycleStartDay: 4,
+          daysOff: [],
           createdAt: new Date(),
           updatedAt: new Date(),
           shiftPattern: savedPattern

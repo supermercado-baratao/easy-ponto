@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "aae907a9-7a91-4397-af62-cd6b2f0dc4fc",
+  "prevIds": [
+    "ae9ab54d-b550-44aa-bedf-f929d0a61097"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_assignments",
+        "days_off"
+      ],
+      "writes": [
+        "s|col|public.shift_assignments.days_off",
+        "n|col|public.shift_assignments.days_off",
+        "e|col|public.shift_assignments.days_off"
+      ],
+      "reads": [
+        "n|tbl|public.shift_assignments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_patterns",
+        "kind"
+      ],
+      "writes": [
+        "s|col|public.shift_patterns.kind",
+        "n|col|public.shift_patterns.kind",
+        "e|col|public.shift_patterns.kind"
+      ],
+      "reads": [
+        "n|tbl|public.shift_patterns",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignments",
+        "name": "days_off",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_patterns",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'cycle'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

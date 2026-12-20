@@ -7,6 +7,7 @@ export type TShiftPatternFormValues = Partial<
     | 'id'
     | 'versionId'
     | 'name'
+    | 'kind'
     | 'monthlyCompensation'
     | 'compensatedHolidays'
     | 'endDate'
@@ -27,4 +28,5 @@ export type TShiftPatternFormState = Omit<
   values?: TShiftPatternFormValues
 }
 
-export type TShiftPatternSheetMode = 'create' | 'new-version' | 'edit-version'
+export type TShiftPatternSheetMode =
+  'create' | 'duplicate' | 'new-version' | 'edit-version'

@@ -14,7 +14,7 @@ Code: `src/models/pending-item/`, `/pendencias` ("pendências" in the UI).
 - The dismissed employees still on the device (see [device](./device.md#device-commands-231)).
 - The overdue synchronization and the pending device swap (see [synchronization](./synchronization.md)).
 - The contracts without their limit, and the schedules past the limits of the contract type or with a minor's night work (see [employees](./employees.md#contract-limits-163)).
-- The patterns over the daily or the weekly limit of the regime, from today to the end of the next month.
+- The patterns over the daily limit of the regime and the active employees whose link passes the weekly one (with the fixed days off left out), from today to the end of the next month.
 - The holidays in the same period whose shift day (with the adjustments) passes the `holiday_limit` of the regime in effect, except the ones a 12x36 covers.
 - The alerts of the schedule agenda in its days (`SCHEDULE_AGENDA_DAYS`).
 - The alerts of the punches of the active employees in the `PUNCH_ALERT_DAYS` before today, whose link is "Ver", since the day was already worked.

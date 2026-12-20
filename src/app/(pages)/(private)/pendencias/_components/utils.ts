@@ -84,7 +84,7 @@ export const PENDING_ITEM_GROUPS: Record<
   'regime-limit': {
     title: 'Escalas acima do regime de jornada',
     description:
-      'Escalas em vigor de hoje até o fim do próximo mês que passam do limite diário ou semanal do regime de jornada, seja qual for o dia do ciclo em que o funcionário começa.'
+      'Escalas em vigor de hoje até o fim do próximo mês que passam do limite diário do regime de jornada, e funcionários cuja escala passa do limite semanal, conferido pelo vínculo de cada um, com a folga fixa descontada.'
   },
   'holiday-limit': {
     title: 'Feriados acima do limite',
@@ -218,10 +218,13 @@ export const getPendingItemLabel = (
       }
     }
     case 'regime-limit': {
-      return {
-        title: item.shiftPattern.name,
-        description: `A partir de ${dayjs(item.date).format('DD/MM/YYYY')} · ${getRegimeLimitLabel(item)}`
-      }
+      const description = `A partir de ${dayjs(item.date).format('DD/MM/YYYY')} · ${getRegimeLimitLabel(item)}`
+      return item.user
+        ? {
+            title: item.user.name,
+            description: `${item.shiftPattern.name} · ${description}`
+          }
+        : { title: item.shiftPattern.name, description }
     }
     case 'holiday-limit': {
       return {
@@ -380,7 +383,9 @@ export const getResolvePath = (item: TPendingItem): string => {
       return `/registros-de-ponto?${parameters.toString()}`
     }
     case 'regime-limit': {
-      return '/escalas'
+      return item.user
+        ? `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.user.id }).toString()}`
+        : '/escalas'
     }
     case 'holiday-limit': {
       return `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.user.id }).toString()}`

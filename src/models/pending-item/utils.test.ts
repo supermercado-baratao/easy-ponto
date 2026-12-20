@@ -6,6 +6,7 @@ import type {
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { toTerminationNegativeBalances } from '@/models/journey-regime/utils'
+import type { TRestUserDays } from '@/models/rest-rule/utils'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import type { TSignatureAnswer } from '@/models/time-sheet-signature/types'
 import { getPlaceholderName } from '@/models/user/utils'
@@ -140,6 +141,7 @@ const regimeVersion = (
 const sixByOne: TShiftPatternWithVersions = {
   id: 'six-by-one',
   name: '6x1',
+  kind: 'cycle',
   monthlyCompensation: false,
   compensatedHolidays: false,
   endDate: null,
@@ -875,21 +877,44 @@ describe('detectRestRestrictionBreaks', () => {
     ])
   })
 
-  test('Lists the patterns over the weekly limit of the regime from the version that lowers it', () => {
+  test('Lists the employees over the weekly limit of the regime from the version that lowers it, with the fixed days off left out', () => {
+    const link = (
+      id: string,
+      daysOff: number[]
+    ): TRestUserDays['assignments'][number] => ({
+      id,
+      // A Monday, the first day of the cycle
+      startDate: '2026-01-05',
+      endDate: null,
+      cycleStartDay: 1,
+      daysOff,
+      shiftPatternId: 'six-by-one',
+      shiftPattern: sixByOne
+    })
     const items = detectPendingItems(
       createContext({
+        users: [ana, bruno],
         shiftPatterns: [sixByOne],
+        restDays: [
+          { userId: 'ana', assignments: [link('ana-link', [])], days: [] },
+          {
+            userId: 'bruno',
+            assignments: [link('bruno-link', [6])],
+            days: []
+          }
+        ],
         regimeVersions: [
           regimeVersion('forty-four', '1988-10-05', 44 * 60),
           regimeVersion('forty-two', '2026-12-16', 42 * 60)
         ]
       })
     )
-    expect(items).toEqual([
+    expect(items.filter(({ type }) => type === 'regime-limit')).toEqual([
       {
-        key: 'regime-limit:weekly:six-by-one-version:forty-two',
+        key: 'regime-limit:weekly:ana-link:six-by-one-version:forty-two',
         type: 'regime-limit',
         shiftPattern: { id: 'six-by-one', name: '6x1' },
+        user: ana,
         limit: 'weekly',
         mode: 'week',
         date: '2026-12-16',
