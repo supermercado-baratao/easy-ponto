@@ -101,6 +101,10 @@ export type TSynchronizationRequestMessage = {
 }
 
 // The agent doesn't know its company, so the app names the channel its token listens to
+export type TAgentCheck = {
+  companyName: string
+}
+
 export type TRealtimeToken = {
   channel: string
   tokenRequest: TokenRequest

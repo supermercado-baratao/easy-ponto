@@ -12,20 +12,48 @@ import { SYNCHRONIZATION_INTERVAL_HOURS } from '@/models/synchronization/utils'
 
 import { createAppClient } from './client'
 import { listenForRequests } from './realtime'
+import { parseAppUrls } from './urls'
 
 const log = (message: string): void => {
   console.log(`[${new Date().toISOString()}] ${message}`)
 }
 
-const url = process.env.EASY_PONTO_URL
+const urls = parseAppUrls(process.env.EASY_PONTO_URL)
 const token = process.env.EASY_PONTO_TOKEN
-if (!url || !token) {
+if (!token || urls.length === 0) {
   throw new Error(
     'Defina EASY_PONTO_URL e EASY_PONTO_TOKEN no arquivo .env do agente de sincronização.'
   )
 }
 
-const client = createAppClient({ url, token })
+const client = createAppClient({
+  urls,
+  token,
+  onAddressChange: (url, skipped) => {
+    const reasons = skipped.map(({ message }) => message).join('; ')
+    log(
+      reasons
+        ? `Usando o endereço ${url}, já que os anteriores falharam (${reasons}).`
+        : `Usando o endereço ${url}.`
+    )
+  }
+})
+
+// A wrong address or token shows in the log when the agent starts, not on the first synchronization (#308)
+const checkAddresses = async (): Promise<void> => {
+  try {
+    const checks = await client.check()
+    for (const check of checks) {
+      log(
+        'companyName' in check
+          ? `Endereço ${check.url}: Easy Ponto de ${check.companyName}.`
+          : `Endereço ${check.url}: ${check.failure}`
+      )
+    }
+  } catch (error) {
+    logError('Não foi possível testar os endereços do Easy Ponto', error)
+  }
+}
 
 // The device session lives as long as the agent, since the agent has no database (#196)
 const state: {
@@ -138,14 +166,12 @@ const listen = async (): Promise<void> => {
   }
 }
 
-void listen()
-void synchronize()
-void runCommands()
-setInterval(
-  () => {
-    void listen()
-    void synchronize()
-    void runCommands()
-  },
-  SYNCHRONIZATION_INTERVAL_HOURS * 60 * 60 * 1000
-)
+const run = (): void => {
+  void listen()
+  void synchronize()
+  void runCommands()
+}
+
+// The bundle is CommonJS, which has no top-level await, and the check logs before the first run
+void checkAddresses().then(run)
+setInterval(run, SYNCHRONIZATION_INTERVAL_HOURS * 60 * 60 * 1000)

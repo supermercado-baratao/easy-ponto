@@ -42,7 +42,7 @@ nano .env
 
 Preencha as duas linhas depois do `=`, sem espaços e sem aspas:
 
-- `EASY_PONTO_URL`: o endereço do Easy Ponto, o mesmo que você abre no navegador.
+- `EASY_PONTO_URL`: o endereço do Easy Ponto, o mesmo que você abre no navegador. Se o mesmo Easy Ponto também abre por outro endereço (por exemplo, um computador da loja), coloque os dois separados por vírgula, sem espaço: o agente usa o primeiro e passa para o seguinte só quando o anterior não responde.
 - `EASY_PONTO_TOKEN`: o token do passo anterior. Para colar no terminal, use Ctrl + Shift + V ou o botão direito do mouse.
 
 O arquivo fica assim (com o seu endereço e o seu token):
@@ -74,6 +74,8 @@ O agente também escreve no log o que fez:
 ```bash
 docker compose logs -f
 ```
+
+Assim que inicia, o agente testa cada endereço de `EASY_PONTO_URL` e escreve no log o nome da empresa que encontrou nele ou o motivo da falha: sem resposta (endereço errado ou fora do ar), uma resposta que não é do Easy Ponto ou o token inválido. Quando passa a usar outro endereço, ele também avisa no log.
 
 ## 5. Sincronize na hora
 
