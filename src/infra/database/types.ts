@@ -45,6 +45,13 @@ export type ShiftPatternVersion =
   typeof schema.shiftPatternVersions.$inferSelect
 export type ShiftPatternVersionDay =
   typeof schema.shiftPatternVersionDays.$inferSelect
+export type ShiftPatternPeriod = typeof schema.shiftPatternPeriods.$inferSelect
+export type ShiftPatternPeriodMonth =
+  typeof schema.shiftPatternPeriodMonths.$inferSelect
+export type ShiftPatternVariantDay =
+  typeof schema.shiftPatternVariantDays.$inferSelect
+export type ShiftAssignmentStage =
+  typeof schema.shiftAssignmentStages.$inferSelect
 export type ShiftAdjustment = typeof schema.shiftAdjustments.$inferSelect
 export type Synchronization = typeof schema.synchronizations.$inferSelect
 
@@ -128,15 +135,25 @@ export type TMemberWithUser = Member & {
   user: AuthUser
 }
 
+export type TShiftPatternPeriodWithMonths = ShiftPatternPeriod & {
+  months: ShiftPatternPeriodMonth[]
+}
+
 export type TShiftPatternVersionWithDays = ShiftPatternVersion & {
   days: ShiftPatternVersionDay[]
+  periods: TShiftPatternPeriodWithMonths[]
+  variantDays: ShiftPatternVariantDay[]
 }
 
 export type TShiftPatternWithVersions = ShiftPattern & {
   versions: TShiftPatternVersionWithDays[]
 }
 
-export type TShiftAssignmentWithPattern = ShiftAssignment & {
+export type TShiftAssignmentWithStages = ShiftAssignment & {
+  stages: ShiftAssignmentStage[]
+}
+
+export type TShiftAssignmentWithPattern = TShiftAssignmentWithStages & {
   shiftPattern: TShiftPatternWithVersions
 }
 

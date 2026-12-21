@@ -44,10 +44,14 @@ const assignment = (
         cycleLength: days.length,
         shiftPatternId: 'pattern',
         preAssignedBreak: false,
+        rotationStages: 0,
         createdAt: new Date(),
         updatedAt: new Date(),
+        periods: [],
+        variantDays: [],
         days: days.map((day, index) => ({
           ...day,
+          normalMinutes: null,
           id: `day-${index}`,
           cycleDay: index + 1,
           versionId: 'version',
@@ -68,6 +72,7 @@ const day = (date: string, kind: TResolvedDay['kind']): TResolvedDay => ({
   pairs: [],
   adjusted: false,
   usualMinutes: 0,
+  normalMinutes: 0,
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false

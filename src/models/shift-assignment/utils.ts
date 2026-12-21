@@ -2,18 +2,25 @@ import { TIME_PAIRS } from '@/constants/time'
 import type {
   ShiftAdjustment,
   ShiftAssignment,
+  ShiftAssignmentStage,
   ShiftPattern,
   TShiftPatternVersionWithDays,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import {
+  countMonths,
+  findPeriod,
   getDayTimes,
+  getNormalMinutes,
   isDayOff,
   MAX_CYCLE_LENGTH,
   MINUTES_PER_DAY,
+  selectDayTimes,
   selectVersionInEffect,
-  type TCycleDayTimes
+  type TCycleDayTimes,
+  toMonthKey,
+  type TScheduleDayTimes
 } from '@/models/shift-pattern/utils'
 
 export const SHIFT_ADJUSTMENT_KINDS = ['work', 'off', 'custom'] as const
@@ -42,11 +49,14 @@ export type TShiftAdjustmentOrigin = (typeof SHIFT_ADJUSTMENT_ORIGINS)[number]
 
 export const MAX_DAY_PAIRS = TIME_PAIRS.length
 
+export type TStageMark = Pick<ShiftAssignmentStage, 'month' | 'stage'>
+
 export type TShiftAssignmentInput = Pick<
   ShiftAssignment,
   'id' | 'startDate' | 'endDate' | 'cycleStartDay'
 > &
-  Partial<Pick<ShiftAssignment, 'daysOff'>> & {
+  Partial<Pick<ShiftAssignment, 'daysOff' | 'rotationStage'>> & {
+    stages?: TStageMark[]
     shiftPattern: Pick<
       TShiftPatternWithVersions,
       'versions' | 'monthlyCompensation' | 'compensatedHolidays' | 'endDate'
@@ -70,6 +80,8 @@ export type TResolvedDay = {
   adjusted: boolean
   // The pattern's day without the adjustments, which a rest moved in the month is compensated against (#285)
   scheduledKind: 'work' | 'off' | 'unassigned'
+  // The load due, below the pairs when part of them is planned overtime (#300)
+  normalMinutes: number
   // The day off credited for a worked holiday may last the workday without the holiday's adjustment,
   // which is usually a shorter shift (#137)
   usualMinutes: number
@@ -145,6 +157,61 @@ export const toPairs = (times: TCycleDayTimes): TShiftPair[] =>
     ({ entry, exit }) => times[entry] !== null && times[exit] !== null
   ).map(({ entry, exit }) => ({ entry: times[entry]!, exit: times[exit]! }))
 
+// The link starts in its stage, and each mark moves it to another one from its month: the rotation moves
+// one stage a month from the last of them (#300)
+export const getRotationStage = (
+  {
+    startDate,
+    rotationStage,
+    stages = []
+  }: Pick<TShiftAssignmentInput, 'startDate' | 'rotationStage' | 'stages'>,
+  stageCount: number,
+  month: string
+): number | null => {
+  if (stageCount < 2) return null
+  const marks = [
+    {
+      month: toMonthKey(startDate),
+      stage: typeof rotationStage === 'number' ? rotationStage : 1
+    },
+    ...stages
+  ].toSorted((a, b) => a.month.localeCompare(b.month))
+  const mark = marks.findLast((item) => item.month <= month) ?? marks[0]
+  const index = (mark.stage - 1 + countMonths(mark.month, month)) % stageCount
+  return ((index + stageCount) % stageCount) + 1
+}
+
+// The most stages of the pattern's versions: a link of a pattern with a rotation in any version has a stage
+export const getRotationStageCount = ({
+  versions
+}: {
+  versions: Pick<TShiftPatternVersionWithDays, 'rotationStages'>[]
+}): number =>
+  Math.max(0, ...versions.map(({ rotationStages }) => rotationStages))
+
+// A period that runs into the next month keeps the stage of the month it starts, so the times don't change
+// in the middle of it (#300)
+export const getDayVariant = (
+  assignment: Pick<
+    TShiftAssignmentInput,
+    'startDate' | 'rotationStage' | 'stages'
+  >,
+  version: Pick<TShiftPatternVersionWithDays, 'rotationStages'> & {
+    periods?: TShiftPatternVersionWithDays['periods']
+  },
+  date: string
+): { period: number | null; stage: number | null } => {
+  const period = findPeriod(version.periods ?? [], date)
+  return {
+    period: period?.position ?? null,
+    stage: getRotationStage(
+      assignment,
+      version.rotationStages,
+      period?.month ?? toMonthKey(date)
+    )
+  }
+}
+
 export const isFixedDayOff = (
   { daysOff }: Partial<Pick<ShiftAssignment, 'daysOff'>>,
   date: string
@@ -154,18 +221,19 @@ export const isFixedDayOff = (
 export const getCycleDayTimes = (
   assignment: TShiftAssignmentInput,
   date: string
-): TCycleDayTimes | null => {
+): TScheduleDayTimes | null => {
   const version = selectVersionInEffect(assignment.shiftPattern.versions, date)
   if (!version) return null
   const cycleDay = getCycleDay(assignment, version.cycleLength, date)
-  return version.days.find((day) => day.cycleDay === cycleDay) ?? null
+  const { period, stage } = getDayVariant(assignment, version, date)
+  return selectDayTimes(version, cycleDay, period, stage)
 }
 
 // A fixed day off counts as a day off of the pattern, so every reader of the days treats it the same (#299)
 const getPatternDay = (
   assignment: TShiftAssignmentInput,
   date: string
-): TCycleDayTimes | null =>
+): TScheduleDayTimes | null =>
   isFixedDayOff(assignment, date) ? null : getCycleDayTimes(assignment, date)
 
 const hasPreAssignedBreak = (
@@ -175,11 +243,11 @@ const hasPreAssignedBreak = (
   selectVersionInEffect(shiftPattern.versions, date)?.preAssignedBreak ?? false
 
 // The workday that repeats the most is the pattern's load, the one a swapped day off follows
-export const getUsualWorkday = (version: {
-  days: TCycleDayTimes[]
-}): TCycleDayTimes | null => {
+export const getUsualWorkday = <T extends TCycleDayTimes>(version: {
+  days: T[]
+}): T | null => {
   const workdays = version.days.filter((day) => !isDayOff(day))
-  let usual: TCycleDayTimes | null = null
+  let usual: T | null = null
   let usualCount = 0
   for (const workday of workdays) {
     const key = getDayTimes(workday).join(',')
@@ -201,7 +269,7 @@ export const getUsualWorkday = (version: {
 export const getDayOffWorkday = (
   assignment: TShiftAssignmentInput,
   date: string
-): TCycleDayTimes | null => {
+): TScheduleDayTimes | null => {
   if (isFixedDayOff(assignment, date)) {
     const day = getCycleDayTimes(assignment, date)
     if (day && !isDayOff(day)) return day
@@ -210,20 +278,31 @@ export const getDayOffWorkday = (
   return version ? getUsualWorkday(version) : null
 }
 
-const sumPairs = (pairs: TShiftPair[]): number =>
+export const sumPairs = (pairs: TShiftPair[]): number =>
   pairs.reduce((total, { entry, exit }) => total + exit - entry, 0)
+
+const sumNormalMinutes = (
+  inEffect: TShiftAssignmentInput[],
+  date: string
+): number => {
+  let total = 0
+  for (const assignment of inEffect) {
+    const day = getPatternDay(assignment, date)
+    if (day) total += getNormalMinutes(day)
+  }
+  return total
+}
 
 const getUsualMinutes = (
   inEffect: TShiftAssignmentInput[],
-  basePairs: TShiftPair[],
   date: string
 ): number => {
-  const minutes = sumPairs(basePairs)
+  const minutes = sumNormalMinutes(inEffect, date)
   if (minutes > 0) return minutes
   let total = 0
   for (const assignment of inEffect) {
     const workday = getDayOffWorkday(assignment, date)
-    if (workday) total += sumPairs(toPairs(workday))
+    if (workday) total += getNormalMinutes(workday)
   }
   return total
 }
@@ -265,6 +344,7 @@ type TResolvedDayBase = Pick<
 const toResolvedDay = (
   date: string,
   pairs: TShiftPair[],
+  normalMinutes: number,
   adjusted: boolean,
   preAssignedBreaks: TBreak[],
   base: TResolvedDayBase
@@ -272,6 +352,7 @@ const toResolvedDay = (
   date,
   kind: pairs.length > 0 ? 'work' : 'off',
   pairs: sortPairs(pairs),
+  normalMinutes,
   adjusted,
   preAssignedBreaks,
   ...base
@@ -292,6 +373,7 @@ const resolveAdjustment = (
     return toResolvedDay(
       date,
       pairs,
+      sumPairs(pairs),
       true,
       isPreAssigned ? getBreaks(pairs) : [],
       base
@@ -309,12 +391,13 @@ const resolveAdjustment = (
     return toResolvedDay(
       date,
       pairs,
+      workday ? getNormalMinutes(workday) : 0,
       true,
       version?.preAssignedBreak ? getBreaks(pairs) : [],
       base
     )
   }
-  return toResolvedDay(date, [], true, [], base)
+  return toResolvedDay(date, [], 0, true, [], base)
 }
 
 const getScheduledKind = (
@@ -343,7 +426,7 @@ export const resolveDay = ({
   })
   const base: TResolvedDayBase = {
     scheduledKind: getScheduledKind(inEffect, basePairs),
-    usualMinutes: getUsualMinutes(inEffect, basePairs, date),
+    usualMinutes: getUsualMinutes(inEffect, date),
     monthlyCompensation: inEffect.some(
       ({ shiftPattern }) => shiftPattern.monthlyCompensation
     ),
@@ -361,6 +444,7 @@ export const resolveDay = ({
       date,
       kind: 'unassigned',
       pairs: [],
+      normalMinutes: 0,
       adjusted: false,
       scheduledKind: 'unassigned',
       usualMinutes: 0,
@@ -372,6 +456,7 @@ export const resolveDay = ({
   return toResolvedDay(
     date,
     basePairs,
+    sumNormalMinutes(inEffect, date),
     false,
     getPreAssignedBreaks(inEffect, basePairs, date),
     base
@@ -430,6 +515,35 @@ const greatestCommonDivisor = (a: number, b: number): number =>
 const leastCommonMultiple = (a: number, b: number): number =>
   (a * b) / greatestCommonDivisor(a, b)
 
+// The periods of the month and the monthly rotation only repeat with the cycles after decades, so their
+// days are checked for a bounded time after the last event instead (#300)
+export const MONTHLY_CHECK_YEARS = 2
+
+const hasMonthlyVariants = ({ shiftPattern }: TShiftAssignmentInput): boolean =>
+  shiftPattern.versions.some(
+    (version) =>
+      (version.periods?.length ?? 0) > 0 || version.rotationStages >= 2
+  )
+
+// The start, the end, the versions, the dates of a period in a month and the stage marks change the days
+export const listScheduleEvents = (
+  assignments: TShiftAssignmentInput[]
+): string[] =>
+  assignments.flatMap((assignment) => {
+    const endDate = getEffectiveEndDate(assignment)
+    return [
+      assignment.startDate,
+      ...(endDate ? [endDate] : []),
+      ...(assignment.stages ?? []).map(({ month }) => month),
+      ...assignment.shiftPattern.versions.flatMap((version) => [
+        version.startDate,
+        ...(version.periods ?? []).flatMap(({ months }) =>
+          months.map(({ endDate }) => endDate)
+        )
+      ])
+    ]
+  })
+
 // Past the last start, end or version of the patterns involved, the days repeat every common
 // multiple of their cycles, so checking one such period covers every later date
 const getConflictCheckEndDate = (
@@ -437,17 +551,9 @@ const getConflictCheckEndDate = (
   others: TShiftAssignmentInput[]
 ): string => {
   const involved = [assignment, ...others]
-  const events = involved.flatMap((involvedAssignment) => {
-    const endDate = getEffectiveEndDate(involvedAssignment)
-    return [
-      involvedAssignment.startDate,
-      ...(endDate ? [endDate] : []),
-      ...involvedAssignment.shiftPattern.versions.map(
-        ({ startDate }) => startDate
-      )
-    ]
-  })
-  const lastEvent = events.toSorted((a, b) => a.localeCompare(b)).at(-1)!
+  const lastEvent = listScheduleEvents(involved)
+    .toSorted((a, b) => a.localeCompare(b))
+    .at(-1)!
   let period = 1
   for (const { shiftPattern } of involved) {
     for (const { cycleLength } of shiftPattern.versions) {
@@ -455,6 +561,12 @@ const getConflictCheckEndDate = (
     }
   }
   const periodicEnd = dayjs(lastEvent)
+    .add(
+      involved.some((item) => hasMonthlyVariants(item))
+        ? MONTHLY_CHECK_YEARS
+        : 0,
+      'year'
+    )
     .add(Math.max(period, MAX_CYCLE_LENGTH), 'day')
     .format(DATE_FORMAT)
   const endDate = getEffectiveEndDate(assignment)
@@ -537,3 +649,30 @@ export const listFirstWeekDaysOff = ({
     const day = version.days.find((item) => item.cycleDay === cycleDay)
     return !day || isDayOff(day)
   })
+
+export type TStageMembers = { stage: number; assignmentIds: string[] }
+
+// Who follows each stage of the rotation in the month of the date, the empty stages included, so a stage
+// left without anyone shows (#300)
+export const groupStageMembers = (
+  assignments: (TShiftAssignmentInput & { id: string })[],
+  date: string
+): TStageMembers[] => {
+  const inEffect = assignments.filter((assignment) =>
+    isInEffect(assignment, date)
+  )
+  const [first] = inEffect
+  if (!first) return []
+  const version = selectVersionInEffect(first.shiftPattern.versions, date)
+  const count = version?.rotationStages ?? 0
+  if (count < 2) return []
+  return Array.from({ length: count }, (_, index) => ({
+    stage: index + 1,
+    assignmentIds: inEffect
+      .filter(
+        (assignment) =>
+          getRotationStage(assignment, count, toMonthKey(date)) === index + 1
+      )
+      .map(({ id }) => id)
+  }))
+}

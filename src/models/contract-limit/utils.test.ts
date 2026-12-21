@@ -7,6 +7,7 @@ import { journeyModel } from '@/models/journey/model'
 import type { TContractUser, TJourneyDay } from '@/models/journey/types'
 import { DEFAULT_JOURNEY_RULES } from '@/models/journey-rules/utils'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
+import { sumPairs } from '@/models/shift-assignment/utils'
 
 import {
   findScheduleContractBreaks,
@@ -68,6 +69,7 @@ const toShiftDays = (week: string[][]): TResolvedDay[] =>
     pairs: toPairs(times),
     adjusted: false,
     usualMinutes: 0,
+    normalMinutes: sumPairs(toPairs(times)),
     preAssignedBreaks: [],
     monthlyCompensation: false,
     compensatedHolidays: false

@@ -8,7 +8,6 @@ import { FormField, Select } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import {
@@ -21,13 +20,13 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
-import { TIME_FIELD_LABELS } from '@/app/utils/time-field'
 import { getWeekdayLabel, WEEKDAY_SHORT_LABELS } from '@/app/utils/weekday'
 import { TIME_FIELDS, type TTimeField } from '@/constants/time'
 import { minutesToTime } from '@/infra/time'
 import {
   CYCLE_DAYS,
   DAYS_PER_WEEK,
+  getDayNormalFieldName,
   getDayTimeFieldName,
   getWeekLabel,
   MAX_CYCLE_LENGTH,
@@ -37,7 +36,10 @@ import {
   type TShiftPatternKind
 } from '@/models/shift-pattern/utils'
 
+import { formatCycleDays } from '../utils'
 import { save } from './actions'
+import { MonthVariantFields, type TBaseGroup } from './month-variant-fields'
+import { NormalInput, TimeInputs } from './time-inputs'
 import type {
   TShiftPatternFormState,
   TShiftPatternFormValues,
@@ -48,10 +50,13 @@ import {
   countCycleDays,
   countWeeks,
   EMPTY_TIMES,
+  getDayNormals,
   getDayTimesList,
+  getNormalLoad,
   getTimesMinutes,
   isEmptyTimes,
   removeLastWeek,
+  toDayNormals,
   toDayTimesList,
   toggleTimeRowDay,
   toTimeRows,
@@ -92,48 +97,19 @@ const START_DATE_DESCRIPTIONS: Record<
 const formatLoad = (minutes: number | null): string =>
   minutes === null ? '—' : minutesToTime(minutes)
 
+// The time past the normal load is planned overtime, shown beside the load (#300)
+const formatDayLoad = (times: TTimes, normal: string): string => {
+  const minutes = getTimesMinutes(times)
+  const normalLoad = getNormalLoad(times, normal)
+  return minutes === null || normalLoad === null || normalLoad === minutes
+    ? formatLoad(minutes)
+    : `${minutesToTime(normalLoad)} + ${minutesToTime(minutes - normalLoad)} de hora extra prevista`
+}
+
 const sumLoads = (loads: (number | null)[]): number =>
   loads
     .filter((minutes) => minutes !== null)
     .reduce((total, minutes) => total + minutes, 0)
-
-const TimeInputs = ({
-  label,
-  times,
-  names,
-  errors,
-  errorId,
-  onChange
-}: {
-  label: string
-  times: TTimes
-  names?: string[]
-  errors: (string | undefined)[]
-  errorId: string
-  onChange: (field: TTimeField, value: string) => void
-}) => (
-  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
-    {TIME_FIELDS.map((field, index) => {
-      const isInvalid = errors[index] !== undefined
-      return (
-        <div key={field} className="flex flex-col gap-1">
-          <span aria-hidden="true" className="text-xs text-muted-foreground">
-            {TIME_FIELD_LABELS[field]}
-          </span>
-          <Input
-            type="time"
-            name={names?.[index]}
-            aria-label={`${label} – ${TIME_FIELD_LABELS[field]}`}
-            aria-invalid={isInvalid ? true : undefined}
-            aria-describedby={isInvalid ? errorId : undefined}
-            value={times[field]}
-            onChange={(event) => onChange(field, event.target.value)}
-          />
-        </div>
-      )
-    })}
-  </div>
-)
 
 export const ShiftPatternForm = ({
   mode,
@@ -164,17 +140,21 @@ export const ShiftPatternForm = ({
   const [dayTimesList, setDayTimesList] = useState(() =>
     getDayTimesList(defaultValues)
   )
+  const [dayNormals, setDayNormals] = useState(() =>
+    getDayNormals(defaultValues)
+  )
   const [weeks, setWeeks] = useState(() =>
     countWeeks(Number(defaultValues.cycleLength ?? DAYS_PER_WEEK))
   )
   const [timeRows, setTimeRows] = useState<TTimeRow[]>(() => {
     const initial = toTimeRows(
       getDayTimesList(defaultValues),
-      countWeeks(Number(defaultValues.cycleLength ?? DAYS_PER_WEEK))
+      countWeeks(Number(defaultValues.cycleLength ?? DAYS_PER_WEEK)),
+      getDayNormals(defaultValues)
     )
     return initial.length > 0
       ? initial
-      : [{ key: 0, times: EMPTY_TIMES, cycleDays: [] }]
+      : [{ key: 0, times: EMPTY_TIMES, normal: '', cycleDays: [] }]
   })
   const [nextKey, setNextKey] = useState(timeRows.length)
   // The template select mounts again empty, so the same template can be picked again
@@ -198,6 +178,7 @@ export const ShiftPatternForm = ({
   const formReference = useRef<HTMLFormElement>(null)
   const weekly = kind === 'weekly'
   const weeklyDayTimesList = toDayTimesList(timeRows)
+  const weeklyDayNormals = toDayNormals(timeRows)
   const weeklyLength = weeks * DAYS_PER_WEEK
   const cycleDayCount = countCycleDays(cycleLength)
   const errors = state.errors ?? {}
@@ -262,11 +243,14 @@ export const ShiftPatternForm = ({
     if (value === kind) return
     if (value === 'cycle') {
       setDayTimesList(weeklyDayTimesList)
+      setDayNormals(weeklyDayNormals)
       setCycleLength(String(weeklyLength))
     } else {
       const count = countWeeks(cycleDayCount)
       setWeeks(count)
-      replaceTimeRows(toTimeRows(dayTimesList.slice(0, cycleDayCount), count))
+      replaceTimeRows(
+        toTimeRows(dayTimesList.slice(0, cycleDayCount), count, dayNormals)
+      )
     }
     setKind(value)
   }
@@ -288,6 +272,7 @@ export const ShiftPatternForm = ({
       replaceTimeRows(toTimeRows(list, 1))
     } else {
       setDayTimesList(list)
+      setDayNormals(CYCLE_DAYS.map(() => ''))
       setCycleLength(String(template.days.length))
     }
     setTemplateKey((key) => key + 1)
@@ -308,15 +293,51 @@ export const ShiftPatternForm = ({
       current.map((item, index) => (index === cycleDay - 1 ? times : item))
     )
 
+  // The loads are the normal ones, so the planned overtime doesn't count in them (#300)
   const weekLoads = Array.from({ length: weeks }, (_, week) =>
     Array.from({ length: DAYS_PER_WEEK }, (_, weekday) => {
-      const times = weeklyDayTimesList[week * DAYS_PER_WEEK + weekday]
-      return isEmptyTimes(times) ? 0 : getTimesMinutes(times)
+      const index = week * DAYS_PER_WEEK + weekday
+      const times = weeklyDayTimesList[index]
+      return isEmptyTimes(times)
+        ? 0
+        : getNormalLoad(times, weeklyDayNormals[index])
     })
   )
   const cycleLoads = dayTimesList
     .slice(0, cycleDayCount)
-    .map((times) => (isEmptyTimes(times) ? 0 : getTimesMinutes(times)))
+    .map((times, index) =>
+      isEmptyTimes(times) ? 0 : getNormalLoad(times, dayNormals[index])
+    )
+  const hasPlannedOvertime = (weekly ? weeklyDayTimesList : dayTimesList).some(
+    (times, index) =>
+      !isEmptyTimes(times) &&
+      getNormalLoad(times, (weekly ? weeklyDayNormals : dayNormals)[index]) !==
+        getTimesMinutes(times)
+  )
+  const baseGroups: TBaseGroup[] = weekly
+    ? timeRows
+        .filter(
+          ({ times, cycleDays }) => !isEmptyTimes(times) && cycleDays.length > 0
+        )
+        .map((timeRow) => ({
+          key: String(timeRow.key),
+          label: `Horário ${timeRows.indexOf(timeRow) + 1}, ${formatCycleDays(timeRow.cycleDays, { weekly, weeks })}`,
+          cycleDays: timeRow.cycleDays.filter(
+            (cycleDay) => cycleDay <= weeklyLength
+          ),
+          times: timeRow.times,
+          normal: timeRow.normal
+        }))
+    : dayTimesList
+        .slice(0, cycleDayCount)
+        .map((times, index) => ({
+          key: String(index + 1),
+          label: `Dia ${index + 1}`,
+          cycleDays: [index + 1],
+          times,
+          normal: dayNormals[index]
+        }))
+        .filter(({ times }) => !isEmptyTimes(times))
   const cycleTotal = sumLoads(cycleLoads)
   // A day error out of every timeRow, such as a pattern with no workday, shows below them
   const assignedDays = new Set(timeRows.flatMap(({ cycleDays }) => cycleDays))
@@ -482,16 +503,22 @@ export const ShiftPatternForm = ({
             <input type="hidden" name="cycleLength" value={weeklyLength} />
             {weeklyDayTimesList
               .slice(0, weeklyLength)
-              .flatMap((times, index) =>
-                TIME_FIELDS.map((field) => (
+              .flatMap((times, index) => [
+                ...TIME_FIELDS.map((field) => (
                   <input
                     key={`${index}-${field}`}
                     type="hidden"
                     name={getDayTimeFieldName(index + 1, field)}
                     value={times[field]}
                   />
-                ))
-              )}
+                )),
+                <input
+                  key={`${index}-normal`}
+                  type="hidden"
+                  name={getDayNormalFieldName(index + 1)}
+                  value={weeklyDayNormals[index]}
+                />
+              ])}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-medium">
                 {weeks === 1
@@ -560,10 +587,10 @@ export const ShiftPatternForm = ({
                   .map((cycleDay) => getDayError(cycleDay, field))
                   .find(Boolean)
               )
-              const error = fieldErrors.find(Boolean)
-              const minutes = isEmptyTimes(timeRow.times)
-                ? null
-                : getTimesMinutes(timeRow.times)
+              const normalError = timeRow.cycleDays
+                .map((cycleDay) => errors[getDayNormalFieldName(cycleDay)])
+                .find(Boolean)
+              const error = fieldErrors.find(Boolean) ?? normalError
               const warningId = `${id}-timeRow-${timeRow.key}-warning`
               const withoutDays =
                 !isEmptyTimes(timeRow.times) && timeRow.cycleDays.length === 0
@@ -583,7 +610,7 @@ export const ShiftPatternForm = ({
                     <span id={labelId} className="text-sm font-medium">
                       {label}
                       <span className="font-normal text-muted-foreground">
-                        {` · ${formatLoad(minutes)} por dia`}
+                        {` · ${isEmptyTimes(timeRow.times) ? '—' : formatDayLoad(timeRow.times, timeRow.normal)} por dia`}
                       </span>
                     </span>
                     <Button
@@ -610,6 +637,20 @@ export const ShiftPatternForm = ({
                       updateTimeRow(timeRow.key, (current) => ({
                         ...current,
                         times: { ...current.times, [field]: value }
+                      }))
+                    }
+                  />
+                  <NormalInput
+                    id={`${id}-timeRow-${timeRow.key}-normal`}
+                    label={label}
+                    value={timeRow.normal}
+                    // The message shown is the times' one while they have an error, so the load only reads its own
+                    error={error === normalError ? normalError : undefined}
+                    errorId={errorId}
+                    onChange={(value) =>
+                      updateTimeRow(timeRow.key, (current) => ({
+                        ...current,
+                        normal: value
                       }))
                     }
                   />
@@ -673,7 +714,12 @@ export const ShiftPatternForm = ({
               onClick={() => {
                 setTimeRows((current) => [
                   ...current,
-                  { key: nextKey, times: EMPTY_TIMES, cycleDays: [] }
+                  {
+                    key: nextKey,
+                    times: EMPTY_TIMES,
+                    normal: '',
+                    cycleDays: []
+                  }
                 ])
                 setNextKey((key) => key + 1)
               }}
@@ -729,6 +775,11 @@ export const ShiftPatternForm = ({
                 ))}
               </TableBody>
             </Table>
+            {hasPlannedOvertime && (
+              <p className="text-sm text-muted-foreground">
+                Os totais são da carga normal, sem a hora extra prevista.
+              </p>
+            )}
           </>
         ) : (
           <>
@@ -740,7 +791,9 @@ export const ShiftPatternForm = ({
                 const fieldErrors = TIME_FIELDS.map((field) =>
                   getDayError(cycleDay, field)
                 )
-                const error = fieldErrors.find(Boolean)
+                const normalField = getDayNormalFieldName(cycleDay)
+                const normal = dayNormals[cycleDay - 1]
+                const error = fieldErrors.find(Boolean) ?? errors[normalField]
                 const dayLabel = `Dia ${cycleDay}`
                 const labelId = `${id}-day-${cycleDay}-label`
                 const errorId = `${id}-day-${cycleDay}-error`
@@ -761,7 +814,7 @@ export const ShiftPatternForm = ({
                         <span className="font-normal text-muted-foreground">
                           {minutes === 0
                             ? ' · Folga'
-                            : ` · ${formatLoad(minutes)}`}
+                            : ` · ${formatDayLoad(times, normal)}`}
                         </span>
                       </span>
                       <div className="flex gap-1">
@@ -805,6 +858,25 @@ export const ShiftPatternForm = ({
                         updateDay(cycleDay, { ...times, [field]: value })
                       }
                     />
+                    {!isEmptyTimes(times) && (
+                      <NormalInput
+                        id={`${id}-day-${cycleDay}-normal`}
+                        name={normalField}
+                        label={dayLabel}
+                        value={normal}
+                        error={
+                          error === errors[normalField] ? error : undefined
+                        }
+                        errorId={errorId}
+                        onChange={(value) =>
+                          setDayNormals((current) =>
+                            current.map((item, index) =>
+                              index === cycleDay - 1 ? value : item
+                            )
+                          )
+                        }
+                      />
+                    )}
                     {error && (
                       <p id={errorId} className="text-sm text-destructive">
                         {error}
@@ -818,6 +890,8 @@ export const ShiftPatternForm = ({
               {`Carga do ciclo: ${minutesToTime(cycleTotal)}`}
               {cycleDayCount > 0 &&
                 ` · média de ${minutesToTime(Math.round((cycleTotal * DAYS_PER_WEEK) / cycleDayCount))} por semana`}
+              {hasPlannedOvertime &&
+                ', na carga normal, sem a hora extra prevista'}
             </p>
             <p className="text-sm text-muted-foreground">
               Deixe o dia em branco para marcar folga. Um horário antes do
@@ -826,6 +900,16 @@ export const ShiftPatternForm = ({
             </p>
           </>
         )}
+        <MonthVariantFields
+          id={id}
+          defaultValues={values}
+          baseGroups={baseGroups}
+          errors={{
+            periods: errors.periods,
+            variants: errors.variants,
+            rotationStages: errors.rotationStages
+          }}
+        />
       </form>
       <SheetFooter className="flex-row justify-end">
         <SheetClose render={<Button variant="outline" />}>Cancelar</SheetClose>

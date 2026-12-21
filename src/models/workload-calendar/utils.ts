@@ -26,9 +26,6 @@ export const getMonthPeriod = (
   }
 }
 
-const sumPairs = (pairs: TResolvedDay['pairs']): number =>
-  pairs.reduce((total, { entry, exit }) => total + exit - entry, 0)
-
 type TCalendarHoliday = Pick<THolidayInYear, 'dateInYear' | 'name' | 'optional'>
 
 const mapNamesByDate = (holidays: TCalendarHoliday[]): Map<string, string> =>
@@ -67,27 +64,30 @@ export const buildCalendarDays = ({
   const optionalHolidaysByDate = mapNamesByDate(
     holidays.filter(({ optional }) => optional)
   )
-  return days.map(({ date, kind, pairs, adjusted, compensatedHolidays }) => {
-    const holidayName = holidaysByDate.get(date) ?? null
-    const compensatedHoliday = !!holidayName && compensatedHolidays
-    const adjustment =
-      adjustments.find((adjustment) => adjustment.date === date) ?? null
-    return {
-      date,
-      day: dayjs(date).date(),
-      kind,
-      pairs,
-      adjusted,
-      holidayName,
-      compensatedHoliday,
-      optionalHolidayName: holidayName
-        ? null
-        : (optionalHolidaysByDate.get(date) ?? null),
-      workload: holidayName && !compensatedHoliday ? 0 : sumPairs(pairs),
-      adjustment,
-      restSwap: toRestSwap(adjustment, requestNotes)
+  return days.map(
+    ({ date, kind, pairs, normalMinutes, adjusted, compensatedHolidays }) => {
+      const holidayName = holidaysByDate.get(date) ?? null
+      const compensatedHoliday = !!holidayName && compensatedHolidays
+      const adjustment =
+        adjustments.find((adjustment) => adjustment.date === date) ?? null
+      return {
+        date,
+        day: dayjs(date).date(),
+        kind,
+        pairs,
+        adjusted,
+        holidayName,
+        compensatedHoliday,
+        optionalHolidayName: holidayName
+          ? null
+          : (optionalHolidaysByDate.get(date) ?? null),
+        // The load is the normal one, so the planned overtime of the times isn't load (#300)
+        workload: holidayName && !compensatedHoliday ? 0 : normalMinutes,
+        adjustment,
+        restSwap: toRestSwap(adjustment, requestNotes)
+      }
     }
-  })
+  )
 }
 
 export const buildCalendarWeeks = <T extends TCalendarDay>(

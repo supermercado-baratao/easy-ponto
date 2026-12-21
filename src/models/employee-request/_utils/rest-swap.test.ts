@@ -86,7 +86,10 @@ const REGIME = {
   womenSundayRestInterval: 2
 }
 
-const DAY: Omit<TResolvedDay, 'date' | 'kind' | 'scheduledKind' | 'pairs'> = {
+const DAY: Omit<
+  TResolvedDay,
+  'date' | 'kind' | 'scheduledKind' | 'pairs' | 'normalMinutes'
+> = {
   adjusted: false,
   usualMinutes: 480,
   monthlyCompensation: false,
@@ -109,6 +112,7 @@ const buildMonth = (
       kind,
       scheduledKind,
       pairs: kind === 'work' ? [{ entry: 480, exit: 960 }] : [],
+      normalMinutes: kind === 'work' ? 480 : 0,
       adjusted: Object.hasOwn(swaps, key)
     }
   })

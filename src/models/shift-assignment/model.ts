@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type {
   ShiftAdjustment,
   ShiftAssignment,
+  ShiftAssignmentStage,
   TShiftAssignmentWithPattern,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
@@ -20,11 +21,13 @@ import {
 import { ShiftPatternNotFoundError } from '@/models/shift-pattern/errors'
 import {
   DAYS_PER_WEEK,
+  getStageLabel,
   getWeeklyCycleDay,
   isWeekly,
-  selectVersionInEffect
+  selectVersionInEffect,
+  toMonthKey
 } from '@/models/shift-pattern/utils'
-import { INACTIVE_USER_STATUSES } from '@/models/user/utils'
+import { INACTIVE_USER_STATUSES, isInactiveUser } from '@/models/user/utils'
 import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
 import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
 import { shiftPatternRepository } from '@/repositories/shift-pattern-repository'
@@ -33,6 +36,7 @@ import { userRepository } from '@/repositories/user-repository'
 import {
   ShiftAdjustmentNotFoundError,
   ShiftAssignmentNotFoundError,
+  ShiftAssignmentStageNotFoundError,
   ShiftConflictError
 } from './errors'
 import {
@@ -43,10 +47,14 @@ import {
   findUserDaysParamsSchema,
   removeAdjustmentSchema,
   removeSchema,
+  removeStageSchema,
   saveAdjustmentSchema,
+  saveStageSchema,
+  swapStagesSchema,
   updateSchema
 } from './schema'
 import type {
+  TRotationMonth,
   TShiftAdjustmentRemoveParams,
   TShiftAdjustmentSaveData,
   TShiftAssignmentCreateData,
@@ -57,18 +65,25 @@ import type {
   TShiftAssignmentFindUserDaysParams,
   TShiftAssignmentRefusal,
   TShiftAssignmentRemoveParams,
+  TShiftAssignmentStageRemoveParams,
+  TShiftAssignmentStageSaveData,
+  TShiftAssignmentStagesSwapData,
   TShiftAssignmentUpdateData,
   TUserShiftDays
 } from './types'
 import {
   findShiftConflict,
+  getRotationStage,
+  getRotationStageCount,
+  groupStageMembers,
   isInEffect,
   planEveClosings,
   resolveDays,
   SHIFT_ADJUSTMENT_KIND_LABELS,
   toPairs,
   type TResolvedDay,
-  type TShiftAdjustmentKind
+  type TShiftAdjustmentKind,
+  type TStageMark
 } from './utils'
 
 const WEEKDAY_NAMES = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
@@ -81,6 +96,10 @@ const toAssignmentSnapshot = (
   startDate: assignment.startDate,
   endDate: assignment.endDate,
   cycleStartDay: assignment.cycleStartDay,
+  rotationStage:
+    assignment.rotationStage === null
+      ? null
+      : getStageLabel(assignment.rotationStage),
   daysOff:
     assignment.daysOff.length > 0
       ? assignment.daysOff.map((weekday) => WEEKDAY_NAMES[weekday]).join(', ')
@@ -118,6 +137,40 @@ export const buildAssignmentEvent = ({
     after: after && toAssignmentSnapshot(after, shiftPatternName),
     userId: assignment.userId,
     source
+  })
+}
+
+export const buildStageEvent = ({
+  actor,
+  companyId,
+  assignment,
+  shiftPatternName,
+  before,
+  after
+}: {
+  actor: TAuditActor
+  companyId: string
+  assignment: ShiftAssignment
+  shiftPatternName: string
+  before?: ShiftAssignmentStage | null
+  after?: ShiftAssignmentStage | null
+}): TAuditEventInsert | null => {
+  const mark = (after ?? before)!
+  const toSnapshot = (row: ShiftAssignmentStage): TAuditSnapshot => ({
+    shiftPattern: shiftPatternName,
+    month: dayjs(row.month).format('MM/YYYY'),
+    stage: getStageLabel(row.stage)
+  })
+  return buildAuditEvent({
+    actor,
+    companyId,
+    entityType: 'shift-assignment-stage',
+    entityId: mark.id,
+    action: before ? (after ? 'update' : 'remove') : 'create',
+    summary: `${shiftPatternName}, etapa ${getStageLabel(mark.stage)} a partir de ${dayjs(mark.month).format('MM/YYYY')}`,
+    before: before && toSnapshot(before),
+    after: after && toSnapshot(after),
+    userId: assignment.userId
   })
 }
 
@@ -277,6 +330,25 @@ const resolveCycleStartDays = (
   return starts.map(({ cycleStartDay }) => cycleStartDay!)
 }
 
+// A pattern with a monthly rotation takes the stage of the start, and one without it keeps none (#300)
+const resolveRotationStages = (
+  shiftPattern: TShiftPatternWithVersions,
+  stages: (number | null)[],
+  path: string,
+  missing: string
+): (number | null)[] => {
+  const count = getRotationStageCount(shiftPattern)
+  if (count === 0) return stages.map(() => null)
+  if (stages.includes(null)) {
+    throwFieldError(path, missing, '')
+  }
+  const outside = stages.find((stage) => stage! > count)
+  if (outside !== undefined) {
+    throwFieldError(path, `O revezamento tem ${count} etapas`, outside!)
+  }
+  return stages
+}
+
 const validateAssignment = async ({
   id,
   companyId,
@@ -286,10 +358,16 @@ const validateAssignment = async ({
   endDate,
   cycleStartDay,
   startWeek,
+  rotationStage,
   daysOff
 }: Pick<
   ShiftAssignment,
-  'userId' | 'shiftPatternId' | 'startDate' | 'endDate' | 'daysOff'
+  | 'userId'
+  | 'shiftPatternId'
+  | 'startDate'
+  | 'endDate'
+  | 'daysOff'
+  | 'rotationStage'
 > &
   TCycleStart & {
     id?: string
@@ -297,6 +375,7 @@ const validateAssignment = async ({
   }): Promise<{
   shiftPattern: TShiftPatternWithVersions
   cycleStartDay: number
+  rotationStage: number | null
 }> => {
   await assertUserInCompany({ userId, companyId })
   const shiftPattern = await findShiftPattern(shiftPatternId, companyId)
@@ -310,21 +389,40 @@ const validateAssignment = async ({
     }
   )
 
+  const [resolvedRotationStage] = resolveRotationStages(
+    shiftPattern,
+    [rotationStage],
+    'rotationStage',
+    'Selecione a etapa do revezamento'
+  )
+
   const saved = await shiftAssignmentRepository.findManyByUserIds([userId])
   const others = saved.filter((assignment) => assignment.id !== id)
+  // A link keeps its stage marks when edited, unless it moves to another pattern
+  const stages =
+    saved.find(
+      (assignment) =>
+        assignment.id === id && assignment.shiftPatternId === shiftPatternId
+    )?.stages ?? []
   const conflict = findShiftConflict(
     {
       id: id ?? '',
       startDate,
       endDate,
       cycleStartDay: resolvedCycleStartDay,
+      rotationStage: resolvedRotationStage,
+      stages,
       daysOff,
       shiftPattern
     },
     others
   )
   if (conflict) throw new ShiftConflictError(conflict)
-  return { shiftPattern, cycleStartDay: resolvedCycleStartDay }
+  return {
+    shiftPattern,
+    cycleStartDay: resolvedCycleStartDay,
+    rotationStage: resolvedRotationStage
+  }
 }
 
 const findManyByUserId = async (
@@ -348,11 +446,20 @@ const create = async (
   actor: TAuditActor
 ): Promise<ShiftAssignment> => {
   const validData = createSchema.parse(data)
-  const { shiftPattern, cycleStartDay } = await validateAssignment(validData)
+  const { shiftPattern, cycleStartDay, rotationStage } =
+    await validateAssignment(validData)
   const { companyId, userId, shiftPatternId, startDate, endDate, daysOff } =
     validData
   return await shiftAssignmentRepository.create(
-    { userId, shiftPatternId, startDate, endDate, cycleStartDay, daysOff },
+    {
+      userId,
+      shiftPatternId,
+      startDate,
+      endDate,
+      cycleStartDay,
+      daysOff,
+      rotationStage
+    },
     (row) =>
       buildAssignmentEvent({
         actor,
@@ -386,10 +493,17 @@ const createMany = async (
       missing: 'Selecione o dia do ciclo de cada funcionário marcado'
     }
   )
+  const rotationStages = resolveRotationStages(
+    shiftPattern,
+    assignments.map(({ rotationStage }) => rotationStage),
+    'rotationStages',
+    'Selecione a etapa do revezamento de cada funcionário marcado'
+  )
   const links = assignments.map(({ userId, daysOff }, index) => ({
     userId,
     daysOff,
-    cycleStartDay: cycleStartDays[index]
+    cycleStartDay: cycleStartDays[index],
+    rotationStage: rotationStages[index]
   }))
 
   const userIds = assignments.map(({ userId }) => userId)
@@ -403,7 +517,7 @@ const createMany = async (
     before: TShiftAssignmentWithPattern
     after: TShiftAssignmentWithPattern
   }[] = []
-  for (const { userId, cycleStartDay, daysOff } of links) {
+  for (const { userId, cycleStartDay, rotationStage, daysOff } of links) {
     if (!inCompany.has(userId)) {
       refused.push({ userId, message: 'O funcionário não foi encontrado.' })
       continue
@@ -420,7 +534,15 @@ const createMany = async (
         assignment
     )
     const conflict = findShiftConflict(
-      { id: '', startDate, endDate, cycleStartDay, daysOff, shiftPattern },
+      {
+        id: '',
+        startDate,
+        endDate,
+        cycleStartDay,
+        rotationStage,
+        daysOff,
+        shiftPattern
+      },
       others
     )
     if (conflict) {
@@ -446,14 +568,17 @@ const createMany = async (
               endDate: closings[0].after.endDate!
             }
           : null,
-      assignments: links.map(({ userId, cycleStartDay, daysOff }) => ({
-        userId,
-        shiftPatternId,
-        startDate,
-        endDate,
-        cycleStartDay,
-        daysOff
-      }))
+      assignments: links.map(
+        ({ userId, cycleStartDay, rotationStage, daysOff }) => ({
+          userId,
+          shiftPatternId,
+          startDate,
+          endDate,
+          cycleStartDay,
+          rotationStage,
+          daysOff
+        })
+      )
     },
     ({ created, closed }) => [
       ...closed.map((row) => {
@@ -510,7 +635,8 @@ const update = async (
       `ShiftAssignment ${id} not found for user ${userId}`
     )
   }
-  const { shiftPattern, cycleStartDay } = await validateAssignment(validData)
+  const { shiftPattern, cycleStartDay, rotationStage } =
+    await validateAssignment(validData)
   const previousName =
     assignment.shiftPatternId === shiftPattern.id
       ? shiftPattern.name
@@ -522,6 +648,7 @@ const update = async (
       startDate,
       endDate,
       cycleStartDay,
+      rotationStage,
       daysOff: validData.daysOff
     },
     (row) =>
@@ -675,6 +802,254 @@ const removeAdjustment = async (
   return adjustment
 }
 
+const findAssignmentWithPattern = async ({
+  id,
+  companyId
+}: {
+  id: string
+  companyId: string
+}): Promise<{
+  assignment: TShiftAssignmentWithPattern
+  others: TShiftAssignmentWithPattern[]
+}> => {
+  const found = await findAssignment({ id, companyId })
+  const saved = await shiftAssignmentRepository.findManyByUserIds([
+    found.userId
+  ])
+  const assignment = saved.find((item) => item.id === id)!
+  if (getRotationStageCount(assignment.shiftPattern) === 0) {
+    throw new ShiftAssignmentNotFoundError(
+      `ShiftPattern ${assignment.shiftPatternId} has no rotation`
+    )
+  }
+  return { assignment, others: saved.filter((item) => item.id !== id) }
+}
+
+// A new stage changes the days, so it may run into another pattern of the employee
+const assertStagesFit = (
+  assignment: TShiftAssignmentWithPattern,
+  others: TShiftAssignmentWithPattern[],
+  stages: TStageMark[]
+): void => {
+  const conflict = findShiftConflict({ ...assignment, stages }, others)
+  if (conflict) throw new ShiftConflictError(conflict)
+}
+
+const replaceMark = (stages: TStageMark[], mark: TStageMark): TStageMark[] => [
+  ...stages.filter(({ month }) => month !== mark.month),
+  mark
+]
+
+// The month of the start has the link's own stage, which the link's form edits
+const assertMonthInLink = (
+  assignment: TShiftAssignmentWithPattern,
+  month: string,
+  path: string
+): void => {
+  if (month <= toMonthKey(assignment.startDate)) {
+    throwFieldError(path, 'Escolha um mês depois do início do vínculo', month)
+  }
+  if (!isInEffect(assignment, month)) {
+    throwFieldError(path, 'O vínculo não está em vigor nesse mês', month)
+  }
+}
+
+// From the month on, the link is in the stage and moves on from it, so an employee keeps the same times
+// for one more month or changes them without a new link (#300)
+const saveStage = async (
+  data: TShiftAssignmentStageSaveData,
+  actor: TAuditActor
+): Promise<ShiftAssignmentStage> => {
+  const { companyId, assignmentId, month, stage } = saveStageSchema.parse(data)
+  const { assignment, others } = await findAssignmentWithPattern({
+    id: assignmentId,
+    companyId
+  })
+  assertMonthInLink(assignment, month, 'month')
+  const count = getRotationStageCount(assignment.shiftPattern)
+  if (stage > count) {
+    throwFieldError('stage', `O revezamento tem ${count} etapas`, stage)
+  }
+  assertStagesFit(
+    assignment,
+    others,
+    replaceMark(assignment.stages, { month, stage })
+  )
+  const previous = assignment.stages.find((item) => item.month === month)
+  const [saved] = await shiftAssignmentRepository.saveStages(
+    [{ assignmentId, month, stage }],
+    ([row]) =>
+      buildStageEvent({
+        actor,
+        companyId,
+        assignment,
+        shiftPatternName: assignment.shiftPattern.name,
+        before: previous,
+        after: row
+      })
+  )
+  return saved
+}
+
+const removeStage = async (
+  params: TShiftAssignmentStageRemoveParams,
+  actor: TAuditActor
+): Promise<ShiftAssignmentStage> => {
+  const { id, companyId } = removeStageSchema.parse(params)
+  const mark = await shiftAssignmentRepository.findStage({ id, companyId })
+  if (!mark) {
+    throw new ShiftAssignmentStageNotFoundError(
+      `ShiftAssignmentStage ${id} not found in company ${companyId}`
+    )
+  }
+  const { assignment, others } = await findAssignmentWithPattern({
+    id: mark.assignmentId,
+    companyId
+  })
+  assertStagesFit(
+    assignment,
+    others,
+    assignment.stages.filter((item) => item.id !== id)
+  )
+  await shiftAssignmentRepository.removeStage(id, () =>
+    buildStageEvent({
+      actor,
+      companyId,
+      assignment,
+      shiftPatternName: assignment.shiftPattern.name,
+      before: mark
+    })
+  )
+  return mark
+}
+
+// Two employees swap their stages from a month, in one transaction, and with a last month each one goes
+// back, the month after it, to the stage the rotation would give them without the swap (#300)
+const swapStages = async (
+  data: TShiftAssignmentStagesSwapData,
+  actor: TAuditActor
+): Promise<ShiftAssignmentStage[]> => {
+  const {
+    companyId,
+    shiftPatternId,
+    firstAssignmentId,
+    secondAssignmentId,
+    month,
+    finalMonth
+  } = swapStagesSchema.parse(data)
+  const [first, second] = await Promise.all(
+    [firstAssignmentId, secondAssignmentId].map(
+      async (id) => await findAssignmentWithPattern({ id, companyId })
+    )
+  )
+  const pairs = [
+    [first, second],
+    [second, first]
+  ] as const
+  const backMonth =
+    finalMonth === null
+      ? null
+      : dayjs(finalMonth).add(1, 'month').format('YYYY-MM-DD')
+  const marks = pairs.flatMap(
+    ([{ assignment }, { assignment: other }], index) => {
+      if (assignment.shiftPatternId !== shiftPatternId) {
+        throw new ShiftAssignmentNotFoundError(
+          `ShiftAssignment ${assignment.id} not in ShiftPattern ${shiftPatternId}`
+        )
+      }
+      assertMonthInLink(
+        assignment,
+        month,
+        index === 0 ? 'firstAssignmentId' : 'secondAssignmentId'
+      )
+      const count = getRotationStageCount(assignment.shiftPattern)
+      const stage = getRotationStage(other, count, month)!
+      return [
+        { assignmentId: assignment.id, month, stage },
+        ...(backMonth === null
+          ? []
+          : [
+              {
+                assignmentId: assignment.id,
+                month: backMonth,
+                stage: getRotationStage(assignment, count, backMonth)!
+              }
+            ])
+      ]
+    }
+  )
+  for (const [{ assignment, others }] of pairs) {
+    let stages: TStageMark[] = assignment.stages
+    for (const mark of marks) {
+      if (mark.assignmentId === assignment.id)
+        stages = replaceMark(stages, mark)
+    }
+    assertStagesFit(assignment, others, stages)
+  }
+  return await shiftAssignmentRepository.saveStages(marks, (rows) =>
+    rows.map((row) => {
+      const { assignment } =
+        row.assignmentId === first.assignment.id ? first : second
+      return buildStageEvent({
+        actor,
+        companyId,
+        assignment,
+        shiftPatternName: assignment.shiftPattern.name,
+        before: assignment.stages.find(({ month }) => month === row.month),
+        after: row
+      })
+    })
+  )
+}
+
+// Who is in each stage of each pattern with a rotation, this month and the next, among the active employees,
+// so /escalas warns of a stage left without anyone (#300)
+const findRotations = async (
+  companyId: string,
+  today: string
+): Promise<Record<string, TRotationMonth[]>> => {
+  const companyUsers = await userRepository.findManyByCompanyId(
+    z.uuidv4().parse(companyId)
+  )
+  const names = new Map(
+    companyUsers
+      .filter((user) => !isInactiveUser(user))
+      .map(({ id, name }) => [id, name])
+  )
+  const userAssignments = await shiftAssignmentRepository.findManyByUserIds(
+    names.keys().toArray()
+  )
+  const assignments = userAssignments.filter(
+    ({ shiftPattern }) => getRotationStageCount(shiftPattern) > 0
+  )
+  const dates = [
+    z.iso.date().parse(today),
+    dayjs(today).add(1, 'month').startOf('month').format('YYYY-MM-DD')
+  ]
+  const byPattern = Map.groupBy(assignments, (item) => item.shiftPatternId)
+  return Object.fromEntries(
+    byPattern.entries().map(([shiftPatternId, patternAssignments]) => [
+      shiftPatternId,
+      dates.map((date) => ({
+        month: toMonthKey(date),
+        stages: groupStageMembers(patternAssignments, date).map(
+          ({ stage, assignmentIds }) => ({
+            stage,
+            members: assignmentIds
+              .map((assignmentId) => {
+                const { userId } = patternAssignments.find(
+                  ({ id }) => id === assignmentId
+                )!
+                return { assignmentId, userId, name: names.get(userId)! }
+              })
+              .toSorted((a, b) => a.name.localeCompare(b.name))
+          })
+        )
+      }))
+    ])
+  )
+}
+
 // Counts the employees /funcionarios lists by default, so the link of /escalas shows the same number (#293)
 const countUsersInEffectByShiftPattern = async (
   companyId: string,
@@ -698,5 +1073,9 @@ export const shiftAssignmentModel = {
   findCompanyDays,
   findAdjustmentsByUserId,
   saveAdjustment,
-  removeAdjustment
+  removeAdjustment,
+  findRotations,
+  saveStage,
+  removeStage,
+  swapStages
 }

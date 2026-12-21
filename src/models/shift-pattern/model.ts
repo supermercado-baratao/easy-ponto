@@ -5,6 +5,7 @@ import type {
   TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import { minutesToTime } from '@/infra/time'
 import {
   buildAuditEvent,
   formatAuditDate,
@@ -41,9 +42,11 @@ import type {
 } from './types'
 import {
   DAYS_PER_WEEK,
+  getStageLabel,
   getWeekLabel,
   isSameShiftPatternName,
-  isWeekly
+  isWeekly,
+  type TScheduleDayTimes
 } from './utils'
 
 type TVersion = TShiftPatternWithVersions['versions'][number]
@@ -56,18 +59,69 @@ const formatCycleDay = (cycleDay: number, weekly: boolean): string => {
   return `${CYCLE_WEEKDAY_NAMES[(cycleDay - 1) % DAYS_PER_WEEK]} da semana ${getWeekLabel(week)}`
 }
 
-const formatVersion = (version: TVersion, weekly: boolean): string => {
-  const days = version.days.map(
-    (day) =>
-      `${formatCycleDay(day.cycleDay, weekly)}: ${formatAuditPairs(toPairs(day)) ?? 'folga'}`
+const formatDay = (
+  day: TScheduleDayTimes & { cycleDay: number },
+  weekly: boolean
+): string => {
+  const pairs = formatAuditPairs(toPairs(day)) ?? 'folga'
+  const normal =
+    day.normalMinutes === null
+      ? ''
+      : ` (carga normal ${minutesToTime(day.normalMinutes)})`
+  return `${formatCycleDay(day.cycleDay, weekly)}: ${pairs}${normal}`
+}
+
+const formatPeriod = ({
+  position,
+  startDay,
+  endDay,
+  months
+}: TVersion['periods'][number]): string => {
+  const dates = months.map(
+    ({ month, startDate, endDate }) =>
+      `em ${dayjs(month).format('MM/YYYY')}, de ${formatAuditDate(startDate)} a ${formatAuditDate(endDate)}`
   )
+  return `período ${position}: do dia ${startDay} ao ${endDay}${dates.length > 0 ? ` (${dates.join('; ')})` : ''}`
+}
+
+const formatVariants = (version: TVersion, weekly: boolean): string[] => {
+  const keys = new Map<string, TVersion['variantDays']>()
+  for (const day of version.variantDays) {
+    const key = `${day.period}:${day.stage}`
+    keys.set(key, [...(keys.get(key) ?? []), day])
+  }
+  return keys
+    .values()
+    .map((days) => {
+      const { period, stage } = days[0]
+      const label = [
+        period === null ? null : `período ${period}`,
+        stage === null ? null : `etapa ${getStageLabel(stage)}`
+      ]
+        .filter(Boolean)
+        .join(', ')
+      return `${label}: ${days.map((day) => formatDay(day, weekly)).join('; ')}`
+    })
+    .toArray()
+}
+
+const formatVersion = (version: TVersion, weekly: boolean): string => {
+  const days = version.days.map((day) => formatDay(day, weekly))
   const preAssignedBreak = version.preAssignedBreak
     ? ', intervalo pré-assinalado'
     : ''
+  const rotation =
+    version.rotationStages > 0
+      ? `, revezamento mensal de ${version.rotationStages} etapas`
+      : ''
   const length = weekly
     ? `${version.cycleLength / DAYS_PER_WEEK} semana(s)`
     : `ciclo de ${version.cycleLength} dias`
-  return `A partir de ${formatAuditDate(version.startDate)}, ${length}${preAssignedBreak}; ${days.join('; ')}`
+  return [
+    `A partir de ${formatAuditDate(version.startDate)}, ${length}${preAssignedBreak}${rotation}; ${days.join('; ')}`,
+    ...version.periods.map((period) => formatPeriod(period)),
+    ...formatVariants(version, weekly)
+  ].join('; ')
 }
 
 const toSnapshot = (

@@ -704,10 +704,14 @@ const calculateJourney = ({
     salaryJustified,
     salaryJustifiedDay
   }
+  // The times past the normal load are planned overtime, like the schedule past a part-time contract, so
+  // both stay overtime whenever the punches follow the schedule (#300)
+  const scheduleOvertime =
+    overContract + Math.max(0, sumIntervals(scheduled) - shiftDay.normalMinutes)
   const expected = Math.max(
     0,
     sumIntervals(scheduled) -
-      overContract -
+      scheduleOvertime -
       getCoveredMinutes(scheduled, excuses)
   )
   const deductions = justifications.filter(
@@ -747,7 +751,7 @@ const calculateJourney = ({
         expected,
         ...deducted,
         overtime: getOvertime(
-          Math.min(overContract, scheduleMinutes - due),
+          Math.min(scheduleOvertime, scheduleMinutes - due),
           'workday'
         )
       }
@@ -782,7 +786,7 @@ const calculateJourney = ({
   const balance =
     (compensation === 0 &&
     isWithinTolerance(punchTimes, scheduled, rules.journeyRules)
-      ? overContract
+      ? scheduleOvertime
       : worked - due) + nursing
   const deficit = Math.max(0, -balance)
   const dueIntervals = subtractIntervals(

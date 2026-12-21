@@ -44,6 +44,14 @@ export const relations = defineRelations(schema, (r) => ({
     days: r.many.shiftPatternVersionDays({
       from: r.shiftPatternVersions.id,
       to: r.shiftPatternVersionDays.versionId
+    }),
+    periods: r.many.shiftPatternPeriods({
+      from: r.shiftPatternVersions.id,
+      to: r.shiftPatternPeriods.versionId
+    }),
+    variantDays: r.many.shiftPatternVariantDays({
+      from: r.shiftPatternVersions.id,
+      to: r.shiftPatternVariantDays.versionId
     })
   },
   restRules: {
@@ -82,6 +90,16 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.shiftAssignments.shiftPatternId,
       to: r.shiftPatterns.id,
       optional: false
+    }),
+    stages: r.many.shiftAssignmentStages({
+      from: r.shiftAssignments.id,
+      to: r.shiftAssignmentStages.assignmentId
+    })
+  },
+  shiftPatternPeriods: {
+    months: r.many.shiftPatternPeriodMonths({
+      from: r.shiftPatternPeriods.id,
+      to: r.shiftPatternPeriodMonths.periodId
     })
   },
   employeeRequests: {

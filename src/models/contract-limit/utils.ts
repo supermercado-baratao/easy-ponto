@@ -94,7 +94,7 @@ const groupByWeek = <T extends { date: string }>(days: T[]): T[][] =>
 // schedule of a week (Monday to Sunday, its holidays included) is only due until it reaches them
 export const getOverContractMinutes = (
   user: TContractUser,
-  shiftDays: Pick<TResolvedDay, 'date' | 'pairs'>[]
+  shiftDays: Pick<TResolvedDay, 'date' | 'normalMinutes'>[]
 ): Map<string, number> => {
   const overContract = new Map<string, number>()
   if (!isCountedPartTime(user) || user.contractWeeklyMinutes === null) {
@@ -102,8 +102,8 @@ export const getOverContractMinutes = (
   }
   for (const week of groupByWeek(shiftDays)) {
     let remaining = user.contractWeeklyMinutes
-    for (const { date, pairs } of week) {
-      const scheduled = sumIntervals(toIntervals(pairs))
+    // The planned overtime of the schedule is already overtime, so only the normal load is due (#300)
+    for (const { date, normalMinutes: scheduled } of week) {
       const due = Math.min(scheduled, remaining)
       remaining -= due
       if (scheduled > due) overContract.set(date, scheduled - due)

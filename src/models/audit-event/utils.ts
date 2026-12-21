@@ -12,6 +12,7 @@ export const AUDIT_ENTITY_TYPES = [
   'justification',
   'shift-adjustment',
   'shift-assignment',
+  'shift-assignment-stage',
   'shift-pattern',
   'rest-rule-generation',
   'hours-bank-closing',

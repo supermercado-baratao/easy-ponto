@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import type { ShiftAdjustment } from '@/infra/database/types'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
+import { sumPairs } from '@/models/shift-assignment/utils'
 
 import type { TCalendarDay } from './types'
 import {
@@ -27,6 +28,7 @@ const workday = (date: string, adjusted = false): TResolvedDay => ({
   pairs: MORNING,
   adjusted,
   usualMinutes: 0,
+  normalMinutes: sumPairs(MORNING),
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
@@ -39,6 +41,7 @@ const dayOff = (date: string, adjusted = false): TResolvedDay => ({
   pairs: [],
   adjusted,
   usualMinutes: 0,
+  normalMinutes: 0,
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
@@ -224,6 +227,7 @@ describe('summarizeCalendarDays', () => {
           pairs: [],
           adjusted: false,
           usualMinutes: 0,
+          normalMinutes: 0,
           preAssignedBreaks: [],
           monthlyCompensation: false,
           compensatedHolidays: false

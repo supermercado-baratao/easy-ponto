@@ -16,8 +16,10 @@ import type {
   TShiftPatternVersionWithDays,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
+import { getRotationStageCount } from '@/models/shift-assignment/utils'
 import {
   DAYS_PER_WEEK,
+  getStageLabel,
   getWeekLabel,
   isWeekly,
   selectVersionInEffect
@@ -137,6 +139,11 @@ export const ShiftAssignmentForm = ({
       value: String(day.cycleDay),
       label: `Dia ${day.cycleDay}: ${formatDayTimes(day)}`
     })) ?? []
+  const stageCount = shiftPattern ? getRotationStageCount(shiftPattern) : 0
+  const stageOptions = Array.from({ length: stageCount }, (_, index) => ({
+    value: String(index + 1),
+    label: `Etapa ${getStageLabel(index + 1)}`
+  }))
   const versionId = version?.id ?? 'none'
   if (mounted.versionId !== versionId) {
     setMounted({ versionId, cycleStartDay })
@@ -229,6 +236,23 @@ export const ShiftAssignmentForm = ({
             }
             disabled={!shiftPattern}
             error={state.errors?.cycleStartDay}
+          />
+        )}
+        {stageCount > 0 && (
+          <Select
+            key={`stage-${shiftPatternId}`}
+            id={`${id}-rotation-stage`}
+            name="rotationStage"
+            label="Etapa no início"
+            description="A etapa do revezamento mensal em que o funcionário está no mês do início. Ele passa para a seguinte a cada mês."
+            placeholder="Selecione a etapa"
+            options={stageOptions}
+            defaultValue={
+              stageOptions.some(({ value }) => value === values.rotationStage)
+                ? values.rotationStage
+                : '1'
+            }
+            error={state.errors?.rotationStage}
           />
         )}
         <DaysOffField

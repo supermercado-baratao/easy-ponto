@@ -29,6 +29,7 @@ import { showActionError } from '@/app/utils/action-error'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
 import type {
   ShiftAssignment,
+  TShiftAssignmentWithStages,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
@@ -37,6 +38,7 @@ import { getCycleDayWeek } from '@/models/shift-pattern/utils'
 
 import { remove } from './actions'
 import { ShiftAssignmentForm } from './shift-assignment-form'
+import { StageMarks } from './stage-marks'
 import type { TRemoveState, TShiftAssignmentFormValues } from './types'
 import { formatAssignmentDetails, formatAssignmentPeriod } from './utils'
 
@@ -155,6 +157,10 @@ const toFormValues = (
         endDate: assignment.endDate ?? '',
         cycleStartDay: String(assignment.cycleStartDay),
         startWeek: String(getCycleDayWeek(assignment.cycleStartDay)),
+        rotationStage:
+          assignment.rotationStage === null
+            ? ''
+            : String(assignment.rotationStage),
         daysOff: assignment.daysOff.join(',')
       }
     : { userId }
@@ -169,7 +175,7 @@ export const ShiftAssignmentsSheet = ({
 }: {
   userId: string
   name: string
-  assignments: ShiftAssignment[]
+  assignments: TShiftAssignmentWithStages[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
   shiftPatterns: TShiftPatternWithVersions[]
   today: string
@@ -269,6 +275,14 @@ export const ShiftAssignmentsSheet = ({
                         {restBreaks[assignment.id] && (
                           <RestBreaks breaks={restBreaks[assignment.id]} />
                         )}
+                        <StageMarks
+                          assignment={assignment}
+                          shiftPattern={patternsById.get(
+                            assignment.shiftPatternId
+                          )!}
+                          description={description}
+                          today={today}
+                        />
                       </div>
                       <div className="flex">
                         <Button

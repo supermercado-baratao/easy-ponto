@@ -673,6 +673,9 @@ export const shiftPatternVersions = pgTable(
     cycleLength: integer('cycle_length').notNull(),
     // CLT art. 74, § 2º: the employee punches only the entry and the exit, and the break of the schedule counts
     preAssignedBreak: boolean('pre_assigned_break').notNull().default(false),
+    // The stages of the monthly rotation (A, B, C...), 0 without one: each link moves to the next one every
+    // month (#300)
+    rotationStages: integer('rotation_stages').notNull().default(0),
     shiftPatternId: text('shift_pattern_id').notNull(),
     ...timestamps()
   },
@@ -704,6 +707,9 @@ export const shiftPatternVersionDays = pgTable(
     exit2: integer('exit_2'),
     entry3: integer('entry_3'),
     exit3: integer('exit_3'),
+    // The normal load of the day, below the times when part of them is planned overtime; null is the
+    // whole time (#300)
+    normalMinutes: integer('normal_minutes'),
     versionId: text('version_id').notNull(),
     ...timestamps()
   },
@@ -721,6 +727,89 @@ export const shiftPatternVersionDays = pgTable(
   ]
 )
 
+// A period of the month with times of its own, by the days of the month: an end before the start runs
+// into the next month (#300)
+export const shiftPatternPeriods = pgTable(
+  'shift_pattern_periods',
+  {
+    id: id(),
+    position: integer('position').notNull(),
+    startDay: integer('start_day').notNull(),
+    endDay: integer('end_day').notNull(),
+    versionId: text('version_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('shift_pattern_periods_version_id_position_key').on(
+      table.versionId,
+      table.position
+    ),
+    index('shift_pattern_periods_version_id_idx').on(table.versionId),
+    foreignKey({
+      name: 'shift_pattern_periods_version_id_fkey',
+      columns: [table.versionId],
+      foreignColumns: [shiftPatternVersions.id]
+    }).onDelete('cascade')
+  ]
+)
+
+// The dates of a period in one month, which replace the ones of its days of the month there (#300)
+export const shiftPatternPeriodMonths = pgTable(
+  'shift_pattern_period_months',
+  {
+    id: id(),
+    month: dateOnly('month').notNull(),
+    startDate: dateOnly('start_date').notNull(),
+    endDate: dateOnly('end_date').notNull(),
+    periodId: text('period_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('shift_pattern_period_months_period_id_month_key').on(
+      table.periodId,
+      table.month
+    ),
+    index('shift_pattern_period_months_period_id_idx').on(table.periodId),
+    foreignKey({
+      name: 'shift_pattern_period_months_period_id_fkey',
+      columns: [table.periodId],
+      foreignColumns: [shiftPatternPeriods.id]
+    }).onDelete('cascade')
+  ]
+)
+
+// The times of a period, of a stage of the rotation or of both, apart from the version's days so every
+// reader of those keeps the base times; a variant has only workdays, since the days off are the same (#300)
+export const shiftPatternVariantDays = pgTable(
+  'shift_pattern_variant_days',
+  {
+    id: id(),
+    period: integer('period'),
+    stage: integer('stage'),
+    cycleDay: integer('cycle_day').notNull(),
+    entry1: integer('entry_1'),
+    exit1: integer('exit_1'),
+    entry2: integer('entry_2'),
+    exit2: integer('exit_2'),
+    entry3: integer('entry_3'),
+    exit3: integer('exit_3'),
+    normalMinutes: integer('normal_minutes'),
+    versionId: text('version_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('shift_pattern_variant_days_version_id_period_stage_cycle_day_key')
+      .on(table.versionId, table.period, table.stage, table.cycleDay)
+      .nullsNotDistinct(),
+    index('shift_pattern_variant_days_version_id_idx').on(table.versionId),
+    foreignKey({
+      name: 'shift_pattern_variant_days_version_id_fkey',
+      columns: [table.versionId],
+      foreignColumns: [shiftPatternVersions.id]
+    }).onDelete('cascade')
+  ]
+)
+
 // An employee may follow several patterns at once, so the links have no unique start date per user
 export const shiftAssignments = pgTable(
   'shift_assignments',
@@ -732,6 +821,8 @@ export const shiftAssignments = pgTable(
     // The weekdays the employee is off beyond the pattern's days off, so one pattern serves several
     // employees (#299)
     daysOff: integer('days_off').array().notNull().default([]),
+    // The stage of the monthly rotation in the month of the start, null when the pattern has none (#300)
+    rotationStage: integer('rotation_stage'),
     userId: text('user_id').notNull(),
     shiftPatternId: text('shift_pattern_id').notNull(),
     ...timestamps()
@@ -750,6 +841,31 @@ export const shiftAssignments = pgTable(
       columns: [table.shiftPatternId],
       foreignColumns: [shiftPatterns.id]
     }).onDelete('restrict')
+  ]
+)
+
+// From its month on, the link is in this stage of the rotation, which keeps moving one a month from it, so
+// an employee keeps or changes the stage without a new link (#300)
+export const shiftAssignmentStages = pgTable(
+  'shift_assignment_stages',
+  {
+    id: id(),
+    month: dateOnly('month').notNull(),
+    stage: integer('stage').notNull(),
+    assignmentId: text('assignment_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('shift_assignment_stages_assignment_id_month_key').on(
+      table.assignmentId,
+      table.month
+    ),
+    index('shift_assignment_stages_assignment_id_idx').on(table.assignmentId),
+    foreignKey({
+      name: 'shift_assignment_stages_assignment_id_fkey',
+      columns: [table.assignmentId],
+      foreignColumns: [shiftAssignments.id]
+    }).onDelete('cascade')
   ]
 )
 

@@ -3,13 +3,19 @@ import { and, eq, gt, isNull, lte, or } from 'drizzle-orm'
 import { database, type TTransaction } from '@/infra/database/client'
 import {
   shiftAssignments,
+  shiftPatternPeriodMonths,
+  shiftPatternPeriods,
   shiftPatterns,
+  shiftPatternVariantDays,
   shiftPatternVersionDays,
   shiftPatternVersions
 } from '@/infra/database/schema'
 import type {
   ShiftAssignment,
   ShiftPattern,
+  ShiftPatternPeriod,
+  ShiftPatternPeriodMonth,
+  ShiftPatternVariantDay,
   ShiftPatternVersionDay,
   TInputData,
   TShiftPatternWithVersions
@@ -35,7 +41,13 @@ export type TShiftPatternVersionData = {
   startDate: string
   cycleLength: number
   preAssignedBreak: boolean
+  // Saved without them by the report import, whose patterns have no periods and no rotation
+  rotationStages?: number
   days: Omit<TInputData<ShiftPatternVersionDay>, 'versionId'>[]
+  periods?: (Omit<TInputData<ShiftPatternPeriod>, 'versionId'> & {
+    months: Omit<TInputData<ShiftPatternPeriodMonth>, 'periodId'>[]
+  })[]
+  variantDays?: Omit<TInputData<ShiftPatternVariantDay>, 'versionId'>[]
 }
 
 export type TClosedAssignment = {
@@ -48,11 +60,14 @@ export type TShiftPatternUpdateResult = {
   closedAssignments: TClosedAssignment[]
 }
 
+export const withVersionDays = {
+  days: { orderBy: { cycleDay: 'asc' } },
+  periods: { orderBy: { position: 'asc' }, with: { months: true } },
+  variantDays: { orderBy: { cycleDay: 'asc' } }
+} as const
+
 const withVersions = {
-  versions: {
-    orderBy: { startDate: 'desc' },
-    with: { days: { orderBy: { cycleDay: 'asc' } } }
-  }
+  versions: { orderBy: { startDate: 'desc' }, with: withVersionDays }
 } as const
 
 const findUnique = async (
@@ -72,13 +87,16 @@ const saveVersion = async (
     startDate,
     cycleLength,
     preAssignedBreak,
-    days
+    rotationStages = 0,
+    days,
+    periods = [],
+    variantDays = []
   }: TShiftPatternVersionData
 ): Promise<void> => {
   const [{ id: versionId }] = id
     ? await tx
         .update(shiftPatternVersions)
-        .set({ startDate, cycleLength, preAssignedBreak })
+        .set({ startDate, cycleLength, preAssignedBreak, rotationStages })
         .where(
           and(
             eq(shiftPatternVersions.id, id),
@@ -88,7 +106,13 @@ const saveVersion = async (
         .returning({ id: shiftPatternVersions.id })
     : await tx
         .insert(shiftPatternVersions)
-        .values({ startDate, cycleLength, preAssignedBreak, shiftPatternId })
+        .values({
+          startDate,
+          cycleLength,
+          preAssignedBreak,
+          rotationStages,
+          shiftPatternId
+        })
         .returning({ id: shiftPatternVersions.id })
 
   await tx
@@ -97,6 +121,29 @@ const saveVersion = async (
   await tx
     .insert(shiftPatternVersionDays)
     .values(days.map((day) => ({ ...day, versionId })))
+  // The months of a period go with it, by the cascade
+  await tx
+    .delete(shiftPatternPeriods)
+    .where(eq(shiftPatternPeriods.versionId, versionId))
+  for (const { months, ...period } of periods) {
+    const [{ id: periodId }] = await tx
+      .insert(shiftPatternPeriods)
+      .values({ ...period, versionId })
+      .returning({ id: shiftPatternPeriods.id })
+    if (months.length > 0) {
+      await tx
+        .insert(shiftPatternPeriodMonths)
+        .values(months.map((month) => ({ ...month, periodId })))
+    }
+  }
+  await tx
+    .delete(shiftPatternVariantDays)
+    .where(eq(shiftPatternVariantDays.versionId, versionId))
+  if (variantDays.length > 0) {
+    await tx
+      .insert(shiftPatternVariantDays)
+      .values(variantDays.map((day) => ({ ...day, versionId })))
+  }
 }
 
 // The links past the pattern's end close on it, so the history and the employee's links show the end (#293)

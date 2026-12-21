@@ -354,6 +354,7 @@ export const synchronizationRepository = {
             endDate: null,
             cycleStartDay,
             daysOff: [],
+            rotationStage: null,
             shiftPatternId:
               'shiftPatternId' in link
                 ? link.shiftPatternId

@@ -82,8 +82,11 @@ const toSavedPattern = ({
       cycleLength: version.cycleLength,
       shiftPatternId: SAVED_ID,
       preAssignedBreak: false,
+      rotationStages: 0,
       createdAt: new Date(),
       updatedAt: new Date(),
+      periods: [],
+      variantDays: [],
       days: version.days.map((day) => ({
         ...day,
         id: `${SAVED_ID}-${day.cycleDay}`,
@@ -110,7 +113,8 @@ describe('getShiftPatternsToImport', () => {
       entry2: 780,
       exit2: 980,
       entry3: null,
-      exit3: null
+      exit3: null,
+      normalMinutes: null
     })
     expect(version.days[6].entry1).toBeNull()
   })
@@ -202,6 +206,8 @@ describe('getShiftPatternsToImport', () => {
           endDate: null,
           // 2026-10-01 is a Thursday
           cycleStartDay: 4,
+          rotationStage: null,
+          stages: [],
           daysOff: [],
           createdAt: new Date(),
           updatedAt: new Date(),

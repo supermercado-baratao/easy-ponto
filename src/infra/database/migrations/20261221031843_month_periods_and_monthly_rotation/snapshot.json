@@ -1,0 +1,1237 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "0869b255-9e1e-41ae-a354-ad2bd3f4c934",
+  "prevIds": [
+    "7d95615c-9eae-4229-a4f5-508757f31548"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "shift_assignment_stages"
+      ],
+      "writes": [
+        "s|tbl|public.shift_assignment_stages",
+        "n|tbl|public.shift_assignment_stages",
+        "e|tbl|public.shift_assignment_stages",
+        "n|rel|public.shift_assignment_stages",
+        "n|type|public.shift_assignment_stages",
+        "n|rel|public.shift_assignment_stages_pkey",
+        "n|rel|public.shift_assignment_stages_assignment_id_month_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "shift_pattern_period_months"
+      ],
+      "writes": [
+        "s|tbl|public.shift_pattern_period_months",
+        "n|tbl|public.shift_pattern_period_months",
+        "e|tbl|public.shift_pattern_period_months",
+        "n|rel|public.shift_pattern_period_months",
+        "n|type|public.shift_pattern_period_months",
+        "n|rel|public.shift_pattern_period_months_pkey",
+        "n|rel|public.shift_pattern_period_months_period_id_month_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "shift_pattern_periods"
+      ],
+      "writes": [
+        "s|tbl|public.shift_pattern_periods",
+        "n|tbl|public.shift_pattern_periods",
+        "e|tbl|public.shift_pattern_periods",
+        "n|rel|public.shift_pattern_periods",
+        "n|type|public.shift_pattern_periods",
+        "n|rel|public.shift_pattern_periods_pkey",
+        "n|rel|public.shift_pattern_periods_version_id_position_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "shift_pattern_variant_days"
+      ],
+      "writes": [
+        "s|tbl|public.shift_pattern_variant_days",
+        "n|tbl|public.shift_pattern_variant_days",
+        "e|tbl|public.shift_pattern_variant_days",
+        "n|rel|public.shift_pattern_variant_days",
+        "n|type|public.shift_pattern_variant_days",
+        "n|rel|public.shift_pattern_variant_days_pkey",
+        "n|rel|public.shift_pattern_variant_days_version_id_period_stage_cycle_day_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_assignments",
+        "rotation_stage"
+      ],
+      "writes": [
+        "s|col|public.shift_assignments.rotation_stage",
+        "n|col|public.shift_assignments.rotation_stage",
+        "e|col|public.shift_assignments.rotation_stage"
+      ],
+      "reads": [
+        "n|tbl|public.shift_assignments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_pattern_version_days",
+        "normal_minutes"
+      ],
+      "writes": [
+        "s|col|public.shift_pattern_version_days.normal_minutes",
+        "n|col|public.shift_pattern_version_days.normal_minutes",
+        "e|col|public.shift_pattern_version_days.normal_minutes"
+      ],
+      "reads": [
+        "n|tbl|public.shift_pattern_version_days",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_pattern_versions",
+        "rotation_stages"
+      ],
+      "writes": [
+        "s|col|public.shift_pattern_versions.rotation_stages",
+        "n|col|public.shift_pattern_versions.rotation_stages",
+        "e|col|public.shift_pattern_versions.rotation_stages"
+      ],
+      "reads": [
+        "n|tbl|public.shift_pattern_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shift_assignment_stages",
+        "shift_assignment_stages_assignment_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.shift_assignment_stages_assignment_id_idx",
+        "n|idx|public.shift_assignment_stages_assignment_id_idx",
+        "e|idx|public.shift_assignment_stages_assignment_id_idx",
+        "n|rel|public.shift_assignment_stages_assignment_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shift_assignment_stages",
+        "n|sch|public",
+        "n|col|public.shift_assignment_stages.assignment_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shift_pattern_period_months",
+        "shift_pattern_period_months_period_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.shift_pattern_period_months_period_id_idx",
+        "n|idx|public.shift_pattern_period_months_period_id_idx",
+        "e|idx|public.shift_pattern_period_months_period_id_idx",
+        "n|rel|public.shift_pattern_period_months_period_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shift_pattern_period_months",
+        "n|sch|public",
+        "n|col|public.shift_pattern_period_months.period_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shift_pattern_periods",
+        "shift_pattern_periods_version_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.shift_pattern_periods_version_id_idx",
+        "n|idx|public.shift_pattern_periods_version_id_idx",
+        "e|idx|public.shift_pattern_periods_version_id_idx",
+        "n|rel|public.shift_pattern_periods_version_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shift_pattern_periods",
+        "n|sch|public",
+        "n|col|public.shift_pattern_periods.version_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "shift_pattern_variant_days",
+        "shift_pattern_variant_days_version_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.shift_pattern_variant_days_version_id_idx",
+        "n|idx|public.shift_pattern_variant_days_version_id_idx",
+        "e|idx|public.shift_pattern_variant_days_version_id_idx",
+        "n|rel|public.shift_pattern_variant_days_version_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.shift_pattern_variant_days",
+        "n|sch|public",
+        "n|col|public.shift_pattern_variant_days.version_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "shift_assignment_stages"
+      ],
+      "writes": [
+        "s|fk|public.shift_assignment_stages.shift_assignment_stages_assignment_id_fkey",
+        "n|fk|public.shift_assignment_stages.shift_assignment_stages_assignment_id_fkey",
+        "e|fk|public.shift_assignment_stages.shift_assignment_stages_assignment_id_fkey",
+        "n|con|public.shift_assignment_stages.shift_assignment_stages_assignment_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.shift_assignment_stages",
+        "n|sch|public",
+        "n|tbl|public.shift_assignments",
+        "n|sch|public",
+        "n|col|public.shift_assignment_stages.assignment_id",
+        "n|col|public.shift_assignments.id",
+        "e|uniqueness|public.shift_assignments.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "shift_pattern_period_months"
+      ],
+      "writes": [
+        "s|fk|public.shift_pattern_period_months.shift_pattern_period_months_period_id_fkey",
+        "n|fk|public.shift_pattern_period_months.shift_pattern_period_months_period_id_fkey",
+        "e|fk|public.shift_pattern_period_months.shift_pattern_period_months_period_id_fkey",
+        "n|con|public.shift_pattern_period_months.shift_pattern_period_months_period_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.shift_pattern_period_months",
+        "n|sch|public",
+        "n|tbl|public.shift_pattern_periods",
+        "n|sch|public",
+        "n|col|public.shift_pattern_period_months.period_id",
+        "n|col|public.shift_pattern_periods.id",
+        "e|uniqueness|public.shift_pattern_periods.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "shift_pattern_periods"
+      ],
+      "writes": [
+        "s|fk|public.shift_pattern_periods.shift_pattern_periods_version_id_fkey",
+        "n|fk|public.shift_pattern_periods.shift_pattern_periods_version_id_fkey",
+        "e|fk|public.shift_pattern_periods.shift_pattern_periods_version_id_fkey",
+        "n|con|public.shift_pattern_periods.shift_pattern_periods_version_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.shift_pattern_periods",
+        "n|sch|public",
+        "n|tbl|public.shift_pattern_versions",
+        "n|sch|public",
+        "n|col|public.shift_pattern_periods.version_id",
+        "n|col|public.shift_pattern_versions.id",
+        "e|uniqueness|public.shift_pattern_versions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "shift_pattern_variant_days"
+      ],
+      "writes": [
+        "s|fk|public.shift_pattern_variant_days.shift_pattern_variant_days_version_id_fkey",
+        "n|fk|public.shift_pattern_variant_days.shift_pattern_variant_days_version_id_fkey",
+        "e|fk|public.shift_pattern_variant_days.shift_pattern_variant_days_version_id_fkey",
+        "n|con|public.shift_pattern_variant_days.shift_pattern_variant_days_version_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.shift_pattern_variant_days",
+        "n|sch|public",
+        "n|tbl|public.shift_pattern_versions",
+        "n|sch|public",
+        "n|col|public.shift_pattern_variant_days.version_id",
+        "n|col|public.shift_pattern_versions.id",
+        "e|uniqueness|public.shift_pattern_versions.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "shift_assignment_stages",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "shift_pattern_period_months",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "shift_pattern_periods",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "shift_pattern_variant_days",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignment_stages",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignment_stages",
+        "name": "month",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignment_stages",
+        "name": "stage",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignment_stages",
+        "name": "assignment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignment_stages",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignment_stages",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignments",
+        "name": "rotation_stage",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_period_months",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_period_months",
+        "name": "month",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_period_months",
+        "name": "start_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_period_months",
+        "name": "end_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_period_months",
+        "name": "period_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_period_months",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_period_months",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_periods",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_periods",
+        "name": "position",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_periods",
+        "name": "start_day",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_periods",
+        "name": "end_day",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_periods",
+        "name": "version_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_periods",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_periods",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "period",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "stage",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "cycle_day",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "entry_1",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "exit_1",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "entry_2",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "exit_2",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "entry_3",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "exit_3",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "normal_minutes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "version_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "created_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "updated_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_version_days",
+        "name": "normal_minutes",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_versions",
+        "name": "rotation_stages",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignment_stages",
+        "name": "shift_assignment_stages_assignment_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "assignment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_period_months",
+        "name": "shift_pattern_period_months_period_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "period_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_periods",
+        "name": "shift_pattern_periods_version_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "version_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "shift_pattern_variant_days_version_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "version_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignment_stages",
+        "name": "shift_assignment_stages_assignment_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "assignment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "shift_assignments",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_period_months",
+        "name": "shift_pattern_period_months_period_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "period_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "shift_pattern_periods",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_periods",
+        "name": "shift_pattern_periods_version_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "version_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "shift_pattern_versions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "shift_pattern_variant_days_version_id_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "version_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "shift_pattern_versions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignment_stages",
+        "name": "shift_assignment_stages_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_period_months",
+        "name": "shift_pattern_period_months_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_periods",
+        "name": "shift_pattern_periods_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "shift_pattern_variant_days_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_assignment_stages",
+        "name": "shift_assignment_stages_assignment_id_month_key",
+        "nameExplicit": true,
+        "columns": [
+          "assignment_id",
+          "month"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_period_months",
+        "name": "shift_pattern_period_months_period_id_month_key",
+        "nameExplicit": true,
+        "columns": [
+          "period_id",
+          "month"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_periods",
+        "name": "shift_pattern_periods_version_id_position_key",
+        "nameExplicit": true,
+        "columns": [
+          "version_id",
+          "position"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_pattern_variant_days",
+        "name": "shift_pattern_variant_days_version_id_period_stage_cycle_day_key",
+        "nameExplicit": true,
+        "columns": [
+          "version_id",
+          "period",
+          "stage",
+          "cycle_day"
+        ],
+        "nullsNotDistinct": true,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

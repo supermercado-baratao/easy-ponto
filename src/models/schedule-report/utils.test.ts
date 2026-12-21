@@ -4,6 +4,7 @@ import { dayjs } from '@/infra/dayjs'
 import type { TRestRestrictionInput } from '@/models/rest-restriction/utils'
 import type { TRestMove } from '@/models/rest-rule/utils'
 import type { TResolvedDay, TShiftPair } from '@/models/shift-assignment/utils'
+import { sumPairs } from '@/models/shift-assignment/utils'
 
 import {
   buildScheduleReport,
@@ -42,6 +43,7 @@ const createDays = ({
       pairs: isOff ? [] : pairs,
       adjusted: adjusted.includes(date),
       usualMinutes: 0,
+      normalMinutes: isOff ? 0 : sumPairs(pairs),
       preAssignedBreaks: [],
       monthlyCompensation: compensatedHolidays,
       compensatedHolidays

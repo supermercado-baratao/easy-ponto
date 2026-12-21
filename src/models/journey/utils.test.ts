@@ -9,6 +9,7 @@ import { timeToMinutes } from '@/infra/time'
 import type { TNightRegime } from '@/models/journey-regime/utils'
 import { DEFAULT_JOURNEY_RULES } from '@/models/journey-rules/utils'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
+import { sumPairs } from '@/models/shift-assignment/utils'
 import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
 
 import type {
@@ -51,6 +52,13 @@ const pairs = (...times: string[]): TResolvedDay['pairs'] =>
     exit: timeToMinutes(times[index * 2 + 1])
   }))
 
+const scheduled = (
+  ...times: string[]
+): Pick<TResolvedDay, 'pairs' | 'normalMinutes'> => {
+  const dayPairs = pairs(...times)
+  return { pairs: dayPairs, normalMinutes: sumPairs(dayPairs) }
+}
+
 const WORKDAY: TResolvedDay = {
   date: MONDAY,
   kind: 'work',
@@ -58,6 +66,7 @@ const WORKDAY: TResolvedDay = {
   pairs: pairs('07:00', '11:00', '13:00', '17:00'),
   adjusted: false,
   usualMinutes: 480,
+  normalMinutes: 480,
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
@@ -70,6 +79,7 @@ const DAY_OFF: TResolvedDay = {
   pairs: [],
   adjusted: false,
   usualMinutes: 480,
+  normalMinutes: 0,
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
@@ -161,7 +171,10 @@ describe('calculateDay', () => {
     expect(
       calculate({
         untracked: true,
-        shiftDay: { ...WORKDAY, pairs: pairs('22:00', '30:00') },
+        shiftDay: {
+          ...WORKDAY,
+          ...scheduled('22:00', '30:00')
+        },
         punchRecords: [
           ...punches(MONDAY, '20:00'),
           ...punches(TUESDAY, '09:00')
@@ -194,7 +207,10 @@ describe('calculateDay', () => {
   test('Calculates a shift past midnight with the punches of the next day', () => {
     expect(
       calculate({
-        shiftDay: { ...WORKDAY, pairs: pairs('22:00', '30:00') },
+        shiftDay: {
+          ...WORKDAY,
+          ...scheduled('22:00', '30:00')
+        },
         punchRecords: [
           ...punches(MONDAY, '22:03'),
           ...punches(TUESDAY, '06:02')
@@ -213,7 +229,10 @@ describe('calculateDay', () => {
   test('Counts the overtime of a shift past midnight after 24:00', () => {
     expect(
       calculate({
-        shiftDay: { ...WORKDAY, pairs: pairs('22:00', '30:00') },
+        shiftDay: {
+          ...WORKDAY,
+          ...scheduled('22:00', '30:00')
+        },
         punchRecords: [
           ...punches(MONDAY, '22:00'),
           ...punches(TUESDAY, '07:00')
@@ -437,7 +456,7 @@ describe('calculateDay', () => {
     }
     const halfShift = {
       ...WORKDAY,
-      pairs: pairs('07:00', '11:00'),
+      ...scheduled('07:00', '11:00'),
       adjusted: true
     }
     expect(
@@ -699,7 +718,7 @@ describe('calculateDay', () => {
       calculate({
         shiftDay: {
           ...WORKDAY,
-          pairs: pairs('08:00', '12:00'),
+          ...scheduled('08:00', '12:00'),
           adjusted: true
         },
         punchRecords: punches(MONDAY, '08:00', '12:00')
@@ -1112,7 +1131,7 @@ describe('calculateDay with the night work', () => {
   }
   const NIGHT_SHIFT: TResolvedDay = {
     ...WORKDAY,
-    pairs: pairs('22:00', '30:00')
+    ...scheduled('22:00', '30:00')
   }
 
   const calculateNight = (
@@ -1289,7 +1308,7 @@ describe('calculateDay with the pre-assigned break', () => {
       calculatePunches(['07:00', '17:00'], {
         shiftDay: {
           ...WORKDAY,
-          pairs: pairs('07:00', '11:00', '12:00', '15:00', '15:15', '17:00'),
+          ...scheduled('07:00', '11:00', '12:00', '15:00', '15:15', '17:00'),
           preAssignedBreaks: [
             { start: timeToMinutes('11:00'), end: timeToMinutes('12:00') },
             { start: timeToMinutes('15:00'), end: timeToMinutes('15:15') }
@@ -1307,7 +1326,7 @@ describe('calculateDay with the pre-assigned break', () => {
       calculatePunches(['07:00', '15:30'], {
         shiftDay: {
           ...WORKDAY,
-          pairs: pairs('07:00', '11:00', '11:30', '15:30'),
+          ...scheduled('07:00', '11:00', '11:30', '15:30'),
           preAssignedBreaks: [
             { start: timeToMinutes('11:00'), end: timeToMinutes('11:30') }
           ]
@@ -1418,7 +1437,10 @@ describe('calculateDay with the nursing breaks', () => {
   test('Never takes the nursing break as the break of the journey', () => {
     expect(
       calculateNursing(['07:00', '09:00', '09:30', '17:00'], {
-        shiftDay: { ...WORKDAY, pairs: pairs('07:00', '17:00') }
+        shiftDay: {
+          ...WORKDAY,
+          ...scheduled('07:00', '17:00')
+        }
       })
     ).toMatchObject({
       alerts: ['short-meal-break'],
@@ -1429,7 +1451,10 @@ describe('calculateDay with the nursing breaks', () => {
   test('Keeps a break away from the agreed time as a break of the journey', () => {
     expect(
       calculateNursing(['07:00', '10:00', '10:30', '17:00'], {
-        shiftDay: { ...WORKDAY, pairs: pairs('07:00', '17:00') },
+        shiftDay: {
+          ...WORKDAY,
+          ...scheduled('07:00', '17:00')
+        },
         nursingBreakTimes: [timeToMinutes('09:00')]
       })
     ).toMatchObject({
@@ -1535,7 +1560,7 @@ describe('calculateDay with the break off the schedule', () => {
       calculateBreak(['07:00', '09:00', '09:30', '11:00', '13:00', '17:00'], {
         shiftDay: {
           ...WORKDAY,
-          pairs: pairs('07:00', '09:00', '09:30', '17:00')
+          ...scheduled('07:00', '09:00', '09:30', '17:00')
         },
         nursingBreakTimes: [timeToMinutes('11:00')]
       }).alerts
@@ -1695,7 +1720,7 @@ describe('calculateDay with the paid breaks', () => {
       calculatePaid(['07:00', '11:00', '11:30', '17:00'], {
         shiftDay: {
           ...WORKDAY,
-          pairs: pairs('07:00', '11:00', '11:30', '15:30')
+          ...scheduled('07:00', '11:00', '11:30', '15:30')
         }
       })
     ).toMatchObject({ paidBreaks: [], worked: 570 })
@@ -1784,7 +1809,10 @@ describe('calculateDay with the paid breaks', () => {
   })
 
   test('Still counts the paid break as a break for the legal alerts', () => {
-    const shiftDay = { ...WORKDAY, pairs: pairs('07:00', '12:00') }
+    const shiftDay = {
+      ...WORKDAY,
+      ...scheduled('07:00', '12:00')
+    }
     expect(
       calculatePaid(['07:00', '09:00', '09:15', '12:15'], { shiftDay })
     ).toMatchObject({ worked: 315, overtime: overtime(60, 15), alerts: [] })
@@ -1798,7 +1826,10 @@ describe('calculateDay with the paid breaks', () => {
 
   test('Counts the paid break in the night hours', () => {
     const nightInput: Partial<TJourneyDayInput> = {
-      shiftDay: { ...WORKDAY, pairs: pairs('22:00', '30:00') },
+      shiftDay: {
+        ...WORKDAY,
+        ...scheduled('22:00', '30:00')
+      },
       nightRegime: {
         nightWork: true,
         nightStart: timeToMinutes('22:00'),
@@ -2241,7 +2272,10 @@ describe('calculateDay with the records by exception', () => {
   test('Pays the night hours and the break the schedule suppresses', () => {
     expect(
       calculateException({
-        shiftDay: { ...WORKDAY, pairs: pairs('21:00', '29:00') },
+        shiftDay: {
+          ...WORKDAY,
+          ...scheduled('21:00', '29:00')
+        },
         nightRegime: {
           nightWork: true,
           nightStart: null,
@@ -2346,5 +2380,61 @@ describe('calculateDay with the time discounted from the salary', () => {
     const journey = calculate({ justifications: [justification('salary')] })
 
     expect(getLostRestWeeks([{ date: MONDAY, journey }])).toEqual([])
+  })
+})
+
+// 08:40 of times with a normal load of 08:00, the 40 minutes past it planned as overtime (#300)
+const PLANNED_DAY: TResolvedDay = {
+  ...WORKDAY,
+  pairs: pairs('07:00', '11:00', '13:00', '17:40'),
+  normalMinutes: 480
+}
+
+describe('calculateDay with the planned overtime', () => {
+  test('Makes the times past the normal load overtime when the punches follow them', () => {
+    expect(
+      calculate({
+        shiftDay: PLANNED_DAY,
+        punchRecords: punches(MONDAY, '07:00', '11:00', '13:00', '17:40')
+      })
+    ).toMatchObject({
+      expected: 480,
+      worked: 520,
+      absence: 0,
+      overtime: overtime(60, 40)
+    })
+  })
+
+  test('Applies the tolerance to the full times, with the planned overtime', () => {
+    expect(
+      calculate({
+        shiftDay: PLANNED_DAY,
+        punchRecords: punches(MONDAY, '07:04', '11:00', '13:00', '17:38')
+      })
+    ).toMatchObject({ lateness: 0, overtime: overtime(60, 40) })
+  })
+
+  test('Owes nothing when the employee leaves at the end of the normal load', () => {
+    expect(
+      calculate({
+        shiftDay: PLANNED_DAY,
+        punchRecords: punches(MONDAY, '07:00', '11:00', '13:00', '17:00')
+      })
+    ).toMatchObject({ worked: 480, absence: 0, overtime: [] })
+  })
+
+  test('Discounts an absence by the normal load', () => {
+    expect(calculate({ shiftDay: PLANNED_DAY })).toMatchObject({
+      expected: 480,
+      absence: 480
+    })
+  })
+
+  test('Counts the planned overtime of a day without punches in the records by exception', () => {
+    expect(calculateException({ shiftDay: PLANNED_DAY })).toMatchObject({
+      expected: 480,
+      worked: 520,
+      overtime: overtime(60, 40)
+    })
   })
 })

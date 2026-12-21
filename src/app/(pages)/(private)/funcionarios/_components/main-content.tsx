@@ -9,7 +9,7 @@ import { Typography } from '@/app/components/ui/custom/typography'
 import type {
   JobFunction,
   NursingBreakPeriod,
-  ShiftAssignment,
+  TShiftAssignmentWithStages,
   TShiftPatternWithVersions,
   UserEmployment,
   UserGroup
@@ -52,7 +52,7 @@ export const MainContent = ({
   jobFunctions: JobFunction[]
   filters: TUsersPageFilters
   shiftPatterns: TShiftPatternWithVersions[]
-  assignments: ShiftAssignment[]
+  assignments: TShiftAssignmentWithStages[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]

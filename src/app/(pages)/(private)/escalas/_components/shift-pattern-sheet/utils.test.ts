@@ -29,8 +29,8 @@ describe('toTimeRows', () => {
     const list = [FULL, FULL, FULL, FULL, FULL, SATURDAY, EMPTY_TIMES, FULL]
 
     expect(toTimeRows(list, 1)).toEqual([
-      { key: 0, times: FULL, cycleDays: [1, 2, 3, 4, 5] },
-      { key: 1, times: SATURDAY, cycleDays: [6] }
+      { key: 0, times: FULL, cycleDays: [1, 2, 3, 4, 5], normal: '' },
+      { key: 1, times: SATURDAY, cycleDays: [6], normal: '' }
     ])
   })
 })
@@ -38,8 +38,8 @@ describe('toTimeRows', () => {
 describe('toDayTimesList', () => {
   test('Gives each day the times of its time row, and none to the others', () => {
     const list = toDayTimesList([
-      { key: 0, times: FULL, cycleDays: [1, 2] },
-      { key: 1, times: SATURDAY, cycleDays: [6] }
+      { key: 0, times: FULL, cycleDays: [1, 2], normal: '' },
+      { key: 1, times: SATURDAY, cycleDays: [6], normal: '' }
     ])
 
     expect(list.slice(0, 7)).toEqual([
@@ -56,14 +56,19 @@ describe('toDayTimesList', () => {
 
 describe('addWeek and removeLastWeek', () => {
   const timeRows: TTimeRow[] = [
-    { key: 0, times: FULL, cycleDays: [1, 2, 3, 4, 5] },
-    { key: 1, times: SATURDAY, cycleDays: [6] }
+    { key: 0, times: FULL, cycleDays: [1, 2, 3, 4, 5], normal: '' },
+    { key: 1, times: SATURDAY, cycleDays: [6], normal: '' }
   ]
 
   test('Copies the last week into the new one', () => {
     expect(addWeek(timeRows, 1)).toEqual([
-      { key: 0, times: FULL, cycleDays: [1, 2, 3, 4, 5, 8, 9, 10, 11, 12] },
-      { key: 1, times: SATURDAY, cycleDays: [6, 13] }
+      {
+        key: 0,
+        times: FULL,
+        cycleDays: [1, 2, 3, 4, 5, 8, 9, 10, 11, 12],
+        normal: ''
+      },
+      { key: 1, times: SATURDAY, cycleDays: [6, 13], normal: '' }
     ])
   })
 
@@ -75,17 +80,17 @@ describe('addWeek and removeLastWeek', () => {
 describe('toggleTimeRowDay', () => {
   test('Takes a day from the other time rows when it is marked in one', () => {
     const timeRows: TTimeRow[] = [
-      { key: 0, times: FULL, cycleDays: [1, 6] },
-      { key: 1, times: SATURDAY, cycleDays: [] }
+      { key: 0, times: FULL, cycleDays: [1, 6], normal: '' },
+      { key: 1, times: SATURDAY, cycleDays: [], normal: '' }
     ]
 
     expect(toggleTimeRowDay(timeRows, 1, 6, true)).toEqual([
-      { key: 0, times: FULL, cycleDays: [1] },
-      { key: 1, times: SATURDAY, cycleDays: [6] }
+      { key: 0, times: FULL, cycleDays: [1], normal: '' },
+      { key: 1, times: SATURDAY, cycleDays: [6], normal: '' }
     ])
     expect(toggleTimeRowDay(timeRows, 0, 6, false)).toEqual([
-      { key: 0, times: FULL, cycleDays: [1] },
-      { key: 1, times: SATURDAY, cycleDays: [] }
+      { key: 0, times: FULL, cycleDays: [1], normal: '' },
+      { key: 1, times: SATURDAY, cycleDays: [], normal: '' }
     ])
   })
 })
