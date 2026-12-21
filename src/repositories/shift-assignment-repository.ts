@@ -20,12 +20,14 @@ import {
 import {
   shiftAdjustments,
   shiftAssignments,
+  shiftAssignmentStages,
   shiftPatterns,
   users
 } from '@/infra/database/schema'
 import type {
   ShiftAdjustment,
   ShiftAssignment,
+  ShiftAssignmentStage,
   TInputData,
   TShiftAssignmentWithPattern
 } from '@/infra/database/types'
@@ -35,6 +37,7 @@ import {
   type TAuditBuild,
   writeAudited
 } from './audit-event-repository'
+import { withVersionDays } from './shift-pattern-repository'
 
 type TAssignmentUpdateData = Pick<
   ShiftAssignment,
@@ -44,6 +47,12 @@ type TAssignmentUpdateData = Pick<
   | 'endDate'
   | 'cycleStartDay'
   | 'daysOff'
+  | 'rotationStage'
+>
+
+export type TStageMarkData = Pick<
+  ShiftAssignmentStage,
+  'assignmentId' | 'month' | 'stage'
 >
 
 // The origins of the swaps, whose two days are linked, so removing one of them removes the other
@@ -55,12 +64,10 @@ const isLinkedOrigin = (origin: string): origin is TLinkedOrigin =>
 const withShiftPattern = {
   shiftPattern: {
     with: {
-      versions: {
-        orderBy: { startDate: 'desc' },
-        with: { days: { orderBy: { cycleDay: 'asc' } } }
-      }
+      versions: { orderBy: { startDate: 'desc' }, with: withVersionDays }
     }
-  }
+  },
+  stages: { orderBy: { month: 'asc' } }
 } as const
 
 const isUserInCompany = async ({
@@ -265,6 +272,72 @@ export const shiftAssignmentRepository = {
       },
       audit
     ),
+
+  findStage: async ({
+    id,
+    companyId
+  }: {
+    id: string
+    companyId: string
+  }): Promise<ShiftAssignmentStage | null> => {
+    const [row = null] = await database
+      .select({ stage: shiftAssignmentStages })
+      .from(shiftAssignmentStages)
+      .innerJoin(
+        shiftAssignments,
+        eq(shiftAssignments.id, shiftAssignmentStages.assignmentId)
+      )
+      .innerJoin(users, eq(users.id, shiftAssignments.userId))
+      .where(
+        and(eq(shiftAssignmentStages.id, id), eq(users.companyId, companyId))
+      )
+    return row?.stage ?? null
+  },
+
+  // A swap marks two links at once, so both stages change or neither does (#300)
+  saveStages: async (
+    marks: TStageMarkData[],
+    audit?: TAuditBuild<ShiftAssignmentStage[]>
+  ): Promise<ShiftAssignmentStage[]> =>
+    await writeAudited(
+      undefined,
+      async (tx) => {
+        const saved: ShiftAssignmentStage[] = []
+        for (const mark of marks) {
+          const [row] = await tx
+            .insert(shiftAssignmentStages)
+            .values(mark)
+            .onConflictDoUpdate({
+              target: [
+                shiftAssignmentStages.assignmentId,
+                shiftAssignmentStages.month
+              ],
+              set: { stage: mark.stage, updatedAt: new Date() }
+            })
+            .returning()
+          saved.push(row)
+        }
+        return saved
+      },
+      audit
+    ),
+
+  removeStage: async (
+    id: string,
+    audit?: TAuditBuild<ShiftAssignmentStage>
+  ): Promise<void> => {
+    await writeAudited(
+      undefined,
+      async (tx) => {
+        const [row] = await tx
+          .delete(shiftAssignmentStages)
+          .where(eq(shiftAssignmentStages.id, id))
+          .returning()
+        return row
+      },
+      audit
+    )
+  },
 
   remove: async (
     id: string,

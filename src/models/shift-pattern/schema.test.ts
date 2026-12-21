@@ -44,7 +44,8 @@ describe('createSchema', () => {
       entry2: 780,
       exit2: 980,
       entry3: null,
-      exit3: null
+      exit3: null,
+      normalMinutes: null
     })
     expect(result.data?.version.days[6]).toEqual({
       cycleDay: 7,
@@ -53,7 +54,8 @@ describe('createSchema', () => {
       entry2: null,
       exit2: null,
       entry3: null,
-      exit3: null
+      exit3: null,
+      normalMinutes: null
     })
   })
 
@@ -269,5 +271,218 @@ describe('updateSchema', () => {
       updateSchema.parse({ ...data, versionId: SHIFT_PATTERN_ID }).version.id
     ).toBe(SHIFT_PATTERN_ID)
     expect(updateSchema.parse(data).version.id).toBeUndefined()
+  })
+})
+
+const variantDay = (
+  entry1: string,
+  exit1: string,
+  normal = ''
+): Record<string, string | number> => ({
+  cycleDay: 1,
+  entry1,
+  exit1,
+  entry2: '',
+  exit2: '',
+  entry3: '',
+  exit3: '',
+  normal
+})
+
+const normalOf = (value: string): number | null | undefined =>
+  parse({ ...DAY_TIMES, day1Normal: value }).data?.version.days[0].normalMinutes
+
+const withMonth = (startDate: string, endDate: string): string =>
+  JSON.stringify([
+    {
+      startDay: 1,
+      endDay: 10,
+      months: [{ month: '2027-03', startDate, endDate }]
+    }
+  ])
+
+const MORNING_VARIANT = variantDay('07:00', '17:00')
+
+describe('createSchema with the normal load', () => {
+  test('Keeps the normal load below the times, and none when it takes them all', () => {
+    expect(normalOf('07:00')).toBe(420)
+    expect(normalOf('07:20')).toBeNull()
+    expect(normalOf('')).toBeNull()
+  })
+
+  test('Refuses a normal load above the times of the day or of zero', () => {
+    expect(getIssues({ ...DAY_TIMES, day1Normal: '08:00' })).toEqual([
+      {
+        path: 'day1Normal',
+        message: 'A carga normal não pode passar do horário do dia'
+      }
+    ])
+    expect(getIssues({ ...DAY_TIMES, day1Normal: '00:00' })).toEqual([
+      { path: 'day1Normal', message: 'Informe uma carga normal maior que zero' }
+    ])
+  })
+})
+
+describe('createSchema with periods and the monthly rotation', () => {
+  test('Saves the periods with their months and the times of each period and stage', () => {
+    const result = parse({
+      ...DAY_TIMES,
+      rotationStages: '2',
+      periods: JSON.stringify([
+        {
+          startDay: 27,
+          endDay: 10,
+          months: [
+            { month: '2027-12', startDate: '2027-12-23', endDate: '2028-01-08' }
+          ]
+        }
+      ]),
+      variants: JSON.stringify([
+        {
+          period: 1,
+          stage: null,
+          days: [variantDay('07:00', '17:00', '08:00')]
+        },
+        { period: null, stage: 2, days: [variantDay('12:00', '20:00')] }
+      ])
+    })
+
+    expect(result.data?.version).toMatchObject({
+      rotationStages: 2,
+      periods: [
+        {
+          position: 1,
+          startDay: 27,
+          endDay: 10,
+          months: [
+            {
+              month: '2027-12-01',
+              startDate: '2027-12-23',
+              endDate: '2028-01-08'
+            }
+          ]
+        }
+      ],
+      variantDays: [
+        {
+          period: 1,
+          stage: null,
+          cycleDay: 1,
+          entry1: 420,
+          exit1: 1020,
+          normalMinutes: 480
+        },
+        { period: null, stage: 2, cycleDay: 1, entry1: 720, exit1: 1200 }
+      ]
+    })
+  })
+
+  test('Refuses periods that take the whole month or share days', () => {
+    expect(
+      getIssues({
+        ...DAY_TIMES,
+        periods: JSON.stringify([{ startDay: 1, endDay: 31 }])
+      })
+    ).toEqual([
+      {
+        path: 'periods',
+        message: 'Período 1: o período não pode ocupar o mês inteiro'
+      }
+    ])
+    expect(
+      getIssues({
+        ...DAY_TIMES,
+        periods: JSON.stringify([
+          { startDay: 27, endDay: 10 },
+          { startDay: 5, endDay: 15 }
+        ])
+      })
+    ).toEqual([
+      {
+        path: 'periods',
+        message: 'Período 2: o período tem dias de outro período'
+      }
+    ])
+  })
+
+  test('Refuses the dates of a month that end before the start or start out of the month', () => {
+    expect(
+      getIssues({
+        ...DAY_TIMES,
+        periods: withMonth('2027-03-10', '2027-03-01')
+      })
+    ).toEqual([
+      {
+        path: 'periods',
+        message: 'Período 1: em 03/2027, o fim deve ser a partir do início'
+      }
+    ])
+    expect(
+      getIssues({
+        ...DAY_TIMES,
+        periods: withMonth('2027-01-30', '2027-03-01')
+      })
+    ).toEqual([
+      {
+        path: 'periods',
+        message:
+          'Período 1: em 03/2027, o período deve começar no mês ou no anterior'
+      }
+    ])
+    expect(
+      parse({ ...DAY_TIMES, periods: withMonth('2027-02-26', '2027-03-08') })
+        .success
+    ).toBe(true)
+  })
+
+  test('Refuses times of a period or a stage that does not exist, and a workday left out', () => {
+    expect(
+      getIssues({
+        ...DAY_TIMES,
+        variants: JSON.stringify([
+          { period: 1, stage: null, days: [MORNING_VARIANT] }
+        ])
+      })
+    ).toEqual([
+      {
+        path: 'variants',
+        message: 'Período 1: o período não existe mais: escolha outro'
+      }
+    ])
+    expect(
+      getIssues({
+        ...DAY_TIMES,
+        rotationStages: '2',
+        variants: JSON.stringify([
+          { period: null, stage: 3, days: [MORNING_VARIANT] }
+        ])
+      })
+    ).toEqual([
+      {
+        path: 'variants',
+        message: 'Etapa C: a etapa não existe no revezamento: escolha outra'
+      }
+    ])
+    expect(
+      getIssues({
+        ...DAY_TIMES,
+        rotationStages: '2',
+        variants: JSON.stringify([{ period: null, stage: 2, days: [] }])
+      })
+    ).toEqual([
+      {
+        path: 'variants',
+        message: 'Etapa B: informe os horários de todos os dias de trabalho'
+      }
+    ])
+  })
+
+  test('Limits the rotation from 2 to 6 stages', () => {
+    expect(getIssues({ ...DAY_TIMES, rotationStages: '1' })).toEqual([
+      {
+        path: 'rotationStages',
+        message: 'O revezamento deve ter de 2 a 6 etapas'
+      }
+    ])
   })
 })

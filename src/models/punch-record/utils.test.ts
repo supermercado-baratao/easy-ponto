@@ -4,6 +4,7 @@ import type { PunchRecord, PunchRecordEvent } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { timeToMinutes } from '@/infra/time'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
+import { sumPairs } from '@/models/shift-assignment/utils'
 
 import {
   getMonthPeriod,
@@ -27,20 +28,24 @@ const createRecord = (
     disregardedAt
   }) as PunchRecord
 
-const workday = (date: string, ...times: string[]): TResolvedDay => ({
-  date,
-  kind: 'work',
-  scheduledKind: 'work',
-  pairs: Array.from({ length: times.length / 2 }, (_, index) => ({
+const workday = (date: string, ...times: string[]): TResolvedDay => {
+  const pairs = Array.from({ length: times.length / 2 }, (_, index) => ({
     entry: timeToMinutes(times[index * 2]),
     exit: timeToMinutes(times[index * 2 + 1])
-  })),
-  adjusted: false,
-  usualMinutes: 0,
-  preAssignedBreaks: [],
-  monthlyCompensation: false,
-  compensatedHolidays: false
-})
+  }))
+  return {
+    date,
+    kind: 'work',
+    scheduledKind: 'work',
+    pairs,
+    adjusted: false,
+    usualMinutes: 0,
+    normalMinutes: sumPairs(pairs),
+    preAssignedBreaks: [],
+    monthlyCompensation: false,
+    compensatedHolidays: false
+  }
+}
 
 const MAX_CONTINUOUS_WORK = 6 * 60
 
@@ -51,6 +56,7 @@ const dayOff = (date: string): TResolvedDay => ({
   pairs: [],
   adjusted: false,
   usualMinutes: 0,
+  normalMinutes: 0,
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false

@@ -8,6 +8,7 @@ import { dayjs } from '@/infra/dayjs'
 import { toTerminationNegativeBalances } from '@/models/journey-regime/utils'
 import type { TRestUserDays } from '@/models/rest-rule/utils'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
+import { sumPairs } from '@/models/shift-assignment/utils'
 import type { TSignatureAnswer } from '@/models/time-sheet-signature/types'
 import { getPlaceholderName } from '@/models/user/utils'
 
@@ -30,6 +31,7 @@ const day = (
   pairs,
   adjusted: false,
   usualMinutes: 0,
+  normalMinutes: sumPairs(pairs),
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false
@@ -154,7 +156,10 @@ const sixByOne: TShiftPatternWithVersions = {
       cycleLength: 7,
       shiftPatternId: 'six-by-one',
       preAssignedBreak: false,
+      rotationStages: 0,
       ...TIMESTAMPS,
+      periods: [],
+      variantDays: [],
       days: Array.from({ length: 6 }, (_, index) => ({
         id: `day-${index + 1}`,
         cycleDay: index + 1,
@@ -164,6 +169,7 @@ const sixByOne: TShiftPatternWithVersions = {
         exit2: 980,
         entry3: null,
         exit3: null,
+        normalMinutes: null,
         versionId: 'six-by-one-version',
         ...TIMESTAMPS
       }))

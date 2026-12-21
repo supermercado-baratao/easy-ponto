@@ -3,6 +3,7 @@ import { requireCompany } from '@/entry/session'
 import type { TShiftPatternWithVersions } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
+import type { TRotationMonth } from '@/models/shift-assignment/types'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { userModel } from '@/models/user/model'
 import { getPositions, isInactiveUser } from '@/models/user/utils'
@@ -34,16 +35,18 @@ const findLinkableEmployees = async (
 export const getShiftPatternsPageData = async (): Promise<{
   shiftPatterns: TShiftPatternWithVersions[]
   userCounts: Record<string, number>
+  rotations: Record<string, TRotationMonth[]>
   employees: TLinkableEmployees
   today: string
   canEdit: boolean
 }> => {
   const { company, canEdit } = await requireCompany()
   const today = wallClockNow().format('YYYY-MM-DD')
-  const [shiftPatterns, userCounts, employees] = await Promise.all([
+  const [shiftPatterns, userCounts, rotations, employees] = await Promise.all([
     shiftPatternModel.findManyByCompanyId(company.id),
     shiftAssignmentModel.countUsersInEffectByShiftPattern(company.id, today),
+    shiftAssignmentModel.findRotations(company.id, today),
     canEdit ? findLinkableEmployees(company.id) : NO_EMPLOYEES
   ])
-  return { shiftPatterns, userCounts, employees, today, canEdit }
+  return { shiftPatterns, userCounts, rotations, employees, today, canEdit }
 }

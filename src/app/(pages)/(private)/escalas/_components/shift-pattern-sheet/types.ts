@@ -1,6 +1,9 @@
 import type { TState } from '@/entry/form-action'
 import type { TShiftPatternUpdateData } from '@/models/shift-pattern/types'
-import type { TShiftPatternTimeFieldName } from '@/models/shift-pattern/utils'
+import type {
+  TShiftPatternNormalFieldName,
+  TShiftPatternTimeFieldName
+} from '@/models/shift-pattern/utils'
 
 export type TShiftPatternFormValues = Partial<
   Record<
@@ -14,7 +17,11 @@ export type TShiftPatternFormValues = Partial<
     | 'startDate'
     | 'cycleLength'
     | 'preAssignedBreak'
-    | TShiftPatternTimeFieldName,
+    | 'rotationStages'
+    | 'periods'
+    | 'variants'
+    | TShiftPatternTimeFieldName
+    | TShiftPatternNormalFieldName,
     string
   >
 >

@@ -8,17 +8,19 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import { TIME_FIELD_LABELS } from '@/app/utils/time-field'
 import { TIME_FIELDS, TIME_PAIRS } from '@/constants/time'
-import type { TShiftPatternVersionWithDays } from '@/infra/database/types'
+import type { ShiftPatternVersionDay } from '@/infra/database/types'
 import { minutesToTime } from '@/infra/time'
 import {
   DAYS_PER_WEEK,
   formatCycleTime,
   getCycleDayWeek,
   getDayMinutes,
+  getNormalMinutes,
   getWeekLabel,
   groupWorkdays,
   isDayOff,
-  isPastMidnight
+  isPastMidnight,
+  type TScheduleDayTimes
 } from '@/models/shift-pattern/utils'
 
 import { formatCycleDays } from './utils'
@@ -26,12 +28,26 @@ import { formatCycleDays } from './utils'
 // Two pairs (entry and exit before and after the break) are the usual day, so the columns never shrink below it
 const MIN_PAIR_COLUMNS = 2
 
+// The time past the normal load is planned overtime, shown beside the load (#300)
+const formatDayLoad = (times: TScheduleDayTimes): string => {
+  const minutes = getDayMinutes(times)
+  const normal = getNormalMinutes(times)
+  return normal === minutes
+    ? minutesToTime(minutes)
+    : `${minutesToTime(normal)} + ${minutesToTime(minutes - normal)} de hora extra prevista`
+}
+
+export type TCycleTableVersion = {
+  cycleLength: number
+  days: Pick<ShiftPatternVersionDay, 'cycleDay' | keyof TScheduleDayTimes>[]
+}
+
 export const CycleTable = ({
   version,
   weekly,
   labelledBy
 }: {
-  version: TShiftPatternVersionWithDays
+  version: TCycleTableVersion
   weekly: boolean
   labelledBy: string
 }) => {
@@ -52,11 +68,14 @@ export const CycleTable = ({
   const format = (cycleDays: number[]): string =>
     formatCycleDays(cycleDays, { weekly, weeks })
   const offDays = days.filter(isDayOff).map(({ cycleDay }) => cycleDay)
+  const hasPlannedOvertime = days.some(
+    (day) => getNormalMinutes(day) !== getDayMinutes(day)
+  )
   const weekLoads = weekly
     ? Array.from({ length: weeks }, (_, index) =>
         days
           .filter(({ cycleDay }) => getCycleDayWeek(cycleDay) === index + 1)
-          .reduce((total, day) => total + getDayMinutes(day), 0)
+          .reduce((total, day) => total + getNormalMinutes(day), 0)
       )
     : []
 
@@ -95,7 +114,7 @@ export const CycleTable = ({
                 </TableCell>
               ))}
               <TableCell className="text-right font-mono tabular-nums">
-                {minutesToTime(getDayMinutes(times))}
+                {formatDayLoad(times)}
               </TableCell>
             </TableRow>
           ))}
@@ -123,6 +142,7 @@ export const CycleTable = ({
                 : `Semana ${getWeekLabel(index + 1)}: ${minutesToTime(minutes)}`
             )
             .join(' · ')}
+          {hasPlannedOvertime && ', na carga normal, sem a hora extra prevista'}
         </p>
       )}
       {hasNextDayTimes && (

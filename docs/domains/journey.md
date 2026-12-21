@@ -15,6 +15,7 @@ The settings the calculation reads (tolerances, bands, regime) are in [journey s
 
 - The overtime of the day is split by the bands of its kind (a holiday, a day off of the shift, or a workday, including a whole day excused). A kind without bands yet keeps its overtime apart, at `UNBANDED_PERCENTAGE` ("sem adicional" in the UI), instead of guessing one.
 - The overtime is a list of `{ percentage, minutes }`, and the tables show a column per percentage of the company's bands and of the period.
+- The times of the schedule past the day's normal load are planned overtime (#300), handled like the schedule past a part-time contract: the expected hours and an absence take only the normal load, and the planned overtime is overtime, by the bands and the regime (bank or payment), whenever the punches follow the schedule. The tolerance applies to the full times, so a punch within it keeps the planned overtime, and leaving at the end of the normal load owes nothing.
 - The part-time contract's overtime past its weekly hours is computed per week (see [employees](./employees.md#contract-limits-163)).
 
 ## Holidays

@@ -42,6 +42,7 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<TAuditEntityType, string> = {
   justification: 'Justificativa',
   'shift-adjustment': 'Ajuste de dia',
   'shift-assignment': 'Vínculo de escala',
+  'shift-assignment-stage': 'Etapa do revezamento',
   'shift-pattern': 'Escala',
   'rest-rule-generation': 'Geração das folgas',
   'hours-bank-closing': 'Fechamento do banco de horas',
@@ -65,6 +66,7 @@ export const AUDIT_ENTITY_TYPE_PARAMS: Record<TAuditEntityType, string> = {
   justification: 'justificativa',
   'shift-adjustment': 'ajuste-de-dia',
   'shift-assignment': 'vinculo-de-escala',
+  'shift-assignment-stage': 'etapa-do-revezamento',
   'shift-pattern': 'escala',
   'rest-rule-generation': 'geracao-das-folgas',
   'hours-bank-closing': 'fechamento-do-banco',
@@ -126,6 +128,9 @@ const FIELDS: Record<string, TField> = {
   shiftPattern: { label: 'Escala' },
   cycleStartDay: { label: 'Dia do ciclo no início' },
   daysOff: { label: 'Folga fixa' },
+  rotationStage: { label: 'Etapa do revezamento no início' },
+  month: { label: 'A partir de' },
+  stage: { label: 'Etapa' },
   patternKind: {
     label: 'Tipo da escala',
     values: { weekly: 'Semanal', cycle: 'Ciclo em dias' }

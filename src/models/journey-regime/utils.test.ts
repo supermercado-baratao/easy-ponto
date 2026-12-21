@@ -15,7 +15,8 @@ import {
   getMonthlyRests,
   getOvertimePolicy,
   selectRegimeVersionInEffect,
-  type TOvertimeDestination
+  type TOvertimeDestination,
+  type TRegimeLimitBreak
 } from './utils'
 
 type TInput = Parameters<typeof findRegimeLimitBreaks>[0]
@@ -200,7 +201,11 @@ const pattern = (
       id: 'version',
       startDate,
       cycleLength: days.length,
-      days: days.map((day, index) => ({ ...day, cycleDay: index + 1 }))
+      days: days.map((day, index) => ({
+        ...day,
+        cycleDay: index + 1,
+        normalMinutes: null
+      }))
     }
   ]
 })
@@ -470,7 +475,7 @@ describe('findAssignmentRegimeLimitBreaks', () => {
 
 type TLimitDay = Parameters<typeof findDayRegimeLimitBreaks>[0]['days'][number]
 
-// One day per item from `initialDate`, with the pair from 08:00 to the minutes given, and none for 0
+// One day per item from `initialDate`, with the normal load from 08:00 to the minutes given, and none for 0
 const buildLimitDays = (
   initialDate: string,
   exits: number[],
@@ -478,7 +483,7 @@ const buildLimitDays = (
 ): TLimitDay[] =>
   exits.map((exit, index) => ({
     date: dayjs(initialDate).add(index, 'day').format('YYYY-MM-DD'),
-    pairs: exit ? [{ entry: 480, exit }] : [],
+    normalMinutes: exit ? exit - 480 : 0,
     monthlyCompensation
   }))
 
@@ -834,5 +839,88 @@ describe('findSundayRestBreaks', () => {
         finalDate: '2027-01-31'
       })
     ).toEqual([])
+  })
+})
+
+const withStageVariants = (
+  days: TCycleDayTimes[],
+  variants: {
+    stage: number
+    days: TCycleDayTimes[]
+    normalMinutes?: number | null
+  }[],
+  normalMinutes: number | null = null
+): TInput['shiftPattern'] => {
+  const base = pattern(days)
+  return {
+    ...base,
+    versions: base.versions.map((version) => ({
+      ...version,
+      days: version.days.map((day) => ({ ...day, normalMinutes })),
+      rotationStages: 2,
+      periods: [],
+      variantDays: variants.flatMap(
+        ({ stage, days: variantDays, normalMinutes: normal = null }) =>
+          variantDays.map((day, index) => ({
+            ...day,
+            cycleDay: index + 1,
+            period: null,
+            stage,
+            normalMinutes: normal
+          }))
+      )
+    }))
+  }
+}
+
+describe('the regime limits with the normal load and the monthly variants', () => {
+  const regimeVersions = [regime('forty-four', '1988-10-05', 44 * 60)]
+
+  test('Checks the daily limit on the normal load, the times of the stages included', () => {
+    const nineHours = [work(420, 960), OFF]
+    const stageB = [work(420, 990)]
+
+    expect(
+      findRegimeLimitBreaks({
+        shiftPattern: withStageVariants(nineHours, [], 480),
+        regimeVersions,
+        initialDate: '2026-12-01',
+        finalDate: '2026-12-31'
+      })
+    ).toEqual([])
+    expect(
+      findRegimeLimitBreaks({
+        shiftPattern: withStageVariants(
+          nineHours,
+          [{ stage: 2, days: stageB, normalMinutes: 540 }],
+          480
+        ),
+        regimeVersions,
+        initialDate: '2026-12-01',
+        finalDate: '2026-12-31'
+      })
+    ).toMatchObject([{ limit: 'daily', minutes: 540 }])
+  })
+
+  test('Checks the weekly limit on the stage of each month', () => {
+    const eightHours = work(480, 960)
+    const tenHours = work(420, 1020)
+    const shiftPattern = withStageVariants(
+      [...Array.from({ length: 5 }, () => eightHours), OFF, OFF],
+      [{ stage: 2, days: Array.from({ length: 5 }, () => tenHours) }]
+    )
+    const check = (finalDate: string): TRegimeLimitBreak[] =>
+      findAssignmentRegimeLimitBreaks({
+        assignment: link(shiftPattern),
+        regimeVersions,
+        initialDate: '2026-01-05',
+        finalDate
+      })
+
+    // A link from January 5, 2026, in stage A in January and stage B in February
+    expect(check('2026-01-31')).toEqual([])
+    expect(check('2026-02-28')).toMatchObject([
+      { limit: 'weekly', minutes: 50 * 60 }
+    ])
   })
 })

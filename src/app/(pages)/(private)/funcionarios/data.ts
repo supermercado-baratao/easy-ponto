@@ -8,7 +8,7 @@ import { requireCompany } from '@/entry/session'
 import type {
   JobFunction,
   NursingBreakPeriod,
-  ShiftAssignment,
+  TShiftAssignmentWithStages,
   TShiftPatternWithVersions,
   UserEmployment,
   UserGroup
@@ -48,7 +48,7 @@ type TUsersPageData = {
   jobFunctions: JobFunction[]
   filters: TUsersPageFilters
   shiftPatterns: TShiftPatternWithVersions[]
-  assignments: ShiftAssignment[]
+  assignments: TShiftAssignmentWithStages[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]
@@ -154,6 +154,8 @@ export const getUsersPageData = async (searchParameters: {
         endDate,
         cycleStartDay,
         daysOff,
+        rotationStage,
+        stages,
         createdAt,
         updatedAt
       }) => ({
@@ -164,6 +166,8 @@ export const getUsersPageData = async (searchParameters: {
         endDate,
         cycleStartDay,
         daysOff,
+        rotationStage,
+        stages,
         createdAt,
         updatedAt
       })

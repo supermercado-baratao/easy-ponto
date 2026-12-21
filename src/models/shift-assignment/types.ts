@@ -10,7 +10,10 @@ import {
   findUserDaysParamsSchema,
   removeAdjustmentSchema,
   removeSchema,
+  removeStageSchema,
   saveAdjustmentSchema,
+  saveStageSchema,
+  swapStagesSchema,
   updateSchema
 } from './schema'
 import type { TResolvedDay } from './utils'
@@ -55,3 +58,22 @@ export type TShiftAdjustmentRemoveParams = z.infer<
 >
 
 export type TShiftAdjustmentSaveData = z.input<typeof saveAdjustmentSchema>
+
+export type TShiftAssignmentStageSaveData = z.input<typeof saveStageSchema>
+
+export type TShiftAssignmentStageRemoveParams = z.infer<
+  typeof removeStageSchema
+>
+
+export type TShiftAssignmentStagesSwapData = z.input<typeof swapStagesSchema>
+
+export type TRotationMember = {
+  assignmentId: string
+  userId: string
+  name: string
+}
+
+export type TRotationMonth = {
+  month: string
+  stages: { stage: number; members: TRotationMember[] }[]
+}

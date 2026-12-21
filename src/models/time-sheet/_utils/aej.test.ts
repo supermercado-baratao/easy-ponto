@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import type { PunchRecord } from '@/infra/database/types'
 import type { TJourney } from '@/models/journey/types'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
+import { sumPairs } from '@/models/shift-assignment/utils'
 
 import type { TTimeSheetDay, TTimeSheetEmployee } from '../types'
 import { buildAej, sanitizeText } from './aej'
@@ -36,6 +37,7 @@ const schedule = (date: string, kind: TResolvedDay['kind']): TResolvedDay => ({
   pairs: kind === 'work' ? WORKDAY_PAIRS : [],
   adjusted: false,
   usualMinutes: 0,
+  normalMinutes: kind === 'work' ? sumPairs(WORKDAY_PAIRS) : 0,
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false

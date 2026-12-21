@@ -18,12 +18,11 @@ import {
   getDayOffWorkday,
   isInEffect,
   resolveDays,
-  toPairs,
   type TResolvedDay,
   type TShiftAdjustmentInput,
-  type TShiftAssignmentInput,
-  type TShiftPair
+  type TShiftAssignmentInput
 } from '@/models/shift-assignment/utils'
+import { getNormalMinutes } from '@/models/shift-pattern/utils'
 
 export const REST_CONSTRAINTS = [
   'same-month',
@@ -170,15 +169,13 @@ export const getRestMoveReason = (
   return 'holiday'
 }
 
-const getLoad = (pairs: TShiftPair[]): number =>
-  pairs.reduce((total, { entry, exit }) => total + exit - entry, 0)
-
+// The loads are the normal ones, so the planned overtime of the times doesn't tell two days apart (#300)
 const getUsualLoad = (
   assignment: TShiftAssignmentInput,
   date: string
 ): number | null => {
   const workday = getDayOffWorkday(assignment, date)
-  return workday ? getLoad(toPairs(workday)) : null
+  return workday ? getNormalMinutes(workday) : null
 }
 
 // The day before the window moves forward and the day after it moves back, so the first try stays in the
@@ -219,7 +216,7 @@ const meetsConstraint = (
       return !isUncoveredHoliday(candidate, isHoliday)
     }
     case 'same-load': {
-      return expectedLoad === null || getLoad(candidate.pairs) === expectedLoad
+      return expectedLoad === null || candidate.normalMinutes === expectedLoad
     }
   }
 }

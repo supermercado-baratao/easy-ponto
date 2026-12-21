@@ -10,6 +10,7 @@ import type { TJourney, TJourneyDayInput } from '@/models/journey/types'
 import { calculateDay } from '@/models/journey/utils'
 import { DEFAULT_JOURNEY_RULES } from '@/models/journey-rules/utils'
 import type { TResolvedDay, TShiftPair } from '@/models/shift-assignment/utils'
+import { sumPairs } from '@/models/shift-assignment/utils'
 import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
 
 import type { TDailyAttendanceRow } from './types'
@@ -48,6 +49,7 @@ const shiftDay = (
   pairs: shiftPairs,
   adjusted: false,
   usualMinutes: 480,
+  normalMinutes: sumPairs(shiftPairs),
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false

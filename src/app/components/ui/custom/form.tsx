@@ -182,6 +182,7 @@ export const Select = ({
   name,
   id = name,
   defaultValue,
+  resetKey = defaultValue,
   onValueChange,
   disabled,
   layout = 'stacked',
@@ -192,6 +193,9 @@ export const Select = ({
   name?: string
   disabled?: boolean
   defaultValue?: string | null
+  // A select whose value the client keeps mounts again only on this key: remounting on each choice would
+  // drop the focus (#300)
+  resetKey?: string | null
   onValueChange?: (value: string | null) => void
   placeholder: string
   label?: string
@@ -241,7 +245,7 @@ export const Select = ({
 
   return (
     <_Select
-      key={defaultValue}
+      key={resetKey}
       name={name}
       defaultValue={defaultValue}
       onValueChange={onValueChange}

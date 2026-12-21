@@ -44,9 +44,13 @@ import type {
   TShiftPatternWithVersions,
   UserGroup
 } from '@/infra/database/types'
-import { listFirstWeekDaysOff } from '@/models/shift-assignment/utils'
+import {
+  getRotationStageCount,
+  listFirstWeekDaysOff
+} from '@/models/shift-assignment/utils'
 import {
   DAYS_PER_WEEK,
+  getStageLabel,
   getWeekLabel,
   getWeeklyCycleDay,
   isWeekly,
@@ -120,6 +124,9 @@ export const LinkEmployeesForm = ({
   const [selected, setSelected] = useState<string[]>([])
   const [cycleDays, setCycleDays] = useState<Record<string, string>>({})
   const [startWeeks, setStartWeeks] = useState<Record<string, string>>({})
+  const [rotationStages, setRotationStages] = useState<Record<string, string>>(
+    {}
+  )
   const [userDaysOff, setUserDaysOff] = useState<Record<string, string[]>>({})
   const [startDate, setStartDate] = useState(defaultValues.startDate ?? today)
   const [state, formAction, pending] = useActionState(
@@ -177,6 +184,14 @@ export const LinkEmployeesForm = ({
     value: String(index + 1),
     label: `Semana ${getWeekLabel(index + 1)}`
   }))
+  // Each employee starts in a stage of the monthly rotation, so a stage keeps its people (#300)
+  const stageCount = getRotationStageCount(shiftPattern)
+  const stageOptions = Array.from({ length: stageCount }, (_, index) => ({
+    value: String(index + 1),
+    label: `Etapa ${getStageLabel(index + 1)}`
+  }))
+  const getRotationStage = (userId: string): string =>
+    stageCount === 0 ? '' : (rotationStages[userId] ?? '1')
   const getStartWeek = (userId: string): string =>
     weekOptions.some(({ value }) => value === startWeeks[userId])
       ? startWeeks[userId]
@@ -306,6 +321,11 @@ export const LinkEmployeesForm = ({
               />
               <input
                 type="hidden"
+                name="rotationStages[]"
+                value={getRotationStage(user.id)}
+              />
+              <input
+                type="hidden"
                 name="userDaysOff[]"
                 value={(userDaysOff[user.id] ?? []).join(',')}
               />
@@ -390,9 +410,9 @@ export const LinkEmployeesForm = ({
                     {checked && (
                       <div className="flex flex-wrap items-start gap-x-4 gap-y-1 pl-6">
                         {!weekly && (
-                          // The days come from the version in effect, so another version mounts the select again
+                          // The days come from the version in effect, so another version resets the select
                           <Select
-                            key={version?.id ?? 'none'}
+                            resetKey={version?.id ?? 'none'}
                             id={`${id}-cycle-day-${user.id}`}
                             label="Dia do ciclo no início"
                             placeholder="Selecione o dia do ciclo"
@@ -414,7 +434,7 @@ export const LinkEmployeesForm = ({
                         )}
                         {weekly && weeks > 1 && (
                           <Select
-                            key={version?.id ?? 'none'}
+                            resetKey={version?.id ?? 'none'}
                             id={`${id}-start-week-${user.id}`}
                             label="Semana no início"
                             placeholder="Selecione a semana"
@@ -427,6 +447,24 @@ export const LinkEmployeesForm = ({
                               }))
                             }
                             error={errors?.startWeeks}
+                            className="w-48"
+                          />
+                        )}
+                        {stageCount > 0 && (
+                          <Select
+                            id={`${id}-rotation-stage-${user.id}`}
+                            label="Etapa no início"
+                            placeholder="Selecione a etapa"
+                            options={stageOptions}
+                            defaultValue={getRotationStage(user.id)}
+                            resetKey="rotation-stage"
+                            onValueChange={(value) =>
+                              setRotationStages((current) => ({
+                                ...current,
+                                [user.id]: value === null ? '1' : value
+                              }))
+                            }
+                            error={errors?.rotationStages}
                             className="w-48"
                           />
                         )}

@@ -421,4 +421,143 @@ test.describe('Shift patterns', () => {
       page.getByRole('dialog', { name: 'Cadastrar escala' })
     ).toBeVisible()
   })
+
+  test('Creates a pattern with a month period and a monthly rotation, links two employees in each stage and swaps them', async ({
+    page
+  }) => {
+    const [first, second] = deviceUsers.slice(3, 5)
+    await page.goto('/escalas')
+    await page.getByRole('button', { name: 'Cadastrar escala' }).click()
+    const createSheet = page.getByRole('dialog', { name: 'Cadastrar escala' })
+    await createSheet.getByLabel('Nome').fill('Período reduzido')
+    await createSheet.getByLabel('Vigente a partir de').fill('2020-01-01')
+    const full = createSheet.getByRole('group', { name: /^Horário 1/ })
+    await full.getByLabel('Horário 1 – Entrada 1').fill('07:00')
+    await full.getByLabel('Horário 1 – Saída 1').fill('11:00')
+    await full.getByLabel('Horário 1 – Entrada 2').fill('13:00')
+    await full.getByLabel('Horário 1 – Saída 2').fill('17:00')
+    await full.getByLabel('Horário 1 – Carga normal').fill('07:20')
+    for (const weekday of ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']) {
+      await full.getByRole('checkbox', { name: weekday }).check()
+    }
+
+    await createSheet.getByRole('button', { name: 'Adicionar período' }).click()
+    const period = createSheet.getByRole('group', { name: 'Período 1' })
+    await period.getByLabel('Do dia').fill('11')
+    await period.getByLabel('Até o dia').fill('26')
+    await createSheet
+      .getByRole('combobox', { name: 'Revezamento mensal' })
+      .click()
+    await page.getByRole('option', { name: '2 etapas, de A a B' }).click()
+
+    await createSheet
+      .getByRole('button', { name: 'Adicionar horário próprio' })
+      .click()
+    const reduced = createSheet.getByRole('group', {
+      name: 'Horário próprio 1'
+    })
+    await expect(
+      reduced.getByLabel('Horário próprio 1, Horário 1, Seg a Sáb – Entrada 1')
+    ).toHaveValue('07:00')
+    await reduced
+      .getByLabel('Horário próprio 1, Horário 1, Seg a Sáb – Saída 2')
+      .fill('16:20')
+    await createSheet
+      .getByRole('button', { name: 'Adicionar horário próprio' })
+      .click()
+    const stageB = createSheet.getByRole('group', { name: 'Horário próprio 2' })
+    await stageB.getByRole('combobox', { name: 'Etapa' }).click()
+    await page.getByRole('option', { name: 'Etapa B' }).click()
+    for (const [field, value] of [
+      ['Entrada 1', '09:40'],
+      ['Saída 1', '13:00'],
+      ['Entrada 2', '15:00'],
+      ['Saída 2', '19:00']
+    ]) {
+      await stageB
+        .getByLabel(`Horário próprio 2, Horário 1, Seg a Sáb – ${field}`)
+        .fill(value)
+    }
+    await createSheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(createSheet).toBeHidden()
+
+    const section = page.getByRole('region', {
+      name: 'Período reduzido',
+      exact: true
+    })
+    await expect(
+      section.getByText('Revezamento mensal em 2 etapas')
+    ).toBeVisible()
+    await expect(
+      section.getByText('Período 1: do dia 11 ao 26', { exact: true })
+    ).toBeVisible()
+    await expect(
+      section
+        .getByRole('table')
+        .first()
+        .getByRole('row', { name: /^Seg a Sáb/ })
+    ).toContainText('07:20 + 00:40 de hora extra prevista')
+    await expect(
+      section.getByRole('heading', { name: 'Período 1, etapa B' })
+    ).toBeVisible()
+
+    await section
+      .getByRole('button', {
+        name: 'Vincular funcionários a Período reduzido'
+      })
+      .click()
+    const linkSheet = page.getByRole('dialog', {
+      name: 'Vincular funcionários'
+    })
+    await linkSheet.getByLabel('Início', { exact: true }).fill('2020-01-06')
+    for (const { name } of [first, second]) {
+      await linkSheet.getByRole('searchbox', { name: 'Nome' }).fill(name)
+      await linkSheet.getByRole('button', { name: 'Filtrar' }).click()
+      await linkSheet.getByRole('checkbox', { name, exact: true }).check()
+    }
+    await linkSheet
+      .getByRole('group', { name: second.name })
+      .getByRole('combobox', { name: 'Etapa no início' })
+      .click()
+    await page.getByRole('option', { name: 'Etapa B' }).click()
+    await linkSheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(linkSheet).toBeHidden()
+
+    const rotation = section.getByRole('region', { name: 'Revezamento mensal' })
+    for (const { name } of [first, second]) {
+      await expect(rotation.getByText(name).first()).toBeVisible()
+    }
+    await expect(rotation.getByText('Sem ninguém nesta etapa')).toHaveCount(0)
+
+    await rotation
+      .getByRole('button', {
+        name: 'Trocar etapas de dois funcionários de Período reduzido'
+      })
+      .click()
+    const swapSheet = page.getByRole('dialog', { name: 'Trocar etapas' })
+    await swapSheet.getByRole('combobox', { name: 'Funcionário' }).click()
+    await page.getByRole('option', { name: `${first.name} (etapa` }).click()
+    await swapSheet.getByRole('combobox', { name: 'Troca com' }).click()
+    await page.getByRole('option', { name: `${second.name} (etapa` }).click()
+    await swapSheet.getByRole('button', { name: 'Trocar' }).click()
+    await expect(page.getByText('Etapas trocadas com sucesso!')).toBeVisible()
+    await expect(swapSheet).toBeHidden()
+
+    await page.goto('/funcionarios')
+    await page
+      .getByRole('table', { name: 'Funcionários' })
+      .getByRole('button', { name: `Escalas de ${first.name}` })
+      .click()
+    const marks = page
+      .getByRole('dialog')
+      .getByRole('list', { name: /^Mudanças de etapa de Período reduzido/ })
+    await expect(marks.getByRole('listitem')).toHaveCount(1)
+    await marks.getByRole('button', { name: /^Remover a etapa/ }).click()
+    await page
+      .getByRole('alertdialog', { name: 'Remover a mudança de etapa?' })
+      .getByRole('button', { name: 'Remover' })
+      .click()
+    await expect(page.getByText('Etapa removida com sucesso!')).toBeVisible()
+    await expect(marks).toBeHidden()
+  })
 })

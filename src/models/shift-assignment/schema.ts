@@ -7,6 +7,7 @@ import {
   DAYS_PER_WEEK,
   isDayOff,
   MAX_CYCLE_LENGTH,
+  MAX_ROTATION_STAGES,
   MAX_WEEKS
 } from '@/models/shift-pattern/utils'
 
@@ -32,6 +33,20 @@ const startWeekSchema = z
   .optional()
   .transform(toOptionalNumber)
 
+// The model reads whether the pattern has a monthly rotation, which takes the stage of the start (#300)
+const rotationStageSchema = z
+  .union([
+    z.literal(''),
+    z.coerce.number().int().min(1).max(MAX_ROTATION_STAGES)
+  ])
+  .optional()
+  .transform(toOptionalNumber)
+
+const monthSchema = z
+  .string({ error: 'Informe o mês' })
+  .regex(/^\d{4}-\d{2}$/, 'Informe o mês')
+  .transform((month) => `${month}-01`)
+
 const daysOffSchema = z
   .array(
     z.coerce
@@ -54,6 +69,7 @@ const assignmentShape = {
   endDate: optionalDateSchema,
   cycleStartDay: cycleStartDaySchema,
   startWeek: startWeekSchema,
+  rotationStage: rotationStageSchema,
   daysOff: daysOffSchema
 }
 
@@ -90,6 +106,7 @@ export const createManySchema = z
       .min(1, 'Marque ao menos um funcionário'),
     cycleStartDays: z.array(z.string()).default([]),
     startWeeks: z.array(z.string()).default([]),
+    rotationStages: z.array(z.string()).default([]),
     userDaysOff: z.array(z.string()).default([])
   })
   .superRefine((data, context) => {
@@ -103,7 +120,8 @@ export const createManySchema = z
     }
     for (const [path, list, schema] of [
       ['cycleStartDays', data.cycleStartDays, cycleStartDaySchema],
-      ['startWeeks', data.startWeeks, startWeekSchema]
+      ['startWeeks', data.startWeeks, startWeekSchema],
+      ['rotationStages', data.rotationStages, rotationStageSchema]
     ] as const) {
       if (
         data.userIds.some(
@@ -131,12 +149,20 @@ export const createManySchema = z
     }
   })
   .transform(
-    ({ userIds, cycleStartDays, startWeeks, userDaysOff, ...data }) => ({
+    ({
+      userIds,
+      cycleStartDays,
+      startWeeks,
+      rotationStages,
+      userDaysOff,
+      ...data
+    }) => ({
       ...data,
       assignments: userIds.map((userId, index) => ({
         userId,
         cycleStartDay: cycleStartDaySchema.parse(cycleStartDays[index] ?? ''),
         startWeek: startWeekSchema.parse(startWeeks[index] ?? ''),
+        rotationStage: rotationStageSchema.parse(rotationStages[index] ?? ''),
         daysOff: daysOffSchema.parse(toDaysOff(userDaysOff[index]))
       }))
     })
@@ -150,6 +176,55 @@ export const removeSchema = z.object({
   id: z.uuidv4(),
   companyId: z.uuidv4()
 })
+
+const stageSchema = z.coerce
+  .number({ error: 'Selecione a etapa' })
+  .int('Selecione a etapa')
+  .min(1, 'Selecione a etapa')
+  .max(MAX_ROTATION_STAGES, 'Selecione a etapa')
+
+// From the month on, the link is in the stage, kept or changed without ending it (#300)
+export const saveStageSchema = z.object({
+  companyId: z.uuidv4(),
+  assignmentId: z.uuidv4(),
+  month: monthSchema,
+  stage: stageSchema
+})
+
+export const removeStageSchema = removeSchema
+
+// Two employees swap their stages from a month, and an optional last month gives each one back the
+// stage they would be in after it (#300)
+export const swapStagesSchema = z
+  .object({
+    companyId: z.uuidv4(),
+    shiftPatternId: z.uuidv4(),
+    firstAssignmentId: z.uuidv4({ error: 'Selecione o funcionário' }),
+    secondAssignmentId: z.uuidv4({ error: 'Selecione o funcionário' }),
+    month: monthSchema,
+    finalMonth: z
+      .union([z.literal(''), monthSchema])
+      .optional()
+      .transform((value) =>
+        value === undefined || value === '' ? null : value
+      )
+  })
+  .superRefine((data, context) => {
+    if (data.firstAssignmentId === data.secondAssignmentId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['secondAssignmentId'],
+        message: 'Selecione outro funcionário'
+      })
+    }
+    if (data.finalMonth !== null && data.finalMonth < data.month) {
+      context.addIssue({
+        code: 'custom',
+        path: ['finalMonth'],
+        message: 'O último mês deve ser a partir do primeiro'
+      })
+    }
+  })
 
 export const findManyByUserIdParamsSchema = z.object({
   userId: z.uuidv4(),

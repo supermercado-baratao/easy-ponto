@@ -1,5 +1,8 @@
 import { TIME_FIELDS, type TTimeField, WEEKDAYS } from '@/constants/time'
 import type {
+  ShiftPatternPeriod,
+  ShiftPatternPeriodMonth,
+  ShiftPatternVariantDay,
   ShiftPatternVersionDay,
   TShiftPatternVersionWithDays
 } from '@/infra/database/types'
@@ -44,6 +47,10 @@ export const CYCLE_DAYS = Array.from(
 
 export type TCycleDayTimes = Pick<ShiftPatternVersionDay, TTimeField>
 
+// The times with the normal load of the day, below them when part of the times is planned overtime (#300)
+export type TScheduleDayTimes = TCycleDayTimes &
+  Pick<ShiftPatternVersionDay, 'normalMinutes'>
+
 export type TCycleDay = TCycleDayTimes &
   Pick<ShiftPatternVersionDay, 'cycleDay'>
 
@@ -54,6 +61,12 @@ export const getDayTimeFieldName = (
   field: TTimeField
 ): TShiftPatternTimeFieldName =>
   `day${cycleDay}${field.charAt(0).toUpperCase()}${field.slice(1)}` as TShiftPatternTimeFieldName
+
+export type TShiftPatternNormalFieldName = `day${number}Normal`
+
+export const getDayNormalFieldName = (
+  cycleDay: number
+): TShiftPatternNormalFieldName => `day${cycleDay}Normal`
 
 export const formatCycleTime = (minutes: number | null): string =>
   minutes === null ? '' : minutesToTime(minutes % MINUTES_PER_DAY)
@@ -75,22 +88,35 @@ export const getDayMinutes = (day: TCycleDayTimes): number => {
   return total
 }
 
-export type TCycleDayGroup = { times: TCycleDayTimes; cycleDays: number[] }
+// The normal load is the whole time unless the day has planned overtime (#300)
+export const getNormalMinutes = (day: TScheduleDayTimes): number =>
+  day.normalMinutes ?? getDayMinutes(day)
 
-// The workdays with the same times, so a pattern shows (and is filled with) each time once (#299)
-export const groupWorkdays = (days: TCycleDay[]): TCycleDayGroup[] => {
+export type TCycleDayGroup = {
+  times: TScheduleDayTimes
+  cycleDays: number[]
+}
+
+// The workdays with the same times and normal load, so a pattern shows (and is filled with) each time once (#299)
+export const groupWorkdays = (
+  days: (TCycleDay & Partial<Pick<ShiftPatternVersionDay, 'normalMinutes'>>)[]
+): TCycleDayGroup[] => {
   const groups = new Map<string, TCycleDayGroup>()
   const sorted = days.toSorted((a, b) => a.cycleDay - b.cycleDay)
   for (const day of sorted) {
     if (isDayOff(day)) continue
-    const key = getDayTimes(day).join(',')
+    const normalMinutes = day.normalMinutes ?? null
+    const key = [...getDayTimes(day), normalMinutes].join(',')
     const group = groups.get(key)
     if (group) group.cycleDays.push(day.cycleDay)
     else {
       const times = Object.fromEntries(
         TIME_FIELDS.map((field) => [field, day[field]])
       ) as TCycleDayTimes
-      groups.set(key, { times, cycleDays: [day.cycleDay] })
+      groups.set(key, {
+        times: { ...times, normalMinutes },
+        cycleDays: [day.cycleDay]
+      })
     }
   }
   return groups.values().toArray()
@@ -154,3 +180,117 @@ export const SHIFT_PATTERN_TEMPLATES = [
 
 export type TShiftPatternTemplateKey =
   (typeof SHIFT_PATTERN_TEMPLATES)[number]['key']
+
+// Up to 6 stages, enough for the rotations of a sector, which are told apart by letters like the weeks
+export const MAX_ROTATION_STAGES = 6
+
+export const MIN_ROTATION_STAGES = 2
+
+export const getStageLabel = getWeekLabel
+
+export const DAYS_PER_MONTH = 31
+
+const DATE_FORMAT = 'YYYY-MM-DD'
+
+export const toMonthKey = (date: string): string =>
+  dayjs(date).startOf('month').format(DATE_FORMAT)
+
+export const countMonths = (fromMonth: string, toMonth: string): number =>
+  dayjs(toMonth).diff(dayjs(fromMonth), 'month')
+
+export type TPeriodMonth = Pick<
+  ShiftPatternPeriodMonth,
+  'month' | 'startDate' | 'endDate'
+>
+
+export type TPeriod = Pick<
+  ShiftPatternPeriod,
+  'position' | 'startDay' | 'endDay'
+> & { months: TPeriodMonth[] }
+
+export type TPeriodOccurrence = { startDate: string; endDate: string }
+
+export const isCrossingMonths = ({
+  startDay,
+  endDay
+}: Pick<TPeriod, 'startDay' | 'endDay'>): boolean => endDay < startDay
+
+// A day the month doesn't have is its last one, so the period of the 31st holds in every month
+const toMonthDay = (month: ReturnType<typeof dayjs>, day: number): string =>
+  month.date(Math.min(day, month.daysInMonth())).format(DATE_FORMAT)
+
+export const getPeriodOccurrence = (
+  period: TPeriod,
+  month: string
+): TPeriodOccurrence => {
+  const override = period.months.find((item) => item.month === month)
+  if (override) {
+    return { startDate: override.startDate, endDate: override.endDate }
+  }
+  const start = dayjs(month).startOf('month')
+  const end = isCrossingMonths(period) ? start.add(1, 'month') : start
+  return {
+    startDate: toMonthDay(start, period.startDay),
+    endDate: toMonthDay(end, period.endDay)
+  }
+}
+
+export type TPeriodMatch = { position: number; month: string }
+
+// The dates of a month may start the month before, and a period may run into the next month, so the
+// occurrences of the months around the date are the ones that may hold it
+export const findPeriod = (
+  periods: TPeriod[],
+  date: string
+): TPeriodMatch | null => {
+  const month = dayjs(toMonthKey(date))
+  const months = [-1, 0, 1].map((offset) =>
+    month.add(offset, 'month').format(DATE_FORMAT)
+  )
+  const sorted = periods.toSorted((a, b) => a.position - b.position)
+  for (const period of sorted) {
+    for (const key of months) {
+      const { startDate, endDate } = getPeriodOccurrence(period, key)
+      if (startDate <= date && date <= endDate) {
+        return { position: period.position, month: key }
+      }
+    }
+  }
+  return null
+}
+
+export type TVariantDay = Pick<
+  ShiftPatternVariantDay,
+  'period' | 'stage' | 'cycleDay' | TTimeField | 'normalMinutes'
+>
+
+// The most specific times hold: the period's of the stage, then the period's, then the stage's, then the
+// version's. A variant has only the workdays, since the days off are the same (#300)
+export const selectDayTimes = (
+  version: {
+    days: (TScheduleDayTimes & Pick<ShiftPatternVersionDay, 'cycleDay'>)[]
+    variantDays?: TVariantDay[]
+  },
+  cycleDay: number,
+  period: number | null,
+  stage: number | null
+): TScheduleDayTimes | null => {
+  const base = version.days.find((day) => day.cycleDay === cycleDay) ?? null
+  if (!base || isDayOff(base)) return base
+  const candidates: [number | null, number | null][] = [
+    [period, stage],
+    [period, null],
+    [null, stage]
+  ]
+  for (const [candidatePeriod, candidateStage] of candidates) {
+    if (candidatePeriod === null && candidateStage === null) continue
+    const variant = version.variantDays?.find(
+      (day) =>
+        day.cycleDay === cycleDay &&
+        day.period === candidatePeriod &&
+        day.stage === candidateStage
+    )
+    if (variant) return variant
+  }
+  return base
+}

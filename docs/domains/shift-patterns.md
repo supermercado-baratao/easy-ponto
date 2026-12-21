@@ -17,6 +17,25 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 - The kind can't change while the pattern has links: they keep their cycle day, which a weekly pattern reads by the weekday, so their days off would move. The editor duplicates the pattern instead.
 - A migration marked as weekly the patterns that already behaved as such (every version in whole weeks and every link starting on the cycle day of its weekday, like the ones of the report import), which keeps their days.
 
+### Normal load and planned overtime (#300)
+
+- A workday may have a normal load below its times (`normal_minutes`, `null` when it takes them all): the rest is planned overtime, such as the 40 minutes a day of a schedule of 08:40 with a load of 08:00. `TResolvedDay.normalMinutes` carries it (the pairs of a custom adjustment, which has no planned overtime; 0 on a day off), and every reader of the load takes it instead of the pairs: the expected hours and the absence of the journey, the contract and regime limits, the usual minutes of a day off that becomes work, the workload calendar, the rest rules and the schedule report. The conflict check, the holiday limit and the hours of the time sheet still read the pairs, since they are about the times.
+
+### Month periods (#300)
+
+- A version may have periods of the month (up to the days of the month minus one, so a period never takes it whole), each with a start and an end day, with their own times on the same days off. An end before the start runs into the next month (27 to 10), a day the month doesn't have becomes its last one, and two periods can't share a day of the month.
+- A period may have other dates in a specific month (`shift_pattern_period_months`), keyed by the month whose occurrence they replace: they start in that month or the one before, last under two months and can't meet another period.
+- The times of the periods and the stages (`shift_pattern_variant_days`, by period, stage or both) live apart from `shift_pattern_version_days`, so every reader that only knows the base times still sees them. A variant has only the base workdays, all of them: the days off are the same. The most specific times hold: the period's of the stage, the period's, the stage's, then the base.
+- The form sends the periods and the variants as JSON fields (`periods`, `variants`), validated by the model's `schema.ts`, and a new period starts from the base times.
+
+### Monthly rotation (#300)
+
+- A version may have 2 to 6 stages (A, B, C...) that advance one each month, together with the weekly rotation of the cycle. The link takes the stage of its start month (`rotation_stage`, A when missing).
+- A mark (`shift_assignment_stages`, one per link and month, after the start month) keeps or changes the stage from a month, and the rotation moves on from the last mark at or before the month, so an employee keeps the same times for one more month without ending the link. "Trocar etapas" swaps the stages of two employees of the pattern in one action, and an optional last month gives each one back, the month after it, the stage the rotation would give them without the swap. Each mark goes to the activity log.
+- A period that runs into the next month keeps the stage of the month its occurrence starts, so the times don't change in the middle of it.
+- `/escalas` shows who among the active employees is in each stage this month and next, with a warning (not a block) for an empty stage, since a stage may stay empty on purpose for a while.
+- The periods and the stages don't repeat with the cycle, so the conflict check of a version with them goes 2 years (`MONTHLY_CHECK_YEARS`) past the last event of the links instead of a common multiple of the cycles.
+
 ### End of a pattern (#293)
 
 - A pattern may have an end ("Vigente até"), the same for every version: a version already ends the day before the next one, so an end per version would leave gaps between them. "Nova versão" is another thing: it changes the times from a date, and the employees stay on the pattern.
@@ -38,7 +57,7 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 
 ## Links
 
-- Each employee is linked ("Vincular a uma escala") to the patterns with a start date, an optional end date and the cycle day the employee is in on the start date (the week, in a weekly pattern), which is what gives each employee a different day off on the same pattern. Changing pattern ends the link instead of removing it, so the history stays.
+- Each employee is linked ("Vincular a uma escala") to the patterns with a start date, an optional end date, the cycle day the employee is in on the start date (the week, in a weekly pattern) and, with a monthly rotation, the stage of the start month, which is what gives each employee a different day off on the same pattern. Changing pattern ends the link instead of removing it, so the history stays.
 - "Cadastrar escala", in the form of the link, opens `/escalas?nova=1` with the form of a new pattern open, so whoever doesn't find the pattern doesn't have to look for it.
 
 ### Fixed days off (#299)
@@ -54,7 +73,7 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 
 ### Linking many employees (#294)
 
-- "Vincular funcionários", in each pattern of `/escalas` not yet ended, links several active employees at once, for the switch of a whole store between patterns: one start and one optional end for everyone, and a cycle day (or week) and fixed days off for each one, since they give each employee a different day off. The cycle days come from the version in effect on the start, and each one shows the days off of its first week, the fixed ones included (the weekdays in a 7-day cycle, the dates in another one, whose days off move each week).
+- "Vincular funcionários", in each pattern of `/escalas` not yet ended, links several active employees at once, for the switch of a whole store between patterns: one start and one optional end for everyone, and a cycle day (or week), fixed days off and, with a monthly rotation, a stage for each one, since they give each employee a different day off and different times. The cycle days come from the version in effect on the start, and each one shows the days off of its first week, the fixed ones included (the weekdays in a 7-day cycle, the dates in another one, whose days off move each week).
 - It only creates links: an employee's link is still edited in the "Escalas de ..." sheet.
 - "Encerrar os vínculos em vigor" ends on the eve of the start every link of the employee in effect on it, of any pattern, so the switch doesn't run into the conflict between the patterns. A link that starts on the start or later has no eve to end on, so it stays and the conflict refuses the new link.
 - The links are checked one by one with the ended links already applied, and a refused employee (a conflict, another company) keeps every link from being saved: the sheet lists who was refused and why. Otherwise the ended links and the new ones are saved in one transaction, each with its event in the activity log.

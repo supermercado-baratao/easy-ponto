@@ -14,7 +14,7 @@ import { getStatusLabel } from '@/app/utils/user-status'
 import type {
   JobFunction,
   NursingBreakPeriod,
-  ShiftAssignment,
+  TShiftAssignmentWithStages,
   TShiftPatternWithVersions,
   UserEmployment,
   UserGroup
@@ -58,7 +58,7 @@ export const UsersTable = ({
   groups: UserGroup[]
   jobFunctions: JobFunction[]
   shiftPatterns: TShiftPatternWithVersions[]
-  assignments: ShiftAssignment[]
+  assignments: TShiftAssignmentWithStages[]
   restBreaks: Record<string, TAssignmentRestBreak[]>
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]
@@ -68,7 +68,7 @@ export const UsersTable = ({
   canEdit: boolean
 }) => {
   const namesById = new Map(shiftPatterns.map(({ id, name }) => [id, name]))
-  const getAssignments = (userId: string): ShiftAssignment[] =>
+  const getAssignments = (userId: string): TShiftAssignmentWithStages[] =>
     assignments.filter((assignment) => assignment.userId === userId)
   const getRestBreaks = (
     userId: string

@@ -10,6 +10,13 @@ export class ShiftAssignmentNotFoundError extends NotFoundError {
   }
 }
 
+export class ShiftAssignmentStageNotFoundError extends NotFoundError {
+  constructor(cause: string) {
+    super({ message: 'A etapa do revezamento não foi encontrada.', cause })
+    this.name = 'ShiftAssignmentStageNotFoundError'
+  }
+}
+
 export class ShiftAdjustmentNotFoundError extends NotFoundError {
   constructor(cause: string) {
     super({ message: 'O ajuste do dia não foi encontrado.', cause })

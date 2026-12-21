@@ -5,6 +5,8 @@ import type { TCycleDayTimes } from '@/models/shift-pattern/utils'
 import {
   findShiftConflict,
   getCycleDay,
+  getRotationStage,
+  groupStageMembers,
   listFirstWeekDaysOff,
   planEveClosings,
   resolveDay,
@@ -52,10 +54,14 @@ const version = (
   cycleLength: days.length,
   shiftPatternId: 'pattern',
   preAssignedBreak: false,
+  rotationStages: 0,
   createdAt: new Date(),
   updatedAt: new Date(),
+  periods: [],
+  variantDays: [],
   days: days.map((day, index) => ({
     ...day,
+    normalMinutes: null,
     id: `day-${startDate}-${index}`,
     cycleDay: index + 1,
     versionId: `version-${startDate}`,
@@ -212,6 +218,7 @@ describe('resolveDay', () => {
       adjusted: false,
       scheduledKind: 'work',
       usualMinutes: 480,
+      normalMinutes: 480,
       preAssignedBreaks: [],
       monthlyCompensation: false,
       compensatedHolidays: false
@@ -670,5 +677,220 @@ describe('listFirstWeekDaysOff', () => {
         cycleStartDay: 1
       })
     ).toEqual(['2026-03-03', '2026-03-05', '2026-03-07'])
+  })
+})
+
+const withVariants = (
+  base: TShiftAssignmentInput['shiftPattern']['versions'][number],
+  {
+    rotationStages = 0,
+    periods = [],
+    variants = []
+  }: {
+    rotationStages?: number
+    periods?: { startDay: number; endDay: number }[]
+    variants?: {
+      period: number | null
+      stage: number | null
+      days: Record<number, TCycleDayTimes>
+      normalMinutes?: number | null
+    }[]
+  }
+): TShiftAssignmentInput['shiftPattern']['versions'][number] => ({
+  ...base,
+  rotationStages,
+  periods: periods.map((item, index) => ({
+    ...item,
+    id: `period-${index + 1}`,
+    position: index + 1,
+    versionId: base.id,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    months: []
+  })),
+  variantDays: variants.flatMap(
+    ({ period, stage, days, normalMinutes = null }) =>
+      Object.entries(days).map(([cycleDay, times]) => ({
+        ...times,
+        id: `variant-${period}-${stage}-${cycleDay}`,
+        period,
+        stage,
+        cycleDay: Number(cycleDay),
+        normalMinutes,
+        versionId: base.id,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }))
+  )
+})
+
+describe('getRotationStage', () => {
+  const link = { startDate: '2027-11-15', rotationStage: 2, stages: [] }
+
+  test('Advances one stage a month from the stage of the start, over the turn of the year', () => {
+    expect(getRotationStage(link, 3, '2027-11-01')).toBe(2)
+    expect(getRotationStage(link, 3, '2027-12-01')).toBe(3)
+    expect(getRotationStage(link, 3, '2028-01-01')).toBe(1)
+    expect(getRotationStage(link, 3, '2028-02-01')).toBe(2)
+  })
+
+  test('Continues from the last mark at or before the month', () => {
+    const marked = {
+      ...link,
+      stages: [{ month: '2028-01-01', stage: 3 }]
+    }
+
+    expect(getRotationStage(marked, 3, '2027-12-01')).toBe(3)
+    expect(getRotationStage(marked, 3, '2028-01-01')).toBe(3)
+    expect(getRotationStage(marked, 3, '2028-02-01')).toBe(1)
+  })
+
+  test('Starts a link without a stage in stage A, and gives none without a rotation', () => {
+    expect(
+      getRotationStage(
+        { startDate: '2027-11-15', rotationStage: null },
+        2,
+        '2027-12-01'
+      )
+    ).toBe(2)
+    expect(getRotationStage(link, 0, '2027-12-01')).toBeNull()
+  })
+})
+
+describe('resolveDay with periods and the monthly rotation', () => {
+  // Two weeks that alternate (Monday to Friday) and two stages that alternate each month
+  const twoWeeks = withVariants(
+    version('2027-01-04', [
+      ...Array.from({ length: 5 }, () =>
+        work('08:00', '12:00', '13:00', '17:00')
+      ),
+      OFF,
+      OFF,
+      ...Array.from({ length: 5 }, () =>
+        work('10:00', '14:00', '15:00', '19:00')
+      ),
+      OFF,
+      OFF
+    ]),
+    {
+      rotationStages: 2,
+      periods: [{ startDay: 27, endDay: 10 }],
+      variants: [
+        {
+          period: 1,
+          stage: null,
+          days: { 1: work('07:00', '12:00', '13:00', '17:00') },
+          normalMinutes: 480
+        },
+        {
+          period: null,
+          stage: 2,
+          days: { 1: work('12:00', '16:00', '17:00', '21:00') }
+        }
+      ]
+    }
+  )
+  const link = assignment({
+    startDate: '2027-01-04',
+    rotationStage: 1,
+    versions: [twoWeeks]
+  })
+
+  test('Follows the weekly rotation and the stage of the month', () => {
+    // Monday, January 18, 2027: day 1 of the cycle, stage A, outside the period
+    expect(
+      resolveDay({ date: '2027-01-18', assignments: [link], adjustments: [] })
+        .pairs
+    ).toEqual(pairs('08:00', '12:00', '13:00', '17:00'))
+    // Monday, February 15, 2027: day 1 of the cycle, stage B
+    expect(
+      resolveDay({ date: '2027-02-15', assignments: [link], adjustments: [] })
+        .pairs
+    ).toEqual(pairs('12:00', '16:00', '17:00', '21:00'))
+    // Monday, February 22, 2027: day 8 of the cycle, the second week
+    expect(
+      resolveDay({ date: '2027-02-22', assignments: [link], adjustments: [] })
+        .pairs
+    ).toEqual(pairs('10:00', '14:00', '15:00', '19:00'))
+  })
+
+  test('Takes the times of the period, with the planned overtime beyond the normal load', () => {
+    // Monday, March 1, 2027: day 1 of the cycle, inside the period from February 27
+    expect(
+      resolveDay({ date: '2027-03-01', assignments: [link], adjustments: [] })
+    ).toMatchObject({
+      pairs: pairs('07:00', '12:00', '13:00', '17:00'),
+      normalMinutes: 480
+    })
+  })
+
+  test('Keeps in a period that runs into the next month the stage of the month it starts', () => {
+    const stageOnly = assignment({
+      startDate: '2027-01-04',
+      rotationStage: 1,
+      versions: [
+        withVariants(twoWeeks, {
+          rotationStages: 2,
+          periods: [{ startDay: 27, endDay: 10 }],
+          variants: [
+            {
+              period: 1,
+              stage: 2,
+              days: { 1: work('06:00', '12:00') }
+            }
+          ]
+        })
+      ]
+    })
+
+    // Monday, February 1, 2027, stage B of the month, but inside the period started in January (stage A)
+    expect(
+      resolveDay({
+        date: '2027-02-01',
+        assignments: [stageOnly],
+        adjustments: []
+      }).pairs
+    ).toEqual(pairs('08:00', '12:00', '13:00', '17:00'))
+    // Monday, March 1, 2027, inside the period started in February (stage B)
+    expect(
+      resolveDay({
+        date: '2027-03-01',
+        assignments: [stageOnly],
+        adjustments: []
+      }).pairs
+    ).toEqual(pairs('06:00', '12:00'))
+  })
+})
+
+describe('groupStageMembers', () => {
+  const rotation = withVariants(
+    version('2027-01-04', [work('08:00', '12:00')]),
+    {
+      rotationStages: 3
+    }
+  )
+  const link = (
+    id: string,
+    rotationStage: number
+  ): TShiftAssignmentInput & { id: string } => ({
+    ...assignment({
+      startDate: '2027-01-04',
+      rotationStage,
+      versions: [rotation]
+    }),
+    id
+  })
+
+  test('Lists who is in each stage of the month, the empty stages included', () => {
+    expect(
+      groupStageMembers(
+        [link('ana', 1), link('bruno', 1), link('carla', 2)],
+        '2027-02-10'
+      )
+    ).toEqual([
+      { stage: 1, assignmentIds: [] },
+      { stage: 2, assignmentIds: ['ana', 'bruno'] },
+      { stage: 3, assignmentIds: ['carla'] }
+    ])
   })
 })

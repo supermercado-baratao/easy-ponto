@@ -6,21 +6,27 @@ import type {
   TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import type { TRotationMonth } from '@/models/shift-assignment/types'
 import { isWeekly, selectVersionInEffect } from '@/models/shift-pattern/utils'
 
 import { CycleTable } from './cycle-table'
 import { LinkEmployeesSheet } from './link-employees-sheet/link-employees-sheet'
 import type { TLinkableEmployees } from './link-employees-sheet/types'
 import { RemoveButton } from './remove-button/remove-button'
+import { RotationSection } from './rotation-section'
 import { ShiftPatternSheet } from './shift-pattern-sheet/shift-pattern-sheet'
 import type { TShiftPatternFormValues } from './shift-pattern-sheet/types'
-import { getDayFormValues } from './shift-pattern-sheet/utils'
+import {
+  getDayFormValues,
+  getVariantFormValues
+} from './shift-pattern-sheet/utils'
 import {
   getCycleSummary,
   getPatternFormValues,
   getVersionEndDate,
   getVersionStatus
 } from './utils'
+import { VariantSummary } from './variant-summary'
 
 const formatDate = (date: string): string => dayjs(date).format('DD/MM/YYYY')
 
@@ -29,7 +35,9 @@ const getVersionFormValues = (
 ): TShiftPatternFormValues => ({
   cycleLength: String(version.cycleLength),
   preAssignedBreak: String(version.preAssignedBreak),
-  ...getDayFormValues(version.days)
+  rotationStages: String(version.rotationStages),
+  ...getDayFormValues(version.days),
+  ...getVariantFormValues(version)
 })
 
 const formatPeriod = (startDate: string, endDate: string | null): string =>
@@ -45,12 +53,14 @@ const formatUserCount = (count: number): string =>
 export const ShiftPatternSection = ({
   shiftPattern,
   userCount,
+  rotation,
   employees,
   today,
   canEdit
 }: {
   shiftPattern: TShiftPatternWithVersions
   userCount: number
+  rotation: TRotationMonth[]
   employees: TLinkableEmployees
   today: string
   canEdit: boolean
@@ -149,6 +159,12 @@ export const ShiftPatternSection = ({
           'Nenhum funcionário segue a escala hoje'
         )}
       </p>
+      <RotationSection
+        shiftPatternId={shiftPattern.id}
+        shiftPatternName={shiftPattern.name}
+        months={rotation}
+        canEdit={canEdit}
+      />
       {shiftPattern.versions.map((version, index) => {
         const versionTitleId = `shift-pattern-version-${version.id}-title`
         const startDate = formatDate(version.startDate)
@@ -181,6 +197,9 @@ export const ShiftPatternSection = ({
                 {version.preAssignedBreak && (
                   <Badge variant="outline">Intervalo pré-assinalado</Badge>
                 )}
+                {version.rotationStages > 0 && (
+                  <Badge variant="outline">{`Revezamento mensal em ${version.rotationStages} etapas`}</Badge>
+                )}
               </div>
               {canEdit && (
                 <div className="flex items-center gap-1">
@@ -209,6 +228,11 @@ export const ShiftPatternSection = ({
               )}
             </div>
             <CycleTable
+              version={version}
+              weekly={weekly}
+              labelledBy={`${titleId} ${versionTitleId}`}
+            />
+            <VariantSummary
               version={version}
               weekly={weekly}
               labelledBy={`${titleId} ${versionTitleId}`}

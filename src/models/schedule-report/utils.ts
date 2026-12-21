@@ -174,8 +174,10 @@ const getDates = (initialDate: string, finalDate: string): string[] => {
   return dates
 }
 
-const getLoad = ({ pairs }: Pick<TResolvedDay, 'pairs'>): number =>
-  pairs.reduce((total, { entry, exit }) => total + exit - entry, 0)
+// The load is the normal one, so the planned overtime of the times isn't load (#300)
+const getLoad = ({
+  normalMinutes
+}: Pick<TResolvedDay, 'normalMinutes'>): number => normalMinutes
 
 const isCycleRest = ({ kind, adjusted }: TResolvedDay): boolean =>
   kind === 'off' && !adjusted

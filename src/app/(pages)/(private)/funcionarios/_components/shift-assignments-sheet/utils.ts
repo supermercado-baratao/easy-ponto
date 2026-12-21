@@ -7,6 +7,7 @@ import { dayjs } from '@/infra/dayjs'
 import {
   DAYS_PER_WEEK,
   getCycleDayWeek,
+  getStageLabel,
   getWeekLabel,
   isWeekly,
   selectVersionInEffect
@@ -26,7 +27,7 @@ export const formatAssignmentPeriod = ({
 export const formatAssignmentDetails = (
   assignment: Pick<
     ShiftAssignment,
-    'startDate' | 'endDate' | 'cycleStartDay' | 'daysOff'
+    'startDate' | 'endDate' | 'cycleStartDay' | 'daysOff' | 'rotationStage'
   >,
   shiftPattern: Pick<TShiftPatternWithVersions, 'kind' | 'versions'>
 ): string => {
@@ -43,6 +44,11 @@ export const formatAssignmentDetails = (
     }
   } else {
     details.push(`a partir do dia ${assignment.cycleStartDay} do ciclo`)
+  }
+  if (assignment.rotationStage !== null) {
+    details.push(
+      `etapa ${getStageLabel(assignment.rotationStage)} no mês do início`
+    )
   }
   if (assignment.daysOff.length > 0) {
     details.push(
