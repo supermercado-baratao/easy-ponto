@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 
 import type { User } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
@@ -10,8 +10,16 @@ import orchestrator from '@/tests/orchestrator'
 // After the last mocked punch (2026-03-25): with hundreds of punches in the period, `next dev` takes
 // longer than the test timeout to render the report after each action
 const PERIOD = { inicio: '2026-04-06', fim: '2026-04-11' }
-const ADJUSTMENTS_COLUMN = 8
-const BALANCE_COLUMN = 9
+
+// The columns without values in the period are hidden by default, so their position changes with the data
+const findCell = async (
+  table: Locator,
+  row: Locator,
+  header: string
+): Promise<Locator> => {
+  const headers = await table.getByRole('columnheader').allTextContents()
+  return row.getByRole('cell').nth(headers.indexOf(header))
+}
 
 let user: User
 
@@ -42,10 +50,26 @@ test.describe('Hours report', () => {
     await sheet.getByLabel('Motivo').fill('Hora extra autorizada')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(sheet).toBeHidden()
-    await expect(row.getByRole('cell').nth(ADJUSTMENTS_COLUMN)).toHaveText(
-      '01:30'
-    )
-    await expect(row.getByRole('cell').nth(BALANCE_COLUMN)).toHaveText('01:30')
+    await expect(
+      table.getByRole('columnheader', { name: 'Ajustes' })
+    ).toBeVisible()
+    await expect(await findCell(table, row, 'Ajustes')).toHaveText('01:30')
+    await expect(await findCell(table, row, 'Saldo')).toHaveText('01:30')
+
+    await page.getByRole('button', { name: 'Colunas' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Ajustes' }).click()
+    await page.keyboard.press('Escape')
+    await expect(
+      table.getByRole('columnheader', { name: 'Ajustes' })
+    ).toBeHidden()
+    await page.reload()
+    await expect(
+      page.getByText('Há valores no período em uma coluna oculta: Ajustes.')
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Mostrar a coluna' }).click()
+    await expect(
+      table.getByRole('columnheader', { name: 'Ajustes' })
+    ).toBeVisible()
     await expect(
       table.getByRole('row').nth(1).getByRole('cell').first()
     ).toHaveText(user.name)
@@ -56,7 +80,8 @@ test.describe('Hours report', () => {
       .getByRole('button', { name: 'Fechar' })
       .click()
     await expect(page.getByText('Período fechado.')).toBeVisible()
-    await expect(row.getByRole('cell').nth(BALANCE_COLUMN)).toHaveText('01:30')
+    await expect(page.getByText('Período fechado com sucesso!')).toBeVisible()
+    await expect(await findCell(table, row, 'Saldo')).toHaveText('01:30')
     await expect(
       row.getByRole('button', { name: `Ações de ${user.name}` })
     ).toBeHidden()
@@ -101,6 +126,9 @@ test.describe('Hours report', () => {
       .fill(today.format('YYYY-MM-DD'))
     await dialog.getByRole('button', { name: 'Iniciar' }).click()
     await expect(dialog).toBeHidden()
+    await expect(
+      page.getByText('Banco de horas iniciado com sucesso!')
+    ).toBeVisible()
     await expect(
       page.getByText(
         `Banco de horas iniciado em ${today.format('DD/MM/YYYY')}.`

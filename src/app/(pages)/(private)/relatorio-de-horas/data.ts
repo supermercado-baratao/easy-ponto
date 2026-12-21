@@ -7,6 +7,7 @@ import { ORDER_PARAM } from './_components/utils'
 type THoursReportPageData = {
   report: THoursBankReport
   canEdit: boolean
+  companyId: string
 }
 
 export const getHoursReportPageData = async ({
@@ -28,5 +29,5 @@ export const getHoursReportPageData = async ({
     finalDate,
     order: order === ORDER_PARAM.name ? 'name' : 'balance'
   })
-  return { report, canEdit }
+  return { report, canEdit, companyId }
 }

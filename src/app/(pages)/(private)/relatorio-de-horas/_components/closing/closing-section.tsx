@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation'
 import { useActionState, useId, useState } from 'react'
-import { toast } from 'sonner'
 
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
@@ -20,6 +19,7 @@ import { showActionError } from '@/app/utils/action-error'
 import type { THoursBankReport } from '@/models/hours-bank/types'
 
 import { StartBankDialog } from '../start-bank/start-bank-dialog'
+import { useSuccessOnUnmount } from '../use-success-on-unmount'
 import { formatBankStart, formatPeriod, getHoursReportHref } from '../utils'
 import { closePeriod, reopenPeriod } from './actions'
 import type { TClosingState } from './types'
@@ -33,7 +33,7 @@ const ClosingDialog = ({
   successMessage,
   fields,
   action,
-  onSuccess,
+  href,
   disabled,
   describedBy
 }: {
@@ -45,12 +45,14 @@ const ClosingDialog = ({
   successMessage: string
   fields: Record<string, string>
   action: (state: TClosingState, formData: FormData) => Promise<TClosingState>
-  onSuccess?: () => void
+  href?: string
   disabled?: boolean
   describedBy?: string
 }) => {
   const initialState: TClosingState = {}
+  const router = useRouter()
   const [open, setOpen] = useState(false)
+  const showSuccessOnUnmount = useSuccessOnUnmount()
   const [, formAction, pending] = useActionState(
     async (
       previousState: TClosingState,
@@ -58,9 +60,9 @@ const ClosingDialog = ({
     ): Promise<TClosingState> => {
       const result = await action(previousState, formData)
       if (result.success) {
-        toast.success(successMessage)
-        setOpen(false)
-        onSuccess?.()
+        showSuccessOnUnmount(successMessage)
+        // In the action's transition, the button stays pending until the page renders again (#302)
+        if (href) router.replace(href)
       } else {
         showActionError(result)
         if (result.message) setOpen(false)
@@ -128,6 +130,8 @@ const DiscardStartDialog = ({ closingId }: { closingId: string }) => (
   />
 )
 
+// Each success changes the branch or the dialog at its position, so the dialog that ran the action unmounts with
+// the new page, which closes it and shows its message (#302)
 export const ClosingSection = ({
   report,
   canEdit
@@ -143,7 +147,6 @@ export const ClosingSection = ({
   >
   canEdit: boolean
 }) => {
-  const router = useRouter()
   const issueId = useId()
   const { period, order, closing, lastClosing, closeIssue, closeWarning } =
     report
@@ -195,9 +198,7 @@ export const ClosingSection = ({
           successMessage="Período fechado com sucesso!"
           fields={period}
           action={closePeriod}
-          onSuccess={() =>
-            router.replace(getHoursReportHref({ ...period, order }))
-          }
+          href={getHoursReportHref({ ...period, order })}
           disabled={closeIssue !== null}
           describedBy={closeIssue ? issueId : undefined}
         />

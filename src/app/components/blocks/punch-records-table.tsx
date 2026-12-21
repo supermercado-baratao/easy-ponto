@@ -18,6 +18,7 @@ import {
 } from '@/app/utils/justification'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import { getPunchRecordTime } from '@/app/utils/punch-record'
+import { STICKY_COLUMN_CLASS_NAME } from '@/app/utils/table'
 import type {
   PunchRecord,
   TJustificationWithType
@@ -42,11 +43,6 @@ import { isIncluded } from '@/models/punch-record/utils'
 
 // Four punches (two entries and two exits) are the usual day, so the columns never shrink below it
 const MIN_PUNCH_COLUMNS = 4
-
-// The date stays on screen while the other columns scroll on phones (#90). The row's hover color is
-// layered as an image, since the cell needs an opaque background to hide what scrolls under it
-const STICKY_COLUMN_CLASS_NAME =
-  'sticky left-0 z-10 bg-background shadow-[inset_-1px_0_0_var(--color-border)] in-[tr:is(:hover,:has([aria-expanded=true]))]:bg-linear-to-r in-[tr:is(:hover,:has([aria-expanded=true]))]:from-muted/50 in-[tr:is(:hover,:has([aria-expanded=true]))]:to-muted/50'
 
 export const isNextDay = ({ datetime }: TDayMark, date: string): boolean =>
   dayjs(datetime).format('YYYY-MM-DD') !== date

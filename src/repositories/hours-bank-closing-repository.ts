@@ -27,6 +27,18 @@ export const hoursBankClosingRepository = {
       orderBy: { endDate: 'desc' }
     })) ?? null,
 
+  findLastEndedBeforeWithoutBalances: async ({
+    companyId,
+    date
+  }: {
+    companyId: string
+    date: string
+  }): Promise<HoursBankClosing | null> =>
+    (await database.query.hoursBankClosings.findFirst({
+      where: { companyId, endDate: { lt: date } },
+      orderBy: { endDate: 'desc' }
+    })) ?? null,
+
   findLastEndedBefore: async ({
     companyId,
     date

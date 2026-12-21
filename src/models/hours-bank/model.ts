@@ -295,8 +295,11 @@ const calculateRows = async ({
     calculations.flatMap(({ standbyTotals }) => [...standbyTotals])
   )
 
+  const daysByUserId = new Map(
+    companyDays.map(({ userId, days }) => [userId, days])
+  )
   const findDays = ({ user }: TContract): TJourneyDay[] =>
-    companyDays.find(({ userId }) => userId === user.id)?.days ?? []
+    daysByUserId.get(user.id) ?? []
 
   const rows = contracts.map((contract) => {
     const { user } = contract
@@ -737,11 +740,18 @@ const generate = async (
     startDate: period.initialDate,
     endDate: period.finalDate
   })
-  const [rules, regimeVersions, terminations] = await Promise.all([
-    journeyRulesModel.findByCompanyId(companyId),
-    journeyRegimeModel.findManyByCompanyId(companyId),
-    hoursBankTerminationRepository.findManyByCompanyId(companyId)
-  ])
+  const [rules, regimeVersions, terminations, previousClosing] =
+    await Promise.all([
+      journeyRulesModel.findByCompanyId(companyId),
+      journeyRegimeModel.findManyByCompanyId(companyId),
+      hoursBankTerminationRepository.findManyByCompanyId(companyId),
+      lastClosing && lastClosing.endDate < period.initialDate
+        ? lastClosing
+        : hoursBankClosingRepository.findLastEndedBeforeWithoutBalances({
+            companyId,
+            date: period.initialDate
+          })
+    ])
   const { rows, oddPunchUsers } = closing
     ? { rows: toSavedRows(closing, terminations), oddPunchUsers: [] }
     : await buildRows({
@@ -760,6 +770,13 @@ const generate = async (
     order,
     closing,
     lastClosing,
+    previousClosing:
+      previousClosing && !previousClosing.initial
+        ? {
+            startDate: previousClosing.startDate,
+            endDate: previousClosing.endDate
+          }
+        : null,
     closeIssue: closing
       ? null
       : (findCloseIssue({ period, lastClosing, today: today() }) ??

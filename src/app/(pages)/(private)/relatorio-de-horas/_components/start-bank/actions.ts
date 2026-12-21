@@ -1,7 +1,5 @@
 'use server'
 
-import { refresh } from 'next/cache'
-
 import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
 import { hoursBankModel } from '@/models/hours-bank/model'
@@ -21,6 +19,5 @@ export const startBank = async (
       state,
       formData
     )
-  if (success) refresh()
   return { success, errors, fatalError, message, action, date }
 }
