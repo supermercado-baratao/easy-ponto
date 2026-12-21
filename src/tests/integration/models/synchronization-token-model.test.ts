@@ -1,5 +1,13 @@
 import { faker } from '@faker-js/faker'
-import { beforeAll, beforeEach, describe, expect, test } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi
+} from 'vitest'
 
 import { companyModel } from '@/models/company/model'
 import { InvalidSynchronizationTokenError } from '@/models/synchronization-token/errors'
@@ -25,6 +33,15 @@ beforeAll(async () => {
 beforeEach(async () => {
   await orchestrator.clearDatabase()
 })
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const findLastContact = async (companyId: string): Promise<Date | null> => {
+  const summary = await synchronizationTokenModel.findSummary(companyId)
+  return summary?.lastUsedAt ?? null
+}
 
 describe('synchronizationTokenModel', () => {
   test('Finds the company of a token', async () => {
@@ -68,7 +85,38 @@ describe('synchronizationTokenModel', () => {
     await synchronizationTokenModel.generate(data)
 
     expect(await synchronizationTokenModel.findSummary(data.companyId)).toEqual(
-      { createdAt: expect.any(Date) }
+      { createdAt: expect.any(Date), lastUsedAt: null }
     )
+  })
+
+  test('Records the last contact of the agent at most once a minute', async () => {
+    const data = await populate()
+    const token = await synchronizationTokenModel.generate(data)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const start = new Date('2026-12-21T19:00:00Z')
+
+    vi.setSystemTime(start)
+    await synchronizationTokenModel.findCompanyId(token)
+    const first = await findLastContact(data.companyId)
+    vi.setSystemTime(new Date(start.getTime() + 30_000))
+    await synchronizationTokenModel.findCompanyId(token)
+    const withinMinute = await findLastContact(data.companyId)
+    vi.setSystemTime(new Date(start.getTime() + 61_000))
+    await synchronizationTokenModel.findCompanyId(token)
+    const afterMinute = await findLastContact(data.companyId)
+
+    expect(first).toEqual(start)
+    expect(withinMinute).toEqual(start)
+    expect(afterMinute).toEqual(new Date(start.getTime() + 61_000))
+  })
+
+  test('Clears the last contact when generating a new token', async () => {
+    const data = await populate()
+    const previous = await synchronizationTokenModel.generate(data)
+    await synchronizationTokenModel.findCompanyId(previous)
+
+    await synchronizationTokenModel.generate(data)
+
+    expect(await findLastContact(data.companyId)).toBe(null)
   })
 })

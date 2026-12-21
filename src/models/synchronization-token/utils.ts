@@ -9,3 +9,5 @@ export const generateToken = (): string =>
 // The token is random and long, so a plain hash is enough: there is nothing to guess
 export const hashToken = (token: string): string =>
   createHash('sha256').update(token).digest('hex')
+
+export const LAST_CONTACT_INTERVAL_SECONDS = 60

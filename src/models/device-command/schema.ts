@@ -4,6 +4,10 @@ export const companyReferenceSchema = z.object({
   companyId: z.uuidv4()
 })
 
+export const claimSchema = companyReferenceSchema.extend({
+  executedBy: z.enum(['agent', 'server']).default('agent')
+})
+
 export const userCommandSchema = z.object({
   companyId: z.uuidv4(),
   userId: z.uuidv4()

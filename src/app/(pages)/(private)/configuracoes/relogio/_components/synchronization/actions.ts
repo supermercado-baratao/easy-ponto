@@ -12,6 +12,7 @@ import { synchronizationTokenModel } from '@/models/synchronization-token/model'
 
 import type {
   TAfdImportStepState,
+  TAgentConnectionTestState,
   TDevicesState,
   TDeviceSwapState,
   TFinishAfdImportState,
@@ -56,6 +57,19 @@ export const generateToken = async (): Promise<TGenerateTokenState> => {
     return token
   })
 }
+
+export const testAgentConnection =
+  async (): Promise<TAgentConnectionTestState> => {
+    const { company } = await requireEditor()
+    return await handleAction(async () => {
+      const result = await synchronizationModel.testAgentConnection({
+        companyId: company.id
+      })
+      // The status at the top and the row show the last contact the test just read
+      refresh()
+      return result
+    })
+  }
 
 // The dialog asks for the devices when it opens, since the agent may have saved one after the page loaded
 export const findDevices = async (): Promise<TDevicesState> => {

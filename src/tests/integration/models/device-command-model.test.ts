@@ -146,7 +146,8 @@ describe('deviceCommandModel', () => {
         kind: 'save-user',
         status: 'succeeded',
         userId: user.id,
-        requestedByName: TEST_ACTOR.name
+        requestedByName: TEST_ACTOR.name,
+        executedBy: 'server'
       })
       expect(await isOnDevice(companyId, user.id)).toBe(true)
     })
@@ -434,7 +435,7 @@ describe('deviceCommandModel', () => {
       expect(second.commands).toEqual([])
       expect(
         await deviceCommandModel.findCommand({ companyId, id: command.id })
-      ).toMatchObject({ status: 'running' })
+      ).toMatchObject({ status: 'running', executedBy: 'agent' })
     })
 
     test('Fails a command the agent never answered', async () => {

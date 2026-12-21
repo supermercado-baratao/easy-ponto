@@ -46,6 +46,7 @@ export type TDeviceCommandSummary = Pick<
   | 'errorMessage'
   | 'errorAction'
   | 'requestedByName'
+  | 'executedBy'
   | 'createdAt'
   | 'finishedAt'
 >

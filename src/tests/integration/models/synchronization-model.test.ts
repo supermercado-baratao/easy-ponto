@@ -59,6 +59,7 @@ import type {
   TMotiveResolutions,
   TSynchronizationRequest
 } from '@/models/synchronization/types'
+import { synchronizationTokenModel } from '@/models/synchronization-token/model'
 import { userModel } from '@/models/user/model'
 import { getPlaceholderName } from '@/models/user/utils'
 import { deviceUsers } from '@/tests/_mocks/device-users'
@@ -1371,6 +1372,48 @@ describe('Synchronization Model', () => {
           requestId
         })
       ).toMatchObject({ status: 'succeeded', savedRecords: 1 })
+    })
+  })
+
+  describe('testAgentConnection', () => {
+    test('Tells whether the agent is connected when Ably is configured', async () => {
+      const data = await populate()
+      const token = await synchronizationTokenModel.generate({
+        companyId: data.company.id,
+        createdById: data.actor.id
+      })
+      await synchronizationTokenModel.findCompanyId(token)
+      mockRealtime({ hasPresence: false })
+
+      expect(
+        await synchronizationModel.testAgentConnection({
+          companyId: data.company.id
+        })
+      ).toEqual({
+        hasToken: true,
+        isRealtimeConfigured: true,
+        isConnected: false,
+        lastContactAt: expect.any(Date)
+      })
+    })
+
+    test('Gives only the last contact without Ably', async () => {
+      const data = await populate()
+      await synchronizationTokenModel.generate({
+        companyId: data.company.id,
+        createdById: data.actor.id
+      })
+
+      expect(
+        await synchronizationModel.testAgentConnection({
+          companyId: data.company.id
+        })
+      ).toEqual({
+        hasToken: true,
+        isRealtimeConfigured: false,
+        isConnected: null,
+        lastContactAt: null
+      })
     })
   })
 
