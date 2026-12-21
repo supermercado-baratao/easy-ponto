@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker'
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest'
 
+import { POST as checkAgent } from '@/app/api/synchronizations/check/route'
 import { handleSynchronizationRequest } from '@/entry/synchronization-api'
 import { ValidationError } from '@/infra/errors'
 import { companyModel } from '@/models/company/model'
@@ -110,5 +111,17 @@ describe('handleSynchronizationRequest', () => {
     )
 
     expect(response.status).toBe(400)
+  })
+})
+
+describe('POST /api/synchronizations/check', () => {
+  test('Names the company of the token, so the agent knows the address leads to it', async () => {
+    const { companyId, token } = await populate()
+    const { name } = await companyModel.findUniqueById(companyId)
+
+    const response = await checkAgent(createRequest(token))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ companyName: name })
   })
 })

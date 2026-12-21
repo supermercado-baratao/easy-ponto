@@ -136,6 +136,7 @@ import {
 import type {
   TAfdFileImportResult,
   TAfdSequenceRecord,
+  TAgentCheck,
   TCompanyDevices,
   TCompanySynchronizationParams,
   TFileImportResult,
@@ -794,6 +795,12 @@ const findRequest = async (input: {
   )
 
 // The agent only listens to the channel of its own company and only says it is there (#206)
+// The agent checks each of its addresses when it starts, so its log names the company it reached (#308)
+const checkAgent = async (companyId: string): Promise<TAgentCheck> => {
+  const { name } = await companyModel.findUniqueById(companyId)
+  return { companyName: name }
+}
+
 const createRealtimeToken = async (
   companyId: string
 ): Promise<TRealtimeToken> => {
@@ -1311,6 +1318,7 @@ export const synchronizationModel = {
   synchronize,
   request,
   findRequest,
+  checkAgent,
   createRealtimeToken,
   findHistory,
   findStatus,
