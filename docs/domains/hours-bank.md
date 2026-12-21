@@ -16,6 +16,14 @@ Easy Ponto delivers the hours to pay and the discounts, and the accountant compu
 - The suppressed break, the suppressed rest, the night hours (by percentage) and the on-call and standby hours are kept apart, outside the balance, for the accountant.
 - The employees outside the journey control are left out, so they have no termination and never reach the accounting report.
 
+## Report screen (#302)
+
+- The columns only change the screen: the bank statement, the accounting report and the payroll export stay complete.
+- By default only the employee, the balance and the columns with a value in the period show, since most are empty. The "Colunas" menu shows or hides each one, and the browser keeps the choice per company, holding only the columns the user touched, so the others keep following the default. A column the user hid that has values in the period raises a warning, so a discount or a payment doesn't go unnoticed.
+- "Saldo anterior" shows only after a closing other than the start of the bank, since until then it is always zero, and explains which closing it comes from. Each column explains itself in a popover on its header, which also opens on hover.
+- The termination and the lost holidays are summarized in the row (a button and a count) and open their detail apart, so every row keeps one line.
+- Starting the bank and closing or reopening a period keep the button pending until the page shows the change, and only then show the message: the actions don't refresh the page themselves when the dialog navigates to it, so the report is calculated once.
+
 ## Case by case (#286)
 
 The regime decides for every day, and the editor may still choose another destination for one case, without changing the regime:

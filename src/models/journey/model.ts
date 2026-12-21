@@ -90,13 +90,17 @@ const calculateDays = ({
   const overContract = user
     ? getOverContractMinutes(user, shiftDays)
     : new Map<string, number>()
+  // Searching the list for each day made a long period of a large company quadratic (#302)
+  const shiftDaysByDate = new Map(
+    shiftDays.map((shiftDay) => [shiftDay.date, shiftDay])
+  )
   for (const day of days) {
     const regime = selectRegimeVersionInEffect(regimeVersions, day.date)
     calculated.push({
       ...day,
       journey: calculateDay({
         ...day,
-        shiftDay: shiftDays.find(({ date }) => date === day.date) ?? null,
+        shiftDay: shiftDaysByDate.get(day.date) ?? null,
         holiday: findHoliday(day.date, holidays) ?? null,
         optionalHoliday: findOptionalHoliday(day.date, holidays) ?? null,
         justifications: justifications.filter((justification) =>
@@ -298,14 +302,29 @@ const findCompanyDays = async ({
     userEmploymentRepository.findManyByUserIds(users.map(({ id }) => id))
   ])
 
+  // Filtering the company's lists for each employee made a large company quadratic (#302)
+  const byUserId = <T extends { userId: string }>(
+    items: T[]
+  ): Map<string, T[]> => Map.groupBy(items, ({ userId }) => userId)
+  const punchRecordsByPis = Map.groupBy(punchRecords, ({ pis }) => pis)
+  const shiftDaysByUserId = new Map(
+    shiftDays.map(({ userId, days }) => [userId, days])
+  )
+  const justificationsByUserId = byUserId(justifications)
+  const ungrantedBreaksByUserId = byUserId(ungrantedBreaks)
+  const nursingBreakPeriodsByUserId = byUserId(nursingBreakPeriods)
+  const exceptionAbsencesByUserId = byUserId(exceptionAbsences)
+  const salaryAbsencesByUserId = byUserId(salaryAbsences)
+  const scheduleAcceptancesByUserId = byUserId(scheduleAcceptances)
+  const employmentsByUserId = byUserId(employments)
+
   return users.map((user) => {
-    const userShiftDays =
-      shiftDays.find(({ userId }) => userId === user.id)?.days ?? []
+    const userShiftDays = shiftDaysByUserId.get(user.id) ?? []
     return {
       userId: user.id,
       days: calculateDays({
         days: groupByDay(
-          punchRecords.filter(({ pis }) => pis === user.pis),
+          punchRecordsByPis.get(user.pis) ?? [],
           withDaysBefore(period),
           {
             shiftDays: userShiftDays,
@@ -314,28 +333,22 @@ const findCompanyDays = async ({
         ),
         shiftDays: userShiftDays,
         holidays,
-        justifications: justifications.filter(
-          ({ userId }) => userId === user.id
-        ),
+        justifications: justificationsByUserId.get(user.id) ?? [],
         rules,
         regimeVersions,
-        ungrantedBreakDates: ungrantedBreaks
-          .filter(({ userId }) => userId === user.id)
-          .map(({ date }) => date),
-        nursingBreakPeriods: nursingBreakPeriods.filter(
-          ({ userId }) => userId === user.id
+        ungrantedBreakDates: (ungrantedBreaksByUserId.get(user.id) ?? []).map(
+          ({ date }) => date
         ),
-        exceptionAbsenceDates: exceptionAbsences
-          .filter(({ userId }) => userId === user.id)
-          .map(({ date }) => date),
-        salaryAbsenceDates: salaryAbsences
-          .filter(({ userId }) => userId === user.id)
-          .map(({ date }) => date),
-        scheduleAcceptances: scheduleAcceptances.filter(
-          ({ userId }) => userId === user.id
+        nursingBreakPeriods: nursingBreakPeriodsByUserId.get(user.id) ?? [],
+        exceptionAbsenceDates: (
+          exceptionAbsencesByUserId.get(user.id) ?? []
+        ).map(({ date }) => date),
+        salaryAbsenceDates: (salaryAbsencesByUserId.get(user.id) ?? []).map(
+          ({ date }) => date
         ),
+        scheduleAcceptances: scheduleAcceptancesByUserId.get(user.id) ?? [],
         user,
-        employments: employments.filter(({ userId }) => userId === user.id)
+        employments: employmentsByUserId.get(user.id) ?? []
       }).filter(({ date }) => date >= period.initialDate)
     }
   })

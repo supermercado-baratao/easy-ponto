@@ -1,5 +1,28 @@
-import Link from 'next/link'
+'use client'
 
+import { Columns3Icon, TriangleAlertIcon } from 'lucide-react'
+import Link from 'next/link'
+import type { ReactNode } from 'react'
+
+import { Alert, AlertDescription } from '@/app/components/ui/shadcn/alert'
+import { Button } from '@/app/components/ui/shadcn/button'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/app/components/ui/shadcn/dropdown-menu'
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger
+} from '@/app/components/ui/shadcn/popover'
 import {
   Table,
   TableBody,
@@ -10,16 +33,14 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { formatHolidayDates } from '@/app/utils/holiday'
-import { getOvertimeLabel } from '@/app/utils/overtime'
 import { getPunchRecordsHref } from '@/app/utils/punch-record'
+import { STICKY_COLUMN_CLASS_NAME } from '@/app/utils/table'
 import type {
   HoursBankAdjustment,
+  HoursBankClosing,
   HoursBankPayment
 } from '@/infra/database/types'
-import { dayjs } from '@/infra/dayjs'
 import type { THoursBankRow } from '@/models/hours-bank/types'
-import { BANK_TRANSITION_DATE } from '@/models/hours-bank/utils'
-import { getPercentageMinutes, sumOvertime } from '@/models/journey/utils'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 import { RowActionsMenu } from '../adjustment/row-actions-menu'
@@ -31,360 +52,371 @@ import {
   getRowKey,
   hasSharedRow
 } from '../utils'
+import {
+  formatColumnValue,
+  getHiddenColumnsWithValues,
+  getReportColumns,
+  isColumnVisible,
+  type TReportColumn
+} from './columns'
+import { useColumnChoices } from './use-column-choices'
 
-type TTotalColumn = {
-  key: string
+const NUMBER_CELL_CLASS_NAME = 'font-mono tabular-nums'
+
+const BALANCE_DESCRIPTION =
+  'Saldo no fim do período: o anterior mais o que entrou no banco, menos o que saiu.'
+
+// A popover that also opens on hover, since a tooltip never reaches touch screens or screen readers, and the
+// columns of the payroll need their explanation there too (#302)
+const ColumnHead = ({
+  label,
+  description
+}: {
   label: string
-  getMinutes: (row: THoursBankRow) => number
-  format?: (value: number, row: THoursBankRow) => string
-  className?: string
-}
+  description: string
+}) => (
+  <TableHead>
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        className="cursor-help rounded-sm font-medium underline decoration-muted-foreground/50 decoration-dotted underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        {label}
+      </PopoverTrigger>
+      <PopoverContent side="top" className="w-64 font-normal">
+        <PopoverTitle>{label}</PopoverTitle>
+        <PopoverDescription>{description}</PopoverDescription>
+      </PopoverContent>
+    </Popover>
+  </TableHead>
+)
 
-const formatTotal = (minutes: number): string =>
-  minutes === 0 ? '' : formatSignedMinutes(minutes)
+const ColumnsMenu = ({
+  columns,
+  isVisible,
+  onChange,
+  onReset,
+  customized
+}: {
+  columns: TReportColumn[]
+  isVisible: (column: TReportColumn) => boolean
+  onChange: (keys: string[], visible: boolean) => void
+  onReset: () => void
+  customized: boolean
+}) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
+      <Columns3Icon data-icon="inline-start" />
+      Colunas
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-64">
+      {[false, true].map((afterBalance) => (
+        <DropdownMenuGroup key={String(afterBalance)}>
+          <DropdownMenuLabel>
+            {afterBalance ? 'Fora do saldo' : 'Movimento do saldo'}
+          </DropdownMenuLabel>
+          {columns
+            .filter((column) => column.afterBalance === afterBalance)
+            .map((column) => (
+              <DropdownMenuCheckboxItem
+                key={column.key}
+                checked={isVisible(column)}
+                onCheckedChange={(checked) => onChange([column.key], checked)}
+              >
+                {column.label}
+              </DropdownMenuCheckboxItem>
+            ))}
+        </DropdownMenuGroup>
+      ))}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem disabled={!customized} onClick={onReset}>
+        Restaurar o padrão
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
+)
 
-const TRANSITION_LABEL = `Saldo até ${dayjs(BANK_TRANSITION_DATE).subtract(1, 'day').format('DD/MM/YYYY')}`
+const TerminationDetail = ({
+  name,
+  termination
+}: {
+  name: string
+  termination: NonNullable<THoursBankRow['termination']>
+}) => (
+  <Popover>
+    <PopoverTrigger
+      aria-label={
+        termination.outdated
+          ? `Rescisão desatualizada de ${name}`
+          : `Rescisão de ${name}`
+      }
+      className="print:hidden"
+      render={
+        <Button
+          variant="outline"
+          size="xs"
+          className={
+            termination.outdated
+              ? 'text-amber-700 dark:text-amber-400'
+              : undefined
+          }
+        />
+      }
+    >
+      {termination.outdated && <TriangleAlertIcon data-icon="inline-start" />}
+      Rescisão
+    </PopoverTrigger>
+    <PopoverContent align="start">
+      <PopoverTitle>{`Rescisão de ${name}`}</PopoverTitle>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        <dt className="text-muted-foreground">Data</dt>
+        <dd>{formatDate(termination.date)}</dd>
+        {termination.dismissalReason && (
+          <>
+            <dt className="text-muted-foreground">Motivo</dt>
+            <dd>{getDismissalReasonLabel(termination.dismissalReason)}</dd>
+          </>
+        )}
+      </dl>
+      {termination.outdated && (
+        <p className="text-amber-700 dark:text-amber-400">
+          Os dados mudaram desde o cálculo: recalcule ou mantenha o saldo salvo
+          no menu do funcionário.
+        </p>
+      )}
+    </PopoverContent>
+  </Popover>
+)
 
-const getTotalColumns = (
-  rows: THoursBankRow[],
-  overtimePercentages: number[]
-): TTotalColumn[] => [
-  { key: 'absence', label: 'Faltas', getMinutes: (row) => row.absence },
-  { key: 'lateness', label: 'Atrasos', getMinutes: (row) => row.lateness },
-  {
-    key: 'earlyLeave',
-    label: 'Saídas antecipadas',
-    getMinutes: (row) => row.earlyLeave
-  },
-  {
-    key: 'compensation',
-    label: 'Compensações',
-    getMinutes: (row) => row.compensation
-  },
-  ...overtimePercentages.map((percentage) => ({
-    key: `overtime-${percentage}`,
-    label: getOvertimeLabel(percentage, { plural: true }),
-    getMinutes: (row: THoursBankRow) =>
-      getPercentageMinutes(row.overtime, percentage)
-  })),
-  ...(rows.some((row) => row.banked !== sumOvertime(row.overtime))
-    ? [
-        {
-          key: 'banked',
-          label: 'Extras no banco',
-          getMinutes: (row: THoursBankRow) => row.banked
-        }
-      ]
-    : []),
-  // The day off of a worked holiday enters the balance apart from the banked overtime, for the accountant (#137)
-  ...(rows.some(({ holidayRest }) => holidayRest !== 0)
-    ? [
-        {
-          key: 'holiday-rest',
-          label: 'Folgas de feriado',
-          getMinutes: (row: THoursBankRow) => row.holidayRest
-        }
-      ]
-    : []),
-  { key: 'adjustment', label: 'Ajustes', getMinutes: (row) => row.adjustment },
-  // The balance hours the editor chose to pay, which are also among the hours to pay (#286)
-  ...(rows.some(({ paid }) => paid !== 0)
-    ? [
-        {
-          key: 'paid',
-          label: 'Horas do saldo pagas',
-          getMinutes: (row: THoursBankRow) => row.paid
-        }
-      ]
-    : []),
-  ...(rows.some(({ expired }) => expired !== 0)
-    ? [
-        {
-          key: 'expired',
-          label: 'Extras vencidas',
-          getMinutes: (row: THoursBankRow) => row.expired
-        }
-      ]
-    : []),
-  // Only an agreement sets the limits of the balance (#224), so their columns show when they were reached
-  ...(rows.some(({ overCeiling }) => overCeiling !== 0)
-    ? [
-        {
-          key: 'over-ceiling',
-          label: 'Extras acima do teto',
-          getMinutes: (row: THoursBankRow) => row.overCeiling
-        }
-      ]
-    : []),
-  ...(rows.some(({ underFloor }) => underFloor !== 0)
-    ? [
-        {
-          key: 'under-floor',
-          label: 'Desconto abaixo do piso',
-          getMinutes: (row: THoursBankRow) => row.underFloor
-        }
-      ]
-    : [])
-]
+// The popover never prints, so the paper keeps the termination in the row
+const TerminationPrint = ({
+  termination
+}: {
+  termination: NonNullable<THoursBankRow['termination']>
+}) => (
+  <span className="hidden text-muted-foreground print:inline">
+    {`Rescisão em ${formatDate(termination.date)}`}
+    {termination.dismissalReason &&
+      ` · ${getDismissalReasonLabel(termination.dismissalReason)}`}
+    {termination.outdated && ' · desatualizada'}
+  </span>
+)
 
-const formatCount = (count: number): string =>
-  count === 0 ? '' : String(count)
+const LostHolidaysDetail = ({
+  name,
+  dates
+}: {
+  name: string
+  dates: string[]
+}) => (
+  <Popover>
+    <PopoverTrigger
+      aria-label={`${dates.length} ${dates.length === 1 ? 'feriado perdido' : 'feriados perdidos'} de ${name}`}
+      className="print:hidden"
+      render={
+        <Button
+          variant="ghost"
+          size="xs"
+          className={`-mx-2 ${NUMBER_CELL_CLASS_NAME}`}
+        />
+      }
+    >
+      {dates.length}
+    </PopoverTrigger>
+    <PopoverContent align="end" className="w-auto">
+      <PopoverTitle>{`Feriados perdidos de ${name}`}</PopoverTitle>
+      <PopoverDescription>{formatHolidayDates(dates)}</PopoverDescription>
+    </PopoverContent>
+  </Popover>
+)
 
-const getNightPercentages = (rows: THoursBankRow[]): number[] =>
-  [
-    ...new Set(
-      rows.flatMap(({ night }) => night.map(({ percentage }) => percentage))
-    )
-  ].toSorted((a, b) => a - b)
+const ColumnCell = ({
+  column,
+  row
+}: {
+  column: TReportColumn
+  row: THoursBankRow
+}) => (
+  <TableCell className={NUMBER_CELL_CLASS_NAME}>
+    {column.detail === 'lost-holidays' && row.lostHolidays.length > 0 ? (
+      <>
+        <LostHolidaysDetail name={row.name} dates={row.lostHolidays} />
+        <span className="hidden print:inline">
+          {formatHolidayDates(row.lostHolidays)}
+        </span>
+      </>
+    ) : (
+      formatColumnValue(column, row)
+    )}
+  </TableCell>
+)
 
-// CLT art. 59, § 3º: the positive balance is paid at the termination and the negative one follows the
-// regime, so the balance before the settlement stays apart, for the accountant (#142)
-const getTerminationColumns = (rows: THoursBankRow[]): TTotalColumn[] =>
-  rows.some(({ termination }) => termination)
-    ? [
-        {
-          key: 'termination-balance',
-          label: 'Saldo na rescisão',
-          getMinutes: (row: THoursBankRow) =>
-            row.termination?.finalBalance ?? 0,
-          format: (value: number, row: THoursBankRow) =>
-            row.termination ? formatSignedMinutes(value) : ''
-        },
-        {
-          key: 'termination-discount',
-          label: 'Desconto na rescisão',
-          getMinutes: (row: THoursBankRow) => row.termination?.discount ?? 0,
-          format: (value: number, row: THoursBankRow) =>
-            row.termination?.negativeBalanceTreatment === 'waive' &&
-            row.termination.finalBalance < 0
-              ? 'Zerado'
-              : formatTotal(value)
-        }
-      ]
-    : []
-
-const getAfterBalanceColumns = (
-  rows: THoursBankRow[],
-  payablePercentages: number[]
-): TTotalColumn[] => [
-  ...getTerminationColumns(rows),
-  ...(rows.some(({ balanceBeforeTransition }) => balanceBeforeTransition !== 0)
-    ? [
-        {
-          key: 'before-transition',
-          label: TRANSITION_LABEL,
-          getMinutes: (row: THoursBankRow) => row.balanceBeforeTransition
-        }
-      ]
-    : []),
-  ...payablePercentages.map((percentage) => ({
-    key: `payable-${percentage}`,
-    label: `A pagar: ${getOvertimeLabel(percentage).toLowerCase()}`,
-    getMinutes: (row: THoursBankRow) =>
-      getPercentageMinutes(row.payable, percentage)
-  })),
-  // CLT art. 71, § 4º: the break not granted is paid apart, with 50% more, outside the balance (#139)
-  ...(rows.some(({ suppressedBreak }) => suppressedBreak !== 0)
-    ? [
-        {
-          key: 'suppressed-break',
-          label: 'Intervalo suprimido (50%)',
-          getMinutes: (row: THoursBankRow) => row.suppressedBreak
-        }
-      ]
-    : []),
-  // CLT art. 66 and TST, Súmula 110: the rest not granted is paid like the suppressed break (#159)
-  ...(rows.some(({ suppressedRest }) => suppressedRest !== 0)
-    ? [
-        {
-          key: 'suppressed-rest',
-          label: 'Descanso suprimido (50%)',
-          getMinutes: (row: THoursBankRow) => row.suppressedRest
-        }
-      ]
-    : []),
-  // CLT art. 244, §§ 2º and 3º: the hours are shown in full, and the payroll applies the fraction (#168)
-  ...(rows.some(({ onCall }) => onCall !== 0)
-    ? [
-        {
-          key: 'on-call',
-          label: 'Sobreaviso (1/3)',
-          getMinutes: (row: THoursBankRow) => row.onCall
-        }
-      ]
-    : []),
-  ...(rows.some(({ standby }) => standby !== 0)
-    ? [
-        {
-          key: 'standby',
-          label: 'Prontidão (2/3)',
-          getMinutes: (row: THoursBankRow) => row.standby
-        }
-      ]
-    : []),
-  // CLT art. 73: the night premium is always paid, outside the balance (#140)
-  ...getNightPercentages(rows).map((percentage) => ({
-    key: `night-${percentage}`,
-    label: `Horas noturnas (${percentage}%)`,
-    getMinutes: (row: THoursBankRow) =>
-      getPercentageMinutes(row.night, percentage)
-  })),
-  // The absences discounted from the salary are outside the balance, for the accountant (#136)
-  ...(rows.some(
-    ({ salaryAbsence, salaryAbsenceDays }) =>
-      salaryAbsence !== 0 || salaryAbsenceDays !== 0
-  )
-    ? [
-        {
-          key: 'salary-absence',
-          label: 'Faltas no salário (horas)',
-          getMinutes: (row: THoursBankRow) => row.salaryAbsence
-        },
-        {
-          key: 'salary-absence-days',
-          label: 'Faltas no salário (dias)',
-          getMinutes: (row: THoursBankRow) => row.salaryAbsenceDays,
-          format: formatCount
-        }
-      ]
-    : []),
-  // The regime may also take the paid rest for the lateness and the early leave, which stay in the balance, so the
-  // column no longer depends on the salary absences (#225)
-  ...(rows.some(({ lostWeeklyRests }) => lostWeeklyRests !== 0)
-    ? [
-        {
-          key: 'lost-weekly-rests',
-          label: 'DSR perdidos',
-          getMinutes: (row: THoursBankRow) => row.lostWeeklyRests,
-          format: formatCount
-        }
-      ]
-    : []),
-  ...(rows.some(({ lostHolidays }) => lostHolidays.length > 0)
-    ? [
-        {
-          key: 'lost-holidays',
-          label: 'Feriados perdidos',
-          getMinutes: (row: THoursBankRow) => row.lostHolidays.length,
-          format: (_: number, row: THoursBankRow) =>
-            formatHolidayDates(row.lostHolidays),
-          className: 'min-w-28 whitespace-normal'
-        }
-      ]
-    : [])
-]
+const HiddenColumnsAlert = ({
+  columns,
+  onShow
+}: {
+  columns: TReportColumn[]
+  onShow: () => void
+}) => (
+  <Alert variant="warning">
+    <TriangleAlertIcon />
+    <AlertDescription className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <span>
+        {`Há valores no período em ${columns.length === 1 ? 'uma coluna oculta' : 'colunas ocultas'}: ${new Intl.ListFormat('pt-BR').format(columns.map(({ label }) => label))}.`}
+      </span>
+      <Button variant="outline" size="sm" onClick={onShow}>
+        {columns.length === 1 ? 'Mostrar a coluna' : 'Mostrar as colunas'}
+      </Button>
+    </AlertDescription>
+  </Alert>
+)
 
 export const HoursReportTable = ({
   rows,
   period,
+  previousClosing,
   overtimePercentages,
   payablePercentages,
   adjustments,
   payments,
-  editable
+  editable,
+  companyId,
+  toolbar
 }: {
   rows: THoursBankRow[]
   period: TPunchRecordPeriod
+  previousClosing: Pick<HoursBankClosing, 'startDate' | 'endDate'> | null
   overtimePercentages: number[]
   payablePercentages: number[]
   adjustments: HoursBankAdjustment[]
   payments: HoursBankPayment[]
   editable: boolean
+  companyId: string
+  toolbar: ReactNode
 }) => {
-  const totalColumns = getTotalColumns(rows, overtimePercentages)
-  const afterBalanceColumns = getAfterBalanceColumns(rows, payablePercentages)
+  // Each company has its own percentages and columns, so each keeps its own choice
+  const { choices, setChoices, reset } = useColumnChoices(
+    `hours-report-columns:${companyId}`
+  )
+  const columns = getReportColumns({
+    rows,
+    overtimePercentages,
+    payablePercentages,
+    previousClosing
+  })
+  const isVisible = (column: TReportColumn): boolean =>
+    isColumnVisible(column, rows, choices)
+  const beforeBalance = columns.filter(
+    (column) => !column.afterBalance && isVisible(column)
+  )
+  const afterBalance = columns.filter(
+    (column) => column.afterBalance && isVisible(column)
+  )
+  const hiddenWithValues = getHiddenColumnsWithValues(columns, rows, choices)
+
   return (
-    <Table aria-label="Relatório de horas">
-      <TableHeader>
-        <TableRow>
-          <TableHead>Funcionário</TableHead>
-          <TableHead>Saldo anterior</TableHead>
-          {totalColumns.map(({ key, label }) => (
-            <TableHead key={key}>{label}</TableHead>
-          ))}
-          <TableHead>Saldo</TableHead>
-          {afterBalanceColumns.map(({ key, label }) => (
-            <TableHead key={key}>{label}</TableHead>
-          ))}
-          {editable && (
-            <TableHead>
-              <span className="sr-only">Ações</span>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {toolbar}
+        <ColumnsMenu
+          columns={columns}
+          isVisible={isVisible}
+          onChange={setChoices}
+          onReset={reset}
+          customized={Object.keys(choices).length > 0}
+        />
+      </div>
+      {hiddenWithValues.length > 0 && (
+        <HiddenColumnsAlert
+          columns={hiddenWithValues}
+          onShow={() =>
+            setChoices(
+              hiddenWithValues.map(({ key }) => key),
+              true
+            )
+          }
+        />
+      )}
+      <Table aria-label="Relatório de horas">
+        <TableHeader>
+          <TableRow>
+            <TableHead className={STICKY_COLUMN_CLASS_NAME}>
+              Funcionário
             </TableHead>
-          )}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row) => (
-          <TableRow key={getRowKey(row)}>
-            <TableCell>
-              <Link
-                href={getPunchRecordsHref({ pis: row.pis, ...period })}
-                className="underline-offset-4 hover:underline"
-              >
-                {row.name}
-              </Link>
-              {row.termination && (
-                <span className="block text-muted-foreground">
-                  {`Rescisão em ${formatDate(row.termination.date)}`}
-                  {row.termination.dismissalReason &&
-                    ` · ${getDismissalReasonLabel(row.termination.dismissalReason)}`}
-                  {row.termination.outdated && ' · desatualizada'}
-                </span>
-              )}
-            </TableCell>
-            <TableCell className="font-mono tabular-nums">
-              {formatSignedMinutes(row.previousBalance)}
-            </TableCell>
-            {totalColumns.map(({ key, getMinutes }) => (
-              <TableCell key={key} className="font-mono tabular-nums">
-                {formatTotal(getMinutes(row))}
-              </TableCell>
+            {beforeBalance.map(({ key, label, description }) => (
+              <ColumnHead key={key} label={label} description={description} />
             ))}
-            <TableCell
-              className={
-                row.balance < 0
-                  ? 'font-mono font-medium text-destructive tabular-nums'
-                  : 'font-mono font-medium tabular-nums'
-              }
-            >
-              {formatSignedMinutes(row.balance)}
-            </TableCell>
-            {afterBalanceColumns.map(
-              ({
-                key,
-                getMinutes,
-                format,
-                className = 'font-mono tabular-nums'
-              }) => (
-                <TableCell key={key} className={className}>
-                  {format
-                    ? format(getMinutes(row), row)
-                    : formatTotal(getMinutes(row))}
-                </TableCell>
-              )
-            )}
+            <ColumnHead label="Saldo" description={BALANCE_DESCRIPTION} />
+            {afterBalance.map(({ key, label, description }) => (
+              <ColumnHead key={key} label={label} description={description} />
+            ))}
             {editable && (
-              <TableCell>
-                <div className="flex justify-end">
-                  <RowActionsMenu
-                    id={getRowActionsId(
-                      row.userId,
-                      hasSharedRow(row, rows)
-                        ? row.termination?.date
-                        : undefined
-                    )}
-                    user={{ id: row.userId, name: row.name }}
-                    adjustments={filterRowAdjustments(adjustments, row, rows)}
-                    payments={filterRowAdjustments(payments, row, rows)}
-                    terminationDate={row.termination?.date ?? null}
-                    sharedRow={hasSharedRow(row, rows)}
-                  />
-                </div>
-              </TableCell>
+              <TableHead>
+                <span className="sr-only">Ações</span>
+              </TableHead>
             )}
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={getRowKey(row)}>
+              <TableCell className={STICKY_COLUMN_CLASS_NAME}>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={getPunchRecordsHref({ pis: row.pis, ...period })}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    {row.name}
+                  </Link>
+                  {row.termination && (
+                    <>
+                      <TerminationDetail
+                        name={row.name}
+                        termination={row.termination}
+                      />
+                      <TerminationPrint termination={row.termination} />
+                    </>
+                  )}
+                </div>
+              </TableCell>
+              {beforeBalance.map((column) => (
+                <ColumnCell key={column.key} column={column} row={row} />
+              ))}
+              <TableCell
+                className={
+                  row.balance < 0
+                    ? `${NUMBER_CELL_CLASS_NAME} font-medium text-destructive`
+                    : `${NUMBER_CELL_CLASS_NAME} font-medium`
+                }
+              >
+                {formatSignedMinutes(row.balance)}
+              </TableCell>
+              {afterBalance.map((column) => (
+                <ColumnCell key={column.key} column={column} row={row} />
+              ))}
+              {editable && (
+                <TableCell>
+                  <div className="flex justify-end">
+                    <RowActionsMenu
+                      id={getRowActionsId(
+                        row.userId,
+                        hasSharedRow(row, rows)
+                          ? row.termination?.date
+                          : undefined
+                      )}
+                      user={{ id: row.userId, name: row.name }}
+                      adjustments={filterRowAdjustments(adjustments, row, rows)}
+                      payments={filterRowAdjustments(payments, row, rows)}
+                      terminationDate={row.termination?.date ?? null}
+                      sharedRow={hasSharedRow(row, rows)}
+                    />
+                  </div>
+                </TableCell>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   )
 }

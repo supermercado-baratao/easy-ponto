@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation'
 import { useActionState, useId, useState } from 'react'
-import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
@@ -20,6 +19,7 @@ import {
 import { showActionError } from '@/app/utils/action-error'
 import type { THoursBankOrder } from '@/models/hours-bank/types'
 
+import { useSuccessOnUnmount } from '../use-success-on-unmount'
 import { ORDER_PARAM } from '../utils'
 import { startBank } from './actions'
 import type { TStartBankState } from './types'
@@ -28,11 +28,11 @@ import type { TStartBankState } from './types'
 const StartBankContent = ({
   defaultDate,
   order,
-  onSaved
+  showSuccessOnUnmount
 }: {
   defaultDate: string
   order: THoursBankOrder
-  onSaved: () => void
+  showSuccessOnUnmount: (message: string) => void
 }) => {
   const id = useId()
   const formId = `${id}-form`
@@ -44,8 +44,8 @@ const StartBankContent = ({
     ): Promise<TStartBankState> => {
       const result = await startBank(previousState, formData)
       if (result.success) {
-        toast.success('Banco de horas iniciado com sucesso!')
-        onSaved()
+        showSuccessOnUnmount('Banco de horas iniciado com sucesso!')
+        // In the action's transition, the button stays pending until the new period renders (#302)
         router.replace(
           `/relatorio-de-horas?${new URLSearchParams({ ordem: ORDER_PARAM[order] })}`
         )
@@ -101,6 +101,8 @@ export const StartBankDialog = ({
   order: THoursBankOrder
 }) => {
   const [open, setOpen] = useState(false)
+  // Outside the popup, which may close while the action runs
+  const showSuccessOnUnmount = useSuccessOnUnmount()
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -111,7 +113,7 @@ export const StartBankDialog = ({
         <StartBankContent
           defaultDate={defaultDate}
           order={order}
-          onSaved={() => setOpen(false)}
+          showSuccessOnUnmount={showSuccessOnUnmount}
         />
       </DialogContent>
     </Dialog>

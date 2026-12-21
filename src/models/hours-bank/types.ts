@@ -120,6 +120,8 @@ export type THoursBankReport = {
   order: THoursBankOrder
   closing: HoursBankClosing | null
   lastClosing: HoursBankClosing | null
+  // The closing the previous balance comes from: the start of the bank has none, so it is left out (#302)
+  previousClosing: Pick<HoursBankClosing, 'startDate' | 'endDate'> | null
   closeIssue: string | null
   // Days with odd punches don't block the closing, since the editor may know the day is right (#216)
   closeWarning: string | null

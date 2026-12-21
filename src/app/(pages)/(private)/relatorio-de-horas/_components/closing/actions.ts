@@ -10,7 +10,8 @@ import { hoursBankModel } from '@/models/hours-bank/model'
 import type { TClosingState } from './types'
 
 const runClosingAction = async (
-  action: (companyId: string, actor: TAuditActor) => Promise<unknown>
+  action: (companyId: string, actor: TAuditActor) => Promise<unknown>,
+  { navigates = false }: { navigates?: boolean } = {}
 ): Promise<TClosingState> => {
   const {
     company: { id: companyId },
@@ -18,7 +19,8 @@ const runClosingAction = async (
   } = await requireEditor()
   return await handleAction(async () => {
     await action(companyId, actor)
-    refresh()
+    // The dialog navigates to the closed period, which renders it again; a refresh would render it twice (#302)
+    if (!navigates) refresh()
     return null
   })
 }
@@ -36,7 +38,8 @@ export const closePeriod = async (
           finalDate: formData.get('finalDate') as string
         },
         actor
-      )
+      ),
+    { navigates: true }
   )
 
 export const reopenPeriod = async (
