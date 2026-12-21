@@ -10,6 +10,7 @@ import type {
   TMemberWithCompany,
   User
 } from '@/infra/database/types'
+import { InvalidSetupTokenError } from '@/models/account/errors'
 import { accountModel } from '@/models/account/model'
 import type {
   TAccountSetupData,
@@ -169,10 +170,24 @@ export const signInWithEmail = async (data: TEmailSignInData): Promise<void> =>
 export const signInWithCpf = async (data: TCpfSignInData): Promise<void> =>
   await signIn(accountModel.toCpfCredentials(data), 'CPF ou senha incorretos')
 
+// Under its field, the wrong code stays in view and gets the focus, while a toast goes away (#307)
+const setUpWithFieldErrors = async (
+  data: TAccountSetupData
+): Promise<{ credentials: TSignInCredentials }> => {
+  try {
+    return await accountModel.setup(data)
+  } catch (error) {
+    if (error instanceof InvalidSetupTokenError) {
+      throw toFieldError('setupToken', `${error.message} ${error.action}`)
+    }
+    throw error
+  }
+}
+
 export const setUpFirstAccount = async (
   data: TAccountSetupData
 ): Promise<void> => {
-  const { credentials } = await accountModel.setup(data)
+  const { credentials } = await setUpWithFieldErrors(data)
   await auth.api.signInEmail({ body: credentials, headers: await headers() })
 }
 

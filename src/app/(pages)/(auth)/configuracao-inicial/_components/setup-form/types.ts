@@ -7,4 +7,5 @@ export type TSetupFormValues = Partial<
 
 export type TSetupState = TState<TAccountSetupData, void> & {
   values?: TSetupFormValues
+  redirectTo?: string
 }
