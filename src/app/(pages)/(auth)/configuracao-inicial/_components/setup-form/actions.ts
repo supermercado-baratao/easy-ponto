@@ -1,7 +1,5 @@
 'use server'
 
-import { redirect } from 'next/navigation'
-
 import { handleFormAction } from '@/entry/form-action'
 import { PRIVATE_HOME_PATH, setUpFirstAccount } from '@/entry/session'
 
@@ -18,8 +16,10 @@ export const setUp = async (
   }
   const { success, errors, fatalError, message, action } =
     await handleFormAction(setUpFirstAccount, state, formData)
-  if (success) redirect(PRIVATE_HOME_PATH)
+  // The form confirms the account before it navigates, which a redirect from here would skip (#307).
   // React resets the form after the action, so the typed values come back as the defaults on an
   // error. The passwords and the setup token are left out, so they never travel back to the client (#56)
-  return { success, errors, fatalError, message, action, values }
+  return success
+    ? { success, redirectTo: PRIVATE_HOME_PATH }
+    : { success, errors, fatalError, message, action, values }
 }

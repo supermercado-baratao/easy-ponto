@@ -1,20 +1,65 @@
 'use client'
 
-import { useActionState, useRef } from 'react'
+import { TriangleAlert } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { useActionState, useEffect, useRef } from 'react'
+import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle
+} from '@/app/components/ui/shadcn/alert'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { useAuthFormFeedback } from '@/app/hooks/use-auth-form-feedback'
 
 import { setUp } from './actions'
 import type { TSetupState } from './types'
+import { getErrorSummary } from './utils'
+
+// A toast goes away on its own, so the failure stays above the form, which clears the secret fields (#307)
+const SetupErrorSummary = ({ state }: { state: TSetupState }) => {
+  const { title, description } = getErrorSummary(state)
+  return (
+    <Alert variant="destructive">
+      <TriangleAlert aria-hidden="true" />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>{description}</AlertDescription>
+    </Alert>
+  )
+}
 
 export const SetupForm = () => {
-  const initialState: TSetupState = {}
-  const [state, formAction, pending] = useActionState(setUp, initialState)
+  const router = useRouter()
+  const [state, formAction, pending] = useActionState(
+    async (
+      previousState: TSetupState,
+      formData: FormData
+    ): Promise<TSetupState> => {
+      const result = await setUp(previousState, formData)
+      if (result.success && result.redirectTo) {
+        toast.success('Conta cadastrada com sucesso!', {
+          description: 'Agora configure a empresa.'
+        })
+        // In the action's transition, the button stays pending until the next page renders
+        router.replace(result.redirectTo)
+      }
+      return result
+    },
+    {}
+  )
   const formReference = useRef<HTMLFormElement>(null)
-  useAuthFormFeedback(state, pending, formReference)
+
+  // Without a field error, the focus goes to the code, the first field the summary asks to retype
+  useEffect(() => {
+    if (pending || state.success !== false) return
+    formReference.current
+      ?.querySelector<HTMLElement>(
+        state.errors ? '[aria-invalid="true"]' : '[name="setupToken"]'
+      )
+      ?.focus()
+  }, [pending, state])
 
   return (
     <form
@@ -23,6 +68,10 @@ export const SetupForm = () => {
       noValidate
       className="flex flex-col gap-4"
     >
+      {/* Mounted again for each result, so the same failure twice is still announced */}
+      {!pending && state.success === false && (
+        <SetupErrorSummary state={state} />
+      )}
       <FormField
         name="setupToken"
         type="password"

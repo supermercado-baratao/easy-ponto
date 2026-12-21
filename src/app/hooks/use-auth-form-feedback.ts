@@ -3,7 +3,7 @@ import { type RefObject, useEffect } from 'react'
 import { showActionError } from '@/app/utils/action-error'
 import type { TActionError } from '@/entry/action'
 
-// The sign-in, setup and password forms redirect on success, so only the errors need feedback
+// The sign-in and password forms redirect on success, so only the errors need feedback
 export const useAuthFormFeedback = (
   state: TActionError & { errors?: object },
   pending: boolean,
