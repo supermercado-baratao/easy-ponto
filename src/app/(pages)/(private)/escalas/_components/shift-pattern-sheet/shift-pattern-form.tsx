@@ -1,5 +1,6 @@
 'use client'
 
+import { Copy, Eraser, Plus, Trash2 } from 'lucide-react'
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -10,16 +11,30 @@ import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/app/components/ui/shadcn/table'
 import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
 import { TIME_FIELD_LABELS } from '@/app/utils/time-field'
-import { TIME_FIELDS } from '@/constants/time'
+import { getWeekdayLabel, WEEKDAY_SHORT_LABELS } from '@/app/utils/weekday'
+import { TIME_FIELDS, type TTimeField } from '@/constants/time'
+import { minutesToTime } from '@/infra/time'
 import {
   CYCLE_DAYS,
+  DAYS_PER_WEEK,
   getDayTimeFieldName,
+  getWeekLabel,
   MAX_CYCLE_LENGTH,
+  MAX_WEEKS,
   MIN_CYCLE_LENGTH,
-  SHIFT_PATTERN_TEMPLATES
+  SHIFT_PATTERN_TEMPLATES,
+  type TShiftPatternKind
 } from '@/models/shift-pattern/utils'
 
 import { save } from './actions'
@@ -28,26 +43,97 @@ import type {
   TShiftPatternFormValues,
   TShiftPatternSheetMode
 } from './types'
-import { getDayFormValues } from './utils'
+import {
+  addWeek,
+  countCycleDays,
+  countWeeks,
+  EMPTY_TIMES,
+  getDayTimesList,
+  getTimesMinutes,
+  isEmptyTimes,
+  removeLastWeek,
+  toDayTimesList,
+  toggleTimeRowDay,
+  toTimeRows,
+  toTimes,
+  type TTimeRow,
+  type TTimes
+} from './utils'
 
-const TEMPLATE_OPTIONS = SHIFT_PATTERN_TEMPLATES.map(({ key, label }) => ({
-  value: key,
-  label
-}))
+const KIND_OPTIONS = [
+  { value: 'weekly', label: 'Semanal' },
+  { value: 'cycle', label: 'Ciclo em dias' }
+]
 
-const START_DATE_DESCRIPTIONS: Record<TShiftPatternSheetMode, string> = {
-  create: 'O primeiro dia do ciclo.',
-  'new-version':
-    'O primeiro dia do ciclo desta versão. A anterior continua valendo nos dias antes dela.',
-  'edit-version': 'O primeiro dia do ciclo desta versão.'
+const START_DATE_DESCRIPTIONS: Record<
+  TShiftPatternSheetMode,
+  Record<TShiftPatternKind, string>
+> = {
+  create: {
+    weekly: 'O dia em que os horários começam a valer.',
+    cycle: 'O primeiro dia do ciclo.'
+  },
+  duplicate: {
+    weekly: 'O dia em que os horários começam a valer.',
+    cycle: 'O primeiro dia do ciclo.'
+  },
+  'new-version': {
+    weekly:
+      'O dia em que os horários desta versão começam a valer. A anterior continua valendo nos dias antes dela.',
+    cycle:
+      'O primeiro dia do ciclo desta versão. A anterior continua valendo nos dias antes dela.'
+  },
+  'edit-version': {
+    weekly: 'O dia em que os horários desta versão começam a valer.',
+    cycle: 'O primeiro dia do ciclo desta versão.'
+  }
 }
 
-const countCycleDays = (cycleLength: string): number => {
-  const count = Number(cycleLength)
-  return Number.isSafeInteger(count)
-    ? Math.min(Math.max(count, 0), MAX_CYCLE_LENGTH)
-    : 0
-}
+const formatLoad = (minutes: number | null): string =>
+  minutes === null ? '—' : minutesToTime(minutes)
+
+const sumLoads = (loads: (number | null)[]): number =>
+  loads
+    .filter((minutes) => minutes !== null)
+    .reduce((total, minutes) => total + minutes, 0)
+
+const TimeInputs = ({
+  label,
+  times,
+  names,
+  errors,
+  errorId,
+  onChange
+}: {
+  label: string
+  times: TTimes
+  names?: string[]
+  errors: (string | undefined)[]
+  errorId: string
+  onChange: (field: TTimeField, value: string) => void
+}) => (
+  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
+    {TIME_FIELDS.map((field, index) => {
+      const isInvalid = errors[index] !== undefined
+      return (
+        <div key={field} className="flex flex-col gap-1">
+          <span aria-hidden="true" className="text-xs text-muted-foreground">
+            {TIME_FIELD_LABELS[field]}
+          </span>
+          <Input
+            type="time"
+            name={names?.[index]}
+            aria-label={`${label} – ${TIME_FIELD_LABELS[field]}`}
+            aria-invalid={isInvalid ? true : undefined}
+            aria-describedby={isInvalid ? errorId : undefined}
+            value={times[field]}
+            onChange={(event) => onChange(field, event.target.value)}
+          />
+        </div>
+      )
+    })}
+  </div>
+)
 
 export const ShiftPatternForm = ({
   mode,
@@ -69,10 +155,29 @@ export const ShiftPatternForm = ({
   const [preAssignedBreak, setPreAssignedBreak] = useState(
     defaultValues.preAssignedBreak === 'true'
   )
+  const [kind, setKind] = useState<TShiftPatternKind>(
+    defaultValues.kind === 'cycle' ? 'cycle' : 'weekly'
+  )
   const [cycleLength, setCycleLength] = useState(
     defaultValues.cycleLength ?? ''
   )
-  // A template replaces the days, which are uncontrolled, so their inputs mount again with its times
+  const [dayTimesList, setDayTimesList] = useState(() =>
+    getDayTimesList(defaultValues)
+  )
+  const [weeks, setWeeks] = useState(() =>
+    countWeeks(Number(defaultValues.cycleLength ?? DAYS_PER_WEEK))
+  )
+  const [timeRows, setTimeRows] = useState<TTimeRow[]>(() => {
+    const initial = toTimeRows(
+      getDayTimesList(defaultValues),
+      countWeeks(Number(defaultValues.cycleLength ?? DAYS_PER_WEEK))
+    )
+    return initial.length > 0
+      ? initial
+      : [{ key: 0, times: EMPTY_TIMES, cycleDays: [] }]
+  })
+  const [nextKey, setNextKey] = useState(timeRows.length)
+  // The template select mounts again empty, so the same template can be picked again
   const [templateKey, setTemplateKey] = useState(0)
   const initialState: TShiftPatternFormState = {}
   const [state, formAction, pending] = useActionState(
@@ -91,6 +196,15 @@ export const ShiftPatternForm = ({
   const id = useId()
   const formId = `${id}-form`
   const formReference = useRef<HTMLFormElement>(null)
+  const weekly = kind === 'weekly'
+  const weeklyDayTimesList = toDayTimesList(timeRows)
+  const weeklyLength = weeks * DAYS_PER_WEEK
+  const cycleDayCount = countCycleDays(cycleLength)
+  const errors = state.errors ?? {}
+  const getDayError = (
+    cycleDay: number,
+    field: TTimeField
+  ): string | undefined => errors[getDayTimeFieldName(cycleDay, field)]
 
   useEffect(() => {
     if (pending) return
@@ -103,7 +217,7 @@ export const ShiftPatternForm = ({
 
     if (state.errors) {
       formReference.current
-        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.querySelector<HTMLElement>('[aria-invalid="true"], [data-form-error]')
         ?.focus()
       return
     }
@@ -111,7 +225,23 @@ export const ShiftPatternForm = ({
     showActionError(state)
   }, [pending, state, onSaved])
 
-  // The template select mounts again empty, so the same template can be picked again, and keeps the focus
+  // A button that removes its own row (or that the last week hides) would leave the focus on the page
+  const [focusTarget, setFocusTarget] = useState<{
+    id: string
+    count: number
+  } | null>(null)
+  useEffect(() => {
+    if (focusTarget)
+      formReference.current
+        ?.querySelector<HTMLElement>(`[id="${CSS.escape(focusTarget.id)}"]`)
+        ?.focus()
+  }, [focusTarget])
+  const moveFocus = (target: string): void =>
+    setFocusTarget((current) => ({
+      id: `${id}-${target}`,
+      count: (current?.count ?? 0) + 1
+    }))
+
   useEffect(() => {
     if (templateKey > 0)
       formReference.current
@@ -119,15 +249,84 @@ export const ShiftPatternForm = ({
         ?.focus()
   }, [id, templateKey])
 
-  const applyTemplate = (key: string | null): void => {
-    const template = SHIFT_PATTERN_TEMPLATES.find(
-      (template) => template.key === key
+  // The rows are keyed by a counter, so a row that replaces another never takes its inputs
+  const replaceTimeRows = (list: TTimeRow[]): void => {
+    setTimeRows(
+      list.map((timeRow, index) => ({ ...timeRow, key: nextKey + index }))
     )
+    setNextKey(nextKey + list.length)
+  }
+
+  const changeKind = (value: string | null): void => {
+    if (value !== 'weekly' && value !== 'cycle') return
+    if (value === kind) return
+    if (value === 'cycle') {
+      setDayTimesList(weeklyDayTimesList)
+      setCycleLength(String(weeklyLength))
+    } else {
+      const count = countWeeks(cycleDayCount)
+      setWeeks(count)
+      replaceTimeRows(toTimeRows(dayTimesList.slice(0, cycleDayCount), count))
+    }
+    setKind(value)
+  }
+
+  const templates = SHIFT_PATTERN_TEMPLATES.filter(
+    ({ days }) => !weekly || days.length === DAYS_PER_WEEK
+  )
+
+  const applyTemplate = (key: string | null): void => {
+    const template = templates.find((template) => template.key === key)
     if (!template) return
-    setValues((values) => ({ ...values, ...getDayFormValues(template.days) }))
-    setCycleLength(String(template.days.length))
+    const list = CYCLE_DAYS.map((cycleDay) =>
+      cycleDay <= template.days.length
+        ? toTimes(template.days[cycleDay - 1])
+        : EMPTY_TIMES
+    )
+    if (weekly) {
+      setWeeks(1)
+      replaceTimeRows(toTimeRows(list, 1))
+    } else {
+      setDayTimesList(list)
+      setCycleLength(String(template.days.length))
+    }
     setTemplateKey((key) => key + 1)
   }
+
+  const updateTimeRow = (
+    key: number,
+    change: (timeRow: TTimeRow) => TTimeRow
+  ): void =>
+    setTimeRows((current) =>
+      current.map((timeRow) =>
+        timeRow.key === key ? change(timeRow) : timeRow
+      )
+    )
+
+  const updateDay = (cycleDay: number, times: TTimes): void =>
+    setDayTimesList((current) =>
+      current.map((item, index) => (index === cycleDay - 1 ? times : item))
+    )
+
+  const weekLoads = Array.from({ length: weeks }, (_, week) =>
+    Array.from({ length: DAYS_PER_WEEK }, (_, weekday) => {
+      const times = weeklyDayTimesList[week * DAYS_PER_WEEK + weekday]
+      return isEmptyTimes(times) ? 0 : getTimesMinutes(times)
+    })
+  )
+  const cycleLoads = dayTimesList
+    .slice(0, cycleDayCount)
+    .map((times) => (isEmptyTimes(times) ? 0 : getTimesMinutes(times)))
+  const cycleTotal = sumLoads(cycleLoads)
+  // A day error out of every timeRow, such as a pattern with no workday, shows below them
+  const assignedDays = new Set(timeRows.flatMap(({ cycleDays }) => cycleDays))
+  const unassignedDayError = CYCLE_DAYS.filter(
+    (cycleDay) => !assignedDays.has(cycleDay)
+  )
+    .flatMap((cycleDay) =>
+      TIME_FIELDS.map((field) => getDayError(cycleDay, field))
+    )
+    .find(Boolean)
 
   return (
     <>
@@ -147,7 +346,18 @@ export const ShiftPatternForm = ({
           name="name"
           label="Nome"
           defaultValue={values.name}
-          error={state.errors?.name}
+          error={errors.name}
+        />
+        <Select
+          id={`${id}-kind`}
+          name="kind"
+          label="Tipo"
+          placeholder="Selecione o tipo"
+          description="A semanal repete os dias de segunda a domingo, em uma ou mais semanas. O ciclo em dias serve às escalas que não seguem a semana, como a 12x36."
+          options={KIND_OPTIONS}
+          defaultValue={kind}
+          onValueChange={changeKind}
+          error={errors.kind}
         />
         <div className="grid gap-3">
           <input
@@ -207,15 +417,14 @@ export const ShiftPatternForm = ({
           label="Vigente até"
           description="Opcional, vale para todas as versões. Depois dessa data, ninguém segue a escala, e os vínculos que vão além dela terminam nela."
           defaultValue={values.endDate}
-          error={state.errors?.endDate}
+          error={errors.endDate}
         />
         <Select
-          key={`template-${templateKey}`}
+          key={`template-${templateKey}-${kind}`}
           id={`${id}-template`}
-          name="template"
           label="Modelo"
           placeholder="Comece por um modelo"
-          options={TEMPLATE_OPTIONS}
+          options={templates.map(({ key, label }) => ({ value: key, label }))}
           onValueChange={applyTemplate}
         />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -224,23 +433,25 @@ export const ShiftPatternForm = ({
             name="startDate"
             type="date"
             label="Vigente a partir de"
-            description={START_DATE_DESCRIPTIONS[mode]}
+            description={START_DATE_DESCRIPTIONS[mode][kind]}
             defaultValue={values.startDate}
-            error={state.errors?.startDate}
+            error={errors.startDate}
           />
-          <FormField
-            id={`${id}-cycle-length`}
-            name="cycleLength"
-            type="number"
-            inputMode="numeric"
-            min={MIN_CYCLE_LENGTH}
-            max={MAX_CYCLE_LENGTH}
-            label="Dias do ciclo"
-            description={`De ${MIN_CYCLE_LENGTH} a ${MAX_CYCLE_LENGTH} dias. Depois do último, o ciclo recomeça.`}
-            value={cycleLength}
-            onChange={(event) => setCycleLength(event.target.value)}
-            error={state.errors?.cycleLength}
-          />
+          {!weekly && (
+            <FormField
+              id={`${id}-cycle-length`}
+              name="cycleLength"
+              type="number"
+              inputMode="numeric"
+              min={MIN_CYCLE_LENGTH}
+              max={MAX_CYCLE_LENGTH}
+              label="Dias do ciclo"
+              description={`De ${MIN_CYCLE_LENGTH} a ${MAX_CYCLE_LENGTH} dias. Depois do último, o ciclo recomeça.`}
+              value={cycleLength}
+              onChange={(event) => setCycleLength(event.target.value)}
+              error={errors.cycleLength}
+            />
+          )}
         </div>
         <div className="grid gap-3">
           <input
@@ -266,82 +477,355 @@ export const ShiftPatternForm = ({
             também bater o intervalo, vale o que foi batido.
           </p>
         </div>
-        <div
-          aria-hidden="true"
-          className="hidden gap-2 md:grid md:grid-cols-[4rem_repeat(6,minmax(0,1fr))]"
-        >
-          <span />
-          {TIME_FIELDS.map((field) => (
-            <span key={field} className="text-xs text-muted-foreground">
-              {TIME_FIELD_LABELS[field]}
-            </span>
-          ))}
-        </div>
-        {/* Every day stays mounted, so changing the cycle length doesn't lose the times typed in the hidden ones */}
-        <div key={`days-${templateKey}`} className="flex flex-col gap-4">
-          {CYCLE_DAYS.map((cycleDay) => {
-            const isOutOfCycle = cycleDay > countCycleDays(cycleLength)
-            const names = TIME_FIELDS.map((field) =>
-              getDayTimeFieldName(cycleDay, field)
-            )
-            const fieldErrors = names.map((name) => state.errors?.[name])
-            const error = fieldErrors.find(Boolean)
-            const dayLabel = `Dia ${cycleDay}`
-            const labelId = `${id}-day-${cycleDay}-label`
-            const errorId = `${id}-day-${cycleDay}-error`
-
-            return (
-              <div
-                key={cycleDay}
-                role="group"
-                aria-labelledby={labelId}
-                aria-describedby={error ? errorId : undefined}
-                hidden={isOutOfCycle}
-                className="flex flex-col gap-1"
-              >
-                <div className="grid grid-cols-2 gap-2 md:grid-cols-[4rem_repeat(6,minmax(0,1fr))] md:items-center">
-                  <span
-                    id={labelId}
-                    className="col-span-2 text-sm font-medium md:col-span-1"
+        {weekly ? (
+          <>
+            <input type="hidden" name="cycleLength" value={weeklyLength} />
+            {weeklyDayTimesList
+              .slice(0, weeklyLength)
+              .flatMap((times, index) =>
+                TIME_FIELDS.map((field) => (
+                  <input
+                    key={`${index}-${field}`}
+                    type="hidden"
+                    name={getDayTimeFieldName(index + 1, field)}
+                    value={times[field]}
+                  />
+                ))
+              )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium">
+                {weeks === 1
+                  ? '1 semana'
+                  : `${weeks} semanas, de A a ${getWeekLabel(weeks)}`}
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {weeks > 1 && (
+                  <Button
+                    id={`${id}-remove-week`}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setTimeRows((current) => removeLastWeek(current, weeks))
+                      setWeeks(weeks - 1)
+                      if (weeks === 2) moveFocus('add-week')
+                    }}
                   >
-                    {dayLabel}
-                  </span>
-                  {TIME_FIELDS.map((field, index) => {
-                    const isInvalid = fieldErrors[index] !== undefined
-                    return (
-                      <div key={field} className="flex flex-col gap-1">
-                        <span
-                          aria-hidden="true"
-                          className="text-xs text-muted-foreground md:hidden"
-                        >
-                          {TIME_FIELD_LABELS[field]}
-                        </span>
-                        <Input
-                          type="time"
-                          name={names[index]}
-                          aria-label={`${dayLabel} – ${TIME_FIELD_LABELS[field]}`}
-                          aria-invalid={isInvalid ? true : undefined}
-                          aria-describedby={isInvalid ? errorId : undefined}
-                          defaultValue={values[names[index]]}
-                          disabled={isOutOfCycle}
-                        />
-                      </div>
-                    )
-                  })}
-                </div>
-                {error && (
-                  <p id={errorId} className="text-sm text-destructive">
-                    {error}
-                  </p>
+                    <Trash2 aria-hidden="true" />
+                    {`Remover a semana ${getWeekLabel(weeks)}`}
+                  </Button>
+                )}
+                {weeks < MAX_WEEKS && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    id={`${id}-add-week`}
+                    aria-describedby={`${id}-add-week-description`}
+                    onClick={() => {
+                      setTimeRows((current) => addWeek(current, weeks))
+                      setWeeks(weeks + 1)
+                      if (weeks + 1 === MAX_WEEKS) moveFocus('remove-week')
+                    }}
+                  >
+                    <Plus aria-hidden="true" />
+                    Adicionar semana
+                  </Button>
                 )}
               </div>
-            )
-          })}
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Deixe o dia em branco para marcar folga. Um horário antes do anterior
-          é do dia seguinte, como a saída às 07:00 depois da entrada às 19:00.
-        </p>
+            </div>
+            <p
+              id={`${id}-add-week-description`}
+              className="-mt-2 text-sm text-muted-foreground"
+            >
+              Uma nova semana começa igual à anterior, para o sábado que reveza,
+              por exemplo. As semanas se repetem depois da última.
+            </p>
+            {errors.cycleLength && (
+              <p
+                role="alert"
+                tabIndex={-1}
+                data-form-error
+                className="text-sm text-destructive"
+              >
+                {errors.cycleLength}
+              </p>
+            )}
+            {timeRows.map((timeRow, index) => {
+              const label = `Horário ${index + 1}`
+              const labelId = `${id}-timeRow-${timeRow.key}-label`
+              const errorId = `${id}-timeRow-${timeRow.key}-error`
+              const fieldErrors = TIME_FIELDS.map((field) =>
+                timeRow.cycleDays
+                  .map((cycleDay) => getDayError(cycleDay, field))
+                  .find(Boolean)
+              )
+              const error = fieldErrors.find(Boolean)
+              const minutes = isEmptyTimes(timeRow.times)
+                ? null
+                : getTimesMinutes(timeRow.times)
+              const warningId = `${id}-timeRow-${timeRow.key}-warning`
+              const withoutDays =
+                !isEmptyTimes(timeRow.times) && timeRow.cycleDays.length === 0
+              const describedBy = [error && errorId, withoutDays && warningId]
+                .filter(Boolean)
+                .join(' ')
+
+              return (
+                <div
+                  key={timeRow.key}
+                  role="group"
+                  aria-labelledby={labelId}
+                  aria-describedby={describedBy || undefined}
+                  className="flex flex-col gap-3 rounded-lg border p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span id={labelId} className="text-sm font-medium">
+                      {label}
+                      <span className="font-normal text-muted-foreground">
+                        {` · ${formatLoad(minutes)} por dia`}
+                      </span>
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Remover o ${label.toLowerCase()}`}
+                      onClick={() => {
+                        setTimeRows((current) =>
+                          current.filter(({ key }) => key !== timeRow.key)
+                        )
+                        moveFocus('add-timeRow')
+                      }}
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                  </div>
+                  <TimeInputs
+                    label={label}
+                    times={timeRow.times}
+                    errors={fieldErrors}
+                    errorId={errorId}
+                    onChange={(field, value) =>
+                      updateTimeRow(timeRow.key, (current) => ({
+                        ...current,
+                        times: { ...current.times, [field]: value }
+                      }))
+                    }
+                  />
+                  {Array.from({ length: weeks }, (_, week) => (
+                    <fieldset key={week} className="flex flex-col gap-2">
+                      <legend className="mb-2 text-xs text-muted-foreground">
+                        {weeks === 1
+                          ? `Dias do ${label.toLowerCase()}`
+                          : `Semana ${getWeekLabel(week + 1)}`}
+                      </legend>
+                      <div className="flex flex-wrap gap-x-4 gap-y-2">
+                        {WEEKDAY_SHORT_LABELS.map((weekdayLabel, weekday) => {
+                          const cycleDay = week * DAYS_PER_WEEK + weekday + 1
+                          return (
+                            <Label key={weekday} className="font-normal">
+                              <Checkbox
+                                key={resetKey}
+                                aria-label={getWeekdayLabel(
+                                  (weekday + 1) % DAYS_PER_WEEK
+                                )}
+                                checked={timeRow.cycleDays.includes(cycleDay)}
+                                onCheckedChange={(checked) =>
+                                  setTimeRows((current) =>
+                                    toggleTimeRowDay(
+                                      current,
+                                      timeRow.key,
+                                      cycleDay,
+                                      checked
+                                    )
+                                  )
+                                }
+                              />
+                              {weekdayLabel}
+                            </Label>
+                          )
+                        })}
+                      </div>
+                    </fieldset>
+                  ))}
+                  {withoutDays && (
+                    <p
+                      id={warningId}
+                      className="text-sm text-amber-700 dark:text-amber-400"
+                    >
+                      Marque os dias deste horário, ou ele não é salvo.
+                    </p>
+                  )}
+                  {error && (
+                    <p id={errorId} className="text-sm text-destructive">
+                      {error}
+                    </p>
+                  )}
+                </div>
+              )
+            })}
+            <Button
+              id={`${id}-add-timeRow`}
+              type="button"
+              variant="outline"
+              className="self-start"
+              onClick={() => {
+                setTimeRows((current) => [
+                  ...current,
+                  { key: nextKey, times: EMPTY_TIMES, cycleDays: [] }
+                ])
+                setNextKey((key) => key + 1)
+              }}
+            >
+              <Plus aria-hidden="true" />
+              Adicionar horário
+            </Button>
+            {unassignedDayError && (
+              <p
+                role="alert"
+                tabIndex={-1}
+                data-form-error
+                className="text-sm text-destructive"
+              >
+                {unassignedDayError}
+              </p>
+            )}
+            <p className="text-sm text-muted-foreground">
+              Marque os dias de cada horário. Os dias sem horário são folga. Um
+              horário antes do anterior é do dia seguinte, como a saída às 07:00
+              depois da entrada às 19:00.
+            </p>
+            <Table aria-label="Carga de cada dia">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Semana</TableHead>
+                  {WEEKDAY_SHORT_LABELS.map((weekdayLabel) => (
+                    <TableHead key={weekdayLabel}>{weekdayLabel}</TableHead>
+                  ))}
+                  <TableHead className="text-right">Total</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {weekLoads.map((loads, week) => (
+                  <TableRow key={week}>
+                    <TableHead scope="row">{getWeekLabel(week + 1)}</TableHead>
+                    {loads.map((minutes, weekday) => (
+                      <TableCell
+                        key={weekday}
+                        className="font-mono tabular-nums"
+                      >
+                        {minutes === 0 ? (
+                          <span className="text-muted-foreground">Folga</span>
+                        ) : (
+                          formatLoad(minutes)
+                        )}
+                      </TableCell>
+                    ))}
+                    <TableCell className="text-right font-mono tabular-nums">
+                      {minutesToTime(sumLoads(loads))}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </>
+        ) : (
+          <>
+            {/* Every day stays mounted, so changing the cycle length doesn't lose the times typed in the hidden ones */}
+            <div className="flex flex-col gap-4">
+              {CYCLE_DAYS.map((cycleDay) => {
+                const isOutOfCycle = cycleDay > cycleDayCount
+                const times = dayTimesList[cycleDay - 1]
+                const fieldErrors = TIME_FIELDS.map((field) =>
+                  getDayError(cycleDay, field)
+                )
+                const error = fieldErrors.find(Boolean)
+                const dayLabel = `Dia ${cycleDay}`
+                const labelId = `${id}-day-${cycleDay}-label`
+                const errorId = `${id}-day-${cycleDay}-error`
+                const minutes = cycleLoads[cycleDay - 1] ?? null
+
+                return (
+                  <fieldset
+                    key={cycleDay}
+                    aria-labelledby={labelId}
+                    aria-describedby={error ? errorId : undefined}
+                    hidden={isOutOfCycle}
+                    disabled={isOutOfCycle}
+                    className="flex flex-col gap-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span id={labelId} className="text-sm font-medium">
+                        {dayLabel}
+                        <span className="font-normal text-muted-foreground">
+                          {minutes === 0
+                            ? ' · Folga'
+                            : ` · ${formatLoad(minutes)}`}
+                        </span>
+                      </span>
+                      <div className="flex gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Copiar o horário do ${dayLabel.toLowerCase()} para os outros dias`}
+                          disabled={isEmptyTimes(times)}
+                          onClick={() =>
+                            setDayTimesList((current) =>
+                              current.map((item, index) =>
+                                index < cycleDayCount ? times : item
+                              )
+                            )
+                          }
+                        >
+                          <Copy aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Marcar o ${dayLabel.toLowerCase()} como folga`}
+                          disabled={isEmptyTimes(times)}
+                          onClick={() => updateDay(cycleDay, EMPTY_TIMES)}
+                        >
+                          <Eraser aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                    <TimeInputs
+                      label={dayLabel}
+                      times={times}
+                      names={TIME_FIELDS.map((field) =>
+                        getDayTimeFieldName(cycleDay, field)
+                      )}
+                      errors={fieldErrors}
+                      errorId={errorId}
+                      onChange={(field, value) =>
+                        updateDay(cycleDay, { ...times, [field]: value })
+                      }
+                    />
+                    {error && (
+                      <p id={errorId} className="text-sm text-destructive">
+                        {error}
+                      </p>
+                    )}
+                  </fieldset>
+                )
+              })}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {`Carga do ciclo: ${minutesToTime(cycleTotal)}`}
+              {cycleDayCount > 0 &&
+                ` · média de ${minutesToTime(Math.round((cycleTotal * DAYS_PER_WEEK) / cycleDayCount))} por semana`}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Deixe o dia em branco para marcar folga. Um horário antes do
+              anterior é do dia seguinte, como a saída às 07:00 depois da
+              entrada às 19:00.
+            </p>
+          </>
+        )}
       </form>
       <SheetFooter className="flex-row justify-end">
         <SheetClose render={<Button variant="outline" />}>Cancelar</SheetClose>

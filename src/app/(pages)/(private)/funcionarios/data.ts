@@ -153,6 +153,7 @@ export const getUsersPageData = async (searchParameters: {
         startDate,
         endDate,
         cycleStartDay,
+        daysOff,
         createdAt,
         updatedAt
       }) => ({
@@ -162,6 +163,7 @@ export const getUsersPageData = async (searchParameters: {
         startDate,
         endDate,
         cycleStartDay,
+        daysOff,
         createdAt,
         updatedAt
       })

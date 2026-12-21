@@ -5,12 +5,14 @@ import { timeSchema, timeToMinutes } from '@/infra/time'
 
 import {
   CYCLE_DAYS,
+  DAYS_PER_WEEK,
   getDayTimeFieldName,
   getDayTimes,
   isDayOff,
   MAX_CYCLE_LENGTH,
   MIN_CYCLE_LENGTH,
   MINUTES_PER_DAY,
+  SHIFT_PATTERN_KINDS,
   type TCycleDay,
   type TCycleDayTimes,
   type TShiftPatternTimeFieldName
@@ -231,6 +233,24 @@ const refineEndDate = (
   }
 }
 
+const kindSchema = z
+  .enum(SHIFT_PATTERN_KINDS, { error: 'Selecione o tipo da escala' })
+  .default('cycle')
+
+const refineWeeks = (
+  { kind, cycleLength }: { kind: string; cycleLength: number },
+  context: z.RefinementCtx
+): void => {
+  if (!versionShape.cycleLength.safeParse(cycleLength).success) return
+  if (kind === 'weekly' && cycleLength % DAYS_PER_WEEK !== 0) {
+    context.addIssue({
+      code: 'custom',
+      path: ['cycleLength'],
+      message: 'A escala semanal tem semanas inteiras'
+    })
+  }
+}
+
 const monthlyCompensationSchema = z.stringbool().default(false)
 
 // CLT art. 59-A, parágrafo único: the 12x36 pay covers the holidays, but some decisions still apply the
@@ -252,6 +272,7 @@ export const createSchema = z
   .object({
     companyId: z.uuidv4(),
     name: nameSchema,
+    kind: kindSchema,
     monthlyCompensation: monthlyCompensationSchema,
     compensatedHolidays: compensatedHolidaysSchema,
     endDate: endDateSchema,
@@ -259,10 +280,12 @@ export const createSchema = z
   })
   .superRefine(refineCycle)
   .superRefine(refineEndDate)
+  .superRefine(refineWeeks)
   .transform(
     ({
       companyId,
       name,
+      kind,
       monthlyCompensation,
       compensatedHolidays,
       endDate,
@@ -270,6 +293,7 @@ export const createSchema = z
     }) => ({
       companyId,
       name,
+      kind,
       ...toCompensationFlags({ monthlyCompensation, compensatedHolidays }),
       endDate,
       version: toVersion(version)
@@ -282,6 +306,7 @@ export const updateSchema = z
     versionId: z.uuidv4().optional(),
     companyId: z.uuidv4(),
     name: nameSchema,
+    kind: kindSchema,
     monthlyCompensation: monthlyCompensationSchema,
     compensatedHolidays: compensatedHolidaysSchema,
     endDate: endDateSchema,
@@ -289,12 +314,14 @@ export const updateSchema = z
   })
   .superRefine(refineCycle)
   .superRefine(refineEndDate)
+  .superRefine(refineWeeks)
   .transform(
     ({
       id,
       versionId,
       companyId,
       name,
+      kind,
       monthlyCompensation,
       compensatedHolidays,
       endDate,
@@ -303,6 +330,7 @@ export const updateSchema = z
       id,
       companyId,
       name,
+      kind,
       ...toCompensationFlags({ monthlyCompensation, compensatedHolidays }),
       endDate,
       version: { id: versionId, ...toVersion(version) }

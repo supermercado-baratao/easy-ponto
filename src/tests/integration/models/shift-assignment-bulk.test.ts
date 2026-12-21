@@ -235,7 +235,7 @@ describe('Linking many employees to a pattern', () => {
     expect(result.created).toBe(0)
   })
 
-  test('Refuses a missing cycle day and a repeated employee', async () => {
+  test('Refuses a repeated employee', async () => {
     expect(
       await getFieldErrors(
         shiftAssignmentModel.createMany(
@@ -244,7 +244,7 @@ describe('Linking many employees to a pattern', () => {
             shiftPatternId: sixByOneId,
             startDate: '2027-01-04',
             userIds: [userIds[0], userIds[0]],
-            cycleStartDays: ['1']
+            cycleStartDays: ['1', '1']
           },
           TEST_ACTOR
         )
@@ -253,11 +253,73 @@ describe('Linking many employees to a pattern', () => {
       {
         path: 'userIds',
         message: 'Um funcionário foi marcado mais de uma vez'
-      },
+      }
+    ])
+  })
+
+  test('Refuses a missing cycle day in a cycle in days', async () => {
+    expect(
+      await getFieldErrors(
+        shiftAssignmentModel.createMany(
+          {
+            companyId,
+            shiftPatternId: sixByOneId,
+            startDate: '2027-01-04',
+            userIds: [userIds[0], userIds[1]],
+            cycleStartDays: ['1']
+          },
+          TEST_ACTOR
+        )
+      )
+    ).toEqual([
       {
         path: 'cycleStartDays',
         message: 'Selecione o dia do ciclo de cada funcionário marcado'
       }
+    ])
+  })
+
+  test('Links each employee of a weekly pattern from the weekday of the start, with the week and the fixed days off of their own', async () => {
+    const { id: shiftPatternId } = await shiftPatternModel.create(
+      {
+        companyId,
+        name: '5x2 semanal',
+        kind: 'weekly',
+        startDate: '2026-01-01',
+        ...SIX_BY_ONE,
+        cycleLength: '14'
+      },
+      TEST_ACTOR
+    )
+    const result = await shiftAssignmentModel.createMany(
+      {
+        companyId,
+        shiftPatternId,
+        // A Wednesday
+        startDate: '2028-01-05',
+        userIds: [userIds[0], userIds[1]],
+        startWeeks: ['1', '2'],
+        userDaysOff: ['6', '0,3'],
+        closeCurrent: 'true'
+      },
+      TEST_ACTOR
+    )
+
+    expect(result).toMatchObject({ refused: [], created: 2 })
+    const links = await Promise.all(
+      [userIds[0], userIds[1]].map(async (userId) => {
+        const assignments = await shiftAssignmentModel.findManyByUserId({
+          userId,
+          companyId
+        })
+        return assignments.find(
+          (assignment) => assignment.shiftPatternId === shiftPatternId
+        )
+      })
+    )
+    expect(links).toEqual([
+      expect.objectContaining({ cycleStartDay: 3, daysOff: [6] }),
+      expect.objectContaining({ cycleStartDay: 10, daysOff: [0, 3] })
     ])
   })
 

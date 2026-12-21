@@ -1,12 +1,11 @@
 import { dayjs } from '@/infra/dayjs'
 import type { TJourney } from '@/models/journey/types'
 import {
-  getUsualWorkday,
+  getDayOffWorkday,
   isInEffect,
   type TResolvedDay,
   type TShiftAssignmentInput
 } from '@/models/shift-assignment/utils'
-import { selectVersionInEffect } from '@/models/shift-pattern/utils'
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
@@ -36,21 +35,17 @@ export const getMonthPeriod = (
   }
 }
 
-// A swapped day off follows the usual workday of a link, so a day without one can't become a workday
+// A swapped day off follows a workday of a link, so a day without one can't become a workday
 export const findWorkAssignment = <
   T extends TShiftAssignmentInput = TShiftAssignmentInput
 >(
   assignments: T[],
   date: string
 ): T | null =>
-  assignments.find((assignment) => {
-    if (!isInEffect(assignment, date)) return false
-    const version = selectVersionInEffect(
-      assignment.shiftPattern.versions,
-      date
-    )
-    return !!version && !!getUsualWorkday(version)
-  }) ?? null
+  assignments.find(
+    (assignment) =>
+      isInEffect(assignment, date) && !!getDayOffWorkday(assignment, date)
+  ) ?? null
 
 // A holiday off isn't a weekly rest, so it is neither due nor available
 export const getRestBalance = ({

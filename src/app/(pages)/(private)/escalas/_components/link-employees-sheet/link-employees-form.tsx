@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
+import { DaysOffField } from '@/app/components/blocks/days-off-field'
 import {
   type TUsersFilterValues,
   UsersFilter
@@ -44,7 +45,13 @@ import type {
   UserGroup
 } from '@/infra/database/types'
 import { listFirstWeekDaysOff } from '@/models/shift-assignment/utils'
-import { selectVersionInEffect } from '@/models/shift-pattern/utils'
+import {
+  DAYS_PER_WEEK,
+  getWeekLabel,
+  getWeeklyCycleDay,
+  isWeekly,
+  selectVersionInEffect
+} from '@/models/shift-pattern/utils'
 
 import { linkEmployees } from './actions'
 import type { TLinkEmployeesFormValues, TLinkEmployeesState } from './types'
@@ -112,6 +119,8 @@ export const LinkEmployeesForm = ({
   const [filters, setFilters] = useState(NO_FILTERS)
   const [selected, setSelected] = useState<string[]>([])
   const [cycleDays, setCycleDays] = useState<Record<string, string>>({})
+  const [startWeeks, setStartWeeks] = useState<Record<string, string>>({})
+  const [userDaysOff, setUserDaysOff] = useState<Record<string, string[]>>({})
   const [startDate, setStartDate] = useState(defaultValues.startDate ?? today)
   const [state, formAction, pending] = useActionState(
     async (
@@ -161,8 +170,24 @@ export const LinkEmployeesForm = ({
       value: String(day.cycleDay),
       label: `Dia ${day.cycleDay}: ${formatDayTimes(day)}`
     })) ?? []
+  // A weekly pattern follows the weekday, so it only asks for the week, and only when it has many (#299)
+  const weekly = isWeekly(shiftPattern)
+  const weeks = version ? Math.max(version.cycleLength / DAYS_PER_WEEK, 1) : 1
+  const weekOptions = Array.from({ length: weeks }, (_, index) => ({
+    value: String(index + 1),
+    label: `Semana ${getWeekLabel(index + 1)}`
+  }))
+  const getStartWeek = (userId: string): string =>
+    weekOptions.some(({ value }) => value === startWeeks[userId])
+      ? startWeeks[userId]
+      : '1'
   // A day the version in effect doesn't have goes empty, so the save asks for it again
   const getCycleDay = (userId: string): string | null => {
+    if (weekly) {
+      if (!startDate) return null
+      const week = Number(getStartWeek(userId))
+      return String(getWeeklyCycleDay(week, startDate))
+    }
     const cycleDay = cycleDays[userId]
     return cycleDayOptions.some(({ value }) => value === cycleDay)
       ? cycleDay
@@ -272,7 +297,17 @@ export const LinkEmployeesForm = ({
               <input
                 type="hidden"
                 name="cycleStartDays[]"
-                value={getCycleDay(user.id) ?? ''}
+                value={weekly ? '' : (getCycleDay(user.id) ?? '')}
+              />
+              <input
+                type="hidden"
+                name="startWeeks[]"
+                value={weekly ? getStartWeek(user.id) : ''}
+              />
+              <input
+                type="hidden"
+                name="userDaysOff[]"
+                value={(userDaysOff[user.id] ?? []).join(',')}
               />
             </Fragment>
           ))}
@@ -285,8 +320,9 @@ export const LinkEmployeesForm = ({
         >
           <FieldLegend variant="label">Funcionários</FieldLegend>
           <FieldDescription>
-            Marque quem entra na escala e o dia do ciclo de cada um no início,
-            que define as suas folgas.
+            {weekly
+              ? 'Marque quem entra na escala e a folga fixa de cada um, os dias da semana em que folga além das folgas da escala.'
+              : 'Marque quem entra na escala, o dia do ciclo de cada um no início, que define as suas folgas, e a folga fixa, os dias da semana em que folga além delas.'}
           </FieldDescription>
           <UsersFilter
             idPrefix={`${id}-`}
@@ -353,26 +389,64 @@ export const LinkEmployeesForm = ({
                     </Label>
                     {checked && (
                       <div className="flex flex-wrap items-start gap-x-4 gap-y-1 pl-6">
-                        {/* The days come from the version in effect, so another version mounts the select again */}
-                        <Select
-                          key={version?.id ?? 'none'}
-                          id={`${id}-cycle-day-${user.id}`}
-                          label="Dia do ciclo no início"
-                          placeholder="Selecione o dia do ciclo"
-                          options={cycleDayOptions}
-                          defaultValue={cycleDay}
-                          onValueChange={(value) =>
-                            setCycleDays((current) => ({
+                        {!weekly && (
+                          // The days come from the version in effect, so another version mounts the select again
+                          <Select
+                            key={version?.id ?? 'none'}
+                            id={`${id}-cycle-day-${user.id}`}
+                            label="Dia do ciclo no início"
+                            placeholder="Selecione o dia do ciclo"
+                            options={cycleDayOptions}
+                            defaultValue={cycleDay}
+                            onValueChange={(value) =>
+                              setCycleDays((current) => ({
+                                ...current,
+                                [user.id]: value === null ? '' : value
+                              }))
+                            }
+                            error={
+                              missing
+                                ? 'Selecione o dia do ciclo'
+                                : refusal?.message
+                            }
+                            className="w-72"
+                          />
+                        )}
+                        {weekly && weeks > 1 && (
+                          <Select
+                            key={version?.id ?? 'none'}
+                            id={`${id}-start-week-${user.id}`}
+                            label="Semana no início"
+                            placeholder="Selecione a semana"
+                            options={weekOptions}
+                            defaultValue={getStartWeek(user.id)}
+                            onValueChange={(value) =>
+                              setStartWeeks((current) => ({
+                                ...current,
+                                [user.id]: value === null ? '1' : value
+                              }))
+                            }
+                            error={errors?.startWeeks}
+                            className="w-48"
+                          />
+                        )}
+                        <DaysOffField
+                          id={`${id}-days-off-${user.id}`}
+                          legend={`Folga fixa de ${user.name}`}
+                          value={userDaysOff[user.id] ?? []}
+                          onChange={(value) =>
+                            setUserDaysOff((current) => ({
                               ...current,
-                              [user.id]: value === null ? '' : value
+                              [user.id]: value
                             }))
                           }
                           error={
-                            missing
-                              ? 'Selecione o dia do ciclo'
-                              : refusal?.message
+                            errors?.userDaysOff &&
+                            (userDaysOff[user.id] ?? []).length >= DAYS_PER_WEEK
+                              ? errors.userDaysOff
+                              : undefined
                           }
-                          className="w-72"
+                          compact
                         />
                         {version && cycleDay !== null && startDate && (
                           <p className="text-sm text-muted-foreground sm:mt-8">
@@ -380,10 +454,18 @@ export const LinkEmployeesForm = ({
                               listFirstWeekDaysOff({
                                 version,
                                 startDate,
-                                cycleStartDay: Number(cycleDay)
+                                cycleStartDay: Number(cycleDay),
+                                daysOff: (userDaysOff[user.id] ?? []).map(
+                                  Number
+                                )
                               }),
                               version.cycleLength
                             )}
+                          </p>
+                        )}
+                        {weekly && refusal && (
+                          <p className="w-full text-sm text-destructive">
+                            {refusal.message}
                           </p>
                         )}
                       </div>

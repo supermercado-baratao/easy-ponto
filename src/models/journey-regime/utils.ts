@@ -1,6 +1,7 @@
 import { TIME_PAIRS } from '@/constants/time'
 import type {
   JourneyRegimeVersion,
+  ShiftAssignment,
   ShiftPattern,
   ShiftPatternVersionDay,
   TShiftPatternVersionWithDays
@@ -451,7 +452,7 @@ const getCycleMinutes = (
     return day ? getDayWorkMinutes(day) : 0
   })
 
-// Each employee may start the cycle on any day, so the heaviest run of days is the one a link can reach
+// A month may start on any day of the link's days, so its heaviest run of days is the one a month can reach
 const getHeaviestRun = (cycleMinutes: number[], length: number): number =>
   Math.max(
     ...cycleMinutes.map((_, start) =>
@@ -475,15 +476,22 @@ export type TRegimeLimitBreak = {
   limitMinutes: number
 }
 
+type TLimitPatternVersion = Pick<
+  TShiftPatternVersionWithDays,
+  'id' | 'startDate' | 'cycleLength'
+> & {
+  days: Pick<ShiftPatternVersionDay, 'cycleDay' | keyof TCycleDayTimes>[]
+}
+
+type TLimitShiftPattern = Pick<
+  ShiftPattern,
+  'monthlyCompensation' | 'endDate'
+> & {
+  versions: TLimitPatternVersion[]
+}
+
 type TRegimeLimitInput = {
-  shiftPattern: Pick<ShiftPattern, 'monthlyCompensation' | 'endDate'> & {
-    versions: (Pick<
-      TShiftPatternVersionWithDays,
-      'id' | 'startDate' | 'cycleLength'
-    > & {
-      days: Pick<ShiftPatternVersionDay, 'cycleDay' | keyof TCycleDayTimes>[]
-    })[]
-  }
+  shiftPattern: TLimitShiftPattern
   regimeVersions: Pick<
     JourneyRegimeVersion,
     'id' | 'startDate' | 'dailyLimit' | 'weeklyLimit' | 'weeklyLimitMode'
@@ -493,18 +501,16 @@ type TRegimeLimitInput = {
 }
 
 type TPeriod = {
-  version: TRegimeLimitInput['shiftPattern']['versions'][number]
+  version: TLimitPatternVersion
   regimeVersion: TRegimeLimitInput['regimeVersions'][number]
   date: string
   monthLengths: Set<number>
 }
 
-const findPeriods = ({
-  shiftPattern,
-  regimeVersions,
-  initialDate,
-  finalDate
-}: TRegimeLimitInput): TPeriod[] => {
+const findPeriods = (
+  { shiftPattern, regimeVersions, initialDate, finalDate }: TRegimeLimitInput,
+  isActive: (date: string) => boolean = () => true
+): TPeriod[] => {
   const versions = sortByStartDateDesc(shiftPattern.versions)
   const periods = new Map<string, TPeriod>()
   const end = dayjs(
@@ -518,6 +524,7 @@ const findPeriods = ({
     day = day.add(1, 'day')
   ) {
     const date = day.format(DATE_FORMAT)
+    if (!isActive(date)) continue
     // Unlike selectVersionInEffect, a pattern isn't in effect before its first version, or a new
     // pattern would be checked in the past
     const version = versions.find(({ startDate }) => startDate <= date)
@@ -541,64 +548,112 @@ const findPeriods = ({
 const getMonthAverage = (minutes: number, monthLength: number): number =>
   Math.round((minutes * DAYS_PER_WEEK) / monthLength)
 
-const getWeeklyMinutes = (
-  cycleMinutes: number[],
-  mode: TWeeklyLimitMode,
-  monthLengths: Set<number>
-): number =>
-  mode === 'week'
-    ? getHeaviestRun(cycleMinutes, DAYS_PER_WEEK)
-    : Math.max(
-        ...[...monthLengths].map((length) =>
-          getMonthAverage(getHeaviestRun(cycleMinutes, length), length)
-        )
-      )
-
+// The weekly limit depends on the days off of each link, so the pattern only checks the daily one (#299)
 export const findRegimeLimitBreaks = (
   input: TRegimeLimitInput
 ): TRegimeLimitBreak[] =>
-  findPeriods(input).flatMap(
-    ({ version, regimeVersion, date, monthLengths }) => {
-      const cycleMinutes = getCycleMinutes(version)
-      const base = {
-        date,
-        versionId: version.id,
-        regimeVersionId: regimeVersion.id
-      }
-      const breaks: TRegimeLimitBreak[] = []
-
-      // CLT, art. 59-A: the 12x36 has 12 hours a day by a collective agreement
-      const dailyMinutes = Math.max(...cycleMinutes)
-      if (
-        !input.shiftPattern.monthlyCompensation &&
-        dailyMinutes > regimeVersion.dailyLimit
-      ) {
-        breaks.push({
-          ...base,
-          limit: 'daily',
+  // CLT, art. 59-A: the 12x36 has 12 hours a day by a collective agreement
+  input.shiftPattern.monthlyCompensation
+    ? []
+    : findPeriods(input)
+        .map(({ version, regimeVersion, date }) => ({
+          limit: 'daily' as const,
           mode: null,
-          minutes: dailyMinutes,
+          date,
+          versionId: version.id,
+          regimeVersionId: regimeVersion.id,
+          minutes: Math.max(...getCycleMinutes(version)),
           limitMinutes: regimeVersion.dailyLimit
-        })
-      }
+        }))
+        .filter(({ minutes, limitMinutes }) => minutes > limitMinutes)
 
+const greatestCommonDivisor = (a: number, b: number): number =>
+  b === 0 ? a : greatestCommonDivisor(b, a % b)
+
+export type TRegimeLimitAssignment = Pick<
+  ShiftAssignment,
+  'startDate' | 'endDate' | 'cycleStartDay'
+> &
+  Partial<Pick<ShiftAssignment, 'daysOff'>> & {
+    shiftPattern: TLimitShiftPattern
+  }
+
+// The link's days repeat every common multiple of the cycle and the week, so one such period from a
+// Monday holds every week the employee works, with the fixed days off left out (#299)
+const getAssignmentMinutes = (
+  assignment: TRegimeLimitAssignment,
+  version: TLimitPatternVersion,
+  date: string
+): number[] => {
+  const cycleMinutes = getCycleMinutes(version)
+  const length =
+    (version.cycleLength * DAYS_PER_WEEK) /
+    greatestCommonDivisor(version.cycleLength, DAYS_PER_WEEK)
+  const monday = dayjs(getMonday(date))
+  const elapsedDays = monday.diff(dayjs(assignment.startDate), 'day')
+  return Array.from({ length }, (_, index) => {
+    if (assignment.daysOff?.includes(monday.add(index, 'day').day())) return 0
+    const cycleIndex =
+      (assignment.cycleStartDay - 1 + elapsedDays + index) % version.cycleLength
+    return cycleMinutes[
+      (cycleIndex + version.cycleLength) % version.cycleLength
+    ]
+  })
+}
+
+const getHeaviestWeek = (minutes: number[]): number =>
+  Math.max(
+    ...Array.from({ length: minutes.length / DAYS_PER_WEEK }, (_, week) =>
+      minutes
+        .slice(week * DAYS_PER_WEEK, (week + 1) * DAYS_PER_WEEK)
+        .reduce((total, day) => total + day, 0)
+    )
+  )
+
+// The weekly limit of the regime over the days of one link, whose start and fixed days off say which days
+// the employee works: a pattern of six days doesn't pass the limit for whoever works five (#299)
+export const findAssignmentRegimeLimitBreaks = ({
+  assignment,
+  regimeVersions,
+  initialDate,
+  finalDate
+}: Omit<TRegimeLimitInput, 'shiftPattern'> & {
+  assignment: TRegimeLimitAssignment
+}): TRegimeLimitBreak[] => {
+  const { shiftPattern } = assignment
+  const endDate = [assignment.endDate, shiftPattern.endDate]
+    .filter((date) => date !== null)
+    .toSorted((a, b) => a.localeCompare(b))[0]
+  return findPeriods(
+    { shiftPattern, regimeVersions, initialDate, finalDate },
+    (date) =>
+      assignment.startDate <= date && (endDate === undefined || date <= endDate)
+  )
+    .map(({ version, regimeVersion, date, monthLengths }) => {
+      const minutes = getAssignmentMinutes(assignment, version, date)
       // Decreto 13.173/2026, art. 3º: the 12x36 follows the weekly average of the calendar month
-      const mode: TWeeklyLimitMode = input.shiftPattern.monthlyCompensation
+      const mode: TWeeklyLimitMode = shiftPattern.monthlyCompensation
         ? 'month-average'
         : (regimeVersion.weeklyLimitMode as TWeeklyLimitMode)
-      const weeklyMinutes = getWeeklyMinutes(cycleMinutes, mode, monthLengths)
-      if (weeklyMinutes > regimeVersion.weeklyLimit) {
-        breaks.push({
-          ...base,
-          limit: 'weekly',
-          mode,
-          minutes: weeklyMinutes,
-          limitMinutes: regimeVersion.weeklyLimit
-        })
+      return {
+        limit: 'weekly' as const,
+        mode,
+        date,
+        versionId: version.id,
+        regimeVersionId: regimeVersion.id,
+        minutes:
+          mode === 'week'
+            ? getHeaviestWeek(minutes)
+            : Math.max(
+                ...[...monthLengths].map((length) =>
+                  getMonthAverage(getHeaviestRun(minutes, length), length)
+                )
+              ),
+        limitMinutes: regimeVersion.weeklyLimit
       }
-      return breaks
-    }
-  )
+    })
+    .filter(({ minutes, limitMinutes }) => minutes > limitMinutes)
+}
 
 const getMonday = (date: string): string => {
   const day = dayjs(date)

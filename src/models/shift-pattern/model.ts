@@ -24,6 +24,7 @@ import {
   AssignmentsAfterShiftPatternEndError,
   LastShiftPatternVersionError,
   ShiftPatternInUseError,
+  ShiftPatternKindInUseError,
   ShiftPatternNotFoundError,
   ShiftPatternVersionNotFoundError
 } from './errors'
@@ -38,24 +39,42 @@ import type {
   TShiftPatternRemoveParams,
   TShiftPatternUpdateData
 } from './types'
-import { isSameShiftPatternName } from './utils'
+import {
+  DAYS_PER_WEEK,
+  getWeekLabel,
+  isSameShiftPatternName,
+  isWeekly
+} from './utils'
 
 type TVersion = TShiftPatternWithVersions['versions'][number]
 
-const formatVersion = (version: TVersion): string => {
+const CYCLE_WEEKDAY_NAMES = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']
+
+const formatCycleDay = (cycleDay: number, weekly: boolean): string => {
+  if (!weekly) return `dia ${cycleDay}`
+  const week = Math.ceil(cycleDay / DAYS_PER_WEEK)
+  return `${CYCLE_WEEKDAY_NAMES[(cycleDay - 1) % DAYS_PER_WEEK]} da semana ${getWeekLabel(week)}`
+}
+
+const formatVersion = (version: TVersion, weekly: boolean): string => {
   const days = version.days.map(
-    (day) => `dia ${day.cycleDay}: ${formatAuditPairs(toPairs(day)) ?? 'folga'}`
+    (day) =>
+      `${formatCycleDay(day.cycleDay, weekly)}: ${formatAuditPairs(toPairs(day)) ?? 'folga'}`
   )
   const preAssignedBreak = version.preAssignedBreak
     ? ', intervalo pré-assinalado'
     : ''
-  return `A partir de ${formatAuditDate(version.startDate)}, ciclo de ${version.cycleLength} dias${preAssignedBreak}; ${days.join('; ')}`
+  const length = weekly
+    ? `${version.cycleLength / DAYS_PER_WEEK} semana(s)`
+    : `ciclo de ${version.cycleLength} dias`
+  return `A partir de ${formatAuditDate(version.startDate)}, ${length}${preAssignedBreak}; ${days.join('; ')}`
 }
 
 const toSnapshot = (
   shiftPattern: TShiftPatternWithVersions
 ): TAuditSnapshot => ({
   name: shiftPattern.name,
+  patternKind: shiftPattern.kind,
   monthlyCompensation: shiftPattern.monthlyCompensation,
   compensatedHolidays: shiftPattern.monthlyCompensation
     ? shiftPattern.compensatedHolidays
@@ -63,7 +82,7 @@ const toSnapshot = (
   endDate: shiftPattern.endDate,
   versions: shiftPattern.versions
     .toSorted((a, b) => a.startDate.localeCompare(b.startDate))
-    .map((version) => formatVersion(version))
+    .map((version) => formatVersion(version, isWeekly(shiftPattern)))
 })
 
 export const buildShiftPatternEvent = ({
@@ -94,7 +113,7 @@ export const buildShiftPatternEvent = ({
 }
 
 const throwFieldError = (
-  path: 'name' | 'startDate' | 'endDate',
+  path: 'name' | 'startDate' | 'endDate' | 'kind',
   message: string,
   input: string
 ): never => {
@@ -150,6 +169,30 @@ const assertEndDate = async (
   if (count > 0) throw new AssignmentsAfterShiftPatternEndError(count)
 }
 
+const assertKind = async (
+  { kind, version }: { kind: string; version: { id?: string } },
+  shiftPattern: TShiftPatternWithVersions
+): Promise<void> => {
+  if (kind === shiftPattern.kind) return
+  const userCount = await shiftAssignmentRepository.countUsersByShiftPatternId(
+    shiftPattern.id
+  )
+  if (userCount > 0) throw new ShiftPatternKindInUseError(shiftPattern.name)
+  if (
+    kind === 'weekly' &&
+    shiftPattern.versions.some(
+      ({ id, cycleLength }) =>
+        id !== version.id && cycleLength % DAYS_PER_WEEK !== 0
+    )
+  ) {
+    throwFieldError(
+      'kind',
+      'Outra versão da escala não tem semanas inteiras',
+      kind
+    )
+  }
+}
+
 const findManyByCompanyId = async (
   companyId: string
 ): Promise<TShiftPatternWithVersions[]> =>
@@ -192,6 +235,7 @@ const update = async (
     )
   }
   await assertUniqueName(validData)
+  await assertKind(validData, shiftPattern)
   await assertEndDate(validData, shiftPattern)
   if (
     shiftPattern.versions.some(

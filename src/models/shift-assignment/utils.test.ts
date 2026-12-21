@@ -429,6 +429,78 @@ describe('resolveDay with the pre-assigned break', () => {
   })
 })
 
+const workAdjustment = (date: string): TShiftAdjustmentInput => ({
+  date,
+  kind: 'work',
+  shiftAssignmentId: 'assignment',
+  ...OFF
+})
+
+describe('resolveDay with fixed days off', () => {
+  // A weekly pattern from Monday: 8 hours on weekdays, 4 on Saturday and Sunday off
+  const weekly = version('2026-01-05', [
+    ...Array.from({ length: 5 }, () =>
+      work('08:00', '12:00', '13:00', '17:00')
+    ),
+    work('08:00', '12:00'),
+    OFF
+  ])
+
+  test('Treats a fixed day off as a day off of the pattern', () => {
+    const days = resolveDays({
+      initialDate: '2026-11-02',
+      finalDate: '2026-11-08',
+      // Wednesday
+      assignments: [assignment({ versions: [weekly], daysOff: [3] })],
+      adjustments: []
+    })
+
+    expect(days.map(({ kind }) => kind)).toEqual([
+      'work',
+      'work',
+      'off',
+      'work',
+      'work',
+      'work',
+      'off'
+    ])
+    expect(days[2].scheduledKind).toBe('off')
+  })
+
+  test('Follows the times of the weekday on a fixed day off worked, and the usual workday on another day off', () => {
+    // Saturday
+    const assignments = [assignment({ versions: [weekly], daysOff: [6] })]
+
+    const [saturday, sunday] = resolveDays({
+      initialDate: '2026-11-07',
+      finalDate: '2026-11-08',
+      assignments,
+      adjustments: [workAdjustment('2026-11-07'), workAdjustment('2026-11-08')]
+    })
+
+    expect(saturday.pairs).toEqual(pairs('08:00', '12:00'))
+    expect(sunday.pairs).toEqual(pairs('08:00', '12:00', '13:00', '17:00'))
+    expect(
+      resolveDay({ date: '2026-11-07', assignments, adjustments: [] })
+        .usualMinutes
+    ).toBe(240)
+  })
+
+  test('Finds no conflict on a fixed day off, where the pattern has no times', () => {
+    const morning = assignment({ versions: [version('2026-01-05', [MORNING])] })
+    const other = {
+      ...assignment({ versions: [version('2026-01-05', [MORNING])] }),
+      id: 'other',
+      // Every day but Monday
+      daysOff: [0, 2, 3, 4, 5, 6]
+    }
+    expect(findShiftConflict(other, [morning])).toMatchObject({
+      reason: 'overlap'
+    })
+    expect(findShiftConflict(other, [{ ...morning, daysOff: [1] }])).toBeNull()
+  })
+})
+
 describe('findShiftConflict', () => {
   test('Accepts patterns in effect together whose times fit the same days', () => {
     const afternoon = link([AFTERNOON], { id: 'other' })
@@ -576,6 +648,18 @@ describe('listFirstWeekDaysOff', () => {
         cycleStartDay: 6
       })
     ).toEqual(['2026-03-02', '2026-03-03'])
+  })
+
+  test('adds the fixed days off', () => {
+    expect(
+      listFirstWeekDaysOff({
+        version: fiveByTwo,
+        startDate: '2026-03-02',
+        cycleStartDay: 1,
+        // Wednesday
+        daysOff: [3]
+      })
+    ).toEqual(['2026-03-04', '2026-03-07', '2026-03-08'])
   })
 
   test('repeats a shorter cycle within the week', () => {

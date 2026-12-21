@@ -16,6 +16,7 @@ Code: `src/models/rest-rule/`, `src/models/rest-restriction/`, `src/models/sched
 
 - They apply to every active employee, under a rest rule or not: `together` (a set of employees with at most `max_off` off on the same day), `group` (at most `max_off` off among the members of a group and of the groups inside it, one limit per group) and `weekdays` (the weekdays an employee can't rest, one row per employee). Each one is `required` or `preferred`.
 - A day off breaks a restriction by counting the others off that day (the `off` days of the schedule and the adjustments, never the justifications).
+- A fixed day off of a link is a day off of the schedule (see [shift patterns](./shift-patterns.md#fixed-days-off-299)): a rule moves it, a restriction counts it and the schedule report counts it as a cycle rest. A fixed day off that becomes a workday takes the times of the pattern on that weekday.
 - The moves go through the days off of every employee in a single pass by date (then the order of the list), updating who is off after each move: a required restriction filters the targets and the preferred ones rank them before the preferred constraints of the rule.
 - A day off of the schedule that breaks a restriction isn't moved: the ones not adjusted, from today to the end of the next month, are listed by link in the "Escalas de ..." sheet of `/funcionarios`, and the `rest-restriction-break` pending item gathers every day off over a restriction into one item per restriction and date.
 

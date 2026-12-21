@@ -45,12 +45,13 @@ export const MAX_DAY_PAIRS = TIME_PAIRS.length
 export type TShiftAssignmentInput = Pick<
   ShiftAssignment,
   'id' | 'startDate' | 'endDate' | 'cycleStartDay'
-> & {
-  shiftPattern: Pick<
-    TShiftPatternWithVersions,
-    'versions' | 'monthlyCompensation' | 'compensatedHolidays' | 'endDate'
-  >
-}
+> &
+  Partial<Pick<ShiftAssignment, 'daysOff'>> & {
+    shiftPattern: Pick<
+      TShiftPatternWithVersions,
+      'versions' | 'monthlyCompensation' | 'compensatedHolidays' | 'endDate'
+    >
+  }
 
 export type TShiftAdjustmentInput = Pick<
   ShiftAdjustment,
@@ -144,7 +145,13 @@ export const toPairs = (times: TCycleDayTimes): TShiftPair[] =>
     ({ entry, exit }) => times[entry] !== null && times[exit] !== null
   ).map(({ entry, exit }) => ({ entry: times[entry]!, exit: times[exit]! }))
 
-const getPatternDay = (
+export const isFixedDayOff = (
+  { daysOff }: Partial<Pick<ShiftAssignment, 'daysOff'>>,
+  date: string
+): boolean => !!daysOff?.includes(dayjs(date).day())
+
+// The pattern's day without the employee's fixed day off, whose times the employee follows when working on it
+export const getCycleDayTimes = (
   assignment: TShiftAssignmentInput,
   date: string
 ): TCycleDayTimes | null => {
@@ -153,6 +160,13 @@ const getPatternDay = (
   const cycleDay = getCycleDay(assignment, version.cycleLength, date)
   return version.days.find((day) => day.cycleDay === cycleDay) ?? null
 }
+
+// A fixed day off counts as a day off of the pattern, so every reader of the days treats it the same (#299)
+const getPatternDay = (
+  assignment: TShiftAssignmentInput,
+  date: string
+): TCycleDayTimes | null =>
+  isFixedDayOff(assignment, date) ? null : getCycleDayTimes(assignment, date)
 
 const hasPreAssignedBreak = (
   { shiftPattern }: TShiftAssignmentInput,
@@ -182,6 +196,20 @@ export const getUsualWorkday = (version: {
   return usual
 }
 
+// On a fixed day off the employee follows the pattern's times of that weekday, and on another day off its
+// most frequent workday (#299)
+export const getDayOffWorkday = (
+  assignment: TShiftAssignmentInput,
+  date: string
+): TCycleDayTimes | null => {
+  if (isFixedDayOff(assignment, date)) {
+    const day = getCycleDayTimes(assignment, date)
+    if (day && !isDayOff(day)) return day
+  }
+  const version = selectVersionInEffect(assignment.shiftPattern.versions, date)
+  return version ? getUsualWorkday(version) : null
+}
+
 const sumPairs = (pairs: TShiftPair[]): number =>
   pairs.reduce((total, { entry, exit }) => total + exit - entry, 0)
 
@@ -194,11 +222,7 @@ const getUsualMinutes = (
   if (minutes > 0) return minutes
   let total = 0
   for (const assignment of inEffect) {
-    const version = selectVersionInEffect(
-      assignment.shiftPattern.versions,
-      date
-    )
-    const workday = version ? getUsualWorkday(version) : null
+    const workday = getDayOffWorkday(assignment, date)
     if (workday) total += sumPairs(toPairs(workday))
   }
   return total
@@ -280,7 +304,7 @@ const resolveAdjustment = (
     const version =
       assignment &&
       selectVersionInEffect(assignment.shiftPattern.versions, date)
-    const workday = version ? getUsualWorkday(version) : null
+    const workday = assignment ? getDayOffWorkday(assignment, date) : null
     const pairs = workday ? toPairs(workday) : []
     return toResolvedDay(
       date,
@@ -493,15 +517,18 @@ export const planEveClosings = <T extends TAssignmentPeriod>(
 export const listFirstWeekDaysOff = ({
   version,
   startDate,
-  cycleStartDay
+  cycleStartDay,
+  daysOff = []
 }: {
   version: Pick<TShiftPatternVersionWithDays, 'cycleLength' | 'days'>
   startDate: string
   cycleStartDay: number
+  daysOff?: number[]
 }): string[] =>
   Array.from({ length: 7 }, (_, index) =>
     dayjs(startDate).add(index, 'day').format(DATE_FORMAT)
   ).filter((date) => {
+    if (daysOff.includes(dayjs(date).day())) return true
     const cycleDay = getCycleDay(
       { startDate, cycleStartDay },
       version.cycleLength,

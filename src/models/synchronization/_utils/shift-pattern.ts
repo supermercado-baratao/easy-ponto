@@ -3,7 +3,6 @@ import type {
   TShiftAssignmentWithPattern,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
-import { dayjs } from '@/infra/dayjs'
 import {
   getCycleDay,
   getUsualWorkday,
@@ -14,6 +13,7 @@ import {
   formatCycleTime,
   getDayTimeFieldName,
   getDayTimes,
+  getWeeklyCycleDay,
   isDayOff,
   isSameShiftPatternName,
   selectVersionInEffect,
@@ -32,6 +32,8 @@ const WEEK_LENGTH = WEEKDAYS.length
 export type TImportedShiftPattern = {
   key: string
   name: string
+  // The report prints the week from Monday, so the imported patterns are weekly (#299)
+  kind: 'weekly'
   version: TShiftPatternVersionData
 }
 
@@ -47,10 +49,6 @@ const getDaysKey = (days: TCycleDay[]): string =>
       .toSorted((a, b) => a.cycleDay - b.cycleDay)
       .map((day) => getDayTimes(day))
   )
-
-// The report prints the week from Monday, so the cycle starts on Monday and day N is a weekday
-export const getWeekCycleDay = (date: string): number =>
-  WEEKDAYS.findIndex(({ weekday }) => weekday === dayjs(date).day()) + 1
 
 const toVersion = (
   companyId: string,
@@ -68,6 +66,7 @@ const toVersion = (
   const { version } = shiftPatternCreateSchema.parse({
     companyId,
     name: 'Horário importado',
+    kind: 'weekly',
     startDate: schedule.startDate,
     cycleLength: WEEK_LENGTH,
     ...times
@@ -136,7 +135,7 @@ const isAlreadyAssigned = (
     assignment.shiftPatternId === shiftPatternId &&
     assignment.endDate === null &&
     getCycleDay(assignment, WEEK_LENGTH, startDate) ===
-      getWeekCycleDay(startDate) &&
+      getWeeklyCycleDay(1, startDate) &&
     assignments.every((other) => other.startDate <= startDate)
   )
 }
@@ -170,7 +169,7 @@ export const getShiftPatternsToImport = ({
 
     const { startDate } = version
     const key = getDaysKey(version.days)
-    const cycleStartDay = getWeekCycleDay(startDate)
+    const cycleStartDay = getWeeklyCycleDay(1, startDate)
     const savedPattern = findSavedPattern(savedPatterns, key, startDate)
     if (savedPattern) {
       const userAssignments = savedAssignments.filter(
@@ -190,7 +189,7 @@ export const getShiftPatternsToImport = ({
     if (shiftPatterns.every((shiftPattern) => shiftPattern.key !== key)) {
       const name = getName(version.days, takenNames)
       takenNames.push(name)
-      shiftPatterns.push({ key, name, version })
+      shiftPatterns.push({ key, name, kind: 'weekly', version })
     }
     shiftAssignments.push({
       userId: user.id,

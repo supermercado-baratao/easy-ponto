@@ -15,7 +15,7 @@ import {
   type TRestRestrictionSummary
 } from '@/models/rest-restriction/utils'
 import {
-  getUsualWorkday,
+  getDayOffWorkday,
   isInEffect,
   resolveDays,
   toPairs,
@@ -24,7 +24,6 @@ import {
   type TShiftAssignmentInput,
   type TShiftPair
 } from '@/models/shift-assignment/utils'
-import { selectVersionInEffect } from '@/models/shift-pattern/utils'
 
 export const REST_CONSTRAINTS = [
   'same-month',
@@ -178,8 +177,7 @@ const getUsualLoad = (
   assignment: TShiftAssignmentInput,
   date: string
 ): number | null => {
-  const version = selectVersionInEffect(assignment.shiftPattern.versions, date)
-  const workday = version ? getUsualWorkday(version) : null
+  const workday = getDayOffWorkday(assignment, date)
   return workday ? getLoad(toPairs(workday)) : null
 }
 

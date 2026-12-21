@@ -3,7 +3,12 @@ import { z } from 'zod'
 import { TIME_FIELDS, type TTimeField } from '@/constants/time'
 import { timeSchema } from '@/infra/time'
 import { parseDayTimes } from '@/models/shift-pattern/schema'
-import { isDayOff, MAX_CYCLE_LENGTH } from '@/models/shift-pattern/utils'
+import {
+  DAYS_PER_WEEK,
+  isDayOff,
+  MAX_CYCLE_LENGTH,
+  MAX_WEEKS
+} from '@/models/shift-pattern/utils'
 
 import { SHIFT_ADJUSTMENT_KINDS } from './utils'
 
@@ -12,17 +17,44 @@ const optionalDateSchema = z
   .optional()
   .transform((value) => (value === undefined || value === '' ? null : value))
 
+const toOptionalNumber = (value: number | '' | undefined): number | null =>
+  value === undefined || value === '' ? null : value
+
+// The model reads the pattern's kind: a cycle in days takes the cycle day, and a weekly pattern the week,
+// with the weekday of the start (#299)
+const cycleStartDaySchema = z
+  .union([z.literal(''), z.coerce.number().int().min(1).max(MAX_CYCLE_LENGTH)])
+  .optional()
+  .transform(toOptionalNumber)
+
+const startWeekSchema = z
+  .union([z.literal(''), z.coerce.number().int().min(1).max(MAX_WEEKS)])
+  .optional()
+  .transform(toOptionalNumber)
+
+const daysOffSchema = z
+  .array(
+    z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(DAYS_PER_WEEK - 1)
+  )
+  .default([])
+  .transform((weekdays) => [...new Set(weekdays)].toSorted((a, b) => a - b))
+  .refine((weekdays) => weekdays.length < DAYS_PER_WEEK, {
+    message: 'Deixe ao menos um dia da semana sem folga fixa'
+  })
+
 const assignmentShape = {
   companyId: z.uuidv4(),
   userId: z.uuidv4(),
   shiftPatternId: z.uuidv4({ error: 'Selecione a escala' }),
   startDate: z.iso.date({ error: 'Informe a data de início' }),
   endDate: optionalDateSchema,
-  cycleStartDay: z.coerce
-    .number({ error: 'Selecione o dia do ciclo' })
-    .int('Selecione o dia do ciclo')
-    .min(1, 'Selecione o dia do ciclo')
-    .max(MAX_CYCLE_LENGTH, 'Selecione o dia do ciclo')
+  cycleStartDay: cycleStartDaySchema,
+  startWeek: startWeekSchema,
+  daysOff: daysOffSchema
 }
 
 const refinePeriod = (
@@ -40,9 +72,12 @@ const refinePeriod = (
 
 export const createSchema = z.object(assignmentShape).superRefine(refinePeriod)
 
-const cycleStartDaySchema = z.coerce.number().int().min(1).max(MAX_CYCLE_LENGTH)
+const toDaysOff = (value: string | undefined): string[] =>
+  value ? value.split(',').filter(Boolean) : []
 
-// Each employee keeps a cycle day of their own, which is what gives each one a different day off (#294)
+// Each employee keeps a cycle day (or week) and fixed days off of their own, which is what gives each one
+// a different day off (#294, #299). A list of lists doesn't fit the form data, so each employee's days off
+// come joined by commas
 export const createManySchema = z
   .object({
     companyId: assignmentShape.companyId,
@@ -53,7 +88,9 @@ export const createManySchema = z
     userIds: z
       .array(z.uuidv4(), { error: 'Marque ao menos um funcionário' })
       .min(1, 'Marque ao menos um funcionário'),
-    cycleStartDays: z.array(z.string()).default([])
+    cycleStartDays: z.array(z.string()).default([]),
+    startWeeks: z.array(z.string()).default([]),
+    userDaysOff: z.array(z.string()).default([])
   })
   .superRefine((data, context) => {
     refinePeriod(data, context)
@@ -64,25 +101,46 @@ export const createManySchema = z
         message: 'Um funcionário foi marcado mais de uma vez'
       })
     }
-    const missing = data.userIds.some(
-      (_, index) =>
-        !cycleStartDaySchema.safeParse(data.cycleStartDays[index] ?? '').success
-    )
-    if (missing) {
+    for (const [path, list, schema] of [
+      ['cycleStartDays', data.cycleStartDays, cycleStartDaySchema],
+      ['startWeeks', data.startWeeks, startWeekSchema]
+    ] as const) {
+      if (
+        data.userIds.some(
+          (_, index) => !schema.safeParse(list[index] ?? '').success
+        )
+      ) {
+        context.addIssue({
+          code: 'custom',
+          path: [path],
+          message: 'Selecione um valor da lista'
+        })
+      }
+    }
+    if (
+      data.userIds.some(
+        (_, index) =>
+          !daysOffSchema.safeParse(toDaysOff(data.userDaysOff[index])).success
+      )
+    ) {
       context.addIssue({
         code: 'custom',
-        path: ['cycleStartDays'],
-        message: 'Selecione o dia do ciclo de cada funcionário marcado'
+        path: ['userDaysOff'],
+        message: 'Deixe ao menos um dia da semana sem folga fixa'
       })
     }
   })
-  .transform(({ userIds, cycleStartDays, ...data }) => ({
-    ...data,
-    assignments: userIds.map((userId, index) => ({
-      userId,
-      cycleStartDay: cycleStartDaySchema.parse(cycleStartDays[index])
-    }))
-  }))
+  .transform(
+    ({ userIds, cycleStartDays, startWeeks, userDaysOff, ...data }) => ({
+      ...data,
+      assignments: userIds.map((userId, index) => ({
+        userId,
+        cycleStartDay: cycleStartDaySchema.parse(cycleStartDays[index] ?? ''),
+        startWeek: startWeekSchema.parse(startWeeks[index] ?? ''),
+        daysOff: daysOffSchema.parse(toDaysOff(userDaysOff[index]))
+      }))
+    })
+  )
 
 export const updateSchema = z
   .object({ id: z.uuidv4(), ...assignmentShape })

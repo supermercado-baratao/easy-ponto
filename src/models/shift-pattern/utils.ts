@@ -1,8 +1,9 @@
-import { TIME_FIELDS, type TTimeField } from '@/constants/time'
+import { TIME_FIELDS, type TTimeField, WEEKDAYS } from '@/constants/time'
 import type {
   ShiftPatternVersionDay,
   TShiftPatternVersionWithDays
 } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
 import { minutesToTime, timeToMinutes } from '@/infra/time'
 
 export const MIN_CYCLE_LENGTH = 1
@@ -11,6 +12,30 @@ export const MIN_CYCLE_LENGTH = 1
 export const MAX_CYCLE_LENGTH = 35
 
 export const MINUTES_PER_DAY = 24 * 60
+
+export const SHIFT_PATTERN_KINDS = ['weekly', 'cycle'] as const
+
+export type TShiftPatternKind = (typeof SHIFT_PATTERN_KINDS)[number]
+
+export const DAYS_PER_WEEK = WEEKDAYS.length
+
+export const MAX_WEEKS = MAX_CYCLE_LENGTH / DAYS_PER_WEEK
+
+export const isWeekly = ({ kind }: { kind: string }): boolean =>
+  kind === 'weekly'
+
+// The weeks of a weekly pattern are told apart by letters, like the A and B of a rotating Saturday
+export const getWeekLabel = (week: number): string =>
+  String.fromCodePoint(64 + week)
+
+// A weekly cycle starts on Monday, so the cycle day of a date is its week's offset plus its weekday
+export const getWeeklyCycleDay = (week: number, date: string): number =>
+  (week - 1) * DAYS_PER_WEEK +
+  WEEKDAYS.findIndex(({ weekday }) => weekday === dayjs(date).day()) +
+  1
+
+export const getCycleDayWeek = (cycleDay: number): number =>
+  Math.ceil(cycleDay / DAYS_PER_WEEK)
 
 export const CYCLE_DAYS = Array.from(
   { length: MAX_CYCLE_LENGTH },
@@ -40,6 +65,36 @@ export const isDayOff = (day: TCycleDayTimes): boolean => day.entry1 === null
 
 export const getDayTimes = (day: TCycleDayTimes): number[] =>
   TIME_FIELDS.map((field) => day[field]).filter((time) => time !== null)
+
+export const getDayMinutes = (day: TCycleDayTimes): number => {
+  const times = getDayTimes(day)
+  let total = 0
+  for (let index = 0; index + 1 < times.length; index += 2) {
+    total += times[index + 1] - times[index]
+  }
+  return total
+}
+
+export type TCycleDayGroup = { times: TCycleDayTimes; cycleDays: number[] }
+
+// The workdays with the same times, so a pattern shows (and is filled with) each time once (#299)
+export const groupWorkdays = (days: TCycleDay[]): TCycleDayGroup[] => {
+  const groups = new Map<string, TCycleDayGroup>()
+  const sorted = days.toSorted((a, b) => a.cycleDay - b.cycleDay)
+  for (const day of sorted) {
+    if (isDayOff(day)) continue
+    const key = getDayTimes(day).join(',')
+    const group = groups.get(key)
+    if (group) group.cycleDays.push(day.cycleDay)
+    else {
+      const times = Object.fromEntries(
+        TIME_FIELDS.map((field) => [field, day[field]])
+      ) as TCycleDayTimes
+      groups.set(key, { times, cycleDays: [day.cycleDay] })
+    }
+  }
+  return groups.values().toArray()
+}
 
 export const isSameShiftPatternName = (a: string, b: string): boolean =>
   a.toLowerCase() === b.toLowerCase()

@@ -51,3 +51,14 @@ export class AssignmentsAfterShiftPatternEndError extends ValidationError {
     this.name = 'AssignmentsAfterShiftPatternEndError'
   }
 }
+
+// The links keep their cycle day, which a weekly pattern reads by the weekday, so their days off would move (#299)
+export class ShiftPatternKindInUseError extends ValidationError {
+  constructor(name: string) {
+    super({
+      message: `A escala ${name} já tem funcionários vinculados, e trocar o tipo mudaria as folgas deles.`,
+      action: 'Duplique a escala e cadastre a cópia com o outro tipo.'
+    })
+    this.name = 'ShiftPatternKindInUseError'
+  }
+}

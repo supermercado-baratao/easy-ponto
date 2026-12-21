@@ -21,7 +21,7 @@ The store uses Secullum today, so importing its **Cartão Ponto** report (`.xls`
 
 ## Imported schedules
 
-- The schedule becomes a 7 day pattern linked to each user, starting on the first day of the report's period: Secullum prints the current schedule, not the one in effect during the period, so no date in the report says when it began.
+- The schedule becomes a weekly pattern (see [shift patterns](./shift-patterns.md#weekly-patterns-299)) linked to each user, starting on the first day of the report's period: Secullum prints the current schedule, not the one in effect during the period, so no date in the report says when it began.
 - The pattern's cycle starts on Monday, and the users with identical weeks share one pattern, named after the workdays and the times of the usual day (e.g. `Seg a Sáb 08:00–16:20`, with ` (2)` when the name is taken), which the company may rename.
 - A saved pattern with the same week in effect is reused, and a user already linked to it alone is left as is, so importing again creates nothing. Otherwise the import replaces the user's links from the first day of the period: the ones in effect then end the day before and the later ones are removed.
 

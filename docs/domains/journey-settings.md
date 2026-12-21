@@ -57,6 +57,8 @@ The regime belongs to the company, not to a group of employees. It has versions 
 
 ## Checks over the schedules
 
-- `findRegimeLimitBreaks` checks each pattern version against the regime versions in effect in a period, taking the heaviest day and the heaviest week (or month) any cycle day can start, since each link starts the cycle on its own day. A pattern with `monthly_compensation` (the 12x36) has no daily limit and checks the weekly limit by the average of each calendar month (Decreto 13.173/2026, art. 3º).
+- `findRegimeLimitBreaks` checks the daily limit of each pattern version against the regime versions in effect in a period, taking its heaviest day.
+- `findAssignmentRegimeLimitBreaks` checks the weekly limit by link (#299): the link's start and fixed days off say which days the employee works, so a pattern of six days doesn't pass the limit for whoever has a fixed day off and works five. It takes the heaviest Monday to Sunday week of the link's days (or the heaviest month, which may start on any of them), and a pattern nobody follows isn't checked.
+- A pattern with `monthly_compensation` (the 12x36) has no daily limit and checks the weekly limit by the average of each calendar month (Decreto 13.173/2026, art. 3º).
 - `findDayRegimeLimitBreaks` checks the same limits over an employee's days (the rest swaps of the employee requests).
 - `findWeeklyRestBreaks` and `findSundayRestBreaks` check each employee's days, never the company's opening days, since each employee follows a schedule of their own: the weeks (by the version in effect on their Monday) or the months below the rests, the months whose moved rests weren't compensated, the runs of more than 6 workdays outside the `week` mode and the Sunday that completes the interval without a Sunday off (by the employee's `sex`). A day off is an `off` day, a holiday included, and a week or a month with a day without a schedule isn't checked.

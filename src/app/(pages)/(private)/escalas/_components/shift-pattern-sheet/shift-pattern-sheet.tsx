@@ -1,6 +1,7 @@
 'use client'
 
-import { CalendarPlus, Pencil } from 'lucide-react'
+import { CalendarPlus, Copy, Pencil } from 'lucide-react'
+import { usePathname, useRouter } from 'next/navigation'
 import { type ReactElement, useState } from 'react'
 
 import { Button } from '@/app/components/ui/shadcn/button'
@@ -19,6 +20,7 @@ import type { TShiftPatternFormValues, TShiftPatternSheetMode } from './types'
 
 const TITLES: Record<TShiftPatternSheetMode, string> = {
   create: 'Cadastrar escala',
+  duplicate: 'Duplicar escala',
   'new-version': 'Nova versão',
   'edit-version': 'Editar versão'
 }
@@ -39,6 +41,15 @@ const Trigger = ({
         render={<Button variant="outline" />}
       >
         {TITLES.create}
+      </SheetTrigger>
+    )
+  }
+  if (mode === 'duplicate') {
+    return (
+      <SheetTrigger
+        render={<Button variant="ghost" size="icon" aria-label={label} />}
+      >
+        <Copy aria-hidden="true" />
       </SheetTrigger>
     )
   }
@@ -67,18 +78,27 @@ export const ShiftPatternSheet = ({
   label,
   triggerId,
   description,
-  defaultValues
+  defaultValues,
+  defaultOpen = false
 }: {
   mode: TShiftPatternSheetMode
   label?: string
   triggerId?: string
   description: string
   defaultValues: TShiftPatternFormValues
+  defaultOpen?: boolean
 }) => {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
+  const router = useRouter()
+  const pathname = usePathname()
+  // The link that opened the form leaves its parameter, which would open it again on a reload
+  const changeOpen = (next: boolean): void => {
+    setOpen(next)
+    if (!next && defaultOpen) router.replace(pathname, { scroll: false })
+  }
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={changeOpen}>
       <Trigger mode={mode} label={label} id={triggerId} />
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-3xl">
         <SheetHeader>
@@ -88,7 +108,7 @@ export const ShiftPatternSheet = ({
         <ShiftPatternForm
           mode={mode}
           defaultValues={defaultValues}
-          onSaved={() => setOpen(false)}
+          onSaved={() => changeOpen(false)}
         />
       </SheetContent>
     </Sheet>

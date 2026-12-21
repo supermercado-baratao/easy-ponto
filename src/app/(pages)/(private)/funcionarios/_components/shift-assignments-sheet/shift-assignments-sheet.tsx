@@ -33,11 +33,12 @@ import type {
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import type { TAssignmentRestBreak } from '@/models/rest-restriction/types'
+import { getCycleDayWeek } from '@/models/shift-pattern/utils'
 
 import { remove } from './actions'
 import { ShiftAssignmentForm } from './shift-assignment-form'
 import type { TRemoveState, TShiftAssignmentFormValues } from './types'
-import { formatAssignmentPeriod } from './utils'
+import { formatAssignmentDetails, formatAssignmentPeriod } from './utils'
 
 const RemoveAssignmentButton = ({
   id,
@@ -152,7 +153,9 @@ const toFormValues = (
         shiftPatternId: assignment.shiftPatternId,
         startDate: assignment.startDate,
         endDate: assignment.endDate ?? '',
-        cycleStartDay: String(assignment.cycleStartDay)
+        cycleStartDay: String(assignment.cycleStartDay),
+        startWeek: String(getCycleDayWeek(assignment.cycleStartDay)),
+        daysOff: assignment.daysOff.join(',')
       }
     : { userId }
 
@@ -181,6 +184,9 @@ export const ShiftAssignmentsSheet = ({
   const getEditButtonId = (assignmentId: string): string =>
     `${id}-edit-${assignmentId}`
   const namesById = new Map(shiftPatterns.map(({ id, name }) => [id, name]))
+  const patternsById = new Map(
+    shiftPatterns.map((shiftPattern) => [shiftPattern.id, shiftPattern])
+  )
 
   // The list takes the place of the form in the same sheet, so the focus goes back to the button that opened it
   useEffect(() => {
@@ -255,7 +261,10 @@ export const ShiftAssignmentsSheet = ({
                       <div className="flex flex-col gap-1">
                         <span className="font-medium">{shiftPatternName}</span>
                         <span className="text-sm text-muted-foreground">
-                          {`${period}, a partir do dia ${assignment.cycleStartDay} do ciclo`}
+                          {formatAssignmentDetails(
+                            assignment,
+                            patternsById.get(assignment.shiftPatternId)!
+                          )}
                         </span>
                         {restBreaks[assignment.id] && (
                           <RestBreaks breaks={restBreaks[assignment.id]} />
@@ -302,9 +311,12 @@ export const ShiftAssignmentsSheet = ({
               </Button>
             ) : (
               <p className="text-sm">
-                Cadastre as escalas da empresa em{' '}
-                <Link href="/escalas" className="underline underline-offset-4">
-                  Escalas
+                Nenhuma escala cadastrada.{' '}
+                <Link
+                  href="/escalas?nova=1"
+                  className="underline underline-offset-4"
+                >
+                  Cadastrar escala
                 </Link>
               </p>
             )}

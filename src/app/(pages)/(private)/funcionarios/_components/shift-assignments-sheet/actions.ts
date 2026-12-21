@@ -18,7 +18,10 @@ export const save = async (
   formData: FormData
 ): Promise<TShiftAssignmentFormState> => {
   const { company, actor } = await requireEditor()
-  const values = Object.fromEntries(formData) as TShiftAssignmentFormValues
+  const values = {
+    ...Object.fromEntries(formData),
+    daysOff: formData.getAll('daysOff[]').join(',')
+  } as TShiftAssignmentFormValues
   formData.set('companyId', company.id)
   const { success, errors, fatalError, message, action } = formData.get('id')
     ? await handleFormAction(

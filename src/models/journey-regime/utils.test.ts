@@ -4,6 +4,7 @@ import { dayjs } from '@/infra/dayjs'
 import type { TCycleDayTimes } from '@/models/shift-pattern/utils'
 
 import {
+  findAssignmentRegimeLimitBreaks,
   findDayRegimeLimitBreaks,
   findExceptionStart,
   findRegimeLimitBreaks,
@@ -18,6 +19,8 @@ import {
 } from './utils'
 
 type TInput = Parameters<typeof findRegimeLimitBreaks>[0]
+
+type TAssignmentInput = Parameters<typeof findAssignmentRegimeLimitBreaks>[0]
 
 const VERSIONS = [
   { id: 'forty-two', startDate: '2026-12-16' },
@@ -225,7 +228,7 @@ const fiveByTwo = [
 const twelveByThirtySix = [work(420, 1140), OFF]
 
 describe('findRegimeLimitBreaks', () => {
-  test('Finds the heaviest day over the daily limit and the week over the weekly one', () => {
+  test('Finds the heaviest day over the daily limit', () => {
     expect(
       findRegimeLimitBreaks({
         shiftPattern: pattern(fiveByTwo),
@@ -242,57 +245,7 @@ describe('findRegimeLimitBreaks', () => {
         regimeVersionId: 'forty',
         minutes: 540,
         limitMinutes: 480
-      },
-      {
-        limit: 'weekly',
-        mode: 'week',
-        date: '2026-12-01',
-        versionId: 'version',
-        regimeVersionId: 'forty',
-        minutes: 540 + 4 * 480,
-        limitMinutes: 40 * 60
       }
-    ])
-  })
-
-  test('Takes the week a cycle longer than 7 days can reach from any of its days', () => {
-    const cycle = [
-      ...Array.from({ length: 6 }, () => work(480, 960)),
-      OFF,
-      ...Array.from({ length: 4 }, () => work(480, 960)),
-      OFF,
-      OFF,
-      OFF
-    ]
-    const [weekly] = findRegimeLimitBreaks({
-      shiftPattern: pattern(cycle),
-      regimeVersions: [regime('forty-four', '1988-10-05', 44 * 60)],
-      initialDate: '2026-12-01',
-      finalDate: '2026-12-01'
-    })
-    expect(weekly).toMatchObject({ limit: 'weekly', minutes: 48 * 60 })
-  })
-
-  test('Starts each break on the date the version of the regime lowers the limit', () => {
-    const breaks = findRegimeLimitBreaks({
-      shiftPattern: pattern([
-        ...Array.from({ length: 6 }, () => work(480, 920)),
-        OFF
-      ]),
-      regimeVersions: [
-        regime('forty-four', '1988-10-05', 44 * 60),
-        regime('forty-two', '2026-12-16', 42 * 60)
-      ],
-      initialDate: '2026-12-01',
-      finalDate: '2027-01-31'
-    })
-    expect(breaks).toEqual([
-      expect.objectContaining({
-        limit: 'weekly',
-        date: '2026-12-16',
-        regimeVersionId: 'forty-two',
-        minutes: 6 * 440
-      })
     ])
   })
 
@@ -318,19 +271,154 @@ describe('findRegimeLimitBreaks', () => {
     ).toEqual([])
   })
 
-  test('Measures the weekly average of each month in the month-average mode', () => {
-    const shiftPattern = pattern([
-      ...Array.from({ length: 6 }, () => work(480, 920)),
-      OFF
-    ])
+  test('Leaves the daily limit out of a compensated pattern', () => {
     expect(
       findRegimeLimitBreaks({
-        shiftPattern,
+        shiftPattern: pattern(twelveByThirtySix, {
+          monthlyCompensation: true
+        }),
+        regimeVersions: [regime('forty-two', '2026-12-16', 42 * 60)],
+        initialDate: '2027-01-01',
+        finalDate: '2027-01-31'
+      })
+    ).toEqual([])
+  })
+})
+
+const sixByOne = [...Array.from({ length: 6 }, () => work(480, 920)), OFF]
+
+const link = (
+  shiftPattern: TInput['shiftPattern'],
+  {
+    // A Monday
+    startDate = '2026-01-05',
+    endDate = null,
+    cycleStartDay = 1,
+    daysOff = []
+  }: {
+    startDate?: string
+    endDate?: string | null
+    cycleStartDay?: number
+    daysOff?: number[]
+  } = {}
+): TAssignmentInput['assignment'] => ({
+  startDate,
+  endDate,
+  cycleStartDay,
+  daysOff,
+  shiftPattern
+})
+
+describe('findAssignmentRegimeLimitBreaks', () => {
+  test('Leaves the fixed days off out of the week, so six days of the pattern pass the limit only for whoever works them', () => {
+    const shiftPattern = pattern([
+      ...Array.from({ length: 6 }, () => work(480, 960)),
+      OFF
+    ])
+    const input = {
+      regimeVersions: [regime('forty-four', '1988-10-05', 44 * 60)],
+      initialDate: '2026-12-01',
+      finalDate: '2026-12-31'
+    }
+    expect(
+      findAssignmentRegimeLimitBreaks({
+        assignment: link(shiftPattern),
+        ...input
+      })
+    ).toEqual([
+      {
+        limit: 'weekly',
+        mode: 'week',
+        date: '2026-12-01',
+        versionId: 'version',
+        regimeVersionId: 'forty-four',
+        minutes: 48 * 60,
+        limitMinutes: 44 * 60
+      }
+    ])
+    expect(
+      findAssignmentRegimeLimitBreaks({
+        // Saturday
+        assignment: link(shiftPattern, { daysOff: [6] }),
+        ...input
+      })
+    ).toEqual([])
+  })
+
+  test('Checks the Monday to Sunday weeks of the link, from its cycle day', () => {
+    // Two weeks: 6 workdays and 4 workdays of 8 hours
+    const shiftPattern = pattern([
+      ...Array.from({ length: 6 }, () => work(480, 960)),
+      OFF,
+      ...Array.from({ length: 4 }, () => work(480, 960)),
+      OFF,
+      OFF,
+      OFF
+    ])
+    const input = {
+      regimeVersions: [regime('forty-four', '1988-10-05', 44 * 60)],
+      initialDate: '2026-12-01',
+      finalDate: '2026-12-01'
+    }
+    const [weekly] = findAssignmentRegimeLimitBreaks({
+      assignment: link(shiftPattern),
+      ...input
+    })
+    expect(weekly).toMatchObject({ limit: 'weekly', minutes: 48 * 60 })
+    // From day 6 on a Monday, each week holds 5 workdays, so none passes 44 hours
+    expect(
+      findAssignmentRegimeLimitBreaks({
+        assignment: link(shiftPattern, { cycleStartDay: 6 }),
+        ...input
+      })
+    ).toEqual([])
+  })
+
+  test('Starts each break on the date the version of the regime lowers the limit', () => {
+    const assignment = link(pattern(sixByOne))
+    expect(
+      findAssignmentRegimeLimitBreaks({
+        assignment,
         regimeVersions: [
-          regime('forty-four', '1988-10-05', 44 * 60, 'month-average')
+          regime('forty-four', '1988-10-05', 44 * 60),
+          regime('forty-two', '2026-12-16', 42 * 60)
         ],
-        initialDate: '2026-11-01',
-        finalDate: '2026-11-30'
+        initialDate: '2026-12-01',
+        finalDate: '2027-01-31'
+      })
+    ).toEqual([
+      expect.objectContaining({
+        limit: 'weekly',
+        date: '2026-12-16',
+        regimeVersionId: 'forty-two',
+        minutes: 6 * 440
+      })
+    ])
+  })
+
+  test('Skips the days out of the link', () => {
+    const assignment = link(pattern(sixByOne), { endDate: '2026-11-30' })
+    expect(
+      findAssignmentRegimeLimitBreaks({
+        assignment,
+        regimeVersions: [regime('forty-two', '2026-12-16', 42 * 60)],
+        initialDate: '2026-12-01',
+        finalDate: '2027-01-31'
+      })
+    ).toEqual([])
+  })
+
+  test('Measures the weekly average of each month in the month-average mode', () => {
+    const regimeVersions = [
+      regime('forty-four', '1988-10-05', 44 * 60, 'month-average')
+    ]
+    const period = { initialDate: '2026-11-01', finalDate: '2026-11-30' }
+    const shiftPattern = pattern(sixByOne)
+    expect(
+      findAssignmentRegimeLimitBreaks({
+        assignment: link(shiftPattern),
+        regimeVersions,
+        ...period
       })
     ).toEqual([
       expect.objectContaining({
@@ -339,25 +427,33 @@ describe('findRegimeLimitBreaks', () => {
         minutes: Math.round((26 * 440 * 7) / 30)
       })
     ])
+    expect(
+      findAssignmentRegimeLimitBreaks({
+        // Monday
+        assignment: link(shiftPattern, { daysOff: [1] }),
+        regimeVersions,
+        ...period
+      })
+    ).toEqual([])
   })
 
-  test('Leaves the daily limit out of a compensated pattern and checks its month average', () => {
+  test('Checks the month average of a compensated pattern', () => {
     const regimeVersions = [regime('forty-two', '2026-12-16', 42 * 60)]
+    const assignment = link(
+      pattern(twelveByThirtySix, { monthlyCompensation: true }),
+      { startDate: '2027-01-01' }
+    )
     expect(
-      findRegimeLimitBreaks({
-        shiftPattern: pattern(twelveByThirtySix, {
-          monthlyCompensation: true
-        }),
+      findAssignmentRegimeLimitBreaks({
+        assignment,
         regimeVersions,
         initialDate: '2027-04-01',
         finalDate: '2027-04-30'
       })
     ).toEqual([])
     expect(
-      findRegimeLimitBreaks({
-        shiftPattern: pattern(twelveByThirtySix, {
-          monthlyCompensation: true
-        }),
+      findAssignmentRegimeLimitBreaks({
+        assignment,
         regimeVersions,
         initialDate: '2027-01-01',
         finalDate: '2027-01-31'

@@ -18,7 +18,12 @@ import {
   type TAuditSource
 } from '@/models/audit-event/utils'
 import { ShiftPatternNotFoundError } from '@/models/shift-pattern/errors'
-import { selectVersionInEffect } from '@/models/shift-pattern/utils'
+import {
+  DAYS_PER_WEEK,
+  getWeeklyCycleDay,
+  isWeekly,
+  selectVersionInEffect
+} from '@/models/shift-pattern/utils'
 import { INACTIVE_USER_STATUSES } from '@/models/user/utils'
 import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
 import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
@@ -66,6 +71,8 @@ import {
   type TShiftAdjustmentKind
 } from './utils'
 
+const WEEKDAY_NAMES = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+
 const toAssignmentSnapshot = (
   assignment: ShiftAssignment,
   shiftPatternName: string
@@ -73,7 +80,11 @@ const toAssignmentSnapshot = (
   shiftPattern: shiftPatternName,
   startDate: assignment.startDate,
   endDate: assignment.endDate,
-  cycleStartDay: assignment.cycleStartDay
+  cycleStartDay: assignment.cycleStartDay,
+  daysOff:
+    assignment.daysOff.length > 0
+      ? assignment.daysOff.map((weekday) => WEEKDAY_NAMES[weekday]).join(', ')
+      : null
 })
 
 export const buildAssignmentEvent = ({
@@ -193,16 +204,23 @@ const findShiftPattern = async (
   return shiftPattern
 }
 
-// The pattern's end and cycle are the same for every employee, so a link many employees share checks them once
-const assertFitsShiftPattern = (
+type TCycleStart = { cycleStartDay: number | null; startWeek: number | null }
+
+// A pattern of one week has no week to pick, so a link without one starts on the first
+const getStartWeek = ({ startWeek }: TCycleStart): number =>
+  startWeek === null ? 1 : startWeek
+
+// The pattern's end and cycle are the same for every employee, so a link many employees share checks them
+// once, and gives back each employee's cycle day
+const resolveCycleStartDays = (
   shiftPattern: TShiftPatternWithVersions,
   {
     startDate,
     endDate,
-    cycleStartDays
-  }: { startDate: string; endDate: string | null; cycleStartDays: number[] },
-  cycleStartDayPath: string
-): void => {
+    starts
+  }: { startDate: string; endDate: string | null; starts: TCycleStart[] },
+  paths: { cycleStartDay: string; startWeek: string; missing: string }
+): number[] => {
   // A day past the pattern's end follows no version, so a link can't reach it (#293)
   if (shiftPattern.endDate !== null) {
     const patternEnd = dayjs(shiftPattern.endDate).format('DD/MM/YYYY')
@@ -222,18 +240,41 @@ const assertFitsShiftPattern = (
     }
   }
   const version = selectVersionInEffect(shiftPattern.versions, startDate)
-  const outside = version
-    ? cycleStartDays.find((day) => day > version.cycleLength)
-    : undefined
-  if (version && outside !== undefined) {
-    throwFieldError(
-      cycleStartDayPath,
-      version.cycleLength === 1
-        ? 'O ciclo da escala tem 1 dia'
-        : `O ciclo da escala tem ${version.cycleLength} dias`,
-      outside
+  const cycleLength = version?.cycleLength ?? Infinity
+
+  // A weekly cycle starts on Monday, so the week and the weekday of the start give the cycle day (#299)
+  if (isWeekly(shiftPattern)) {
+    const weeks = cycleLength / DAYS_PER_WEEK
+    const outside = starts.find((start) => getStartWeek(start) > weeks)
+    if (outside) {
+      throwFieldError(
+        paths.startWeek,
+        weeks === 1 ? 'A escala tem 1 semana' : `A escala tem ${weeks} semanas`,
+        outside.startWeek!
+      )
+    }
+    return starts.map((start) =>
+      getWeeklyCycleDay(getStartWeek(start), startDate)
     )
   }
+
+  const missing = starts.find(({ cycleStartDay }) => cycleStartDay === null)
+  if (missing) {
+    throwFieldError(paths.cycleStartDay, paths.missing, '')
+  }
+  const outside = starts.find(
+    ({ cycleStartDay }) => cycleStartDay! > cycleLength
+  )
+  if (outside) {
+    throwFieldError(
+      paths.cycleStartDay,
+      cycleLength === 1
+        ? 'O ciclo da escala tem 1 dia'
+        : `O ciclo da escala tem ${cycleLength} dias`,
+      outside.cycleStartDay!
+    )
+  }
+  return starts.map(({ cycleStartDay }) => cycleStartDay!)
 }
 
 const validateAssignment = async ({
@@ -243,27 +284,47 @@ const validateAssignment = async ({
   shiftPatternId,
   startDate,
   endDate,
-  cycleStartDay
-}: Omit<ShiftAssignment, 'id' | 'createdAt' | 'updatedAt'> & {
-  id?: string
-  companyId: string
-}): Promise<TShiftPatternWithVersions> => {
+  cycleStartDay,
+  startWeek,
+  daysOff
+}: Pick<
+  ShiftAssignment,
+  'userId' | 'shiftPatternId' | 'startDate' | 'endDate' | 'daysOff'
+> &
+  TCycleStart & {
+    id?: string
+    companyId: string
+  }): Promise<{
+  shiftPattern: TShiftPatternWithVersions
+  cycleStartDay: number
+}> => {
   await assertUserInCompany({ userId, companyId })
   const shiftPattern = await findShiftPattern(shiftPatternId, companyId)
-  assertFitsShiftPattern(
+  const [resolvedCycleStartDay] = resolveCycleStartDays(
     shiftPattern,
-    { startDate, endDate, cycleStartDays: [cycleStartDay] },
-    'cycleStartDay'
+    { startDate, endDate, starts: [{ cycleStartDay, startWeek }] },
+    {
+      cycleStartDay: 'cycleStartDay',
+      startWeek: 'startWeek',
+      missing: 'Selecione o dia do ciclo'
+    }
   )
 
   const saved = await shiftAssignmentRepository.findManyByUserIds([userId])
   const others = saved.filter((assignment) => assignment.id !== id)
   const conflict = findShiftConflict(
-    { id: id ?? '', startDate, endDate, cycleStartDay, shiftPattern },
+    {
+      id: id ?? '',
+      startDate,
+      endDate,
+      cycleStartDay: resolvedCycleStartDay,
+      daysOff,
+      shiftPattern
+    },
     others
   )
   if (conflict) throw new ShiftConflictError(conflict)
-  return shiftPattern
+  return { shiftPattern, cycleStartDay: resolvedCycleStartDay }
 }
 
 const findManyByUserId = async (
@@ -287,17 +348,11 @@ const create = async (
   actor: TAuditActor
 ): Promise<ShiftAssignment> => {
   const validData = createSchema.parse(data)
-  const shiftPattern = await validateAssignment(validData)
-  const {
-    companyId,
-    userId,
-    shiftPatternId,
-    startDate,
-    endDate,
-    cycleStartDay
-  } = validData
+  const { shiftPattern, cycleStartDay } = await validateAssignment(validData)
+  const { companyId, userId, shiftPatternId, startDate, endDate, daysOff } =
+    validData
   return await shiftAssignmentRepository.create(
-    { userId, shiftPatternId, startDate, endDate, cycleStartDay },
+    { userId, shiftPatternId, startDate, endDate, cycleStartDay, daysOff },
     (row) =>
       buildAssignmentEvent({
         actor,
@@ -322,15 +377,20 @@ const createMany = async (
     assignments
   } = createManySchema.parse(data)
   const shiftPattern = await findShiftPattern(shiftPatternId, companyId)
-  assertFitsShiftPattern(
+  const cycleStartDays = resolveCycleStartDays(
     shiftPattern,
+    { startDate, endDate, starts: assignments },
     {
-      startDate,
-      endDate,
-      cycleStartDays: assignments.map(({ cycleStartDay }) => cycleStartDay)
-    },
-    'cycleStartDays'
+      cycleStartDay: 'cycleStartDays',
+      startWeek: 'startWeeks',
+      missing: 'Selecione o dia do ciclo de cada funcionário marcado'
+    }
   )
+  const links = assignments.map(({ userId, daysOff }, index) => ({
+    userId,
+    daysOff,
+    cycleStartDay: cycleStartDays[index]
+  }))
 
   const userIds = assignments.map(({ userId }) => userId)
   const [companyUserIds, saved] = await Promise.all([
@@ -343,7 +403,7 @@ const createMany = async (
     before: TShiftAssignmentWithPattern
     after: TShiftAssignmentWithPattern
   }[] = []
-  for (const { userId, cycleStartDay } of assignments) {
+  for (const { userId, cycleStartDay, daysOff } of links) {
     if (!inCompany.has(userId)) {
       refused.push({ userId, message: 'O funcionário não foi encontrado.' })
       continue
@@ -360,7 +420,7 @@ const createMany = async (
         assignment
     )
     const conflict = findShiftConflict(
-      { id: '', startDate, endDate, cycleStartDay, shiftPattern },
+      { id: '', startDate, endDate, cycleStartDay, daysOff, shiftPattern },
       others
     )
     if (conflict) {
@@ -386,12 +446,13 @@ const createMany = async (
               endDate: closings[0].after.endDate!
             }
           : null,
-      assignments: assignments.map(({ userId, cycleStartDay }) => ({
+      assignments: links.map(({ userId, cycleStartDay, daysOff }) => ({
         userId,
         shiftPatternId,
         startDate,
         endDate,
-        cycleStartDay
+        cycleStartDay,
+        daysOff
       }))
     },
     ({ created, closed }) => [
@@ -449,7 +510,7 @@ const update = async (
       `ShiftAssignment ${id} not found for user ${userId}`
     )
   }
-  const shiftPattern = await validateAssignment(validData)
+  const { shiftPattern, cycleStartDay } = await validateAssignment(validData)
   const previousName =
     assignment.shiftPatternId === shiftPattern.id
       ? shiftPattern.name
@@ -460,7 +521,8 @@ const update = async (
       shiftPatternId,
       startDate,
       endDate,
-      cycleStartDay: validData.cycleStartDay
+      cycleStartDay,
+      daysOff: validData.daysOff
     },
     (row) =>
       buildAssignmentEvent({

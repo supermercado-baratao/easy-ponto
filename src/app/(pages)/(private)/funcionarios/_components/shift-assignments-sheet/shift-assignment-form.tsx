@@ -1,19 +1,27 @@
 'use client'
 
+import Link from 'next/link'
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { DaysOffField } from '@/app/components/blocks/days-off-field'
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { SheetFooter } from '@/app/components/ui/shadcn/sheet'
+import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
 import { formatDayTimes } from '@/app/utils/shift-pattern'
 import type {
   TShiftPatternVersionWithDays,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
-import { selectVersionInEffect } from '@/models/shift-pattern/utils'
+import {
+  DAYS_PER_WEEK,
+  getWeekLabel,
+  isWeekly,
+  selectVersionInEffect
+} from '@/models/shift-pattern/utils'
 
 import { save } from './actions'
 import type {
@@ -39,6 +47,9 @@ export const ShiftAssignmentForm = ({
   const [startDate, setStartDate] = useState(defaultValues.startDate)
   const [cycleStartDay, setCycleStartDay] = useState(
     defaultValues.cycleStartDay
+  )
+  const [daysOff, setDaysOff] = useState(
+    defaultValues.daysOff ? defaultValues.daysOff.split(',') : []
   )
   const findVersion = (
     patternId: string | undefined,
@@ -66,6 +77,9 @@ export const ShiftAssignmentForm = ({
         setShiftPatternId(result.values.shiftPatternId)
         setStartDate(result.values.startDate)
         setCycleStartDay(result.values.cycleStartDay)
+        setDaysOff(
+          result.values.daysOff ? result.values.daysOff.split(',') : []
+        )
         setMounted({
           versionId:
             findVersion(result.values.shiftPatternId, result.values.startDate)
@@ -77,6 +91,7 @@ export const ShiftAssignmentForm = ({
     },
     initialState
   )
+  const resetKey = useResetKey(state)
   const id = useId()
   const formId = `${id}-form`
   const formReference = useRef<HTMLFormElement>(null)
@@ -99,7 +114,9 @@ export const ShiftAssignmentForm = ({
 
     if (state.errors) {
       formReference.current
-        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.querySelector<HTMLElement>(
+          '[aria-invalid="true"], fieldset[data-invalid="true"]'
+        )
         ?.focus()
       return
     }
@@ -109,6 +126,12 @@ export const ShiftAssignmentForm = ({
 
   const shiftPattern = shiftPatterns.find(({ id }) => id === shiftPatternId)
   const version = findVersion(shiftPatternId, startDate)
+  const weekly = !!shiftPattern && isWeekly(shiftPattern)
+  const weeks = version ? Math.max(version.cycleLength / DAYS_PER_WEEK, 1) : 1
+  const weekOptions = Array.from({ length: weeks }, (_, index) => ({
+    value: String(index + 1),
+    label: `Semana ${getWeekLabel(index + 1)}`
+  }))
   const cycleDayOptions =
     version?.days.map((day) => ({
       value: String(day.cycleDay),
@@ -150,6 +173,15 @@ export const ShiftAssignmentForm = ({
           }
           error={state.errors?.shiftPatternId}
         />
+        <p className="-mt-2 text-sm text-muted-foreground">
+          Não encontrou a escala?{' '}
+          <Link
+            href="/escalas?nova=1"
+            className="text-foreground underline underline-offset-4"
+          >
+            Cadastrar escala
+          </Link>
+        </p>
         <FormField
           id={`${id}-start-date`}
           name="startDate"
@@ -159,24 +191,53 @@ export const ShiftAssignmentForm = ({
           onChange={(event) => setStartDate(event.currentTarget.value)}
           error={state.errors?.startDate}
         />
-        {/* The days come from the version in effect, so another version mounts the select again */}
-        <Select
-          key={versionId}
-          id={`${id}-cycle-start-day`}
-          name="cycleStartDay"
-          label="Dia do ciclo no início"
-          placeholder={
-            shiftPattern
-              ? 'Selecione o dia do ciclo'
-              : 'Selecione a escala antes'
-          }
-          options={cycleDayOptions}
-          defaultValue={defaultCycleStartDay}
-          onValueChange={(value) =>
-            setCycleStartDay(value === null ? '' : value)
-          }
-          disabled={!shiftPattern}
-          error={state.errors?.cycleStartDay}
+        {/* A weekly pattern follows the weekday, so it only asks for the week, and only when it has many (#299) */}
+        {weekly ? (
+          weeks > 1 && (
+            <Select
+              key={`week-${versionId}`}
+              id={`${id}-start-week`}
+              name="startWeek"
+              label="Semana no início"
+              description="A semana da escala em que o funcionário está na data de início."
+              placeholder="Selecione a semana"
+              options={weekOptions}
+              defaultValue={
+                weekOptions.some(({ value }) => value === values.startWeek)
+                  ? values.startWeek
+                  : '1'
+              }
+              error={state.errors?.startWeek}
+            />
+          )
+        ) : (
+          // The days come from the version in effect, so another version mounts the select again
+          <Select
+            key={versionId}
+            id={`${id}-cycle-start-day`}
+            name="cycleStartDay"
+            label="Dia do ciclo no início"
+            placeholder={
+              shiftPattern
+                ? 'Selecione o dia do ciclo'
+                : 'Selecione a escala antes'
+            }
+            options={cycleDayOptions}
+            defaultValue={defaultCycleStartDay}
+            onValueChange={(value) =>
+              setCycleStartDay(value === null ? '' : value)
+            }
+            disabled={!shiftPattern}
+            error={state.errors?.cycleStartDay}
+          />
+        )}
+        <DaysOffField
+          id={`${id}-days-off`}
+          name="daysOff[]"
+          resetKey={resetKey}
+          value={daysOff}
+          onChange={setDaysOff}
+          error={state.errors?.daysOff}
         />
         <FormField
           id={`${id}-end-date`}

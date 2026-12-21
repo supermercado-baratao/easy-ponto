@@ -9,7 +9,10 @@ export type TShiftAssignmentFormValues = Partial<
     | 'shiftPatternId'
     | 'startDate'
     | 'endDate'
-    | 'cycleStartDay',
+    | 'cycleStartDay'
+    | 'startWeek'
+    // The weekdays joined by commas, since the form data holds one value per name
+    | 'daysOff',
     string
   >
 >
