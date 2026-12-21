@@ -1,8 +1,8 @@
 'use client'
 
 import { Pencil } from 'lucide-react'
-import { useState } from 'react'
 
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
@@ -12,6 +12,7 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
+import { useCreateSheet } from '@/app/hooks/use-create-sheet'
 import type { JobFunction } from '@/infra/database/types'
 
 import { CREATE_FUNCTION_BUTTON_ID } from '../utils'
@@ -20,12 +21,14 @@ import type { TJobFunctionFormValues } from './types'
 
 export const JobFunctionSheet = ({
   jobFunction,
-  defaultValues
+  defaultValues,
+  defaultOpen = false
 }: {
   jobFunction?: JobFunction
   defaultValues: TJobFunctionFormValues
+  defaultOpen?: boolean
 }) => {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useCreateSheet(defaultOpen)
   const title = jobFunction ? 'Editar função' : 'Cadastrar função'
 
   return (
@@ -33,9 +36,9 @@ export const JobFunctionSheet = ({
       {jobFunction ? (
         <SheetTrigger
           render={
-            <Button
+            <IconButton
+              tooltip="Editar"
               variant="ghost"
-              size="icon"
               aria-label={`Editar ${jobFunction.name}`}
             />
           }

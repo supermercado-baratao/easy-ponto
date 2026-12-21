@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { MissingRecord } from '@/app/components/blocks/missing-record'
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
@@ -17,6 +18,7 @@ import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
+import { getCreateHref } from '@/app/utils/create-link'
 import {
   CONSTRAINT_LABELS,
   HOLIDAY_REST_LABELS,
@@ -235,9 +237,12 @@ export const RestRuleForm = ({
               })}
             </div>
           ) : (
-            <FieldDescription>
-              Nenhuma escala cadastrada em Escalas.
-            </FieldDescription>
+            <MissingRecord
+              message="Nenhuma escala cadastrada."
+              linkLabel="Cadastrar escala"
+              href={getCreateHref('/escalas')}
+              newTab
+            />
           )}
           {errors.shiftPatternIds && (
             <FieldError id={`${id}-patterns-error`}>

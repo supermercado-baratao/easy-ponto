@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react'
 import { useActionState, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -60,9 +61,9 @@ export const RemoveVersionButton = ({
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
         render={
-          <Button
+          <IconButton
+            tooltip="Remover"
             variant="ghost"
-            size="icon"
             aria-label={`Remover a versão de ${startDate}`}
           />
         }

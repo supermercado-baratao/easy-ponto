@@ -1,3 +1,4 @@
+import { EmptyList } from '@/app/components/blocks/empty-list'
 import { Header } from '@/app/components/blocks/header'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 
@@ -7,6 +8,7 @@ import { RestRestrictionsTable } from './rest-restrictions-table'
 import { RestRuleSheet } from './rest-rule-sheet/rest-rule-sheet'
 import { RestRulesTable } from './rest-rules-table'
 import type { TRestRulesPageData } from './types'
+import { CREATE_RULE_BUTTON_ID } from './utils'
 
 export const MainContent = ({
   rules,
@@ -43,12 +45,22 @@ export const MainContent = ({
           canEdit={canEdit}
         />
       ) : (
-        <div className="flex flex-col gap-1 text-sm text-muted-foreground">
-          <p>Nenhuma regra de folga cadastrada</p>
-          {canEdit && (
-            <p>Sem uma regra, as folgas seguem a escala de cada funcionário.</p>
-          )}
-        </div>
+        <EmptyList
+          title="Nenhuma regra de folga cadastrada"
+          description={
+            canEdit
+              ? 'Sem uma regra, as folgas seguem a escala de cada funcionário.'
+              : undefined
+          }
+          create={
+            canEdit
+              ? {
+                  label: 'Cadastrar a primeira regra de folga',
+                  buttonId: CREATE_RULE_BUTTON_ID
+                }
+              : undefined
+          }
+        />
       )}
       <section
         aria-labelledby="rest-restrictions-title"

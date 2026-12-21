@@ -1,10 +1,11 @@
 'use client'
 
 import { CalendarRange, Pencil, Trash2, TriangleAlert } from 'lucide-react'
-import Link from 'next/link'
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { MissingRecord } from '@/app/components/blocks/missing-record'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -26,6 +27,7 @@ import {
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import { getCreateHref } from '@/app/utils/create-link'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
 import type {
   ShiftAssignment,
@@ -79,9 +81,9 @@ const RemoveAssignmentButton = ({
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
         render={
-          <Button
+          <IconButton
+            tooltip="Remover"
             variant="ghost"
-            size="icon"
             aria-label={`Remover a escala ${description}`}
           />
         }
@@ -224,9 +226,9 @@ export const ShiftAssignmentsSheet = ({
     >
       <SheetTrigger
         render={
-          <Button
+          <IconButton
+            tooltip="Escalas"
             variant="ghost"
-            size="icon"
             aria-label={`Escalas de ${name}`}
           />
         }
@@ -285,9 +287,9 @@ export const ShiftAssignmentsSheet = ({
                         />
                       </div>
                       <div className="flex">
-                        <Button
+                        <IconButton
+                          tooltip="Editar"
                           variant="ghost"
-                          size="icon"
                           id={getEditButtonId(assignment.id)}
                           aria-label={`Editar a escala ${description}`}
                           onClick={() =>
@@ -298,7 +300,7 @@ export const ShiftAssignmentsSheet = ({
                           }
                         >
                           <Pencil aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                         <RemoveAssignmentButton
                           id={assignment.id}
                           description={description}
@@ -324,15 +326,11 @@ export const ShiftAssignmentsSheet = ({
                 Vincular a uma escala
               </Button>
             ) : (
-              <p className="text-sm">
-                Nenhuma escala cadastrada.{' '}
-                <Link
-                  href="/escalas?nova=1"
-                  className="underline underline-offset-4"
-                >
-                  Cadastrar escala
-                </Link>
-              </p>
+              <MissingRecord
+                message="Nenhuma escala cadastrada."
+                linkLabel="Cadastrar escala"
+                href={getCreateHref('/escalas')}
+              />
             )}
           </div>
         )}

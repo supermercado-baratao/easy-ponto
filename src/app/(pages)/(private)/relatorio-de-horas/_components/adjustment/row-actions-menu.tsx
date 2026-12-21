@@ -3,6 +3,7 @@
 import { Ellipsis } from 'lucide-react'
 import { Fragment, useState } from 'react'
 
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -12,7 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@/app/components/ui/shadcn/alert-dialog'
-import { Button } from '@/app/components/ui/shadcn/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -66,9 +66,9 @@ export const RowActionsMenu = ({
         <DropdownMenuTrigger
           id={id}
           render={
-            <Button
+            <IconButton
+              tooltip="Ações"
               variant="ghost"
-              size="icon"
               aria-label={`Ações de ${name}`}
             />
           }

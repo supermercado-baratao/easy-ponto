@@ -1,7 +1,6 @@
 'use client'
 
 import { cn } from 'cn'
-import Link from 'next/link'
 import {
   type RefObject,
   useActionState,
@@ -13,6 +12,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
+import { MissingRecord } from '@/app/components/blocks/missing-record'
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Badge } from '@/app/components/ui/shadcn/badge'
@@ -25,6 +25,7 @@ import {
   SheetTitle
 } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import { getCreateHref } from '@/app/utils/create-link'
 import {
   getPunchRecordEventAuthor,
   getPunchRecordEventDescription,
@@ -80,18 +81,15 @@ const findReasonId = (
   )?.id ?? ''
 
 const NoReasons = ({ treatment }: { treatment: TPunchTreatment }) => (
-  <p className="text-sm text-muted-foreground">
-    {treatment === 'inclusion'
-      ? 'Nenhum motivo para incluir batidas. Cadastre os motivos em '
-      : 'Nenhum motivo para desconsiderar batidas. Cadastre os motivos em '}
-    <Link
-      href="/motivos-de-batida"
-      className="text-foreground underline underline-offset-4"
-    >
-      Motivos de Batida
-    </Link>
-    .
-  </p>
+  <MissingRecord
+    message={
+      treatment === 'inclusion'
+        ? 'Nenhum motivo para incluir batidas.'
+        : 'Nenhum motivo para desconsiderar batidas.'
+    }
+    linkLabel="Cadastrar motivo"
+    href={getCreateHref('/motivos-de-batida')}
+  />
 )
 
 const PunchRecordForm = ({

@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import Link from 'next/link'
 
+import { IconLink } from '@/app/components/ui/custom/icon-button'
 import { buttonVariants } from '@/app/components/ui/shadcn/button'
 import { MAX_YEAR, MIN_YEAR } from '@/constants/year'
 
@@ -24,13 +24,14 @@ export const YearNavigation = ({
   return (
     <nav aria-label="Ano" className="flex items-center gap-2">
       {year > MIN_YEAR ? (
-        <Link
+        <IconLink
+          tooltip="Ano anterior"
           href={getHref(year - 1)}
           aria-label="Ano anterior"
           className={buttonVariants({ variant: 'outline', size: 'icon' })}
         >
           <ChevronLeft aria-hidden="true" />
-        </Link>
+        </IconLink>
       ) : (
         <span aria-hidden="true" className="size-8" />
       )}
@@ -38,13 +39,14 @@ export const YearNavigation = ({
         {year}
       </h2>
       {year < MAX_YEAR ? (
-        <Link
+        <IconLink
+          tooltip="Próximo ano"
           href={getHref(year + 1)}
           aria-label="Próximo ano"
           className={buttonVariants({ variant: 'outline', size: 'icon' })}
         >
           <ChevronRight aria-hidden="true" />
-        </Link>
+        </IconLink>
       ) : (
         <span aria-hidden="true" className="size-8" />
       )}

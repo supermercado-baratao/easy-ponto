@@ -5,6 +5,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 
 import { ThemeProvider } from '../components/providers/theme-provider'
 import { Toaster } from '../components/ui/shadcn/sonner'
+import { TooltipProvider } from '../components/ui/shadcn/tooltip'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -40,7 +41,7 @@ const RootLayout = ({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          <TooltipProvider delay={300}>{children}</TooltipProvider>
           <Toaster position="top-right" />
         </ThemeProvider>
       </body>

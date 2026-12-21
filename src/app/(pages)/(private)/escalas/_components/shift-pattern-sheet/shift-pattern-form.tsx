@@ -5,6 +5,7 @@ import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormField, Select } from '@/app/components/ui/custom/form'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
@@ -613,10 +614,10 @@ export const ShiftPatternForm = ({
                         {` · ${isEmptyTimes(timeRow.times) ? '—' : formatDayLoad(timeRow.times, timeRow.normal)} por dia`}
                       </span>
                     </span>
-                    <Button
+                    <IconButton
+                      tooltip="Remover"
                       type="button"
                       variant="ghost"
-                      size="icon"
                       aria-label={`Remover o ${label.toLowerCase()}`}
                       onClick={() => {
                         setTimeRows((current) =>
@@ -626,7 +627,7 @@ export const ShiftPatternForm = ({
                       }}
                     >
                       <Trash2 aria-hidden="true" />
-                    </Button>
+                    </IconButton>
                   </div>
                   <TimeInputs
                     label={label}
@@ -818,12 +819,13 @@ export const ShiftPatternForm = ({
                         </span>
                       </span>
                       <div className="flex gap-1">
-                        <Button
+                        <IconButton
+                          tooltip="Copiar para os outros dias"
                           type="button"
                           variant="ghost"
-                          size="icon"
-                          aria-label={`Copiar o horário do ${dayLabel.toLowerCase()} para os outros dias`}
+                          aria-label={`Copiar para os outros dias o horário do ${dayLabel.toLowerCase()}`}
                           disabled={isEmptyTimes(times)}
+                          focusableWhenDisabled
                           onClick={() =>
                             setDayTimesList((current) =>
                               current.map((item, index) =>
@@ -833,17 +835,18 @@ export const ShiftPatternForm = ({
                           }
                         >
                           <Copy aria-hidden="true" />
-                        </Button>
-                        <Button
+                        </IconButton>
+                        <IconButton
+                          tooltip="Marcar como folga"
                           type="button"
                           variant="ghost"
-                          size="icon"
-                          aria-label={`Marcar o ${dayLabel.toLowerCase()} como folga`}
+                          aria-label={`Marcar como folga o ${dayLabel.toLowerCase()}`}
                           disabled={isEmptyTimes(times)}
+                          focusableWhenDisabled
                           onClick={() => updateDay(cycleDay, EMPTY_TIMES)}
                         >
                           <Eraser aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                       </div>
                     </div>
                     <TimeInputs

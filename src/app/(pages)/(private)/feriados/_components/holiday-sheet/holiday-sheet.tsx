@@ -5,6 +5,7 @@ import { useState } from 'react'
 
 import { HolidayForm } from '@/app/components/blocks/holiday-form/holiday-form'
 import type { THolidayFormValues } from '@/app/components/blocks/holiday-form/types'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
@@ -38,9 +39,9 @@ export const HolidaySheet = ({
       {holiday ? (
         <SheetTrigger
           render={
-            <Button
+            <IconButton
+              tooltip="Editar"
               variant="ghost"
-              size="icon"
               aria-label={`Editar ${getHolidayLabel(holiday)}`}
             />
           }

@@ -4,6 +4,7 @@ import { KeyRound } from 'lucide-react'
 import { useActionState, useState } from 'react'
 import { toast } from 'sonner'
 
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -52,9 +53,9 @@ export const ResetPasswordButton = ({
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
         render={
-          <Button
+          <IconButton
+            tooltip="Redefinir a senha"
             variant="ghost"
-            size="icon"
             aria-label={`Redefinir a senha de ${name}`}
           />
         }

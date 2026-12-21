@@ -415,11 +415,16 @@ test.describe('Shift patterns', () => {
     )
 
     await sheet.getByRole('button', { name: 'Vincular a uma escala' }).click()
-    await sheet.getByRole('link', { name: 'Cadastrar escala' }).click()
-    await expect(page).toHaveURL(/\/escalas\?nova=1$/)
+    const popupPromise = page.waitForEvent('popup')
+    await sheet
+      .getByRole('link', { name: 'Cadastrar escala (abre em outra aba)' })
+      .click()
+    const popup = await popupPromise
+    await expect(popup).toHaveURL(/\/escalas\?cadastrar$/)
     await expect(
-      page.getByRole('dialog', { name: 'Cadastrar escala' })
+      popup.getByRole('dialog', { name: 'Cadastrar escala' })
     ).toBeVisible()
+    await popup.close()
   })
 
   test('Creates a pattern with a month period and a monthly rotation, links two employees in each stage and swaps them', async ({

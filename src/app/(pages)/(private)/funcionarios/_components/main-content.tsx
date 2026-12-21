@@ -42,7 +42,8 @@ export const MainContent = ({
   retentions,
   deviceCommands,
   today,
-  canEdit
+  canEdit,
+  openCreate
 }: {
   users: TUserWithOrganization[]
   employeeList: TEmployeeListRow[]
@@ -60,12 +61,13 @@ export const MainContent = ({
   deviceCommands: Record<string, TDeviceCommandSummary>
   today: string
   canEdit: boolean
+  openCreate: boolean
 }) => (
   <>
     <Header title="Funcionários">
       {(users.length > 0 || canEdit) && (
         <div className="flex gap-2 print:hidden">
-          {canEdit && <CreateUserSheet />}
+          {canEdit && <CreateUserSheet defaultOpen={openCreate} />}
           {users.length > 0 && (
             <>
               <SpreadsheetButton filters={filters} />

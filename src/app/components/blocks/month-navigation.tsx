@@ -1,7 +1,7 @@
 import type { Dayjs } from 'dayjs'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import Link from 'next/link'
 
+import { IconLink } from '@/app/components/ui/custom/icon-button'
 import { buttonVariants } from '@/app/components/ui/shadcn/button'
 import { MAX_YEAR, MIN_YEAR } from '@/constants/year'
 import { dayjs } from '@/infra/dayjs'
@@ -30,13 +30,14 @@ export const MonthNavigation = ({
   return (
     <nav aria-label="Mês" className="flex items-center gap-2">
       {previous.year() >= MIN_YEAR ? (
-        <Link
+        <IconLink
+          tooltip="Mês anterior"
           href={getHref(previous)}
           aria-label="Mês anterior"
           className={buttonVariants({ variant: 'outline', size: 'icon' })}
         >
           <ChevronLeft aria-hidden="true" />
-        </Link>
+        </IconLink>
       ) : (
         <span aria-hidden="true" className="size-8" />
       )}
@@ -44,13 +45,14 @@ export const MonthNavigation = ({
         {label.charAt(0).toLocaleUpperCase('pt-BR') + label.slice(1)}
       </h2>
       {next.year() <= MAX_YEAR ? (
-        <Link
+        <IconLink
+          tooltip="Próximo mês"
           href={getHref(next)}
           aria-label="Próximo mês"
           className={buttonVariants({ variant: 'outline', size: 'icon' })}
         >
           <ChevronRight aria-hidden="true" />
-        </Link>
+        </IconLink>
       ) : (
         <span aria-hidden="true" className="size-8" />
       )}

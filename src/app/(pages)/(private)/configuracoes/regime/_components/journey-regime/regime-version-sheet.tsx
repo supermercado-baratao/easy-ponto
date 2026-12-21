@@ -4,6 +4,7 @@ import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 
 import { GuideLink } from '@/app/components/ui/custom/guide-link'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
@@ -38,7 +39,9 @@ export const RegimeVersionSheet = ({
     <Sheet open={open} onOpenChange={setOpen}>
       {label ? (
         <SheetTrigger
-          render={<Button variant="ghost" size="icon" aria-label={label} />}
+          render={
+            <IconButton tooltip="Editar" variant="ghost" aria-label={label} />
+          }
         >
           <Pencil aria-hidden="true" />
         </SheetTrigger>

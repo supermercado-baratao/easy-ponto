@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react'
 import { useActionState, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -74,7 +75,9 @@ export const RemoveButton = ({
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
-        render={<Button variant="ghost" size="icon" aria-label={label} />}
+        render={
+          <IconButton tooltip="Remover" variant="ghost" aria-label={label} />
+        }
       >
         <Trash2 aria-hidden="true" />
       </AlertDialogTrigger>

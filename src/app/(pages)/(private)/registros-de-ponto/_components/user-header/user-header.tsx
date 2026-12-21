@@ -1,7 +1,7 @@
 import { cn } from 'cn'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
-import Link from 'next/link'
 
+import { IconLink } from '@/app/components/ui/custom/icon-button'
 import { buttonVariants } from '@/app/components/ui/shadcn/button'
 import { getPunchRecordsHref } from '@/app/utils/punch-record'
 import { getStatusLabel } from '@/app/utils/user-status'
@@ -40,13 +40,14 @@ const NavigationLink = ({
   }
 
   return (
-    <Link
+    <IconLink
+      tooltip={label}
       href={getPunchRecordsHref({ pis: user.pis, ...period })}
       aria-label={`${label}: ${user.name}`}
       className={className}
     >
       {children}
-    </Link>
+    </IconLink>
   )
 }
 

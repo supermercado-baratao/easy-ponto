@@ -5,6 +5,7 @@ import { useId, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
 import { GuideLink } from '@/app/components/ui/custom/guide-link'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -98,10 +99,10 @@ export const TokenButton = ({ hasToken }: { hasToken: boolean }) => {
                   className="font-mono"
                   onFocus={(event) => event.currentTarget.select()}
                 />
-                <Button
+                <IconButton
+                  tooltip={isCopied ? 'Token copiado' : 'Copiar o token'}
                   type="button"
                   variant="outline"
-                  size="icon"
                   aria-label={isCopied ? 'Token copiado' : 'Copiar o token'}
                   onClick={() => void copy()}
                 >
@@ -110,7 +111,7 @@ export const TokenButton = ({ hasToken }: { hasToken: boolean }) => {
                   ) : (
                     <Copy aria-hidden="true" />
                   )}
-                </Button>
+                </IconButton>
               </div>
             </div>
             <AlertDialogFooter>

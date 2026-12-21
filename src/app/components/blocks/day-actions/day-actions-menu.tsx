@@ -3,7 +3,7 @@
 import { Ellipsis } from 'lucide-react'
 import { Fragment, useState, useTransition } from 'react'
 
-import { Button } from '@/app/components/ui/shadcn/button'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -109,9 +109,9 @@ export const DayActionsMenu = ({
         <DropdownMenuTrigger
           id={triggerId}
           render={
-            <Button
+            <IconButton
+              tooltip="Ações"
               variant="ghost"
-              size="icon"
               disabled={pending}
               focusableWhenDisabled
               aria-label={`Ações de ${triggerSubject ?? dayjs(date).format('DD/MM/YYYY')}`}

@@ -1,7 +1,7 @@
 'use client'
 
 import { UserPlus } from 'lucide-react'
-import { useActionState, useEffect, useId, useRef, useState } from 'react'
+import { useActionState, useEffect, useId, useRef } from 'react'
 import { toast } from 'sonner'
 
 import { showDeviceCommandResult } from '@/app/components/blocks/device-command/utils'
@@ -18,6 +18,7 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
+import { useCreateSheet } from '@/app/hooks/use-create-sheet'
 import { showActionError } from '@/app/utils/action-error'
 
 import { sendToDevice } from '../device-dialog/actions'
@@ -112,8 +113,12 @@ const CreateUserForm = ({ onSaved }: { onSaved: () => void }) => {
   )
 }
 
-export const CreateUserSheet = () => {
-  const [open, setOpen] = useState(false)
+export const CreateUserSheet = ({
+  defaultOpen = false
+}: {
+  defaultOpen?: boolean
+}) => {
+  const [open, setOpen] = useCreateSheet(defaultOpen)
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>

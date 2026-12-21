@@ -75,7 +75,7 @@ As convenções completas estão no [`AGENTS.md`](./AGENTS.md), as regras de cad
 
 ### Interface
 
-- shadcn/ui (sobre Base UI) e Tailwind CSS v4, com o tema do shadcn e a paleta do Tailwind como vêm. Componentes novos entram com `pnpm shadcn:add <componente>`. Um aviso é informação (neutro), aviso que deixa seguir (âmbar) ou falha e bloqueio (vermelho), conforme o [`AGENTS.md`](./AGENTS.md#styling--ui).
+- shadcn/ui (sobre Base UI) e Tailwind CSS v4, com o tema do shadcn e a paleta do Tailwind como vêm. Componentes novos entram com `pnpm shadcn:add <componente>`. Um aviso é informação (neutro), aviso que deixa seguir (âmbar) ou falha e bloqueio (vermelho), conforme o [`AGENTS.md`](./AGENTS.md#styling--ui), onde também estão a dica dos botões só com ícone e o aviso do cadastro que falta.
 - Componentes compartilhados ficam em `src/app/components`, hooks compartilhados do cliente em `src/app/hooks` e textos e helpers da interface usados por mais de uma rota (como os rótulos de situação e dos dias da semana) em `src/app/utils`.
 - Um seletor de arquivo é um `Button` que abre um `<input type="file">` escondido, para ser acessível pelo teclado.
 - O dark mode usa o `next-themes`: segue o sistema por padrão e pode ser trocado no cabeçalho das páginas sem o menu lateral e, nas demais, no menu da conta, no rodapé do menu.

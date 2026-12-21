@@ -1,10 +1,10 @@
 'use client'
 
 import { Pencil } from 'lucide-react'
-import { useState } from 'react'
 
 import { JustificationTypeForm } from '@/app/components/blocks/justification-type-form/justification-type-form'
 import type { TJustificationTypeFormValues } from '@/app/components/blocks/justification-type-form/types'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
@@ -16,18 +16,21 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
+import { useCreateSheet } from '@/app/hooks/use-create-sheet'
 import type { JustificationType } from '@/infra/database/types'
 
 import { CREATE_TYPE_BUTTON_ID } from '../utils'
 
 export const JustificationTypeSheet = ({
   type,
-  defaultValues
+  defaultValues,
+  defaultOpen = false
 }: {
   type?: JustificationType
   defaultValues: TJustificationTypeFormValues
+  defaultOpen?: boolean
 }) => {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useCreateSheet(defaultOpen)
   const title = type ? 'Editar tipo' : 'Cadastrar tipo'
 
   return (
@@ -35,9 +38,9 @@ export const JustificationTypeSheet = ({
       {type ? (
         <SheetTrigger
           render={
-            <Button
+            <IconButton
+              tooltip="Editar"
               variant="ghost"
-              size="icon"
               aria-label={`Editar ${type.name}`}
             />
           }

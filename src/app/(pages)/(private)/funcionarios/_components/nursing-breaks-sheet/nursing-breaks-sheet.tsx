@@ -4,6 +4,7 @@ import { Baby, Pencil, Trash2 } from 'lucide-react'
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -70,9 +71,9 @@ const RemovePeriodButton = ({
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
         render={
-          <Button
+          <IconButton
+            tooltip="Remover"
             variant="ghost"
-            size="icon"
             aria-label={`Remover o período ${description}`}
           />
         }
@@ -191,9 +192,9 @@ export const NursingBreaksSheet = ({
     >
       <SheetTrigger
         render={
-          <Button
+          <IconButton
+            tooltip="Amamentação"
             variant="ghost"
-            size="icon"
             aria-label={`Amamentação de ${name}`}
           />
         }
@@ -243,9 +244,9 @@ export const NursingBreaksSheet = ({
                         )}
                       </div>
                       <div className="flex">
-                        <Button
+                        <IconButton
+                          tooltip="Editar"
                           variant="ghost"
-                          size="icon"
                           id={getEditButtonId(period.id)}
                           aria-label={`Editar o período ${description}`}
                           onClick={() =>
@@ -256,7 +257,7 @@ export const NursingBreaksSheet = ({
                           }
                         >
                           <Pencil aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                         <RemovePeriodButton
                           id={period.id}
                           description={description}

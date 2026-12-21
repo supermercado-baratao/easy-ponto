@@ -1,3 +1,4 @@
+import { EmptyList } from '@/app/components/blocks/empty-list'
 import { Header } from '@/app/components/blocks/header'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import type { TShiftPatternWithVersions } from '@/infra/database/types'
@@ -6,6 +7,7 @@ import type { TRotationMonth } from '@/models/shift-assignment/types'
 import type { TLinkableEmployees } from './link-employees-sheet/types'
 import { ShiftPatternSection } from './shift-pattern-section'
 import { ShiftPatternSheet } from './shift-pattern-sheet/shift-pattern-sheet'
+import { CREATE_SHIFT_PATTERN_BUTTON_ID } from './utils'
 
 export const MainContent = ({
   shiftPatterns,
@@ -49,9 +51,22 @@ export const MainContent = ({
           />
         ))
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Nenhuma escala cadastrada
-        </p>
+        <EmptyList
+          title="Nenhuma escala cadastrada"
+          description={
+            canEdit
+              ? 'A escala diz os dias e os horários de trabalho e de folga dos funcionários ligados a ela.'
+              : undefined
+          }
+          create={
+            canEdit
+              ? {
+                  label: 'Cadastrar a primeira escala',
+                  buttonId: CREATE_SHIFT_PATTERN_BUTTON_ID
+                }
+              : undefined
+          }
+        />
       )}
     </_MainContent>
   </>

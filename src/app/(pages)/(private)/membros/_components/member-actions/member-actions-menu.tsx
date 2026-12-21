@@ -2,7 +2,7 @@
 
 import { Ellipsis } from 'lucide-react'
 
-import { Button } from '@/app/components/ui/shadcn/button'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,9 +38,9 @@ export const MemberActionsMenu = ({
       <DropdownMenuTrigger
         id={getRowActionsId(member.id)}
         render={
-          <Button
+          <IconButton
+            tooltip="Ações"
             variant="ghost"
-            size="icon"
             aria-label={`Ações de ${member.name}`}
             disabled={pendingMemberId === member.id}
             focusableWhenDisabled

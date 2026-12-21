@@ -1,10 +1,10 @@
 'use client'
 
-import Link from 'next/link'
 import { useState } from 'react'
 
+import { MissingRecord } from '@/app/components/blocks/missing-record'
 import type { TUsersFilterValues } from '@/app/components/blocks/users-filter'
-import { Button, buttonVariants } from '@/app/components/ui/shadcn/button'
+import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
   SheetContent,
@@ -13,6 +13,7 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
+import { getCreateHref } from '@/app/utils/create-link'
 import type { TSheetUser } from '@/app/utils/sheet-users'
 import type {
   JobFunction,
@@ -77,17 +78,12 @@ export const BulkJustificationSheet = ({
             onSaved={() => setOpen(false)}
           />
         ) : (
-          <div className="flex flex-col items-start gap-3 px-4 text-sm">
-            <p className="text-muted-foreground">
-              Nenhum tipo de justificativa foi cadastrado.
-            </p>
-            <Link
-              href="/tipos-de-justificativa"
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              Ir para Tipos de Justificativa
-            </Link>
-          </div>
+          <MissingRecord
+            message="Nenhum tipo de justificativa cadastrado."
+            linkLabel="Cadastrar tipo de justificativa"
+            href={getCreateHref('/tipos-de-justificativa')}
+            className="px-4"
+          />
         )}
       </SheetContent>
     </Sheet>

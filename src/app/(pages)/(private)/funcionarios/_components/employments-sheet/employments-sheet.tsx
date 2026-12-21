@@ -4,6 +4,7 @@ import { History, Pencil } from 'lucide-react'
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -166,9 +167,9 @@ export const EmploymentsSheet = ({
     >
       <SheetTrigger
         render={
-          <Button
+          <IconButton
+            tooltip="Vínculos"
             variant="ghost"
-            size="icon"
             aria-label={`Vínculos de ${user.name}`}
           />
         }
@@ -227,9 +228,9 @@ export const EmploymentsSheet = ({
                             </span>
                           )}
                         </div>
-                        <Button
+                        <IconButton
+                          tooltip="Editar"
                           variant="ghost"
-                          size="icon"
                           id={getEditButtonId(employment.id)}
                           aria-label={`Editar o vínculo ${description.toLowerCase()}`}
                           onClick={() =>
@@ -247,7 +248,7 @@ export const EmploymentsSheet = ({
                           }
                         >
                           <Pencil aria-hidden="true" />
-                        </Button>
+                        </IconButton>
                       </li>
                     )
                   })}
