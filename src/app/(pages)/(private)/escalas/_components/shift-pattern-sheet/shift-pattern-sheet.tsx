@@ -1,9 +1,9 @@
 'use client'
 
 import { CalendarPlus, Copy, Pencil } from 'lucide-react'
-import { usePathname, useRouter } from 'next/navigation'
-import { type ReactElement, useState } from 'react'
+import type { ReactElement } from 'react'
 
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
@@ -13,6 +13,7 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
+import { useCreateSheet } from '@/app/hooks/use-create-sheet'
 
 import { CREATE_SHIFT_PATTERN_BUTTON_ID } from '../utils'
 import { ShiftPatternForm } from './shift-pattern-form'
@@ -47,7 +48,9 @@ const Trigger = ({
   if (mode === 'duplicate') {
     return (
       <SheetTrigger
-        render={<Button variant="ghost" size="icon" aria-label={label} />}
+        render={
+          <IconButton tooltip="Duplicar" variant="ghost" aria-label={label} />
+        }
       >
         <Copy aria-hidden="true" />
       </SheetTrigger>
@@ -66,7 +69,9 @@ const Trigger = ({
   }
   return (
     <SheetTrigger
-      render={<Button variant="ghost" size="icon" aria-label={label} />}
+      render={
+        <IconButton tooltip="Editar" variant="ghost" aria-label={label} />
+      }
     >
       <Pencil aria-hidden="true" />
     </SheetTrigger>
@@ -88,14 +93,7 @@ export const ShiftPatternSheet = ({
   defaultValues: TShiftPatternFormValues
   defaultOpen?: boolean
 }) => {
-  const [open, setOpen] = useState(defaultOpen)
-  const router = useRouter()
-  const pathname = usePathname()
-  // The link that opened the form leaves its parameter, which would open it again on a reload
-  const changeOpen = (next: boolean): void => {
-    setOpen(next)
-    if (!next && defaultOpen) router.replace(pathname, { scroll: false })
-  }
+  const [open, changeOpen] = useCreateSheet(defaultOpen)
 
   return (
     <Sheet open={open} onOpenChange={changeOpen}>

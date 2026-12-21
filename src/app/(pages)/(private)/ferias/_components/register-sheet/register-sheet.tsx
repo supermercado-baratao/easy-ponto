@@ -1,9 +1,9 @@
 'use client'
 
-import Link from 'next/link'
 import { useRef, useState } from 'react'
 
-import { Button, buttonVariants } from '@/app/components/ui/shadcn/button'
+import { MissingRecord } from '@/app/components/blocks/missing-record'
+import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
   SheetContent,
@@ -12,6 +12,7 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
+import { getCreateHref } from '@/app/utils/create-link'
 import type { JustificationType } from '@/infra/database/types'
 
 import { RegisterForm } from './register-form'
@@ -76,18 +77,12 @@ export const RegisterSheet = ({
             }}
           />
         ) : (
-          <div className="flex flex-col items-start gap-3 px-4 text-sm">
-            <p className="text-muted-foreground">
-              Nenhum tipo de justificativa cadastrado. Cadastre o tipo das
-              férias para registrá-las.
-            </p>
-            <Link
-              href="/tipos-de-justificativa"
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              Ir para Tipos de Justificativa
-            </Link>
-          </div>
+          <MissingRecord
+            message="As férias são registradas com um tipo de justificativa, e nenhum foi cadastrado."
+            linkLabel="Cadastrar tipo de justificativa"
+            href={getCreateHref('/tipos-de-justificativa')}
+            className="px-4"
+          />
         )}
       </SheetContent>
     </Sheet>

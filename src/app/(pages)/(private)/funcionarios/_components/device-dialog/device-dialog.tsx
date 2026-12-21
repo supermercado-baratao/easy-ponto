@@ -6,6 +6,7 @@ import { useActionState, useState } from 'react'
 import { DeviceCommandStatus } from '@/app/components/blocks/device-command/device-command-status'
 import type { TDeviceCommandState } from '@/app/components/blocks/device-command/types'
 import { showDeviceCommandResult } from '@/app/components/blocks/device-command/utils'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
@@ -63,16 +64,16 @@ export const DeviceDialog = ({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button
+          <IconButton
+            tooltip="Relógio de ponto"
             variant="ghost"
-            size="icon"
             aria-label={`Relógio de ponto de ${name}`}
           />
         }
       >
         <Fingerprint aria-hidden="true" />
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Relógio de ponto</DialogTitle>
           <DialogDescription>{name}</DialogDescription>

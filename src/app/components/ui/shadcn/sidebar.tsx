@@ -7,6 +7,7 @@ import { cn } from 'cn'
 import { PanelLeftIcon } from 'lucide-react'
 import * as React from 'react'
 
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Input } from '@/app/components/ui/shadcn/input'
 import { Separator } from '@/app/components/ui/shadcn/separator'
@@ -262,7 +263,8 @@ const SidebarTrigger = ({
   const { toggleSidebar } = useSidebar()
 
   return (
-    <Button
+    <IconButton
+      tooltip="Alternar barra lateral"
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
       variant="ghost"
@@ -276,7 +278,7 @@ const SidebarTrigger = ({
     >
       <PanelLeftIcon />
       <span className="sr-only">Alternar barra lateral</span>
-    </Button>
+    </IconButton>
   )
 }
 

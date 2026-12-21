@@ -1,16 +1,17 @@
 'use client'
 
-import Link from 'next/link'
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { DaysOffField } from '@/app/components/blocks/days-off-field'
+import { MissingRecord } from '@/app/components/blocks/missing-record'
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
+import { getCreateHref } from '@/app/utils/create-link'
 import { formatDayTimes } from '@/app/utils/shift-pattern'
 import type {
   TShiftPatternVersionWithDays,
@@ -180,15 +181,13 @@ export const ShiftAssignmentForm = ({
           }
           error={state.errors?.shiftPatternId}
         />
-        <p className="-mt-2 text-sm text-muted-foreground">
-          Não encontrou a escala?{' '}
-          <Link
-            href="/escalas?nova=1"
-            className="text-foreground underline underline-offset-4"
-          >
-            Cadastrar escala
-          </Link>
-        </p>
+        <MissingRecord
+          message="Não encontrou a escala?"
+          linkLabel="Cadastrar escala"
+          href={getCreateHref('/escalas')}
+          newTab
+          className="-mt-2"
+        />
         <FormField
           id={`${id}-start-date`}
           name="startDate"

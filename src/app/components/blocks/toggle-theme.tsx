@@ -4,7 +4,7 @@ import { cn } from 'cn'
 import { Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 
-import { Button } from '@/app/components/ui/shadcn/button'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 
 const Icon = () => {
   return (
@@ -15,7 +15,7 @@ const Icon = () => {
   )
 }
 
-export const ToggleTheme = (props: React.ComponentProps<'button'>) => {
+export const ToggleTheme = ({ className }: { className?: string }) => {
   const { setTheme } = useTheme()
 
   const handleThemeChange = () => {
@@ -23,15 +23,14 @@ export const ToggleTheme = (props: React.ComponentProps<'button'>) => {
   }
 
   return (
-    <Button
-      {...props}
-      className={cn('cursor-pointer', props.className)}
+    <IconButton
+      tooltip="Mudar o tema"
+      aria-label="Mudar o tema"
+      className={cn('cursor-pointer', className)}
       variant="outline"
-      size="icon"
       onClick={handleThemeChange}
     >
       <Icon />
-      <span className="sr-only">Mudar Tema</span>
-    </Button>
+    </IconButton>
   )
 }

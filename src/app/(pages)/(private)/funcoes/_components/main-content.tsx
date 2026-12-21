@@ -1,3 +1,4 @@
+import { EmptyList } from '@/app/components/blocks/empty-list'
 import { Header } from '@/app/components/blocks/header'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 
@@ -5,15 +6,18 @@ import { AddPayrollPositionsButton } from './add-payroll-positions-button/add-pa
 import { JobFunctionSheet } from './job-function-sheet/job-function-sheet'
 import { JobFunctionsTable } from './job-functions-table'
 import type { TJobFunctionRow } from './types'
+import { CREATE_FUNCTION_BUTTON_ID } from './utils'
 
 export const MainContent = ({
   rows,
   missingPositions,
-  canEdit
+  canEdit,
+  openCreate
 }: {
   rows: TJobFunctionRow[]
   missingPositions: string[]
   canEdit: boolean
+  openCreate: boolean
 }) => (
   <>
     <Header title="Funções">
@@ -22,7 +26,10 @@ export const MainContent = ({
           {missingPositions.length > 0 && (
             <AddPayrollPositionsButton positions={missingPositions} />
           )}
-          <JobFunctionSheet defaultValues={{ level: '1' }} />
+          <JobFunctionSheet
+            defaultValues={{ level: '1' }}
+            defaultOpen={openCreate}
+          />
         </div>
       )}
     </Header>
@@ -36,15 +43,22 @@ export const MainContent = ({
       {rows.length > 0 ? (
         <JobFunctionsTable rows={rows} canEdit={canEdit} />
       ) : (
-        <div className="flex flex-col gap-1 text-sm text-muted-foreground">
-          <p>Nenhuma função cadastrada</p>
-          {canEdit && (
-            <p>
-              Cadastre as funções da loja ou comece pelos cargos na folha dos
-              funcionários.
-            </p>
-          )}
-        </div>
+        <EmptyList
+          title="Nenhuma função cadastrada"
+          description={
+            canEdit
+              ? 'Cadastre as funções da loja ou comece pelos cargos na folha dos funcionários.'
+              : undefined
+          }
+          create={
+            canEdit
+              ? {
+                  label: 'Cadastrar a primeira função',
+                  buttonId: CREATE_FUNCTION_BUTTON_ID
+                }
+              : undefined
+          }
+        />
       )}
     </_MainContent>
   </>

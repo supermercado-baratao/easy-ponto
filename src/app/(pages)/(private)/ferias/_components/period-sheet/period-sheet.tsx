@@ -3,7 +3,7 @@
 import { CalendarPlus, Pencil } from 'lucide-react'
 import { useState } from 'react'
 
-import { Button } from '@/app/components/ui/shadcn/button'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import {
   Sheet,
   SheetContent,
@@ -45,10 +45,10 @@ export const PeriodSheet = ({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         render={
-          <Button
+          <IconButton
+            tooltip={editing ? 'Editar' : 'Planejar as férias'}
             id={triggerId}
             variant="ghost"
-            size="icon"
             aria-label={label}
           />
         }

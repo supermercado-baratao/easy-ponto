@@ -1,10 +1,11 @@
 'use client'
 
 import { Pencil } from 'lucide-react'
-import Link from 'next/link'
 import { useRef, useState } from 'react'
 
-import { Button, buttonVariants } from '@/app/components/ui/shadcn/button'
+import { MissingRecord } from '@/app/components/blocks/missing-record'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
+import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
   SheetContent,
@@ -13,6 +14,7 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
+import { getCreateHref } from '@/app/utils/create-link'
 import type { JustificationType, UserGroup } from '@/infra/database/types'
 import {
   MAX_COLLECTIVE_VACATIONS,
@@ -52,9 +54,9 @@ export const CollectiveVacationSheet = ({
       {editing ? (
         <SheetTrigger
           render={
-            <Button
+            <IconButton
+              tooltip="Editar"
               variant="ghost"
-              size="icon"
               aria-label={`Editar as férias coletivas ${label}`}
             />
           }
@@ -100,18 +102,12 @@ export const CollectiveVacationSheet = ({
             }}
           />
         ) : (
-          <div className="flex flex-col items-start gap-3 px-4 text-sm">
-            <p className="text-muted-foreground">
-              Nenhum tipo de justificativa que abona foi cadastrado. Cadastre o
-              tipo das férias para planejá-las.
-            </p>
-            <Link
-              href="/tipos-de-justificativa"
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              Ir para Tipos de Justificativa
-            </Link>
-          </div>
+          <MissingRecord
+            message="As férias coletivas são planejadas com um tipo de justificativa que abona, e nenhum foi cadastrado."
+            linkLabel="Cadastrar tipo de justificativa"
+            href={getCreateHref('/tipos-de-justificativa')}
+            className="px-4"
+          />
         )}
       </SheetContent>
     </Sheet>

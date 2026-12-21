@@ -5,6 +5,7 @@ import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormField, Select } from '@/app/components/ui/custom/form'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -77,9 +78,9 @@ const RemoveStageButton = ({
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger
         render={
-          <Button
+          <IconButton
+            tooltip="Remover"
             variant="ghost"
-            size="icon"
             aria-label={`Remover a ${label} de ${description}`}
           />
         }

@@ -1,8 +1,8 @@
 'use client'
 
 import { Pencil } from 'lucide-react'
-import { useState } from 'react'
 
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
@@ -12,6 +12,7 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
+import { useCreateSheet } from '@/app/hooks/use-create-sheet'
 import type { UserGroup } from '@/infra/database/types'
 
 import { CREATE_GROUP_BUTTON_ID } from '../utils'
@@ -21,13 +22,15 @@ import { UserGroupForm } from './user-group-form'
 export const UserGroupSheet = ({
   group,
   groups,
-  defaultValues
+  defaultValues,
+  defaultOpen = false
 }: {
   group?: UserGroup
   groups: UserGroup[]
   defaultValues: TUserGroupFormValues
+  defaultOpen?: boolean
 }) => {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useCreateSheet(defaultOpen)
   const title = group ? 'Editar grupo' : 'Cadastrar grupo'
 
   return (
@@ -35,9 +38,9 @@ export const UserGroupSheet = ({
       {group ? (
         <SheetTrigger
           render={
-            <Button
+            <IconButton
+              tooltip="Editar"
               variant="ghost"
-              size="icon"
               aria-label={`Editar ${group.name}`}
             />
           }

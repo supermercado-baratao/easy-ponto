@@ -3,7 +3,7 @@
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 
-import { Button } from '@/app/components/ui/shadcn/button'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import {
   Sheet,
   SheetContent,
@@ -39,7 +39,11 @@ export const UserSheet = ({
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger
           render={
-            <Button variant="ghost" size="icon" aria-label={`Editar ${name}`} />
+            <IconButton
+              tooltip="Editar"
+              variant="ghost"
+              aria-label={`Editar ${name}`}
+            />
           }
         >
           <Pencil aria-hidden="true" />

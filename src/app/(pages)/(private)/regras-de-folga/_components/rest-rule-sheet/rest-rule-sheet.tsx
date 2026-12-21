@@ -3,6 +3,7 @@
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
@@ -38,9 +39,9 @@ export const RestRuleSheet = ({
       {rule ? (
         <SheetTrigger
           render={
-            <Button
+            <IconButton
+              tooltip="Editar"
               variant="ghost"
-              size="icon"
               aria-label={`Editar ${rule.name}`}
             />
           }

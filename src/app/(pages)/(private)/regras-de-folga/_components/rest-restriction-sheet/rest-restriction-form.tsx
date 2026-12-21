@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { MissingRecord } from '@/app/components/blocks/missing-record'
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
@@ -17,6 +18,7 @@ import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
+import { getCreateHref } from '@/app/utils/create-link'
 import { REST_RESTRICTION_KIND_LABELS } from '@/app/utils/rest-restriction'
 import { LEVEL_LABELS } from '@/app/utils/rest-rule'
 import { getWeekdayLabel } from '@/app/utils/weekday'
@@ -190,9 +192,12 @@ export const RestRestrictionForm = ({
                   ))}
                 </div>
               ) : (
-                <FieldDescription>
-                  Nenhum funcionário cadastrado.
-                </FieldDescription>
+                <MissingRecord
+                  message="Nenhum funcionário cadastrado."
+                  linkLabel="Cadastrar funcionário"
+                  href={getCreateHref('/funcionarios')}
+                  newTab
+                />
               )}
               {errors.userIds && (
                 <FieldError id={`${id}-users-error`}>
@@ -212,13 +217,17 @@ export const RestRestrictionForm = ({
               placeholder="Selecione o grupo"
               options={groups.map(({ id, label }) => ({ value: id, label }))}
               defaultValue={values.userGroupId}
-              description={
-                groups.length === 0
-                  ? 'Nenhum grupo cadastrado em Grupos.'
-                  : undefined
-              }
               error={errors.userGroupId}
             />
+            {groups.length === 0 && (
+              <MissingRecord
+                message="Nenhum grupo cadastrado."
+                linkLabel="Cadastrar grupo"
+                href={getCreateHref('/grupos')}
+                newTab
+                className="-mt-2"
+              />
+            )}
             {maxOffField}
           </>
         )}
@@ -234,13 +243,17 @@ export const RestRestrictionForm = ({
                 label: name
               }))}
               defaultValue={values.userId}
-              description={
-                users.length === 0
-                  ? 'Nenhum funcionário cadastrado.'
-                  : undefined
-              }
               error={errors.userId}
             />
+            {users.length === 0 && (
+              <MissingRecord
+                message="Nenhum funcionário cadastrado."
+                linkLabel="Cadastrar funcionário"
+                href={getCreateHref('/funcionarios')}
+                newTab
+                className="-mt-2"
+              />
+            )}
             <FieldSet
               tabIndex={-1}
               data-invalid={!!errors.weekdays}

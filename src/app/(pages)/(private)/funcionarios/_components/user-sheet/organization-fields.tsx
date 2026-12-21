@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react'
 
+import { MissingRecord } from '@/app/components/blocks/missing-record'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import {
   FieldDescription,
@@ -9,6 +10,7 @@ import {
   FieldSet
 } from '@/app/components/ui/shadcn/field'
 import { Label } from '@/app/components/ui/shadcn/label'
+import { getCreateHref } from '@/app/utils/create-link'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 import type { TUserJobFunctionLink } from '@/models/job-function/utils'
 import { getGroupLabel, sortGroupsByPath } from '@/models/user-group/utils'
@@ -33,7 +35,7 @@ export const GroupsField = ({
   return (
     <FieldSet>
       <FieldLegend variant="label">Grupos</FieldLegend>
-      {groups.length > 0 ? (
+      {groups.length > 0 && (
         <div className="flex flex-col gap-3">
           {sortGroupsByPath(groups).map((group) => (
             <Label key={group.id} className="font-normal">
@@ -51,9 +53,17 @@ export const GroupsField = ({
             </Label>
           ))}
         </div>
-      ) : (
-        <FieldDescription>Nenhum grupo cadastrado em Grupos.</FieldDescription>
       )}
+      <MissingRecord
+        message={
+          groups.length > 0
+            ? 'Não encontrou o grupo?'
+            : 'Nenhum grupo cadastrado.'
+        }
+        linkLabel="Cadastrar grupo"
+        href={getCreateHref('/grupos')}
+        newTab
+      />
     </FieldSet>
   )
 }
@@ -85,7 +95,7 @@ export const JobFunctionsField = ({
         As funções que o funcionário exerce além do cargo na folha. Desmarque
         &quot;Ativa&quot; quando ele deixa de exercê-la, sem perder o registro.
       </FieldDescription>
-      {jobFunctions.length > 0 ? (
+      {jobFunctions.length > 0 && (
         <div className="flex flex-col gap-3">
           {jobFunctions.map((jobFunction) => {
             const isAssigned = assignedIds.includes(jobFunction.id)
@@ -144,11 +154,17 @@ export const JobFunctionsField = ({
             )
           })}
         </div>
-      ) : (
-        <FieldDescription>
-          Nenhuma função cadastrada em Funções.
-        </FieldDescription>
       )}
+      <MissingRecord
+        message={
+          jobFunctions.length > 0
+            ? 'Não encontrou a função?'
+            : 'Nenhuma função cadastrada.'
+        }
+        linkLabel="Cadastrar função"
+        href={getCreateHref('/funcoes')}
+        newTab
+      />
     </FieldSet>
   )
 }

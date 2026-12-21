@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import {
   createContext,
   type ReactNode,
@@ -12,6 +11,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
+import { MissingRecord } from '@/app/components/blocks/missing-record'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -31,6 +31,7 @@ import {
   SheetTitle
 } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import { getCreateHref } from '@/app/utils/create-link'
 import { getJustificationLabel } from '@/app/utils/justification'
 import type {
   JustificationType,
@@ -197,16 +198,12 @@ export const JustificationProvider = ({
               />
             )
           ) : (
-            <p className="px-4 text-sm text-muted-foreground">
-              Nenhum tipo de justificativa cadastrado. Cadastre os tipos em{' '}
-              <Link
-                href="/tipos-de-justificativa"
-                className="text-foreground underline underline-offset-4"
-              >
-                Tipos de Justificativa
-              </Link>
-              .
-            </p>
+            <MissingRecord
+              message="Nenhum tipo de justificativa cadastrado."
+              linkLabel="Cadastrar tipo de justificativa"
+              href={getCreateHref('/tipos-de-justificativa')}
+              className="px-4"
+            />
           )}
         </SheetContent>
       </Sheet>

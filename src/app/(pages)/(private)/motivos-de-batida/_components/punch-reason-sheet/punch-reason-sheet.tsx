@@ -1,10 +1,10 @@
 'use client'
 
 import { Pencil } from 'lucide-react'
-import { useState } from 'react'
 
 import { PunchReasonForm } from '@/app/components/blocks/punch-reason-form/punch-reason-form'
 import type { TPunchReasonFormValues } from '@/app/components/blocks/punch-reason-form/types'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
   Sheet,
@@ -16,18 +16,21 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
+import { useCreateSheet } from '@/app/hooks/use-create-sheet'
 import type { PunchReason } from '@/infra/database/types'
 
 import { CREATE_REASON_BUTTON_ID } from '../utils'
 
 export const PunchReasonSheet = ({
   reason,
-  defaultValues
+  defaultValues,
+  defaultOpen = false
 }: {
   reason?: PunchReason
   defaultValues: TPunchReasonFormValues
+  defaultOpen?: boolean
 }) => {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useCreateSheet(defaultOpen)
   const title = reason ? 'Editar motivo' : 'Cadastrar motivo'
 
   return (
@@ -35,9 +38,9 @@ export const PunchReasonSheet = ({
       {reason ? (
         <SheetTrigger
           render={
-            <Button
+            <IconButton
+              tooltip="Editar"
               variant="ghost"
-              size="icon"
               aria-label={`Editar ${reason.name}`}
             />
           }

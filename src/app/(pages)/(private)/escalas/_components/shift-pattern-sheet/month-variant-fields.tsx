@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { FormField, Select } from '@/app/components/ui/custom/form'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Input } from '@/app/components/ui/shadcn/input'
 import {
@@ -108,15 +109,15 @@ const PeriodMonthRow = ({
         />
       </div>
     ))}
-    <Button
+    <IconButton
+      tooltip="Remover"
       type="button"
       variant="ghost"
-      size="icon"
       aria-label={`Remover ${label.toLowerCase()}`}
       onClick={onRemove}
     >
       <Trash2 aria-hidden="true" />
-    </Button>
+    </IconButton>
   </div>
 )
 
@@ -243,10 +244,10 @@ export const MonthVariantFields = ({
                 <span id={`${periodId}-label`} className="text-sm font-medium">
                   {label}
                 </span>
-                <Button
+                <IconButton
+                  tooltip="Remover"
                   type="button"
                   variant="ghost"
-                  size="icon"
                   aria-label={`Remover o ${label.toLowerCase()}`}
                   onClick={() => {
                     removePeriod(period.key)
@@ -254,7 +255,7 @@ export const MonthVariantFields = ({
                   }}
                 >
                   <Trash2 aria-hidden="true" />
-                </Button>
+                </IconButton>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <FormField
@@ -404,10 +405,10 @@ export const MonthVariantFields = ({
                 <span id={`${variantId}-label`} className="text-sm font-medium">
                   {label}
                 </span>
-                <Button
+                <IconButton
+                  tooltip="Remover"
                   type="button"
                   variant="ghost"
-                  size="icon"
                   aria-label={`Remover o ${label.toLowerCase()}`}
                   onClick={() => {
                     setVariants((current) =>
@@ -417,7 +418,7 @@ export const MonthVariantFields = ({
                   }}
                 >
                   <Trash2 aria-hidden="true" />
-                </Button>
+                </IconButton>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Select

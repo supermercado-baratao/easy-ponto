@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { FormField } from '@/app/components/ui/custom/form'
 import { GuideLink } from '@/app/components/ui/custom/guide-link'
+import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -80,9 +81,9 @@ export const DiscardRecordsButton = ({
     >
       <AlertDialogTrigger
         render={
-          <Button
+          <IconButton
+            tooltip="Descartar os dados"
             variant="ghost"
-            size="icon"
             aria-label={`Descartar os dados de ${name}`}
           />
         }
