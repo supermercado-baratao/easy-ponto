@@ -137,8 +137,10 @@ export const JustificationTypeForm = ({
             id={`${id}-counts-as-absence-description`}
             className="-mt-1 text-sm text-muted-foreground"
           >
-            Marque nos afastamentos, como atestados e licenças. Férias,
-            compensações e abonos costumam ficar de fora.
+            Marque quando o funcionário deixa de trabalhar, mesmo com a falta
+            aceita, como em atestados, licenças e faltas justificadas. Deixe
+            desmarcado nas ausências planejadas ou concedidas pela empresa, como
+            férias, compensações e saídas liberadas mais cedo.
           </p>
         </div>
         <div className="grid gap-3">
