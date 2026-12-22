@@ -124,6 +124,14 @@ export const getEasterDate = (year: number): string => {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
+export const getEasterOffset = (date: string): number | undefined => {
+  const easter = dayjs(getEasterDate(getYear(date)))
+  const offset = dayjs(date).diff(easter, 'day')
+  return offset < MIN_EASTER_OFFSET || offset > MAX_EASTER_OFFSET
+    ? undefined
+    : offset
+}
+
 const FIXED_NATIONAL_HOLIDAYS = [
   { monthDay: '01-01', name: 'Confraternização Universal' },
   { monthDay: '04-21', name: 'Tiradentes' },

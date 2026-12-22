@@ -21,6 +21,7 @@ import { RECURRENCE_LABELS, SCOPE_LABELS } from '@/app/utils/holiday'
 import { MAX_YEAR, MIN_YEAR } from '@/constants/year'
 import { dayjs } from '@/infra/dayjs'
 import {
+  getEasterOffset,
   getHolidayDateInYear,
   HOLIDAY_RECURRENCES,
   HOLIDAY_SCOPES,
@@ -92,7 +93,9 @@ export const HolidayForm = ({
   const values = state.values ?? defaultValues
   const [recurrence, setRecurrence] = useState(values.recurrence ?? 'once')
   const [fromYear, setFromYear] = useState(values.fromYear ?? String(year))
+  const [date, setDate] = useState(values.date ?? '')
   const [easterDays, setEasterDays] = useState(values.easterDays ?? '')
+  const [filledEasterDays, setFilledEasterDays] = useState<string>()
   const [easterSide, setEasterSide] = useState(values.easterSide ?? 'after')
   const id = useId()
   const formId = `${id}-form`
@@ -100,6 +103,20 @@ export const HolidayForm = ({
   const repeats = recurrence !== 'once'
   const appliesFromYear = splitsFromYear && fromYear !== 'all'
   const easterPreview = getEasterPreview(easterDays, easterSide, year)
+
+  const changeRecurrence = (value: string | null): void => {
+    if (!value) return
+    setRecurrence(value)
+    // Base UI also calls this when the selected item is picked again, so only a change into easter fills
+    if (value !== 'easter' || recurrence === 'easter' || !date) return
+    const typed = easterDays !== '' && easterDays !== filledEasterDays
+    if (typed) return
+    const offset = getEasterOffset(date)
+    const days = offset === undefined ? '' : String(Math.abs(offset))
+    setEasterDays(days)
+    setFilledEasterDays(days)
+    if (offset !== undefined) setEasterSide(offset < 0 ? 'before' : 'after')
+  }
 
   useEffect(() => {
     if (pending) return
@@ -194,7 +211,7 @@ export const HolidayForm = ({
           placeholder="Selecione a repetição"
           options={RECURRENCE_OPTIONS}
           defaultValue={values.recurrence ?? 'once'}
-          onValueChange={(value) => value && setRecurrence(value)}
+          onValueChange={changeRecurrence}
           error={state.errors?.recurrence}
         />
         {recurrence === 'easter' ? (
@@ -219,7 +236,8 @@ export const HolidayForm = ({
                 label="Antes ou depois"
                 placeholder="Selecione"
                 options={EASTER_SIDE_OPTIONS}
-                defaultValue={values.easterSide ?? 'after'}
+                defaultValue={easterSide}
+                resetKey={values.easterSide ?? 'after'}
                 onValueChange={(value) => value && setEasterSide(value)}
                 error={state.errors?.easterSide}
               />
@@ -234,7 +252,8 @@ export const HolidayForm = ({
             name="date"
             type="date"
             label="Data"
-            defaultValue={values.date}
+            defaultValue={date}
+            onChange={(event) => setDate(event.target.value)}
             description={
               recurrence === 'yearly'
                 ? 'Só o dia e o mês valem para os outros anos.'
