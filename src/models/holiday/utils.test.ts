@@ -5,6 +5,7 @@ import {
   findHoliday,
   findOptionalHoliday,
   getEasterDate,
+  getEasterOffset,
   getHolidayDateInYear,
   getNationalHolidays
 } from './utils'
@@ -152,6 +153,22 @@ describe('getEasterDate', () => {
     [2038, '2038-04-25']
   ])('Returns the Easter of %i', (year, date) => {
     expect(getEasterDate(year)).toBe(date)
+  })
+})
+
+describe('getEasterOffset', () => {
+  test.each([
+    ['2026-05-23', 48],
+    ['2026-04-03', -2],
+    ['2026-04-05', 0],
+    ['2027-03-26', -2]
+  ])('Returns the days from the Easter of the year of %s', (date, offset) => {
+    expect(getEasterOffset(date)).toBe(offset)
+  })
+
+  test('Returns nothing for a date outside the moveable holiday range', () => {
+    expect(getEasterOffset('2026-01-01')).toBeUndefined()
+    expect(getEasterOffset('2026-12-25')).toBeUndefined()
   })
 })
 

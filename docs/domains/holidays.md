@@ -10,3 +10,4 @@ Code: `src/models/holiday/`, `/feriados`, `blocks/holiday-form/`.
 - A holiday marked `optional` (ponto facultativo, as the button saves Carnaval and Corpus Christi) is never a holiday in a calculation: the journey, the hours bank, the rest rules, the schedule report and the pending items treat the day as a day of the schedule, and only the display shows its name.
 - A holiday covered by a 12x36 is a day of the schedule for that pattern (see [shift patterns](./shift-patterns.md#12x36-160)).
 - The form is also used by the resolution dialog of the report import.
+- Switching the form to `easter` with no days fills them from its date (#317), since the report import only knows the date of a moveable holiday (`23/05/2026` is 48 days after the Easter of 2026).
