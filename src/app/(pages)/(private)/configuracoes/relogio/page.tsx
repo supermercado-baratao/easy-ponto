@@ -38,6 +38,7 @@ const DeviceSettings = async () => {
               status={synchronization.status}
               nextRun={synchronization.nextRun}
               currentDevice={currentDevice}
+              lastContactAt={synchronization.token?.lastUsedAt ?? null}
             />
           </div>
         )}

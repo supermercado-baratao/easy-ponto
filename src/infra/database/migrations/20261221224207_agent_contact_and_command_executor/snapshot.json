@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "28249a56-fb12-48d0-a9dc-fb9a3b8474f8",
+  "prevIds": [
+    "0869b255-9e1e-41ae-a354-ad2bd3f4c934"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "device_commands",
+        "executed_by"
+      ],
+      "writes": [
+        "s|col|public.device_commands.executed_by",
+        "n|col|public.device_commands.executed_by",
+        "e|col|public.device_commands.executed_by"
+      ],
+      "reads": [
+        "n|tbl|public.device_commands",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "synchronization_tokens",
+        "last_used_at"
+      ],
+      "writes": [
+        "s|col|public.synchronization_tokens.last_used_at",
+        "n|col|public.synchronization_tokens.last_used_at",
+        "e|col|public.synchronization_tokens.last_used_at"
+      ],
+      "reads": [
+        "n|tbl|public.synchronization_tokens",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "device_commands",
+        "name": "executed_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "synchronization_tokens",
+        "name": "last_used_at",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -49,14 +49,26 @@ export const getDeviceCommandKindLabel = (kind: string): string =>
 export const getDeviceCommandStatusLabel = (status: string): string =>
   DEVICE_COMMAND_STATUS_LABELS[status as TDeviceCommandStatus] ?? status
 
+const EXECUTOR_LABELS: Record<
+  NonNullable<TDeviceCommandSummary['executedBy']>,
+  string
+> = {
+  agent: ' pelo agente',
+  // Without Ably the server reaches the device itself, so the command says the agent took no part (#309)
+  server: ' pelo servidor do Easy Ponto, sem o agente,'
+}
+
 export const describeDeviceCommand = ({
   requestedByName,
+  executedBy,
   createdAt,
   finishedAt
 }: Pick<
   TDeviceCommandSummary,
-  'requestedByName' | 'createdAt' | 'finishedAt'
->): string =>
-  finishedAt
-    ? `Pedido por ${requestedByName} em ${formatSynchronizationTime(createdAt)}, terminado em ${formatSynchronizationTime(finishedAt)}`
-    : `Pedido por ${requestedByName} em ${formatSynchronizationTime(createdAt)}`
+  'requestedByName' | 'executedBy' | 'createdAt' | 'finishedAt'
+>): string => {
+  const requested = `Pedido por ${requestedByName} em ${formatSynchronizationTime(createdAt)}`
+  if (!finishedAt) return requested
+  const executor = executedBy ? EXECUTOR_LABELS[executedBy] : ''
+  return `${requested}, terminado${executor} em ${formatSynchronizationTime(finishedAt)}`
+}

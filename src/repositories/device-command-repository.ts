@@ -85,10 +85,16 @@ export const deviceCommandRepository = {
   },
 
   // A single update takes the pending commands, so two readers at once never take the same one
-  claim: async (companyId: string): Promise<DeviceCommand[]> => {
+  claim: async ({
+    companyId,
+    executedBy
+  }: {
+    companyId: string
+    executedBy: NonNullable<DeviceCommand['executedBy']>
+  }): Promise<DeviceCommand[]> => {
     const commands = await database
       .update(deviceCommands)
-      .set({ status: RUNNING_STATUS, startedAt: new Date() })
+      .set({ status: RUNNING_STATUS, startedAt: new Date(), executedBy })
       .where(
         and(
           eq(deviceCommands.companyId, companyId),

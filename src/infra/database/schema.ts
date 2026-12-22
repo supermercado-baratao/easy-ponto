@@ -2101,6 +2101,8 @@ export const synchronizationTokens = pgTable(
     tokenHash: text('token_hash').notNull(),
     companyId: text('company_id').notNull(),
     createdById: text('created_by_id'),
+    // The page shows whether the agent ever reached the app, which a wrong address hides otherwise (#309)
+    lastUsedAt: datetime('last_used_at'),
     ...timestamps()
   },
   (table) => [
@@ -2193,6 +2195,8 @@ export const deviceCommands = pgTable(
     finishedAt: datetime('finished_at'),
     errorMessage: text('error_message'),
     errorAction: text('error_action'),
+    // Without Ably the server runs the commands itself, which would pass for an agent that works (#309)
+    executedBy: text('executed_by').$type<'agent' | 'server'>(),
     requestedById: text('requested_by_id'),
     requestedByName: text('requested_by_name').notNull(),
     companyId: text('company_id').notNull(),

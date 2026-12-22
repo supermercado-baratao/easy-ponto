@@ -100,11 +100,19 @@ export type TSynchronizationRequestMessage = {
   request: TSynchronizationRequest
 }
 
-// The agent doesn't know its company, so the app names the channel its token listens to
 export type TAgentCheck = {
   companyName: string
 }
 
+// Without Ably the app can't reach the agent, so only its last contact tells whether it works (#309)
+export type TAgentConnectionTest = {
+  hasToken: boolean
+  isRealtimeConfigured: boolean
+  isConnected: boolean | null
+  lastContactAt: Date | null
+}
+
+// The agent doesn't know its company, so the app names the channel its token listens to
 export type TRealtimeToken = {
   channel: string
   tokenRequest: TokenRequest

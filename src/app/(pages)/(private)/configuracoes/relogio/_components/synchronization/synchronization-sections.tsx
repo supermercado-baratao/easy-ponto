@@ -30,6 +30,7 @@ import type { TSynchronizationTokenSummary } from '@/models/synchronization-toke
 
 import type { TAgentState } from '../../../_components/utils'
 import { AfdImportButton } from './afd-import-button'
+import { ConnectionTest } from './connection-test'
 import { DatetimeButton } from './datetime-button'
 import { HistorySheet } from './history-sheet'
 import { HistoryTable } from './history-table'
@@ -51,7 +52,8 @@ const AGENT_STATE_BADGES: Record<
 
 const getAgentDetail = (
   state: TAgentState,
-  { last }: TSynchronizationSummary
+  { last }: TSynchronizationSummary,
+  lastContactAt: Date | null
 ): string | null => {
   switch (state) {
     case 'no-token': {
@@ -61,7 +63,10 @@ const getAgentDetail = (
       return last?.errorMessage ?? null
     }
     case 'waiting': {
-      return 'Nenhuma sincronização até agora. Instale o agente e informe o token.'
+      // A token copied right with a wrong address left this state as it was, so it says which one it is (#309)
+      return lastContactAt
+        ? 'O agente já falou com o Easy Ponto, mas nenhuma sincronização foi feita até agora.'
+        : 'Nenhuma sincronização até agora. Instale o agente e informe nele o endereço do Easy Ponto e o token.'
     }
     case 'overdue': {
       return `Mais de ${OVERDUE_SYNCHRONIZATION_HOURS} horas sem uma sincronização com sucesso.`
@@ -79,15 +84,17 @@ export const AgentStatus = ({
   state,
   status,
   nextRun,
-  currentDevice
+  currentDevice,
+  lastContactAt
 }: {
   state: TAgentState
   status: TSynchronizationSummary
   nextRun: Date | null
   currentDevice: TCompanyDevices['devices'][number] | undefined
+  lastContactAt: Date | null
 }) => {
   const { label, variant } = AGENT_STATE_BADGES[state]
-  const detail = getAgentDetail(state, status)
+  const detail = getAgentDetail(state, status, lastContactAt)
   return (
     <dl className="grid gap-x-8 gap-y-4 rounded-lg border p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
       <div className="flex flex-col gap-1">
@@ -95,6 +102,13 @@ export const AgentStatus = ({
         <dd className="flex flex-col items-start gap-1">
           <Badge variant={variant}>{label}</Badge>
           {detail && <span className="text-muted-foreground">{detail}</span>}
+          {state !== 'no-token' && (
+            <span className="text-muted-foreground">
+              {lastContactAt
+                ? `Último contato em ${formatSynchronizationTime(lastContactAt)}`
+                : 'Nenhum contato com este token'}
+            </span>
+          )}
         </dd>
       </div>
       <div className="flex flex-col gap-1">
@@ -160,6 +174,7 @@ export const AgentSection = ({
         <TokenButton hasToken={!!token} />
       </div>
     </SettingsRow>
+    <ConnectionTest lastContactAt={token?.lastUsedAt ?? null} />
     <StartDateForm
       syncStartDate={syncStartDate}
       hasSynchronized={hasSynchronized}

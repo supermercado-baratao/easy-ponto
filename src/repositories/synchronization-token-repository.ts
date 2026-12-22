@@ -1,3 +1,5 @@
+import { and, eq, isNull, lt, or } from 'drizzle-orm'
+
 import { database } from '@/infra/database/client'
 import { synchronizationTokens } from '@/infra/database/schema'
 import type { SynchronizationToken } from '@/infra/database/types'
@@ -17,7 +19,7 @@ export const synchronizationTokenRepository = {
       .values({ companyId, tokenHash, createdById })
       .onConflictDoUpdate({
         target: synchronizationTokens.companyId,
-        set: { tokenHash, createdById, createdAt: new Date() }
+        set: { tokenHash, createdById, createdAt: new Date(), lastUsedAt: null }
       })
       .returning()
     return token
@@ -35,5 +37,26 @@ export const synchronizationTokenRepository = {
   ): Promise<SynchronizationToken | null> =>
     (await database.query.synchronizationTokens.findFirst({
       where: { companyId }
-    })) ?? null
+    })) ?? null,
+
+  // Written only when the previous contact is older than `before`, since a synchronization makes a
+  // request for each batch of records
+  touch: async ({
+    id,
+    now,
+    before
+  }: {
+    id: string
+    now: Date
+    before: Date
+  }): Promise<void> => {
+    const isStale = or(
+      isNull(synchronizationTokens.lastUsedAt),
+      lt(synchronizationTokens.lastUsedAt, before)
+    )
+    await database
+      .update(synchronizationTokens)
+      .set({ lastUsedAt: now })
+      .where(and(eq(synchronizationTokens.id, id), isStale))
+  }
 }

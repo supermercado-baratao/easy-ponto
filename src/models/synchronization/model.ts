@@ -59,6 +59,7 @@ import {
   buildShiftPatternEvent,
   shiftPatternModel
 } from '@/models/shift-pattern/model'
+import { synchronizationTokenModel } from '@/models/synchronization-token/model'
 import { timeCardReportModel } from '@/models/time-card-report/model'
 import type { TTimeCardReportFormat } from '@/models/time-card-report/types'
 import { buildUserEvent, userModel } from '@/models/user/model'
@@ -137,6 +138,7 @@ import type {
   TAfdFileImportResult,
   TAfdSequenceRecord,
   TAgentCheck,
+  TAgentConnectionTest,
   TCompanyDevices,
   TCompanySynchronizationParams,
   TFileImportResult,
@@ -801,6 +803,30 @@ const checkAgent = async (companyId: string): Promise<TAgentCheck> => {
   return { companyName: name }
 }
 
+const testAgentConnection = async (input: {
+  companyId: string
+}): Promise<TAgentConnectionTest> => {
+  const { companyId } = companyReferenceSchema.parse(input)
+  const token = await synchronizationTokenModel.findSummary(companyId)
+  const isRealtimeConfigured = realtimeService.isConfigured()
+  let isConnected: boolean | null = null
+  if (token && isRealtimeConfigured) {
+    try {
+      isConnected = await realtimeService.hasPresence(
+        getSynchronizationChannel(companyId)
+      )
+    } catch (error) {
+      throw new SynchronizationRequestError(error)
+    }
+  }
+  return {
+    hasToken: !!token,
+    isRealtimeConfigured,
+    isConnected,
+    lastContactAt: token?.lastUsedAt ?? null
+  }
+}
+
 const createRealtimeToken = async (
   companyId: string
 ): Promise<TRealtimeToken> => {
@@ -1320,6 +1346,7 @@ export const synchronizationModel = {
   findRequest,
   checkAgent,
   createRealtimeToken,
+  testAgentConnection,
   findHistory,
   findStatus,
   importFile

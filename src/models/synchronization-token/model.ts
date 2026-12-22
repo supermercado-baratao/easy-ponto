@@ -3,7 +3,11 @@ import { synchronizationTokenRepository } from '@/repositories/synchronization-t
 import { InvalidSynchronizationTokenError } from './errors'
 import { generateSchema } from './schema'
 import type { TSynchronizationTokenSummary } from './types'
-import { generateToken, hashToken } from './utils'
+import {
+  generateToken,
+  hashToken,
+  LAST_CONTACT_INTERVAL_SECONDS
+} from './utils'
 
 // The token is shown once: only its hash is saved, and a new one replaces the previous (#196)
 const generate = async (input: {
@@ -25,6 +29,12 @@ const findCompanyId = async (token: string): Promise<string> => {
     hashToken(token)
   )
   if (!saved) throw new InvalidSynchronizationTokenError()
+  const now = new Date()
+  await synchronizationTokenRepository.touch({
+    id: saved.id,
+    now,
+    before: new Date(now.getTime() - LAST_CONTACT_INTERVAL_SECONDS * 1000)
+  })
   return saved.companyId
 }
 
@@ -33,7 +43,7 @@ const findSummary = async (
 ): Promise<TSynchronizationTokenSummary | null> => {
   const token =
     await synchronizationTokenRepository.findUniqueByCompanyId(companyId)
-  return token && { createdAt: token.createdAt }
+  return token && { createdAt: token.createdAt, lastUsedAt: token.lastUsedAt }
 }
 
 export const synchronizationTokenModel = {

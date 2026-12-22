@@ -2,6 +2,7 @@ import type { TActionState } from '@/entry/action'
 import type { TState } from '@/entry/form-action'
 import type {
   TAfdFileImportResult,
+  TAgentConnectionTest,
   TCompanyDevices
 } from '@/models/synchronization/types'
 
@@ -13,6 +14,8 @@ export type TStartDateFormState = Omit<
 }
 
 export type TGenerateTokenState = TActionState<string>
+
+export type TAgentConnectionTestState = TActionState<TAgentConnectionTest>
 
 export type TDevicesState = TActionState<TCompanyDevices>
 

@@ -22,6 +22,7 @@ import {
   DeviceCommandNotRunningError
 } from './errors'
 import {
+  claimSchema,
   commandReferenceSchema,
   companyReferenceSchema,
   finishSchema,
@@ -44,6 +45,7 @@ const toSummary = ({
   errorMessage,
   errorAction,
   requestedByName,
+  executedBy,
   createdAt,
   finishedAt
 }: DeviceCommand): TDeviceCommandSummary => ({
@@ -54,6 +56,7 @@ const toSummary = ({
   errorMessage,
   errorAction,
   requestedByName,
+  executedBy,
   createdAt,
   finishedAt
 })
@@ -133,12 +136,16 @@ const failMissingUser = async (
 // device. The company sent is kept on the command, to become the device's copy (#270)
 const claim = async (input: {
   companyId: string
+  executedBy?: 'agent' | 'server'
 }): Promise<TDeviceCommandsClaim> => {
-  const { companyId } = companyReferenceSchema.parse(input)
+  const { companyId, executedBy } = claimSchema.parse(input)
   await interruptStale(companyId)
   const company = await findCompany(companyId)
   const { model, ip, login, password } = company.deviceCredentials
-  const claimed = await deviceCommandRepository.claim(companyId)
+  const claimed = await deviceCommandRepository.claim({
+    companyId,
+    executedBy
+  })
   const companyUsers = claimed.some(({ kind }) => kind === 'save-user')
     ? await userRepository.findManyByCompanyId(companyId)
     : []
@@ -229,7 +236,7 @@ const runOnServer = async (
   try {
     await runDeviceCommands(
       {
-        claim: async () => await claim({ companyId }),
+        claim: async () => await claim({ companyId, executedBy: 'server' }),
         finish: async (id, result) => await finish({ companyId, id, result })
       },
       () => deviceModel.connect(credentials)

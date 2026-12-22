@@ -6,6 +6,7 @@ import { OWNER_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { synchronizationTokenModel } from '@/models/synchronization-token/model'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { SIGNED_OUT_STORAGE_STATE } from '@/tests/_utils/e2e-auth'
 import orchestrator from '@/tests/orchestrator'
@@ -38,7 +39,12 @@ test.beforeAll(async () => {
     TEST_ACTOR
   )
   await orchestrator.createOvertimeBands(companyId)
-  await orchestrator.createMember({ ...owner, companyId, role: OWNER_ROLE })
+  const createdById = await orchestrator.createMember({
+    ...owner,
+    companyId,
+    role: OWNER_ROLE
+  })
+  await synchronizationTokenModel.generate({ companyId, createdById })
 })
 
 const signIn = async (page: Page): Promise<void> => {
@@ -106,5 +112,21 @@ test.describe('Device commands', () => {
 
     await expect(page.getByText('Acerto da data e da hora')).toBeVisible()
     await expect(page.getByText('Falhou', { exact: true })).toBeVisible()
+    await expect(
+      page.getByText('terminado pelo servidor do Easy Ponto, sem o agente')
+    ).toBeVisible()
+  })
+
+  test('Tests the connection with the agent without Ably', async ({ page }) => {
+    await signIn(page)
+    await page.goto('/configuracoes/relogio')
+
+    await page.getByRole('button', { name: 'Testar conexão' }).click()
+
+    const status = page.getByRole('status').filter({
+      hasText: 'Esta instalação não consegue chamar o agente'
+    })
+    await expect(status).toBeVisible()
+    await expect(status).toContainText('EASY_PONTO_URL')
   })
 })
