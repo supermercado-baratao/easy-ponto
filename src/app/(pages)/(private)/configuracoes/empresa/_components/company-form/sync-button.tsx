@@ -74,10 +74,12 @@ export const SyncButton = ({
           . Até lá, preencha, salve e envie para o relógio.
         </p>
       )}
+      {/* Enabled without the device's copy, since a disabled button ignored the click without a word, and the
+      copy may arrive after the page loaded (#315) */}
       <Button
         variant="outline"
         type="button"
-        disabled={isPending || !hasDeviceCompany}
+        disabled={isPending}
         aria-describedby={hasDeviceCompany ? undefined : hintId}
         focusableWhenDisabled
         onClick={loadChanges}

@@ -46,7 +46,7 @@ export const CompanyForm = ({
   const command = useDeviceCommand(latestCommand)
   const isCommandSucceeded = command?.status === 'succeeded'
 
-  // A sent company becomes the device's copy, which enables "Trazer do relógio" before the first synchronization (#274)
+  // A sent company becomes the device's copy, so the note of "Trazer do relógio" goes away before the first synchronization (#274)
   useEffect(() => {
     if (isCommandSucceeded && !hasDeviceCompany) router.refresh()
   }, [isCommandSucceeded, hasDeviceCompany, router])

@@ -117,6 +117,21 @@ test.describe('Device commands', () => {
     ).toBeVisible()
   })
 
+  test('Explains why the company data cannot be brought from the device before the first synchronization', async ({
+    page
+  }) => {
+    await signIn(page)
+    await page.goto('/configuracoes/empresa')
+
+    await page.getByRole('button', { name: 'Trazer do relógio' }).click()
+
+    await expect(
+      page.getByText(
+        'Os dados da empresa no relógio de ponto ainda não chegaram.'
+      )
+    ).toBeVisible()
+  })
+
   test('Tests the connection with the agent without Ably', async ({ page }) => {
     await signIn(page)
     await page.goto('/configuracoes/relogio')
