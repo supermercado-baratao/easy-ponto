@@ -227,7 +227,9 @@ export const MonthVariantFields = ({
           <p className="text-sm text-muted-foreground">
             Opcional. Um período tem horários próprios nos dias do mês, como do
             dia 11 ao 26, com as mesmas folgas. Um fim antes do início passa
-            para o mês seguinte, como do dia 27 ao 10.
+            para o mês seguinte, como do dia 27 ao 10. Adicione os horários do
+            período em “Horários próprios”, abaixo. Os dias fora dos períodos
+            seguem os horários de cima ou, no revezamento, os da etapa.
           </p>
         </div>
         {periods.map((period, index) => {

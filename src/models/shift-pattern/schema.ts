@@ -371,7 +371,10 @@ const toPeriods = (periods: TVersionInput['periods']): TPeriod[] =>
     }))
   }))
 
-const findPeriodIssue = (periods: TVersionInput['periods']): string | null => {
+const findPeriodIssue = ({
+  periods,
+  variants
+}: Pick<TVersionInput, 'periods' | 'variants'>): string | null => {
   const parsed = toPeriods(periods)
   for (const [index, period] of parsed.entries()) {
     const label = toPeriodLabel(index)
@@ -420,7 +423,13 @@ const findPeriodIssue = (periods: TVersionInput['periods']): string | null => {
       }
     }
   }
-  return null
+  // The days of such a period would follow the base times, so it would be saved with no effect (#325)
+  const emptyPeriod = parsed.find(({ position }) =>
+    variants.every(({ period }) => period !== position)
+  )
+  return emptyPeriod
+    ? `${toPeriodLabel(emptyPeriod.position - 1)}: adicione um horário próprio para o período ou remova-o`
+    : null
 }
 
 const toTimes = (
@@ -520,7 +529,7 @@ const refineCycle = (times: TVersionInput, context: z.RefinementCtx): void => {
   if (!versionShape.cycleLength.safeParse(times.cycleLength).success) return
   const { days, issues } = parseCycle(times)
   for (const issue of issues) context.addIssue({ code: 'custom', ...issue })
-  const periodIssue = findPeriodIssue(times.periods)
+  const periodIssue = findPeriodIssue(times)
   if (periodIssue) {
     context.addIssue({
       code: 'custom',
