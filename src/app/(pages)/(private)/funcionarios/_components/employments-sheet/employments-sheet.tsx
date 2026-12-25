@@ -46,10 +46,12 @@ const formatEmployment = ({
 
 const UndoReadmissionButton = ({
   user,
-  focusAfterUndoId
+  focusAfterUndoId,
+  onUndone
 }: {
   user: Pick<User, 'id' | 'name'>
   focusAfterUndoId: string
+  onUndone: () => void
 }) => {
   const [open, setOpen] = useState(false)
   const undoneReference = useRef(false)
@@ -72,7 +74,13 @@ const UndoReadmissionButton = ({
   )
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(open) => {
+        if (!open && undoneReference.current) onUndone()
+      }}
+    >
       <AlertDialogTrigger render={<Button variant="outline" />}>
         Desfazer a readmissão
       </AlertDialogTrigger>
@@ -125,14 +133,21 @@ export const EmploymentsSheet = ({
 }) => {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<TEmploymentFormValues | null>(null)
+  // The refresh renders the whole page and takes seconds, so the list doesn't wait for it (#323)
+  const [undoneId, setUndoneId] = useState<string | null>(null)
+  const undoneEmployment = employments.find(({ id }) => id === undoneId)
+  const visibleEmployments = employments.filter(({ id }) => id !== undoneId)
+  const { status, admissionDate, dismissalDate } = undoneEmployment
+    ? { ...undoneEmployment, status: 'dismissed' }
+    : user
   const returnFocusIdReference = useRef<string | null>(null)
   const id = useId()
   const currentHeadingId = `${id}-current`
   const readmitButtonId = `${id}-readmit`
   const getEditButtonId = (employmentId: string): string =>
     `${id}-edit-${employmentId}`
-  const canReadmit = user.status === 'dismissed' && user.dismissalDate !== null
-  const lastEmployment = employments.at(-1)
+  const canReadmit = status === 'dismissed' && dismissalDate !== null
+  const lastEmployment = visibleEmployments.at(-1)
 
   // The list takes the place of the form in the same sheet, so the focus goes back to the button that opened it
   useEffect(() => {
@@ -198,20 +213,20 @@ export const EmploymentsSheet = ({
                 Vínculo atual
               </h3>
               <p className="text-sm text-muted-foreground">
-                {user.admissionDate
-                  ? `Admissão em ${dayjs(user.admissionDate).format('DD/MM/YYYY')}`
+                {admissionDate
+                  ? `Admissão em ${dayjs(admissionDate).format('DD/MM/YYYY')}`
                   : 'Sem data de admissão'}
-                {user.dismissalDate &&
-                  `, desligamento em ${formatDate(user.dismissalDate)}`}
+                {dismissalDate &&
+                  `, desligamento em ${formatDate(dismissalDate)}`}
               </p>
             </section>
             <section aria-labelledby={`${id}-previous`}>
               <h3 id={`${id}-previous`} className="font-medium">
                 Vínculos anteriores
               </h3>
-              {employments.length > 0 ? (
+              {visibleEmployments.length > 0 ? (
                 <ul className="flex flex-col divide-y">
-                  {employments.toReversed().map((employment) => {
+                  {visibleEmployments.toReversed().map((employment) => {
                     const description = formatEmployment(employment)
                     return (
                       <li
@@ -269,10 +284,11 @@ export const EmploymentsSheet = ({
                   Readmitir
                 </Button>
               )}
-              {lastEmployment && user.status !== 'dismissed' && (
+              {lastEmployment && status !== 'dismissed' && (
                 <UndoReadmissionButton
                   user={user}
                   focusAfterUndoId={currentHeadingId}
+                  onUndone={() => setUndoneId(lastEmployment.id)}
                 />
               )}
             </div>

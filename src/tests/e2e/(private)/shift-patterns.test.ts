@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { whileEmployeesRefreshIsHeld } from '@/tests/_utils/held-refresh'
 
 test.describe('Shift patterns', () => {
   test('Creates a pattern from a template, adds a version and removes them', async ({
@@ -234,19 +235,21 @@ test.describe('Shift patterns', () => {
         name: 'Remover a escala Plantão 12x36 (Desde 06/01/2020)'
       })
       .click()
-    await page
-      .getByRole('alertdialog', { name: 'Remover a escala do funcionário?' })
-      .getByRole('button', { name: 'Remover' })
-      .click()
-    await expect(
-      page.getByText('Escala removida do funcionário com sucesso!')
-    ).toBeVisible()
-    await expect(
-      sheet.getByRole('button', { name: 'Vincular a uma escala' })
-    ).toBeFocused()
-    await expect(
-      sheet.getByText('Nenhuma escala vinculada a este funcionário')
-    ).toBeVisible()
+    await whileEmployeesRefreshIsHeld(async () => {
+      await page
+        .getByRole('alertdialog', { name: 'Remover a escala do funcionário?' })
+        .getByRole('button', { name: 'Remover' })
+        .click()
+      await expect(
+        page.getByText('Escala removida do funcionário com sucesso!')
+      ).toBeVisible()
+      await expect(
+        sheet.getByRole('button', { name: 'Vincular a uma escala' })
+      ).toBeFocused()
+      await expect(
+        sheet.getByText('Nenhuma escala vinculada a este funcionário')
+      ).toBeVisible()
+    })
 
     await page.goto('/escalas')
     await page
@@ -570,11 +573,26 @@ test.describe('Shift patterns', () => {
       .getByRole('list', { name: /^Mudanças de etapa de Período reduzido/ })
     await expect(marks.getByRole('listitem')).toHaveCount(1)
     await marks.getByRole('button', { name: /^Remover a etapa/ }).click()
-    await page
-      .getByRole('alertdialog', { name: 'Remover a mudança de etapa?' })
-      .getByRole('button', { name: 'Remover' })
-      .click()
-    await expect(page.getByText('Etapa removida com sucesso!')).toBeVisible()
-    await expect(marks).toBeHidden()
+    await whileEmployeesRefreshIsHeld(async () => {
+      await page
+        .getByRole('alertdialog', { name: 'Remover a mudança de etapa?' })
+        .getByRole('button', { name: 'Remover' })
+        .click()
+      await expect(page.getByText('Etapa removida com sucesso!')).toBeVisible()
+      await expect(marks).toBeHidden()
+      await expect(
+        page.getByRole('dialog').getByLabel('A partir de')
+      ).toBeFocused()
+
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toBeHidden()
+      await page
+        .getByRole('button', { name: `Escalas de ${first.name}` })
+        .click()
+      await expect(
+        page.getByRole('dialog').getByLabel('A partir de')
+      ).toBeVisible()
+      await expect(marks).toBeHidden()
+    })
   })
 })

@@ -37,17 +37,19 @@ import { formatBreakTimes, formatNursingPeriod } from './utils'
 const RemovePeriodButton = ({
   id,
   description,
-  focusAfterRemovalId
+  focusAfterRemovalId,
+  onRemoved
 }: {
   id: string
   description: string
   focusAfterRemovalId: string
+  onRemoved: () => void
 }) => {
   const [open, setOpen] = useState(false)
   const removedReference = useRef(false)
   const initialState: TRemoveState = {}
-  // The item unmounts with the refresh that comes with the result, so the toast can't wait for an effect
-  // and the focus can't return to the trigger
+  // The item unmounts once the dialog closes or with the refresh that comes with the result, so the toast can't
+  // wait for an effect and the focus can't return to the trigger
   const [, formAction, pending] = useActionState(
     async (
       previousState: TRemoveState,
@@ -68,7 +70,13 @@ const RemovePeriodButton = ({
   )
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(open) => {
+        if (!open && removedReference.current) onRemoved()
+      }}
+    >
       <AlertDialogTrigger
         render={
           <IconButton
@@ -157,6 +165,9 @@ export const NursingBreaksSheet = ({
   const [editing, setEditing] = useState<TNursingBreakPeriodFormValues | null>(
     null
   )
+  // The refresh renders the whole page and takes seconds, so the list doesn't wait for it (#323)
+  const [removedIds, setRemovedIds] = useState<string[]>([])
+  const visiblePeriods = periods.filter(({ id }) => !removedIds.includes(id))
   const returnFocusIdReference = useRef<string | null>(null)
   const id = useId()
   const createButtonId = `${id}-create`
@@ -218,12 +229,12 @@ export const NursingBreaksSheet = ({
               saem das horas devidas e, quando não são tirados, viram hora
               extra.
             </p>
-            {periods.length > 0 ? (
+            {visiblePeriods.length > 0 ? (
               <ul
                 aria-label="Períodos de amamentação"
                 className="flex flex-col divide-y"
               >
-                {periods.map((period) => {
+                {visiblePeriods.map((period) => {
                   const description = formatNursingPeriod(period)
                   return (
                     <li
@@ -262,6 +273,9 @@ export const NursingBreaksSheet = ({
                           id={period.id}
                           description={description}
                           focusAfterRemovalId={createButtonId}
+                          onRemoved={() =>
+                            setRemovedIds((ids) => [...ids, period.id])
+                          }
                         />
                       </div>
                     </li>

@@ -47,17 +47,19 @@ import { formatAssignmentDetails, formatAssignmentPeriod } from './utils'
 const RemoveAssignmentButton = ({
   id,
   description,
-  focusAfterRemovalId
+  focusAfterRemovalId,
+  onRemoved
 }: {
   id: string
   description: string
   focusAfterRemovalId: string
+  onRemoved: () => void
 }) => {
   const [open, setOpen] = useState(false)
   const removedReference = useRef(false)
   const initialState: TRemoveState = {}
-  // The item unmounts with the refresh that comes with the result, so the toast can't wait for an effect
-  // and the focus can't return to the trigger
+  // The item unmounts once the dialog closes or with the refresh that comes with the result, so the toast can't
+  // wait for an effect and the focus can't return to the trigger
   const [, formAction, pending] = useActionState(
     async (
       previousState: TRemoveState,
@@ -78,7 +80,13 @@ const RemoveAssignmentButton = ({
   )
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(open) => {
+        if (!open && removedReference.current) onRemoved()
+      }}
+    >
       <AlertDialogTrigger
         render={
           <IconButton
@@ -186,6 +194,16 @@ export const ShiftAssignmentsSheet = ({
   const [editing, setEditing] = useState<TShiftAssignmentFormValues | null>(
     null
   )
+  // The refresh renders the whole page and takes seconds, so the list doesn't wait for it (#323). The removed
+  // stages are here too, since their list unmounts with the form or the closed sheet
+  const [removedIds, setRemovedIds] = useState<string[]>([])
+  const hideRemoved = (id: string): void => setRemovedIds((ids) => [...ids, id])
+  const visibleAssignments = assignments
+    .filter(({ id }) => !removedIds.includes(id))
+    .map((assignment) => ({
+      ...assignment,
+      stages: assignment.stages.filter(({ id }) => !removedIds.includes(id))
+    }))
   const returnFocusIdReference = useRef<string | null>(null)
   const id = useId()
   const createButtonId = `${id}-create`
@@ -249,12 +267,12 @@ export const ShiftAssignmentsSheet = ({
           />
         ) : (
           <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-4">
-            {assignments.length > 0 ? (
+            {visibleAssignments.length > 0 ? (
               <ul
                 aria-label="Histórico de escalas"
                 className="flex flex-col divide-y"
               >
-                {assignments.map((assignment) => {
+                {visibleAssignments.map((assignment) => {
                   const shiftPatternName = namesById.get(
                     assignment.shiftPatternId
                   )!
@@ -284,6 +302,7 @@ export const ShiftAssignmentsSheet = ({
                           )!}
                           description={description}
                           today={today}
+                          onStageRemoved={hideRemoved}
                         />
                       </div>
                       <div className="flex">
@@ -305,6 +324,7 @@ export const ShiftAssignmentsSheet = ({
                           id={assignment.id}
                           description={description}
                           focusAfterRemovalId={createButtonId}
+                          onRemoved={() => hideRemoved(assignment.id)}
                         />
                       </div>
                     </li>
