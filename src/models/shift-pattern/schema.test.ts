@@ -430,8 +430,50 @@ describe('createSchema with periods and the monthly rotation', () => {
       }
     ])
     expect(
-      parse({ ...DAY_TIMES, periods: withMonth('2027-02-26', '2027-03-08') })
-        .success
+      parse({
+        ...DAY_TIMES,
+        periods: withMonth('2027-02-26', '2027-03-08'),
+        variants: JSON.stringify([
+          { period: 1, stage: null, days: [MORNING_VARIANT] }
+        ])
+      }).success
+    ).toBe(true)
+  })
+
+  test('Refuses a period without times of its own, but takes the ones of a single stage', () => {
+    const data = {
+      ...DAY_TIMES,
+      rotationStages: '2',
+      periods: JSON.stringify([
+        { startDay: 1, endDay: 10 },
+        { startDay: 11, endDay: 26 }
+      ])
+    }
+    const firstPeriod = { period: 1, stage: null, days: [MORNING_VARIANT] }
+
+    expect(
+      getIssues({
+        ...data,
+        variants: JSON.stringify([
+          firstPeriod,
+          { period: null, stage: 2, days: [MORNING_VARIANT] }
+        ])
+      })
+    ).toEqual([
+      {
+        path: 'periods',
+        message:
+          'Período 2: adicione um horário próprio para o período ou remova-o'
+      }
+    ])
+    expect(
+      parse({
+        ...data,
+        variants: JSON.stringify([
+          firstPeriod,
+          { period: 2, stage: 2, days: [MORNING_VARIANT] }
+        ])
+      }).success
     ).toBe(true)
   })
 

@@ -63,8 +63,20 @@ test.describe('Shift patterns', () => {
     })
     await expect(preAssignedBreak).not.toBeChecked()
     await preAssignedBreak.click()
-    await versionSheet.getByRole('combobox', { name: 'Modelo' }).click()
-    await page.getByRole('option', { name: '6x1 (44 horas semanais)' }).click()
+    await expect(
+      versionSheet.getByRole('combobox', { name: 'Modelo' })
+    ).toHaveCount(0)
+    await versionSheet.getByLabel('Dias do ciclo').fill('7')
+    for (const day of [1, 2, 3, 4, 5, 6]) {
+      for (const [field, value] of [
+        ['Entrada 1', '08:00'],
+        ['Saída 1', '12:00'],
+        ['Entrada 2', '13:00'],
+        ['Saída 2', '16:20']
+      ]) {
+        await versionSheet.getByLabel(`Dia ${day} – ${field}`).fill(value)
+      }
+    }
     await versionSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(
       versionSheet.getByText('Já existe uma versão com essa data')

@@ -441,14 +441,17 @@ export const ShiftPatternForm = ({
           defaultValue={values.endDate}
           error={errors.endDate}
         />
-        <Select
-          key={`template-${templateKey}-${kind}`}
-          id={`${id}-template`}
-          label="Modelo"
-          placeholder="Comece por um modelo"
-          options={templates.map(({ key, label }) => ({ value: key, label }))}
-          onValueChange={applyTemplate}
-        />
+        {/* A template replaces every time, which would lose the ones copied from the pattern (#325) */}
+        {mode === 'create' && (
+          <Select
+            key={`template-${templateKey}-${kind}`}
+            id={`${id}-template`}
+            label="Modelo"
+            placeholder="Comece por um modelo"
+            options={templates.map(({ key, label }) => ({ value: key, label }))}
+            onValueChange={applyTemplate}
+          />
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField
             id={`${id}-start-date`}
