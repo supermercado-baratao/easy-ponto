@@ -185,7 +185,6 @@ export const ShiftAssignmentForm = ({
           message="Não encontrou a escala?"
           linkLabel="Cadastrar escala"
           href={getCreateHref('/escalas')}
-          newTab
           className="-mt-2"
         />
         <FormField

@@ -241,7 +241,6 @@ export const RestRuleForm = ({
               message="Nenhuma escala cadastrada."
               linkLabel="Cadastrar escala"
               href={getCreateHref('/escalas')}
-              newTab
             />
           )}
           {errors.shiftPatternIds && (
