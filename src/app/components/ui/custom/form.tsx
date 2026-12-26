@@ -119,7 +119,7 @@ export const FormField = (props: TFormFieldProps) => {
   }
 
   return (
-    <div className={cn('grid gap-3', className)}>
+    <div className={cn('grid content-start gap-3', className)}>
       {fieldLabel}
       {input}
       {description && (
@@ -264,7 +264,7 @@ export const Select = ({
           {trigger}
         </SettingsRow>
       ) : (
-        <div className={cn('grid gap-3', className)} {...props}>
+        <div className={cn('grid content-start gap-3', className)} {...props}>
           {selectLabel}
           {trigger}
           {description && (
