@@ -6,12 +6,10 @@ import { toast } from 'sonner'
 import { Select } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
-import { TIME_FIELD_LABELS } from '@/app/utils/time-field'
-import { TIME_FIELDS } from '@/constants/time'
 
+import { TimesFields } from '../times-fields'
 import type { TCalendarAssignmentOption } from '../types'
 import { save } from './actions'
 import type { TDayFormState, TDayFormValues } from './types'
@@ -51,9 +49,6 @@ export const DayForm = ({
   )
   const id = useId()
   const formId = `${id}-form`
-  const timesLabelId = `${id}-times-label`
-  const timesErrorId = `${id}-times-error`
-  const timesHintId = `${id}-times-hint`
   const formReference = useRef<HTMLFormElement>(null)
 
   useEffect(() => {
@@ -79,8 +74,6 @@ export const DayForm = ({
   const choices = DAY_CHOICES.filter(
     (choice) => choice !== 'work' || inEffect.length > 0
   )
-  const timeErrors = TIME_FIELDS.map((field) => state.errors?.[field])
-  const timeError = timeErrors.find(Boolean)
 
   return (
     <>
@@ -133,50 +126,7 @@ export const DayForm = ({
             />
           ))}
         {choice === 'custom' && (
-          <div
-            role="group"
-            aria-labelledby={timesLabelId}
-            aria-describedby={
-              timeError ? `${timesHintId} ${timesErrorId}` : timesHintId
-            }
-            className="flex flex-col gap-2"
-          >
-            <span id={timesLabelId} className="text-sm font-medium">
-              Horários
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              {TIME_FIELDS.map((field, index) => {
-                const isInvalid = timeErrors[index] !== undefined
-                return (
-                  <div key={field} className="flex flex-col gap-1">
-                    <span
-                      aria-hidden="true"
-                      className="text-xs text-muted-foreground"
-                    >
-                      {TIME_FIELD_LABELS[field]}
-                    </span>
-                    <Input
-                      type="time"
-                      name={field}
-                      aria-label={TIME_FIELD_LABELS[field]}
-                      aria-invalid={isInvalid ? true : undefined}
-                      aria-describedby={isInvalid ? timesErrorId : undefined}
-                      defaultValue={values[field]}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-            {timeError && (
-              <p id={timesErrorId} className="text-sm text-destructive">
-                {timeError}
-              </p>
-            )}
-            <p id={timesHintId} className="text-sm text-muted-foreground">
-              Um horário antes do anterior é do dia seguinte, como a saída às
-              07:00 depois da entrada às 19:00.
-            </p>
-          </div>
+          <TimesFields id={id} values={values} errors={state.errors} />
         )}
       </form>
       <SheetFooter className="flex-row justify-end">

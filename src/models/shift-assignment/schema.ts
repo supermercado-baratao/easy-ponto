@@ -8,10 +8,11 @@ import {
   isDayOff,
   MAX_CYCLE_LENGTH,
   MAX_ROTATION_STAGES,
-  MAX_WEEKS
+  MAX_WEEKS,
+  type TCycleDayTimes
 } from '@/models/shift-pattern/utils'
 
-import { SHIFT_ADJUSTMENT_KINDS } from './utils'
+import { SHIFT_ADJUSTMENT_KINDS, type TShiftAdjustmentKind } from './utils'
 
 const optionalDateSchema = z
   .union([z.literal(''), z.iso.date({ error: 'Informe uma data válida' })])
@@ -256,19 +257,65 @@ const timeFieldsShape = Object.fromEntries(
   TIME_FIELDS.map((field) => [field, timeSchema])
 ) as Record<TTimeField, typeof timeSchema>
 
+const adjustmentDayShape = {
+  companyId: z.uuidv4(),
+  date: z.iso.date({ error: 'Informe a data' }),
+  kind: z.enum(SHIFT_ADJUSTMENT_KINDS, { error: 'Selecione o ajuste' }),
+  ...timeFieldsShape
+}
+
+type TAdjustmentTimes = Record<TTimeField, z.output<typeof timeSchema>>
+
+const refineAdjustmentTimes = (
+  data: TAdjustmentTimes & { kind: TShiftAdjustmentKind },
+  context: z.RefinementCtx
+): void => {
+  if (data.kind !== 'custom') return
+  const parsed = parseDayTimes(data)
+  if ('field' in parsed) {
+    context.addIssue({
+      code: 'custom',
+      path: [parsed.field],
+      message: parsed.message
+    })
+  } else if (isDayOff(parsed.day)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['entry1'],
+      message: 'Informe os horários do dia'
+    })
+  }
+}
+
+const toAdjustmentDay = (
+  kind: TShiftAdjustmentKind,
+  times: TAdjustmentTimes
+): TCycleDayTimes => {
+  const parsed = kind === 'custom' ? parseDayTimes(times) : null
+  return parsed && 'day' in parsed
+    ? parsed.day
+    : (Object.fromEntries(TIME_FIELDS.map((field) => [field, null])) as Record<
+        TTimeField,
+        null
+      >)
+}
+
+const MANUAL_ADJUSTMENT = {
+  origin: 'manual' as const,
+  linkedDate: null,
+  employeeRequestId: null
+}
+
 export const saveAdjustmentSchema = z
   .object({
-    companyId: z.uuidv4(),
+    ...adjustmentDayShape,
     userId: z.uuidv4(),
-    date: z.iso.date({ error: 'Informe a data' }),
-    kind: z.enum(SHIFT_ADJUSTMENT_KINDS, { error: 'Selecione o ajuste' }),
     shiftAssignmentId: z
       .union([z.literal(''), z.uuidv4()])
       .optional()
       .transform((value) =>
         value === undefined || value === '' ? null : value
-      ),
-    ...timeFieldsShape
+      )
   })
   .superRefine((data, context) => {
     if (data.kind === 'work' && data.shiftAssignmentId === null) {
@@ -278,43 +325,40 @@ export const saveAdjustmentSchema = z
         message: 'Selecione a escala'
       })
     }
-    if (data.kind !== 'custom') return
-    const parsed = parseDayTimes(data)
-    if ('field' in parsed) {
-      context.addIssue({
-        code: 'custom',
-        path: [parsed.field],
-        message: parsed.message
-      })
-    } else if (isDayOff(parsed.day)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['entry1'],
-        message: 'Informe os horários do dia'
-      })
-    }
+    refineAdjustmentTimes(data, context)
   })
   .transform(
-    ({ companyId, userId, date, kind, shiftAssignmentId, ...times }) => {
-      const parsed = kind === 'custom' ? parseDayTimes(times) : null
-      const day =
-        parsed && 'day' in parsed
-          ? parsed.day
-          : (Object.fromEntries(
-              TIME_FIELDS.map((field) => [field, null])
-            ) as Record<TTimeField, null>)
-      return {
-        companyId,
-        userId,
-        date,
-        kind,
-        shiftAssignmentId: kind === 'work' ? shiftAssignmentId : null,
-        origin: 'manual' as const,
-        linkedDate: null,
-        employeeRequestId: null,
-        ...day
-      }
-    }
+    ({ companyId, userId, date, kind, shiftAssignmentId, ...times }) => ({
+      companyId,
+      userId,
+      date,
+      kind,
+      shiftAssignmentId: kind === 'work' ? shiftAssignmentId : null,
+      ...MANUAL_ADJUSTMENT,
+      ...toAdjustmentDay(kind, times)
+    })
   )
+
+// The link of each employee comes from the one in effect on the day, so the batch takes none (#322)
+export const saveAdjustmentsSchema = z
+  .object({
+    ...adjustmentDayShape,
+    userIds: z
+      .array(z.uuidv4())
+      .min(1, { error: 'Marque pelo menos um funcionário' })
+      // No box checked sends no field, and the list still must say so
+      .prefault([])
+  })
+  .superRefine(refineAdjustmentTimes)
+  .transform(({ companyId, userIds, date, kind, ...times }) => ({
+    companyId,
+    userIds,
+    adjustment: {
+      date,
+      kind,
+      ...MANUAL_ADJUSTMENT,
+      ...toAdjustmentDay(kind, times)
+    }
+  }))
 
 export const removeAdjustmentSchema = removeSchema

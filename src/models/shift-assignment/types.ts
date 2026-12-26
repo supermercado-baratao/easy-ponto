@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { TShiftAssignmentWithPattern } from '@/infra/database/types'
+import type { TShiftAssignmentWithPattern, User } from '@/infra/database/types'
 
 import {
   createManySchema,
@@ -12,11 +12,12 @@ import {
   removeSchema,
   removeStageSchema,
   saveAdjustmentSchema,
+  saveAdjustmentsSchema,
   saveStageSchema,
   swapStagesSchema,
   updateSchema
 } from './schema'
-import type { TResolvedDay } from './utils'
+import type { TBulkAdjustmentExclusion, TResolvedDay } from './utils'
 
 export type TShiftAssignmentCreateData = z.input<typeof createSchema>
 
@@ -58,6 +59,15 @@ export type TShiftAdjustmentRemoveParams = z.infer<
 >
 
 export type TShiftAdjustmentSaveData = z.input<typeof saveAdjustmentSchema>
+
+export type TBulkAdjustmentData = z.input<typeof saveAdjustmentsSchema>
+
+type TBulkUser = Pick<User, 'id' | 'name'>
+
+export type TBulkAdjustmentPreview = {
+  users: TBulkUser[]
+  excluded: ({ user: TBulkUser } & TBulkAdjustmentExclusion)[]
+}
 
 export type TShiftAssignmentStageSaveData = z.input<typeof saveStageSchema>
 

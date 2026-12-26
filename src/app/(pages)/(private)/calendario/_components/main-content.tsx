@@ -5,8 +5,10 @@ import { MonthNavigation } from '@/app/components/blocks/month-navigation'
 import { UsersFilter } from '@/app/components/blocks/users-filter'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import { Typography } from '@/app/components/ui/custom/typography'
+import type { TSheetUser } from '@/app/utils/sheet-users'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 
+import { BulkAdjustmentSheet } from './bulk-adjustment/bulk-adjustment-sheet'
 import { MonthGrid } from './month-grid'
 import { MonthSummary } from './month-summary'
 import { SelectedUserHeading } from './selected-user-heading'
@@ -28,6 +30,7 @@ export const MainContent = ({
   groups,
   jobFunctions,
   filters,
+  bulkAdjustmentUsers,
   canEdit
 }: {
   month: string
@@ -38,10 +41,21 @@ export const MainContent = ({
   groups: UserGroup[]
   jobFunctions: JobFunction[]
   filters: TCalendarFilters
+  bulkAdjustmentUsers: TSheetUser[]
   canEdit: boolean
 }) => (
   <>
-    <Header title="Calendário" />
+    <Header title="Calendário">
+      {bulkAdjustmentUsers.length > 0 && (
+        <BulkAdjustmentSheet
+          users={bulkAdjustmentUsers}
+          positions={positions}
+          groups={groups}
+          jobFunctions={jobFunctions}
+          defaultFilters={filters}
+        />
+      )}
+    </Header>
     <_MainContent className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-4">
         <ViewSwitch

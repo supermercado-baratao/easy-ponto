@@ -1,11 +1,13 @@
 import { z } from 'zod'
 
+import { TIME_FIELDS } from '@/constants/time'
 import type {
   ShiftAdjustment,
   ShiftAssignment,
   ShiftAssignmentStage,
   TShiftAssignmentWithPattern,
-  TShiftPatternWithVersions
+  TShiftPatternWithVersions,
+  User
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
@@ -34,6 +36,7 @@ import { shiftPatternRepository } from '@/repositories/shift-pattern-repository'
 import { userRepository } from '@/repositories/user-repository'
 
 import {
+  BulkAdjustmentEmptyError,
   ShiftAdjustmentNotFoundError,
   ShiftAssignmentNotFoundError,
   ShiftAssignmentStageNotFoundError,
@@ -49,11 +52,14 @@ import {
   removeSchema,
   removeStageSchema,
   saveAdjustmentSchema,
+  saveAdjustmentsSchema,
   saveStageSchema,
   swapStagesSchema,
   updateSchema
 } from './schema'
 import type {
+  TBulkAdjustmentData,
+  TBulkAdjustmentPreview,
   TRotationMonth,
   TShiftAdjustmentRemoveParams,
   TShiftAdjustmentSaveData,
@@ -72,16 +78,21 @@ import type {
   TUserShiftDays
 } from './types'
 import {
+  findAdjustmentConflict,
   findShiftConflict,
   getRotationStage,
   getRotationStageCount,
   groupStageMembers,
   isInEffect,
+  planBulkAdjustment,
   planEveClosings,
   resolveDays,
   SHIFT_ADJUSTMENT_KIND_LABELS,
+  type TAdjustmentConflict,
+  type TBulkAdjustmentPlan,
   toPairs,
   type TResolvedDay,
+  type TShiftAdjustmentInput,
   type TShiftAdjustmentKind,
   type TStageMark
 } from './utils'
@@ -744,6 +755,29 @@ const findAdjustmentsByUserId = async (
   return await shiftAssignmentRepository.findAdjustmentsByUserId({ userId })
 }
 
+const ADJUSTMENT_CONFLICT_MESSAGES: Record<TAdjustmentConflict, string> = {
+  previous: 'O horário começa antes do fim do turno do dia anterior',
+  next: 'O horário termina depois do início do turno do dia seguinte'
+}
+
+const getNeighborDates = (
+  date: string
+): { initialDate: string; finalDate: string } => ({
+  initialDate: dayjs(date).subtract(1, 'day').format('YYYY-MM-DD'),
+  finalDate: dayjs(date).add(1, 'day').format('YYYY-MM-DD')
+})
+
+// Only another load has times in the form
+const getConflictField = (
+  adjustment: TShiftAdjustmentInput,
+  conflict: TAdjustmentConflict
+): string => {
+  if (adjustment.kind !== 'custom') return 'kind'
+  return conflict === 'previous'
+    ? 'entry1'
+    : TIME_FIELDS.findLast((field) => adjustment[field] !== null)!
+}
+
 const saveAdjustment = async (
   data: TShiftAdjustmentSaveData,
   actor: TAuditActor
@@ -768,15 +802,137 @@ const saveAdjustment = async (
       )
     }
   }
-  const [previous = null] =
-    await shiftAssignmentRepository.findAdjustmentsByUserId({
+  const [assignments, adjustments] = await Promise.all([
+    shiftAssignmentRepository.findManyByUserIds([adjustment.userId]),
+    shiftAssignmentRepository.findAdjustmentsByUserId({
       userId: adjustment.userId,
-      initialDate: adjustment.date,
-      finalDate: adjustment.date
+      ...getNeighborDates(adjustment.date)
     })
+  ])
+  const conflict = findAdjustmentConflict({
+    adjustment,
+    assignments,
+    adjustments
+  })
+  if (conflict) {
+    throwFieldError(
+      getConflictField(adjustment, conflict),
+      ADJUSTMENT_CONFLICT_MESSAGES[conflict],
+      adjustment.date
+    )
+  }
+  const previous =
+    adjustments.find(({ date }) => date === adjustment.date) ?? null
   return await shiftAssignmentRepository.saveAdjustment(adjustment, (row) =>
     buildAdjustmentEvent({ actor, companyId, before: previous, after: row })
   )
+}
+
+const planAdjustments = async ({
+  companyId,
+  userIds,
+  adjustment
+}: z.infer<typeof saveAdjustmentsSchema>): Promise<{
+  plan: TBulkAdjustmentPlan<User>
+  adjustments: ShiftAdjustment[]
+}> => {
+  const companyUsers = await userRepository.findManyByCompanyId(companyId)
+  const companyIds = new Set(companyUsers.map(({ id }) => id))
+  const missing = userIds.find((id) => !companyIds.has(id))
+  if (missing) {
+    throw new NotFoundError({
+      message: 'Um dos funcionários não foi encontrado.',
+      action: 'Atualize a página e marque os funcionários de novo.',
+      cause: `User ${missing} not found in company ${companyId}`
+    })
+  }
+  const ids = new Set(userIds)
+  const [assignments, adjustments] = await Promise.all([
+    shiftAssignmentRepository.findManyByUserIds([...ids]),
+    shiftAssignmentRepository.findAdjustmentsByUserIds({
+      userIds: [...ids],
+      ...getNeighborDates(adjustment.date)
+    })
+  ])
+  const plan = planBulkAdjustment({
+    adjustment,
+    users: companyUsers
+      .filter(({ id }) => ids.has(id))
+      .toSorted((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    assignments,
+    adjustments
+  })
+  // A field error stays beside the list of the form, where the editor unchecks the employees it names
+  if (plan.conflicting.length > 0) {
+    const names = new Intl.ListFormat('pt-BR').format(
+      plan.conflicting.map(({ name }) => name)
+    )
+    throwFieldError(
+      'userIds',
+      `Os horários entram em conflito com o turno do dia anterior ou do seguinte de ${names}. Desmarque quem tem o conflito para ajustar os outros.`,
+      adjustment.date
+    )
+  }
+  return { plan, adjustments }
+}
+
+const toBulkPreview = ({
+  users,
+  excluded
+}: TBulkAdjustmentPlan<User>): TBulkAdjustmentPreview => ({
+  users: users.map(({ user: { id, name } }) => ({ id, name })),
+  excluded: excluded.map(({ user: { id, name }, ...exclusion }) => ({
+    ...exclusion,
+    user: { id, name }
+  }))
+})
+
+const previewAdjustments = async (
+  data: TBulkAdjustmentData
+): Promise<TBulkAdjustmentPreview> => {
+  const { plan } = await planAdjustments(saveAdjustmentsSchema.parse(data))
+  return toBulkPreview(plan)
+}
+
+// Planned again, since the days may have changed since the preview
+const saveAdjustments = async (
+  data: TBulkAdjustmentData,
+  actor: TAuditActor
+): Promise<TBulkAdjustmentPreview> => {
+  const validData = saveAdjustmentsSchema.parse(data)
+  const { companyId, adjustment } = validData
+  const { plan, adjustments } = await planAdjustments(validData)
+  if (plan.users.length === 0) {
+    throw new BulkAdjustmentEmptyError(
+      `All of the ${validData.userIds.length} users were left out`
+    )
+  }
+  const replaced = new Map(
+    adjustments
+      .filter(({ date }) => date === adjustment.date)
+      .map((row) => [row.userId, row])
+  )
+  const saved = await shiftAssignmentRepository.saveAdjustments(
+    plan.users.map(({ user, shiftAssignmentId }) => ({
+      ...adjustment,
+      userId: user.id,
+      shiftAssignmentId
+    })),
+    (rows) =>
+      rows.map((row) =>
+        buildAdjustmentEvent({
+          actor,
+          companyId,
+          before: replaced.get(row.userId),
+          after: row
+        })
+      )
+  )
+  const savedIds = new Set(saved.map(({ userId }) => userId))
+  return toBulkPreview({
+    ...plan,
+    users: plan.users.filter(({ user }) => savedIds.has(user.id))
+  })
 }
 
 const removeAdjustment = async (
@@ -1073,6 +1229,8 @@ export const shiftAssignmentModel = {
   findCompanyDays,
   findAdjustmentsByUserId,
   saveAdjustment,
+  previewAdjustments,
+  saveAdjustments,
   removeAdjustment,
   findRotations,
   saveStage,

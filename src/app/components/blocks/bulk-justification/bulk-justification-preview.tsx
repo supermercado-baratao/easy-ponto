@@ -1,3 +1,4 @@
+import { BulkPreview } from '@/app/components/blocks/bulk-preview'
 import { dayjs } from '@/infra/dayjs'
 import type { TBulkJustificationPreview } from '@/models/justification/types'
 
@@ -22,51 +23,17 @@ export const BulkJustificationPreview = ({
   idPrefix: string
   preview: TBulkJustificationPreview
 }) => (
-  <>
-    <p className="text-sm">
-      {users.length === 1
-        ? '1 funcionário recebe a justificativa'
-        : `${users.length} funcionários recebem a justificativa`}
-      {excluded.length > 0 &&
-        (excluded.length === 1
-          ? ' e 1 fica de fora'
-          : ` e ${excluded.length} ficam de fora`)}
-      .
-    </p>
-    {excluded.length > 0 && (
-      <section
-        aria-labelledby={`${idPrefix}-excluded-title`}
-        className="flex flex-col gap-2 text-sm"
-      >
-        <h3 id={`${idPrefix}-excluded-title`} className="font-medium">
-          Ficam de fora
-        </h3>
-        <ul className="flex flex-col gap-1">
-          {excluded.map((exclusion) => (
-            <li key={exclusion.user.id}>
-              {exclusion.user.name}:{' '}
-              <span className="text-muted-foreground">
-                {getExclusionLabel(exclusion)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )}
-    {users.length > 0 && (
-      <section
-        aria-labelledby={`${idPrefix}-included-title`}
-        className="flex flex-col gap-2 text-sm"
-      >
-        <h3 id={`${idPrefix}-included-title`} className="font-medium">
-          Recebem a justificativa
-        </h3>
-        <ul className="flex flex-col gap-1">
-          {users.map((user) => (
-            <li key={user.id}>{user.name}</li>
-          ))}
-        </ul>
-      </section>
-    )}
-  </>
+  <BulkPreview
+    idPrefix={idPrefix}
+    summary={{
+      one: 'recebe a justificativa',
+      many: 'recebem a justificativa'
+    }}
+    includedTitle="Recebem a justificativa"
+    users={users}
+    excluded={excluded.map((exclusion) => ({
+      user: exclusion.user,
+      label: getExclusionLabel(exclusion)
+    }))}
+  />
 )

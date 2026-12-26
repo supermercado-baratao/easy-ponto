@@ -2,6 +2,7 @@ import {
   CONTRACT_TYPE_PARAMS,
   getContractTypeFromParameter
 } from '@/app/utils/contract-type'
+import { toSheetUsers, type TSheetUser } from '@/app/utils/sheet-users'
 import { getStatusFromParameter, STATUS_PARAMS } from '@/app/utils/user-status'
 import { requireCompany } from '@/entry/session'
 import type { JobFunction, User, UserGroup } from '@/infra/database/types'
@@ -31,6 +32,7 @@ type TCalendarPageData = {
   groups: UserGroup[]
   jobFunctions: JobFunction[]
   filters: TCalendarFilters
+  bulkAdjustmentUsers: TSheetUser[]
   canEdit: boolean
 }
 
@@ -133,6 +135,7 @@ export const getCalendarPageData = async (
     groups: organization.groups,
     jobFunctions: organization.jobFunctions,
     filters: { ...filtered.filters, userId: selected?.user.id ?? null },
+    bulkAdjustmentUsers: canEdit ? toSheetUsers(organization.users) : [],
     canEdit
   }
 }
