@@ -7,6 +7,7 @@ import type { User } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { whileEmployeesRefreshIsHeld } from '@/tests/_utils/held-refresh'
 import orchestrator from '@/tests/orchestrator'
 
 const { name } = deviceUsers.at(-1)!
@@ -269,14 +270,21 @@ test.describe('Employments', () => {
     ).toBeVisible()
 
     await sheet.getByRole('button', { name: 'Desfazer a readmissão' }).click()
-    await page
-      .getByRole('alertdialog', { name: 'Desfazer a readmissão?' })
-      .getByRole('button', { name: 'Desfazer' })
-      .click()
-    await expect(
-      page.getByText('Readmissão desfeita com sucesso!')
-    ).toBeVisible()
-    await expect(sheet.getByText('Nenhum vínculo anterior')).toBeVisible()
-    await expect(sheet.getByRole('button', { name: 'Readmitir' })).toBeVisible()
+    await whileEmployeesRefreshIsHeld(async () => {
+      await page
+        .getByRole('alertdialog', { name: 'Desfazer a readmissão?' })
+        .getByRole('button', { name: 'Desfazer' })
+        .click()
+      await expect(
+        page.getByText('Readmissão desfeita com sucesso!')
+      ).toBeVisible()
+      await expect(sheet.getByText('Nenhum vínculo anterior')).toBeVisible()
+      await expect(
+        sheet.getByRole('button', { name: 'Readmitir' })
+      ).toBeVisible()
+      await expect(
+        sheet.getByRole('heading', { name: 'Vínculo atual' })
+      ).toBeFocused()
+    })
   })
 })

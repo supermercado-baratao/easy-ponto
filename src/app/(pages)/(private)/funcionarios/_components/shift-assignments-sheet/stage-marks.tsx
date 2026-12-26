@@ -43,18 +43,20 @@ const RemoveStageButton = ({
   id,
   label,
   description,
-  focusAfterRemovalId
+  focusAfterRemovalId,
+  onRemoved
 }: {
   id: string
   label: string
   description: string
   focusAfterRemovalId: string
+  onRemoved: () => void
 }) => {
   const [open, setOpen] = useState(false)
   const removedReference = useRef(false)
   const initialState: TRemoveState = {}
-  // The mark unmounts with the refresh that comes with the result, so the toast can't wait for an effect
-  // and the focus can't return to the trigger
+  // The mark unmounts once the dialog closes or with the refresh that comes with the result, so the toast can't
+  // wait for an effect and the focus can't return to the trigger
   const [, formAction, pending] = useActionState(
     async (
       previousState: TRemoveState,
@@ -75,7 +77,13 @@ const RemoveStageButton = ({
   )
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(open) => {
+        if (!open && removedReference.current) onRemoved()
+      }}
+    >
       <AlertDialogTrigger
         render={
           <IconButton
@@ -128,12 +136,14 @@ export const StageMarks = ({
   assignment,
   shiftPattern,
   description,
-  today
+  today,
+  onStageRemoved
 }: {
   assignment: TShiftAssignmentWithStages
   shiftPattern: TShiftPatternWithVersions
   description: string
   today: string
+  onStageRemoved: (id: string) => void
 }) => {
   const id = useId()
   const monthId = `${id}-month`
@@ -210,6 +220,7 @@ export const StageMarks = ({
                     label={label}
                     description={description}
                     focusAfterRemovalId={monthId}
+                    onRemoved={() => onStageRemoved(mark.id)}
                   />
                 )}
               </li>

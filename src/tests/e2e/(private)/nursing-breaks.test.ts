@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { userModel } from '@/models/user/model'
+import { whileEmployeesRefreshIsHeld } from '@/tests/_utils/held-refresh'
 import orchestrator from '@/tests/orchestrator'
 
 let name: string
@@ -62,15 +63,17 @@ test.describe('Nursing breaks', () => {
     await sheet
       .getByRole('button', { name: `Remover o período ${description}` })
       .click()
-    await page
-      .getByRole('alertdialog', { name: 'Remover o período de amamentação?' })
-      .getByRole('button', { name: 'Remover' })
-      .click()
-    await expect(
-      sheet.getByText('Nenhum período de amamentação cadastrado')
-    ).toBeVisible()
-    await expect(
-      sheet.getByRole('button', { name: 'Novo período' })
-    ).toBeFocused()
+    await whileEmployeesRefreshIsHeld(async () => {
+      await page
+        .getByRole('alertdialog', { name: 'Remover o período de amamentação?' })
+        .getByRole('button', { name: 'Remover' })
+        .click()
+      await expect(
+        sheet.getByText('Nenhum período de amamentação cadastrado')
+      ).toBeVisible()
+      await expect(
+        sheet.getByRole('button', { name: 'Novo período' })
+      ).toBeFocused()
+    })
   })
 })
