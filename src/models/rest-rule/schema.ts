@@ -9,6 +9,7 @@ import {
   REST_CONSTRAINT_FIELD_NAMES,
   REST_CONSTRAINT_LEVELS,
   REST_CONSTRAINTS,
+  TARGET_CHOICES,
   type TRestConstraint,
   type TRestConstraintField,
   type TRestConstraintLevel
@@ -92,7 +93,9 @@ const constraintsShape = {
   noHolidayLevel: levelSchema,
   noHolidayPosition: positionSchema,
   sameLoadLevel: levelSchema,
-  sameLoadPosition: positionSchema
+  sameLoadPosition: positionSchema,
+  noConsecutiveLevel: levelSchema,
+  noConsecutivePosition: positionSchema
 } satisfies Record<TRestConstraintField, z.ZodType>
 
 type TConstraintFields = Record<
@@ -122,6 +125,11 @@ const dataShape = {
     error: 'Selecione o que vale para o feriado'
   }),
   blockedWeekdays: weekdaysSchema,
+  keptWeekdays: weekdaysSchema,
+  excludedUserIds: idsSchema,
+  targetChoice: z
+    .enum(TARGET_CHOICES, { error: 'Selecione como o dia é escolhido' })
+    .default('distance'),
   ...constraintsShape
 }
 
@@ -140,6 +148,13 @@ const refineData = (data: TParsedData, context: z.RefinementCtx): void => {
       code: 'custom',
       path: ['windowEndDay'],
       message: 'O último dia deve ser depois do primeiro'
+    })
+  }
+  if (data.keptWeekdays.length === 7) {
+    context.addIssue({
+      code: 'custom',
+      path: ['keptWeekdays'],
+      message: 'Deixe ao menos um dia da semana que possa mudar'
     })
   }
   const fields = data as unknown as TConstraintFields
@@ -193,6 +208,9 @@ type TRuleData = Pick<
   | 'distances'
   | 'holidayRest'
   | 'blockedWeekdays'
+  | 'keptWeekdays'
+  | 'excludedUserIds'
+  | 'targetChoice'
 > & { constraints: TRuleConstraint[] }
 
 const toRuleData = (data: TParsedData): TRuleData => {
@@ -222,6 +240,9 @@ const toRuleData = (data: TParsedData): TRuleData => {
     distances: data.distances,
     holidayRest: data.holidayRest,
     blockedWeekdays: blocksWeekdays ? data.blockedWeekdays : [],
+    keptWeekdays: data.keptWeekdays,
+    excludedUserIds: data.excludedUserIds,
+    targetChoice: data.targetChoice,
     constraints
   }
 }

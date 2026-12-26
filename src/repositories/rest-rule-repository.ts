@@ -3,6 +3,7 @@ import { and, eq, gte, inArray, lte } from 'drizzle-orm'
 import { database } from '@/infra/database/client'
 import {
   restRuleConstraints,
+  restRuleExcludedUsers,
   restRules,
   restRuleShiftPatterns,
   shiftAdjustments
@@ -20,6 +21,7 @@ import { insertAuditEvents, type TAuditBuild } from './audit-event-repository'
 type TRestRuleData = TInputData<RestRule> & {
   shiftPatternIds: string[]
   constraints: Pick<RestRuleConstraint, 'constraint' | 'level' | 'position'>[]
+  excludedUserIds: string[]
 }
 
 type TRuleAdjustment = Pick<
@@ -29,7 +31,8 @@ type TRuleAdjustment = Pick<
 
 const withRelations = {
   shiftPatterns: true,
-  constraints: { orderBy: { constraint: 'asc' } }
+  constraints: { orderBy: { constraint: 'asc' } },
+  excludedUsers: { with: { user: { columns: { id: true, name: true } } } }
 } as const
 
 export const restRuleRepository = {
@@ -58,6 +61,7 @@ export const restRuleRepository = {
     id,
     shiftPatternIds,
     constraints,
+    excludedUserIds,
     ...data
   }: TRestRuleData & { id?: string }): Promise<RestRule> =>
     await database.transaction(async (tx) => {
@@ -74,6 +78,9 @@ export const restRuleRepository = {
       await tx
         .delete(restRuleConstraints)
         .where(eq(restRuleConstraints.restRuleId, rule.id))
+      await tx
+        .delete(restRuleExcludedUsers)
+        .where(eq(restRuleExcludedUsers.restRuleId, rule.id))
       await tx.insert(restRuleShiftPatterns).values(
         shiftPatternIds.map((shiftPatternId) => ({
           restRuleId: rule.id,
@@ -87,6 +94,13 @@ export const restRuleRepository = {
             restRuleId: rule.id
           }))
         )
+      }
+      if (excludedUserIds.length > 0) {
+        await tx
+          .insert(restRuleExcludedUsers)
+          .values(
+            excludedUserIds.map((userId) => ({ restRuleId: rule.id, userId }))
+          )
       }
       return rule
     }),

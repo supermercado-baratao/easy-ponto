@@ -798,7 +798,10 @@ describe('detectUnmovedRests', () => {
     distances: [2],
     blockedWeekdays: [],
     holidayRest: 'window',
+    keptWeekdays: [],
+    targetChoice: 'distance',
     shiftPatternIds: ['pattern'],
+    excludedUserIds: [],
     constraints: []
   }
 

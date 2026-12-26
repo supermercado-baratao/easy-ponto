@@ -22,7 +22,8 @@ import { getCreateHref } from '@/app/utils/create-link'
 import {
   CONSTRAINT_LABELS,
   HOLIDAY_REST_LABELS,
-  LEVEL_LABELS
+  LEVEL_LABELS,
+  TARGET_CHOICE_LABELS
 } from '@/app/utils/rest-rule'
 import { getWeekdayLabel } from '@/app/utils/weekday'
 import { WEEKDAYS } from '@/constants/time'
@@ -34,10 +35,11 @@ import {
   REST_CONSTRAINT_FIELD_NAMES,
   REST_CONSTRAINT_LEVELS,
   REST_CONSTRAINTS,
+  TARGET_CHOICES,
   type TRestConstraint
 } from '@/models/rest-rule/utils'
 
-import type { TShiftPatternOption } from '../types'
+import type { TShiftPatternOption, TUserOption } from '../types'
 import { CONSTRAINT_DESCRIPTIONS } from '../utils'
 import { save } from './actions'
 import type { TRestRuleFormState, TRestRuleFormValues } from './types'
@@ -45,6 +47,11 @@ import type { TRestRuleFormState, TRestRuleFormValues } from './types'
 const HOLIDAY_REST_OPTIONS = HOLIDAY_REST_POLICIES.map((policy) => ({
   value: policy,
   label: HOLIDAY_REST_LABELS[policy]
+}))
+
+const TARGET_CHOICE_OPTIONS = TARGET_CHOICES.map((choice) => ({
+  value: choice,
+  label: TARGET_CHOICE_LABELS[choice]
 }))
 
 const LEVEL_OPTIONS = [
@@ -121,12 +128,14 @@ export const RestRuleForm = ({
   rule,
   rules,
   shiftPatterns,
+  users,
   defaultValues,
   onSaved
 }: {
   rule?: TRestRuleWithRelations
   rules: TRestRuleWithRelations[]
   shiftPatterns: TShiftPatternOption[]
+  users: TUserOption[]
   defaultValues: TRestRuleFormValues
   onSaved: () => void
 }) => {
@@ -136,6 +145,10 @@ export const RestRuleForm = ({
   const errors = (state.errors ?? {}) as TErrors
   const [patternIds, setPatternIds] = useState(values.shiftPatternIds ?? [])
   const [weekdays, setWeekdays] = useState(values.blockedWeekdays ?? [])
+  const [keptWeekdays, setKeptWeekdays] = useState(values.keptWeekdays ?? [])
+  const [excludedUserIds, setExcludedUserIds] = useState(
+    values.excludedUserIds ?? []
+  )
   const resetKey = useResetKey(state)
   const id = useId()
   const formId = `${id}-form`
@@ -190,6 +203,22 @@ export const RestRuleForm = ({
             type="hidden"
             name="shiftPatternIds[]"
             value={patternId}
+          />
+        ))}
+        {keptWeekdays.map((weekday) => (
+          <input
+            key={weekday}
+            type="hidden"
+            name="keptWeekdays[]"
+            value={weekday}
+          />
+        ))}
+        {excludedUserIds.map((userId) => (
+          <input
+            key={userId}
+            type="hidden"
+            name="excludedUserIds[]"
+            value={userId}
           />
         ))}
 
@@ -249,6 +278,78 @@ export const RestRuleForm = ({
             </FieldError>
           )}
         </FieldSet>
+        {users.length > 0 && (
+          <FieldSet
+            tabIndex={-1}
+            data-invalid={!!errors.excludedUserIds}
+            aria-describedby={
+              errors.excludedUserIds ? `${id}-excluded-error` : undefined
+            }
+          >
+            <FieldLegend variant="label">
+              Funcionários fora da regra
+            </FieldLegend>
+            <FieldDescription>
+              As folgas deles ficam no dia da escala, mas contam nas restrições
+              entre funcionários.
+            </FieldDescription>
+            <div className="flex max-h-48 flex-col gap-3 overflow-y-auto rounded-lg border p-3">
+              {users.map((user) => (
+                <Label key={user.id} className="font-normal">
+                  <Checkbox
+                    key={resetKey}
+                    checked={excludedUserIds.includes(user.id)}
+                    onCheckedChange={(checked) =>
+                      setExcludedUserIds((current) =>
+                        toggle(current, user.id, checked)
+                      )
+                    }
+                  />
+                  {user.name}
+                </Label>
+              ))}
+            </div>
+            {errors.excludedUserIds && (
+              <FieldError id={`${id}-excluded-error`}>
+                {errors.excludedUserIds}
+              </FieldError>
+            )}
+          </FieldSet>
+        )}
+        <FieldSet
+          tabIndex={-1}
+          data-invalid={!!errors.keptWeekdays}
+          aria-describedby={
+            errors.keptWeekdays ? `${id}-kept-weekdays-error` : undefined
+          }
+        >
+          <FieldLegend variant="label">Dias que não mudam</FieldLegend>
+          <FieldDescription>
+            A folga da escala nesses dias da semana fica onde está, mesmo fora
+            da janela.
+          </FieldDescription>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {WEEKDAYS.map(({ weekday }) => (
+              <Label key={weekday} className="font-normal">
+                <Checkbox
+                  key={resetKey}
+                  checked={keptWeekdays.includes(String(weekday))}
+                  onCheckedChange={(checked) =>
+                    setKeptWeekdays((current) =>
+                      toggle(current, String(weekday), checked)
+                    )
+                  }
+                />
+                {getWeekdayLabel(weekday)}
+              </Label>
+            ))}
+          </div>
+          {errors.keptWeekdays && (
+            <FieldError id={`${id}-kept-weekdays-error`}>
+              {errors.keptWeekdays}
+            </FieldError>
+          )}
+        </FieldSet>
         <FieldSet>
           <FieldLegend variant="label">Janela da folga</FieldLegend>
           <FieldDescription>
@@ -289,6 +390,16 @@ export const RestRuleForm = ({
           placeholder="2, 4, 6, 1"
           defaultValue={values.distances}
           error={errors.distances}
+        />
+        <Select
+          id={`${id}-target-choice`}
+          name="targetChoice"
+          label="Escolha do dia"
+          placeholder="Selecione como o dia é escolhido"
+          options={TARGET_CHOICE_OPTIONS}
+          defaultValue={values.targetChoice}
+          description="Entre os dias das distâncias que cumprem as restrições. No dia com menos funcionários de folga, a ordem das distâncias desempata."
+          error={errors.targetChoice}
         />
         <Select
           id={`${id}-holiday-rest`}

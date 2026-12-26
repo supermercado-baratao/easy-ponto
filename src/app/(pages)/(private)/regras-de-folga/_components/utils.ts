@@ -15,7 +15,9 @@ export const CONSTRAINT_DESCRIPTIONS: Record<TRestConstraint, string> = {
   'blocked-weekdays': 'A folga movida não cai nos dias da semana marcados.',
   'no-holiday': 'A folga movida não cai num feriado.',
   'same-load':
-    'A folga movida cai num dia com a mesma carga do dia trabalhado no lugar dela, como quando a escala muda de versão no mês.'
+    'A folga movida cai num dia com a mesma carga do dia trabalhado no lugar dela, como quando a escala muda de versão no mês.',
+  'no-consecutive':
+    'A folga movida não cai ao lado de outra folga do funcionário. As folgas nos dias que não mudam, como o domingo, não contam.'
 }
 
 export const getRestrictionLabel = (

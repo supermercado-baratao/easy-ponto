@@ -125,7 +125,10 @@ const createRule = (rule: Partial<TRestRuleInput> = {}): TRestRuleInput => ({
   distances: [2, 4, 6, 1],
   blockedWeekdays: [],
   holidayRest: 'window',
+  keptWeekdays: [],
+  targetChoice: 'distance',
   shiftPatternIds: ['pattern'],
+  excludedUserIds: [],
   constraints: [],
   ...rule
 })
@@ -154,6 +157,13 @@ const createUser = ({
   }
 }
 
+const createDayOff = (date: string): TShiftAdjustmentInput => ({
+  date,
+  kind: 'off',
+  shiftAssignmentId: null,
+  ...OFF
+})
+
 const findMoves = ({
   rule = createRule(),
   user = createUser(),
@@ -173,6 +183,87 @@ const findMoves = ({
     target,
     unmetConstraints
   }))
+
+// Who is left out of the rule still counts among the ones off
+const findChosenTargets = (rule: Partial<TRestRuleInput>): (string | null)[] =>
+  findRestMoves({
+    rules: [
+      createRule({
+        windowStartDay: 10,
+        distances: [4, 5],
+        excludedUserIds: ['other'],
+        ...rule
+      })
+    ],
+    users: [
+      createUser(),
+      {
+        ...createUser({ adjustments: [createDayOff('2027-03-24')] }),
+        userId: 'other'
+      }
+    ],
+    isHoliday: () => false
+  }).map(({ target }) => target)
+
+const findNonConsecutiveTarget = (
+  date: string,
+  rule: Partial<TRestRuleInput>,
+  holidays?: string[]
+): string | null | undefined =>
+  findMoves({
+    rule: createRule({
+      constraints: [
+        { constraint: 'no-consecutive', level: 'required', position: null }
+      ],
+      ...rule
+    }),
+    user: createUser({ adjustments: [createDayOff('2027-03-25')] }),
+    holidays
+  }).find((move) => move.date === date)?.target
+
+const findRuleUnmovedDates = (rule: Partial<TRestRuleInput>): string[] =>
+  findUnmovedRests({
+    rules: [createRule({ windowStartDay: 10, ...rule })],
+    users: [createUser()],
+    isHoliday: () => false
+  }).map(({ date }) => date)
+
+const findEdgeTarget = (
+  month: '2027-03' | '2027-04',
+  neighbor: { date: string; origin: string }
+): string | null | undefined => {
+  const march = month === '2027-03'
+  return planRestMonth({
+    rules: [
+      createRule({
+        windowStartDay: march ? 29 : 1,
+        windowEndDay: march ? 31 : 3,
+        distances: [3, 2],
+        constraints: [
+          {
+            constraint: 'no-consecutive',
+            level: 'required',
+            position: null
+          }
+        ]
+      })
+    ],
+    restrictions: [],
+    isHoliday: () => false,
+    initialDate: `${month}-01`,
+    finalDate: march ? '2027-03-31' : '2027-04-30',
+    users: [
+      {
+        userId: 'user',
+        assignments: [createAssignment(SIX_BY_ONE)],
+        adjustments: [
+          { ...createDayOff(neighbor.date), origin: neighbor.origin }
+        ]
+      }
+    ]
+  }).moves.find(({ date }) => date === (march ? '2027-03-28' : '2027-04-04'))
+    ?.target
+}
 
 describe('isInWindow', () => {
   test('Ends the window on the last day of a shorter month', () => {
@@ -411,6 +502,70 @@ describe('findRestMoves', () => {
           ({ date }) => date === '2027-03-28'
         )?.target
       ).toBeNull()
+    })
+  })
+
+  test('Keeps a day off on a weekday that never moves', () => {
+    expect(
+      findMoves({ rule: createRule({ windowStartDay: 10, keptWeekdays: [0] }) })
+    ).toEqual([])
+  })
+
+  describe('Choice of the day', () => {
+    test('Takes the first distance by default', () => {
+      expect(findChosenTargets({})).toEqual(['2027-03-11', '2027-03-24'])
+    })
+
+    test('Takes the day with the fewest employees off, and the first distance in a tie', () => {
+      expect(findChosenTargets({ targetChoice: 'fewest-off' })).toEqual([
+        '2027-03-11',
+        '2027-03-23'
+      ])
+    })
+
+    test('Weighs a preferred constraint above the employees off', () => {
+      expect(
+        findChosenTargets({
+          targetChoice: 'fewest-off',
+          blockedWeekdays: [2],
+          constraints: [
+            { constraint: 'blocked-weekdays', level: 'preferred', position: 1 }
+          ]
+        })
+      ).toEqual(['2027-03-11', '2027-03-24'])
+    })
+  })
+
+  describe('Consecutive days off', () => {
+    test('Skips the days next to another day off', () => {
+      expect(
+        findNonConsecutiveTarget('2027-03-28', { distances: [4, 5] })
+      ).toBe('2027-03-23')
+    })
+
+    test('Accepts the day next to a day off that never moves', () => {
+      expect(
+        findNonConsecutiveTarget('2027-03-28', {
+          distances: [4, 5],
+          keptWeekdays: [4]
+        })
+      ).toBe('2027-03-24')
+    })
+
+    test('Accepts the day next to the day off being moved, except on a holiday, which stays off', () => {
+      expect(
+        findNonConsecutiveTarget('2027-03-28', {
+          windowEndDay: 27,
+          distances: [1]
+        })
+      ).toBe('2027-03-27')
+      expect(
+        findNonConsecutiveTarget(
+          '2027-03-14',
+          { distances: [1, 2], holidayRest: 'never' },
+          ['2027-03-14']
+        )
+      ).toBe('2027-03-16')
     })
   })
 
@@ -676,6 +831,12 @@ describe('findUnmovedRests', () => {
     ])
   })
 
+  test('Leaves out the weekdays that never move and the employees out of the rule', () => {
+    expect(findRuleUnmovedDates({})).toEqual(['2027-03-07', '2027-03-28'])
+    expect(findRuleUnmovedDates({ keptWeekdays: [0] })).toEqual([])
+    expect(findRuleUnmovedDates({ excludedUserIds: ['user'] })).toEqual([])
+  })
+
   test('Leaves out a day off on a holiday the 12x36 pay covers', () => {
     expect(findUnmovedDates(false)).toContain('2027-03-14')
     expect(findUnmovedDates(true)).not.toContain('2027-03-14')
@@ -730,6 +891,23 @@ describe('planRestMonth', () => {
 
     expect(kindOf(user.baseDays, '2027-03-10')).toBe('work')
     expect(kindOf(user.days, '2027-03-10')).toBe('work')
+  })
+
+  describe('Days off next to the month', () => {
+    test('Counts a day off generated on the last day of the month before', () => {
+      expect(
+        findEdgeTarget('2027-04', { date: '2027-03-31', origin: 'rule' })
+      ).toBe('2027-04-02')
+    })
+
+    test('Counts only a manual day off on the first day of the month after', () => {
+      expect(
+        findEdgeTarget('2027-03', { date: '2027-04-01', origin: 'manual' })
+      ).toBe('2027-03-30')
+      expect(
+        findEdgeTarget('2027-03', { date: '2027-04-01', origin: 'rule' })
+      ).toBe('2027-03-31')
+    })
   })
 
   test('Is up to date only when the saved rule adjustments are the ones it generates', () => {

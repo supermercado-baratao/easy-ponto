@@ -37,6 +37,8 @@ export type RestRestrictionUser =
   typeof schema.restRestrictionUsers.$inferSelect
 export type RestRule = typeof schema.restRules.$inferSelect
 export type RestRuleConstraint = typeof schema.restRuleConstraints.$inferSelect
+export type RestRuleExcludedUser =
+  typeof schema.restRuleExcludedUsers.$inferSelect
 export type RestRuleShiftPattern =
   typeof schema.restRuleShiftPatterns.$inferSelect
 export type SigningCertificate = typeof schema.signingCertificates.$inferSelect
@@ -184,6 +186,7 @@ export type THoursBankClosingWithBalances = HoursBankClosing & {
 export type TRestRuleWithRelations = RestRule & {
   shiftPatterns: RestRuleShiftPattern[]
   constraints: RestRuleConstraint[]
+  excludedUsers: (RestRuleExcludedUser & { user: Pick<User, 'id' | 'name'> })[]
 }
 
 export type TRestRestrictionWithRelations = RestRestriction & {
