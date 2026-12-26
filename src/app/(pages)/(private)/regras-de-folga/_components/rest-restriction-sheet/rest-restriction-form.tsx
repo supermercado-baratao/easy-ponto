@@ -196,7 +196,6 @@ export const RestRestrictionForm = ({
                   message="Nenhum funcionário cadastrado."
                   linkLabel="Cadastrar funcionário"
                   href={getCreateHref('/funcionarios')}
-                  newTab
                 />
               )}
               {errors.userIds && (
@@ -224,7 +223,6 @@ export const RestRestrictionForm = ({
                 message="Nenhum grupo cadastrado."
                 linkLabel="Cadastrar grupo"
                 href={getCreateHref('/grupos')}
-                newTab
                 className="-mt-2"
               />
             )}
@@ -250,7 +248,6 @@ export const RestRestrictionForm = ({
                 message="Nenhum funcionário cadastrado."
                 linkLabel="Cadastrar funcionário"
                 href={getCreateHref('/funcionarios')}
-                newTab
                 className="-mt-2"
               />
             )}

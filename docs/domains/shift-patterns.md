@@ -59,7 +59,7 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 ## Links
 
 - Each employee is linked ("Vincular a uma escala") to the patterns with a start date, an optional end date, the cycle day the employee is in on the start date (the week, in a weekly pattern) and, with a monthly rotation, the stage of the start month, which is what gives each employee a different day off on the same pattern. Changing pattern ends the link instead of removing it, so the history stays.
-- "Cadastrar escala", in the form of the link, opens `/escalas` in another tab with the form of a new pattern open, so whoever doesn't find the pattern doesn't have to look for it nor lose what was typed in the link.
+- "Cadastrar escala", in the form of the link and in the employee's sheet while the company has no pattern, opens `/escalas` in another tab with the form of a new pattern open, so whoever doesn't find the pattern doesn't have to look for it nor lose what was typed in the link.
 
 ### Fixed days off (#299)
 

@@ -62,7 +62,6 @@ export const GroupsField = ({
         }
         linkLabel="Cadastrar grupo"
         href={getCreateHref('/grupos')}
-        newTab
       />
     </FieldSet>
   )
@@ -163,7 +162,6 @@ export const JobFunctionsField = ({
         }
         linkLabel="Cadastrar função"
         href={getCreateHref('/funcoes')}
-        newTab
       />
     </FieldSet>
   )
