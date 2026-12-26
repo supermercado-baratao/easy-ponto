@@ -85,6 +85,15 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 - Its origin: `manual` (saved by hand), `rule` (a rest rule generates it and only replaces its own, so a manual adjustment always wins), `absence` (the swap of an absence) and `request` (the rest swap an employee asked for, which the rules treat as manual).
 - The `absence` and `request` adjustments come in pairs linked by `linked_date`, so removing one removes the other.
 
+- The times of a day (`custom` or `work`) are refused when they start before the night shift of the day before ends, or end after the next day's shift starts, with the adjustments of those days counted (#322). The conflict check of the links reads the patterns only, so it never sees them.
+
+### Adjusting many employees (#322)
+
+- "Ajustar vários", in the month view of `/calendario`, saves the same adjustment of one day for several employees, such as a Sunday the company opens. The adjustment stays per employee, since each one follows their own schedule, and the day off in return, which usually falls on a different day for each one, is another adjustment.
+- The preview shows who is left out and why: who already has an adjustment on the day that isn't from a rest rule (the batch never replaces what someone decided), and, for `work`, who has no pattern in effect, who already works that day (the adjustment would replace their times with the most frequent ones of the pattern) and who follows several patterns (the pattern is picked in the adjustment of one day). For `off`, who is already off.
+- A conflict with a neighboring day refuses the whole batch, naming who has it, so the editor unchecks them on purpose.
+- The save plans again, in case the days changed since the preview, and saves everyone in one transaction, each with an event in the activity log.
+
 ## Using a day off
 
 - An absence is swapped for a day off when the regime's absence treatment is `rest` ("Usar uma folga" in the day menu of `/registros-de-ponto`). The rest balance counts the days off of the month: due, given until today and the ones after today that a link can turn into a workday (never a holiday).

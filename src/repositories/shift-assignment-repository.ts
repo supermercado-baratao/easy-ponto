@@ -9,7 +9,8 @@ import {
   isNull,
   lte,
   notInArray,
-  or
+  or,
+  sql
 } from 'drizzle-orm'
 
 import {
@@ -511,6 +512,38 @@ export const shiftAssignmentRepository = {
       audit
     )
   },
+
+  // An adjustment someone saved after the plan was made stays, and its employee is missing from the rows (#322)
+  saveAdjustments: async (
+    data: TInputData<ShiftAdjustment>[],
+    audit?: TAuditBuild<ShiftAdjustment[]>
+  ): Promise<ShiftAdjustment[]> =>
+    await writeAudited(
+      undefined,
+      async (tx) =>
+        await tx
+          .insert(shiftAdjustments)
+          .values(data)
+          .onConflictDoUpdate({
+            target: [shiftAdjustments.userId, shiftAdjustments.date],
+            set: {
+              kind: sql`excluded.kind`,
+              shiftAssignmentId: sql`excluded.shift_assignment_id`,
+              origin: sql`excluded.origin`,
+              linkedDate: sql`excluded.linked_date`,
+              employeeRequestId: sql`excluded.employee_request_id`,
+              entry1: sql`excluded.entry_1`,
+              exit1: sql`excluded.exit_1`,
+              entry2: sql`excluded.entry_2`,
+              exit2: sql`excluded.exit_2`,
+              entry3: sql`excluded.entry_3`,
+              exit3: sql`excluded.exit_3`
+            },
+            setWhere: eq(shiftAdjustments.origin, 'rule')
+          })
+          .returning(),
+      audit
+    ),
 
   // The two days a swap changes are saved together, so the month keeps its number of days off: the one that
   // becomes a day off (the absence, or the workday of a rest swap) and the day off that becomes a workday

@@ -10,10 +10,9 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
-import {
-  type TUsersFilterValues,
-  UsersFilter
-} from '@/app/components/blocks/users-filter'
+import type { TUsersFilterValues } from '@/app/components/blocks/users-filter'
+import { useUsersPicker } from '@/app/components/blocks/users-picker/use-users-picker'
+import { UsersPicker } from '@/app/components/blocks/users-picker/users-picker'
 import {
   FormField,
   FormTextarea,
@@ -21,17 +20,9 @@ import {
 } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
-import {
-  FieldDescription,
-  FieldError,
-  FieldLegend,
-  FieldSet
-} from '@/app/components/ui/shadcn/field'
-import { Label } from '@/app/components/ui/shadcn/label'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
-import { filterSheetUsers, type TSheetUser } from '@/app/utils/sheet-users'
+import type { TSheetUser } from '@/app/utils/sheet-users'
 import type {
   JobFunction,
   JustificationType,
@@ -45,8 +36,6 @@ import type {
   TPreviewState,
   TSaveState
 } from './types'
-
-const getIds = (users: TSheetUser[]): string[] => users.map(({ id }) => id)
 
 const getSavedMessage = (saved: number, excluded: number): string => {
   const message =
@@ -81,14 +70,16 @@ export const BulkJustificationForm = ({
 }) => {
   const id = useId()
   const formId = `${id}-form`
-  const usersErrorId = `${id}-users-error`
   const timesHintId = `${id}-times-hint`
   const contentReference = useRef<HTMLDivElement>(null)
   const previewReference = useRef<HTMLDivElement>(null)
-  const organization = { groups, jobFunctions }
-  const [filters, setFilters] = useState(defaultFilters)
-  const listed = filterSheetUsers(users, filters, organization)
-  const [selected, setSelected] = useState(() => getIds(listed))
+  const picker = useUsersPicker({
+    users,
+    groups,
+    jobFunctions,
+    defaultFilters
+  })
+  const { selected } = picker
   const [reviewing, setReviewing] = useState(false)
   // The fields the save refused, shown on the form it goes back to
   const [saveErrors, setSaveErrors] = useState<TSaveState['errors']>()
@@ -176,12 +167,16 @@ export const BulkJustificationForm = ({
               {Object.entries(values).map(([name, value]) => (
                 <input key={name} type="hidden" name={name} value={value} />
               ))}
-              {selected.map((userId) => (
+              {/* The marks may have changed while the preview loaded, so the employees come from it (#322) */}
+              {[
+                ...preview.users,
+                ...preview.excluded.map(({ user }) => user)
+              ].map((user) => (
                 <input
-                  key={userId}
+                  key={user.id}
                   type="hidden"
                   name="userIds[]"
-                  value={userId}
+                  value={user.id}
                 />
               ))}
               <Button
@@ -197,17 +192,6 @@ export const BulkJustificationForm = ({
       </>
     )
   }
-
-  // Filtering marks everyone it finds, so only the employees on the screen are ever marked
-  const handleFilter = (nextFilters: TUsersFilterValues): void => {
-    setFilters(nextFilters)
-    setSelected(getIds(filterSheetUsers(users, nextFilters, organization)))
-  }
-
-  const toggle = (userId: string, checked: boolean): void =>
-    setSelected((current) =>
-      checked ? [...current, userId] : current.filter((item) => item !== userId)
-    )
 
   return (
     <>
@@ -291,70 +275,15 @@ export const BulkJustificationForm = ({
             <input key={userId} type="hidden" name="userIds[]" value={userId} />
           ))}
         </form>
-        {/* A fieldset takes no aria-invalid, so it gets the focus and the description of its error itself */}
-        <FieldSet
-          tabIndex={-1}
-          data-invalid={!!errors?.userIds}
-          aria-describedby={errors?.userIds ? usersErrorId : undefined}
-        >
-          <FieldLegend variant="label">Funcionários</FieldLegend>
-          <FieldDescription>
-            Filtrar marca todos os funcionários encontrados. Desmarque quem não
-            recebe a justificativa.
-          </FieldDescription>
-          <UsersFilter
-            idPrefix={`${id}-`}
-            onFilter={handleFilter}
-            positions={positions}
-            groups={groups}
-            jobFunctions={jobFunctions}
-            filters={filters}
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {/* Always mounted, so a screen reader also reads the result of a filter that finds no one */}
-            <p className="text-sm text-muted-foreground" aria-live="polite">
-              {listed.length > 0
-                ? `${selected.length} de ${listed.length} marcados`
-                : 'Nenhum funcionário encontrado com esses filtros'}
-            </p>
-            {listed.length > 0 && (
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSelected(getIds(listed))}
-                >
-                  Marcar todos
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setSelected([])}
-                >
-                  Desmarcar todos
-                </Button>
-              </div>
-            )}
-          </div>
-          {listed.length > 0 && (
-            <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-lg border p-3">
-              {listed.map((user) => (
-                <Label key={user.id} className="font-normal">
-                  <Checkbox
-                    checked={selected.includes(user.id)}
-                    onCheckedChange={(checked) => toggle(user.id, checked)}
-                  />
-                  {user.name}
-                </Label>
-              ))}
-            </div>
-          )}
-          {errors?.userIds && (
-            <FieldError id={usersErrorId}>{errors.userIds}</FieldError>
-          )}
-        </FieldSet>
+        <UsersPicker
+          id={id}
+          picker={picker}
+          description="Filtrar marca todos os funcionários encontrados. Desmarque quem não recebe a justificativa."
+          positions={positions}
+          groups={groups}
+          jobFunctions={jobFunctions}
+          error={errors?.userIds}
+        />
       </div>
       <SheetFooter className="flex-row justify-end">
         <SheetClose render={<Button variant="outline" />}>Cancelar</SheetClose>

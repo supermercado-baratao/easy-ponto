@@ -492,6 +492,17 @@ export type TShiftConflict = {
   reason: 'overlap' | 'too-many-pairs'
 }
 
+const startsBeforePreviousEnd = (
+  pairs: TShiftPair[],
+  previousPairs: TShiftPair[]
+): boolean => {
+  const previousLastExit = Math.max(...previousPairs.map(({ exit }) => exit), 0)
+  const firstEntry = pairs[0]?.entry
+  return (
+    firstEntry !== undefined && firstEntry + MINUTES_PER_DAY < previousLastExit
+  )
+}
+
 const findDayConflict = (
   pairs: TShiftPair[],
   previousPairs: TShiftPair[]
@@ -501,12 +512,7 @@ const findDayConflict = (
     const next = pairs[index + 1]
     if (next && next.entry < pair.exit) return 'overlap'
   }
-  const previousLastExit = Math.max(...previousPairs.map(({ exit }) => exit), 0)
-  const firstEntry = pairs[0]?.entry
-  return firstEntry !== undefined &&
-    firstEntry + MINUTES_PER_DAY < previousLastExit
-    ? 'overlap'
-    : null
+  return startsBeforePreviousEnd(pairs, previousPairs) ? 'overlap' : null
 }
 
 const greatestCommonDivisor = (a: number, b: number): number =>
@@ -605,6 +611,122 @@ export const findShiftConflict = (
     if (reason) return { date: day.date, reason }
   }
   return null
+}
+
+export type TAdjustmentConflict = 'previous' | 'next'
+
+// The times of an adjusted day may run into the night shift of the day before or past the start of the next
+// day, which the check of the links never sees, since it reads the patterns without the adjustments (#322)
+export const findAdjustmentConflict = ({
+  adjustment,
+  assignments,
+  adjustments
+}: {
+  adjustment: TShiftAdjustmentInput
+  assignments: TShiftAssignmentInput[]
+  adjustments: TShiftAdjustmentInput[]
+}): TAdjustmentConflict | null => {
+  const [previous, day, next] = resolveDays({
+    initialDate: dayjs(adjustment.date).subtract(1, 'day').format(DATE_FORMAT),
+    finalDate: dayjs(adjustment.date).add(1, 'day').format(DATE_FORMAT),
+    assignments,
+    adjustments: [
+      ...adjustments.filter(({ date }) => date !== adjustment.date),
+      adjustment
+    ]
+  })
+  if (startsBeforePreviousEnd(day.pairs, previous.pairs)) return 'previous'
+  return startsBeforePreviousEnd(next.pairs, day.pairs) ? 'next' : null
+}
+
+export type TBulkAdjustmentExclusion =
+  | {
+      reason: 'adjusted'
+      kind: TShiftAdjustmentKind
+      origin: TShiftAdjustmentOrigin
+    }
+  | { reason: 'unassigned' | 'working' | 'off' | 'many-patterns' }
+
+export type TBulkAdjustmentPlan<TUser> = {
+  users: { user: TUser; shiftAssignmentId: string | null }[]
+  excluded: ({ user: TUser } & TBulkAdjustmentExclusion)[]
+  conflicting: TUser[]
+}
+
+const findBulkExclusion = (
+  { date, kind }: Pick<TShiftAdjustmentInput, 'date' | 'kind'>,
+  assignments: TShiftAssignmentInput[],
+  adjustments: (TShiftAdjustmentInput & Pick<ShiftAdjustment, 'origin'>)[]
+): TBulkAdjustmentExclusion | null => {
+  const saved = adjustments.find((adjustment) => adjustment.date === date)
+  if (saved && saved.origin !== 'rule') {
+    return {
+      reason: 'adjusted',
+      kind: saved.kind as TShiftAdjustmentKind,
+      origin: saved.origin as TShiftAdjustmentOrigin
+    }
+  }
+  const day = resolveDay({ date, assignments, adjustments })
+  if (kind === 'off') return day.kind === 'off' ? { reason: 'off' } : null
+  if (kind !== 'work') return null
+  // The adjustment takes the most frequent times of the pattern, which would replace the ones of the day
+  if (day.kind === 'work') return { reason: 'working' }
+  const inEffect = assignments.filter((assignment) =>
+    isInEffect(assignment, date)
+  )
+  if (inEffect.length === 0) return { reason: 'unassigned' }
+  return inEffect.length > 1 ? { reason: 'many-patterns' } : null
+}
+
+// The batch never replaces what someone decided for the day, only what a rest rule generated (#322)
+export const planBulkAdjustment = <TUser extends { id: string }>({
+  adjustment,
+  users,
+  assignments,
+  adjustments
+}: {
+  adjustment: Omit<TShiftAdjustmentInput, 'shiftAssignmentId'>
+  users: TUser[]
+  assignments: (TShiftAssignmentInput & { userId: string })[]
+  adjustments: (TShiftAdjustmentInput &
+    Pick<ShiftAdjustment, 'origin' | 'userId'>)[]
+}): TBulkAdjustmentPlan<TUser> => {
+  const plan: TBulkAdjustmentPlan<TUser> = {
+    users: [],
+    excluded: [],
+    conflicting: []
+  }
+  for (const user of users) {
+    const userAssignments = assignments.filter(
+      ({ userId }) => userId === user.id
+    )
+    const userAdjustments = adjustments.filter(
+      ({ userId }) => userId === user.id
+    )
+    const exclusion = findBulkExclusion(
+      adjustment,
+      userAssignments,
+      userAdjustments
+    )
+    if (exclusion) {
+      plan.excluded.push({ user, ...exclusion })
+      continue
+    }
+    const shiftAssignmentId =
+      adjustment.kind === 'work'
+        ? userAssignments.find((assignment) =>
+            isInEffect(assignment, adjustment.date)
+          )!.id
+        : null
+    const conflict = findAdjustmentConflict({
+      adjustment: { ...adjustment, shiftAssignmentId },
+      assignments: userAssignments,
+      adjustments: userAdjustments
+    })
+    if (conflict) plan.conflicting.push(user)
+    else plan.users.push({ user, shiftAssignmentId })
+  }
+  return plan
 }
 
 // A link that starts on the new start or later has no day before it to end on, so it stays and the

@@ -42,3 +42,14 @@ export class ShiftConflictError extends ValidationError {
     this.name = 'ShiftConflictError'
   }
 }
+
+export class BulkAdjustmentEmptyError extends ValidationError {
+  constructor(cause: string) {
+    super({
+      message: 'Nenhum dos funcionários marcados pode receber esse ajuste.',
+      action: 'Confira a data e o ajuste, ou marque outros funcionários.',
+      cause
+    })
+    this.name = 'BulkAdjustmentEmptyError'
+  }
+}
