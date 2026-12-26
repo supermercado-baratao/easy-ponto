@@ -91,7 +91,7 @@ const GenerateRestsContent = ({
       <form
         action={previewAction}
         noValidate
-        className="flex flex-wrap items-end gap-3"
+        className="flex flex-wrap items-start gap-3"
       >
         <FormField
           id={`${id}-month`}
@@ -112,6 +112,8 @@ const GenerateRestsContent = ({
           variant="outline"
           disabled={previewPending}
           focusableWhenDisabled
+          // Below the label of the month, since its error must not move the button (#321)
+          className="mt-6.5"
         >
           <PendingContent pending={previewPending}>Ver prévia</PendingContent>
         </Button>

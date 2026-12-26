@@ -235,7 +235,7 @@ export const StageMarks = ({
             action={formAction}
             noValidate
             aria-label={`Manter ou trocar a etapa de ${description}`}
-            className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]"
+            className="grid items-start gap-2 sm:grid-cols-[1fr_1fr_auto]"
           >
             <input type="hidden" name="assignmentId" value={assignment.id} />
             <FormField
@@ -259,6 +259,8 @@ export const StageMarks = ({
               type="submit"
               variant="outline"
               aria-label={`Salvar a etapa de ${description}`}
+              // Below the label of the fields, since an error under one of them must not move the button (#321)
+              className="sm:mt-6.5"
               disabled={pending}
               focusableWhenDisabled
             >

@@ -33,7 +33,7 @@ export const OvertimeBandsSheet = ({
         initialFocus={() =>
           document.querySelector<HTMLElement>('#overtime-bands-form input')
         }
-        className="data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+        className="data-[side=right]:w-full data-[side=right]:sm:max-w-2xl"
       >
         <SheetHeader>
           <SheetTitle>{label}</SheetTitle>
