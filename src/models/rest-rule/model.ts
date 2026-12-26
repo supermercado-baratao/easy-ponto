@@ -60,16 +60,19 @@ const validateRule = async ({
   id,
   companyId,
   name,
-  shiftPatternIds
+  shiftPatternIds,
+  excludedUserIds
 }: {
   id?: string
   companyId: string
   name: string
   shiftPatternIds: string[]
+  excludedUserIds: string[]
 }): Promise<void> => {
-  const [rules, patterns] = await Promise.all([
+  const [rules, patterns, users] = await Promise.all([
     restRuleRepository.findManyByCompanyId(companyId),
-    shiftPatternRepository.findManyByCompanyId(companyId)
+    shiftPatternRepository.findManyByCompanyId(companyId),
+    userRepository.findManyByCompanyId(companyId)
   ])
   const others = rules.filter((rule) => rule.id !== id)
   if (others.some((rule) => isSameRestRuleName(rule.name, name))) {
@@ -81,6 +84,14 @@ const validateRule = async ({
       'shiftPatternIds',
       'Uma das escalas não foi encontrada',
       shiftPatternIds
+    )
+  }
+  const userIds = new Set(users.map((user) => user.id))
+  if (excludedUserIds.some((userId) => !userIds.has(userId))) {
+    throwFieldError(
+      'excludedUserIds',
+      'Um dos funcionários não foi encontrado',
+      excludedUserIds
     )
   }
   for (const rule of others) {
@@ -162,12 +173,14 @@ const planMonths = async (
   ])
   const activeUsers = users.filter((user) => !isInactiveUser(user))
   const activeIds = activeUsers.map(({ id }) => id)
+  const firstDay = dayjs(periods[0].initialDate)
+  const lastDay = dayjs(periods.at(-1)!.finalDate)
   const [assignments, savedAdjustments] = await Promise.all([
     shiftAssignmentRepository.findManyByUserIds(activeIds),
     shiftAssignmentRepository.findAdjustmentsByUserIds({
       userIds: activeIds,
-      initialDate: periods[0].initialDate,
-      finalDate: periods.at(-1)!.finalDate
+      initialDate: firstDay.subtract(1, 'day').format(DATE_FORMAT),
+      finalDate: lastDay.add(1, 'day').format(DATE_FORMAT)
     })
   ])
   const overridden = new Set(
@@ -203,10 +216,7 @@ const planMonths = async (
             (assignment) => assignment.userId === userId
           ),
           adjustments: adjustments.filter(
-            (adjustment) =>
-              adjustment.userId === userId &&
-              adjustment.date >= initialDate &&
-              adjustment.date <= finalDate
+            (adjustment) => adjustment.userId === userId
           )
         }))
       })

@@ -8,19 +8,22 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import {
   getConstraintSummary,
-  HOLIDAY_REST_LABELS
+  getKeptSummary,
+  HOLIDAY_REST_LABELS,
+  TARGET_CHOICE_LABELS
 } from '@/app/utils/rest-rule'
 import type { TRestRuleWithRelations } from '@/infra/database/types'
 import {
   REST_CONSTRAINT_FIELD_NAMES,
   type TRestConstraint,
-  type TRestConstraintField
+  type TRestConstraintField,
+  type TTargetChoice
 } from '@/models/rest-rule/utils'
 
 import { RemoveRestRuleButton } from './remove-rest-rule-button/remove-rest-rule-button'
 import { RestRuleSheet } from './rest-rule-sheet/rest-rule-sheet'
 import type { TRestRuleFormValues } from './rest-rule-sheet/types'
-import type { TShiftPatternOption } from './types'
+import type { TShiftPatternOption, TUserOption } from './types'
 
 const toFormValues = (rule: TRestRuleWithRelations): TRestRuleFormValues => ({
   id: rule.id,
@@ -33,6 +36,9 @@ const toFormValues = (rule: TRestRuleWithRelations): TRestRuleFormValues => ({
     ({ shiftPatternId }) => shiftPatternId
   ),
   blockedWeekdays: rule.blockedWeekdays.map(String),
+  keptWeekdays: rule.keptWeekdays.map(String),
+  excludedUserIds: rule.excludedUsers.map(({ userId }) => userId),
+  targetChoice: rule.targetChoice,
   ...(Object.fromEntries(
     rule.constraints.flatMap(({ constraint, level, position }) => {
       const name = REST_CONSTRAINT_FIELD_NAMES[constraint as TRestConstraint]
@@ -47,10 +53,12 @@ const toFormValues = (rule: TRestRuleWithRelations): TRestRuleFormValues => ({
 export const RestRulesTable = ({
   rules,
   shiftPatterns,
+  users,
   canEdit
 }: {
   rules: TRestRuleWithRelations[]
   shiftPatterns: TShiftPatternOption[]
+  users: TUserOption[]
   canEdit: boolean
 }) => (
   <Table aria-label="Regras de folga">
@@ -60,6 +68,8 @@ export const RestRulesTable = ({
         <TableHead>Escalas</TableHead>
         <TableHead>Janela</TableHead>
         <TableHead>Distâncias</TableHead>
+        <TableHead>Escolha do dia</TableHead>
+        <TableHead>Folgas que não mudam</TableHead>
         <TableHead>Feriado no dia da folga</TableHead>
         <TableHead>Restrições</TableHead>
         {canEdit && (
@@ -72,6 +82,7 @@ export const RestRulesTable = ({
     <TableBody>
       {rules.map((rule) => {
         const constraints = getConstraintSummary(rule)
+        const kept = Object.values(getKeptSummary(rule)).filter(Boolean)
         return (
           <TableRow key={rule.id}>
             <TableHead scope="row" className="font-normal whitespace-normal">
@@ -92,6 +103,20 @@ export const RestRulesTable = ({
             </TableCell>
             <TableCell className="tabular-nums">
               {rule.distances.join(', ')}
+            </TableCell>
+            <TableCell className="whitespace-normal">
+              {TARGET_CHOICE_LABELS[rule.targetChoice as TTargetChoice]}
+            </TableCell>
+            <TableCell className="whitespace-normal">
+              {kept.length > 0 ? (
+                <ul className="flex flex-col gap-0.5">
+                  {kept.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              ) : (
+                <span className="text-muted-foreground">Nenhuma</span>
+              )}
             </TableCell>
             <TableCell>
               {
@@ -118,6 +143,7 @@ export const RestRulesTable = ({
                     rule={rule}
                     rules={rules}
                     shiftPatterns={shiftPatterns}
+                    users={users}
                     defaultValues={toFormValues(rule)}
                   />
                   <RemoveRestRuleButton rule={rule} />

@@ -11,9 +11,14 @@ import type { TRestRuleFormState, TRestRuleFormValues } from './types'
 const getValues = (formData: FormData): TRestRuleFormValues => ({
   ...(Object.fromEntries(
     [...formData].filter(([key]) => !key.endsWith('[]'))
-  ) as Omit<TRestRuleFormValues, 'shiftPatternIds' | 'blockedWeekdays'>),
+  ) as Omit<
+    TRestRuleFormValues,
+    'shiftPatternIds' | 'blockedWeekdays' | 'keptWeekdays' | 'excludedUserIds'
+  >),
   shiftPatternIds: formData.getAll('shiftPatternIds[]') as string[],
-  blockedWeekdays: formData.getAll('blockedWeekdays[]') as string[]
+  blockedWeekdays: formData.getAll('blockedWeekdays[]') as string[],
+  keptWeekdays: formData.getAll('keptWeekdays[]') as string[],
+  excludedUserIds: formData.getAll('excludedUserIds[]') as string[]
 })
 
 export const save = async (

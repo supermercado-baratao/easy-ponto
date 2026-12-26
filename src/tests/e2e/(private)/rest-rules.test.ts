@@ -84,6 +84,16 @@ test.describe('Rest rules', () => {
     await sheet.getByLabel('Nome').fill('Folga entre os dias 10 e 25')
     const pattern = sheet.getByRole('checkbox', { name: PATTERN_NAME })
     await pattern.click()
+    // Sunday, the only day off of the pattern, starts as a day that never moves
+    const sunday = sheet
+      .getByRole('group', { name: 'Dias que não mudam' })
+      .getByRole('checkbox', { name: 'Domingo' })
+    await expect(sunday).toBeChecked()
+    await sunday.click()
+    await sheet
+      .getByRole('group', { name: 'Funcionários fora da regra' })
+      .getByRole('checkbox', { name: employee.name })
+      .click()
     await sheet.getByLabel('Primeiro dia').fill('10')
     await sheet.getByLabel('Último dia').fill('5')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
@@ -98,6 +108,9 @@ test.describe('Rest rules', () => {
     await pattern.click()
     await expect(pattern).toBeChecked()
 
+    // The error keeps the choices
+    await expect(sunday).not.toBeChecked()
+
     await sheet.getByLabel('Último dia').fill('25')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(sheet).toBeHidden()
@@ -111,10 +124,27 @@ test.describe('Rest rules', () => {
       PATTERN_NAME,
       'Dia 10 a 25',
       '2, 4, 6, 1',
+      'Dia com menos funcionários de folga',
+      employee.name,
       'Só conta dentro da janela',
       'Nenhuma',
       ''
     ])
+
+    // Back in the rule, so the days off move
+    await page
+      .getByRole('button', { name: 'Editar Folga entre os dias 10 e 25' })
+      .click()
+    const editSheet = page.getByRole('dialog', {
+      name: 'Editar regra de folga'
+    })
+    const excluded = editSheet
+      .getByRole('group', { name: 'Funcionários fora da regra' })
+      .getByRole('checkbox', { name: employee.name })
+    await expect(excluded).toBeChecked()
+    await excluded.click()
+    await editSheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(editSheet).toBeHidden()
 
     await page.getByRole('button', { name: 'Gerar folgas' }).click()
     const dialog = page.getByRole('dialog', { name: 'Gerar folgas' })

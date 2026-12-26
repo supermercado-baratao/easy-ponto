@@ -9,11 +9,14 @@ type TTextField =
   | 'windowEndDay'
   | 'distances'
   | 'holidayRest'
+  | 'targetChoice'
   | TRestConstraintField
 
 export type TRestRuleFormValues = Partial<Record<TTextField, string>> & {
   shiftPatternIds?: string[]
   blockedWeekdays?: string[]
+  keptWeekdays?: string[]
+  excludedUserIds?: string[]
 }
 
 export type TRestRuleFormState = Omit<

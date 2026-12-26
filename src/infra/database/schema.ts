@@ -1886,6 +1886,8 @@ export const restRules = pgTable(
     windowEndDay: integer('window_end_day').notNull(),
     distances: integer('distances').array().notNull(),
     blockedWeekdays: integer('blocked_weekdays').array().notNull().default([]),
+    keptWeekdays: integer('kept_weekdays').array().notNull().default([]),
+    targetChoice: text('target_choice').notNull().default('distance'),
     holidayRest: text('holiday_rest').notNull(),
     companyId: text('company_id').notNull(),
     ...timestamps()
@@ -1936,6 +1938,33 @@ export const restRuleShiftPatterns = pgTable(
 )
 
 // A constraint without a row is off
+export const restRuleExcludedUsers = pgTable(
+  'rest_rule_excluded_users',
+  {
+    id: id(),
+    restRuleId: text('rest_rule_id').notNull(),
+    userId: text('user_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('rest_rule_excluded_users_rest_rule_id_user_id_key').on(
+      table.restRuleId,
+      table.userId
+    ),
+    index('rest_rule_excluded_users_user_id_idx').on(table.userId),
+    foreignKey({
+      name: 'rest_rule_excluded_users_rest_rule_id_fkey',
+      columns: [table.restRuleId],
+      foreignColumns: [restRules.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'rest_rule_excluded_users_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
+  ]
+)
+
 export const restRuleConstraints = pgTable(
   'rest_rule_constraints',
   {

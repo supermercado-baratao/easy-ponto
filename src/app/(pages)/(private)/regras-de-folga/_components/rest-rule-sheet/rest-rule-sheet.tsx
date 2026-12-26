@@ -15,7 +15,7 @@ import {
 } from '@/app/components/ui/shadcn/sheet'
 import type { TRestRuleWithRelations } from '@/infra/database/types'
 
-import type { TShiftPatternOption } from '../types'
+import type { TShiftPatternOption, TUserOption } from '../types'
 import { CREATE_RULE_BUTTON_ID } from '../utils'
 import { RestRuleForm } from './rest-rule-form'
 import type { TRestRuleFormValues } from './types'
@@ -24,11 +24,13 @@ export const RestRuleSheet = ({
   rule,
   rules,
   shiftPatterns,
+  users,
   defaultValues
 }: {
   rule?: TRestRuleWithRelations
   rules: TRestRuleWithRelations[]
   shiftPatterns: TShiftPatternOption[]
+  users: TUserOption[]
   defaultValues: TRestRuleFormValues
 }) => {
   const [open, setOpen] = useState(false)
@@ -69,6 +71,7 @@ export const RestRuleSheet = ({
           rule={rule}
           rules={rules}
           shiftPatterns={shiftPatterns}
+          users={users}
           defaultValues={defaultValues}
           onSaved={() => setOpen(false)}
         />

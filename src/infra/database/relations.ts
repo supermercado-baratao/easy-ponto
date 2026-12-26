@@ -62,6 +62,17 @@ export const relations = defineRelations(schema, (r) => ({
     constraints: r.many.restRuleConstraints({
       from: r.restRules.id,
       to: r.restRuleConstraints.restRuleId
+    }),
+    excludedUsers: r.many.restRuleExcludedUsers({
+      from: r.restRules.id,
+      to: r.restRuleExcludedUsers.restRuleId
+    })
+  },
+  restRuleExcludedUsers: {
+    user: r.one.users({
+      from: r.restRuleExcludedUsers.userId,
+      to: r.users.id,
+      optional: false
     })
   },
   restRestrictions: {

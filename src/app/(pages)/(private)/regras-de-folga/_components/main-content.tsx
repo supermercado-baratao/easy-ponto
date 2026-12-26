@@ -27,7 +27,13 @@ export const MainContent = ({
           <RestRuleSheet
             rules={rules}
             shiftPatterns={shiftPatterns}
-            defaultValues={{ holidayRest: 'window', distances: '2, 4, 6, 1' }}
+            users={users}
+            defaultValues={{
+              holidayRest: 'window',
+              distances: '2, 4, 6, 1',
+              keptWeekdays: ['0'],
+              targetChoice: 'fewest-off'
+            }}
           />
         </div>
       )}
@@ -42,6 +48,7 @@ export const MainContent = ({
         <RestRulesTable
           rules={rules}
           shiftPatterns={shiftPatterns}
+          users={users}
           canEdit={canEdit}
         />
       ) : (

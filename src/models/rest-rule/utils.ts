@@ -28,7 +28,8 @@ export const REST_CONSTRAINTS = [
   'same-month',
   'blocked-weekdays',
   'no-holiday',
-  'same-load'
+  'same-load',
+  'no-consecutive'
 ] as const
 
 export type TRestConstraint = (typeof REST_CONSTRAINTS)[number]
@@ -39,7 +40,8 @@ export const REST_CONSTRAINT_FIELD_NAMES = {
   'same-month': 'sameMonth',
   'blocked-weekdays': 'blockedWeekdays',
   'no-holiday': 'noHoliday',
-  'same-load': 'sameLoad'
+  'same-load': 'sameLoad',
+  'no-consecutive': 'noConsecutive'
 } as const satisfies Record<TRestConstraint, string>
 
 type TRestConstraintFieldName =
@@ -56,7 +58,11 @@ export const HOLIDAY_REST_POLICIES = ['always', 'window', 'never'] as const
 
 export type THolidayRestPolicy = (typeof HOLIDAY_REST_POLICIES)[number]
 
-export const MAX_REST_DISTANCE = 15
+export const TARGET_CHOICES = ['distance', 'fewest-off'] as const
+
+export type TTargetChoice = (typeof TARGET_CHOICES)[number]
+
+export const MAX_REST_DISTANCE = 30
 
 export const MAX_WINDOW_DAY = 31
 
@@ -69,18 +75,23 @@ export type TRestRuleInput = Pick<
   | 'distances'
   | 'blockedWeekdays'
   | 'holidayRest'
+  | 'keptWeekdays'
+  | 'targetChoice'
 > & {
   shiftPatternIds: string[]
+  excludedUserIds: string[]
   constraints: Pick<RestRuleConstraint, 'constraint' | 'level' | 'position'>[]
 }
 
 export const toRestRuleInput = ({
   shiftPatterns,
   constraints,
+  excludedUsers,
   ...rule
 }: TRestRuleWithRelations): TRestRuleInput => ({
   ...rule,
   shiftPatternIds: shiftPatterns.map(({ shiftPatternId }) => shiftPatternId),
+  excludedUserIds: excludedUsers.map(({ userId }) => userId),
   constraints
 })
 
@@ -89,6 +100,8 @@ export type TRestUserDays = {
   assignments: (TShiftAssignmentInput &
     Pick<ShiftAssignment, 'shiftPatternId'>)[]
   days: TResolvedDay[]
+  // The days right before and after the period, so a day off on its first or last day sees its neighbor
+  adjacentDays?: TResolvedDay[]
 }
 
 // A day off on a holiday that doesn't count as the rest keeps the holiday, so nothing is worked in its place
@@ -133,13 +146,15 @@ export const isInWindow = (
 
 const findRuleOfDay = (
   rules: TRestRuleInput[],
-  assignments: TRestUserDays['assignments'],
+  { userId, assignments }: Pick<TRestUserDays, 'userId' | 'assignments'>,
   date: string
 ): { rule: TRestRuleInput; assignment: TShiftAssignmentInput } | null => {
   for (const assignment of assignments) {
     if (!isInEffect(assignment, date)) continue
-    const rule = rules.find(({ shiftPatternIds }) =>
-      shiftPatternIds.includes(assignment.shiftPatternId)
+    const rule = rules.find(
+      ({ shiftPatternIds, excludedUserIds }) =>
+        shiftPatternIds.includes(assignment.shiftPatternId) &&
+        !excludedUserIds.includes(userId)
     )
     if (rule) return { rule, assignment }
   }
@@ -156,12 +171,22 @@ const isUncoveredHoliday = (
   isHoliday: (date: string) => boolean
 ): boolean => !compensatedHolidays && isHoliday(date)
 
+const isKeptWeekday = (
+  { keptWeekdays }: Pick<TRestRuleInput, 'keptWeekdays'>,
+  date: string
+): boolean => keptWeekdays.includes(dayjs(date).day())
+
 export const getRestMoveReason = (
   day: TResolvedDay,
-  rule: Pick<TRestRuleInput, 'windowStartDay' | 'windowEndDay' | 'holidayRest'>,
+  rule: Pick<
+    TRestRuleInput,
+    'windowStartDay' | 'windowEndDay' | 'holidayRest' | 'keptWeekdays'
+  >,
   isHoliday: boolean
 ): TRestMoveReason | null => {
-  if (day.kind !== 'off' || day.adjusted) return null
+  if (day.kind !== 'off' || day.adjusted || isKeptWeekday(rule, day.date)) {
+    return null
+  }
   const inWindow = isInWindow(rule, day.date)
   if (!isHoliday) return inWindow ? null : 'outside-window'
   if (rule.holidayRest === 'always') return null
@@ -189,19 +214,48 @@ const getCandidateDates = (rule: TRestRuleInput, date: string): string[] => {
   ])
 }
 
+// A day off still to be moved counts as one, since it may end up without a target. The one being moved
+// is worked, unless it is on a holiday, which stays off
+const isNextToDayOff = (
+  candidateDate: string,
+  {
+    rule,
+    date,
+    reason,
+    isOff
+  }: {
+    rule: TRestRuleInput
+    date: string
+    reason: TRestMoveReason
+    isOff: (date: string) => boolean
+  }
+): boolean =>
+  [-1, 1]
+    .map((days) => dayjs(candidateDate).add(days, 'day').format(DATE_FORMAT))
+    .some(
+      (neighbor) =>
+        isOff(neighbor) &&
+        !isKeptWeekday(rule, neighbor) &&
+        (neighbor !== date || reason === 'holiday')
+    )
+
 const meetsConstraint = (
   constraint: TRestConstraint,
   {
     rule,
     date,
+    reason,
     candidate,
     isHoliday,
+    isOff,
     expectedLoad
   }: {
     rule: TRestRuleInput
     date: string
+    reason: TRestMoveReason
     candidate: TResolvedDay
     isHoliday: (date: string) => boolean
+    isOff: (date: string) => boolean
     expectedLoad: number | null
   }
 ): boolean => {
@@ -217,6 +271,9 @@ const meetsConstraint = (
     }
     case 'same-load': {
       return expectedLoad === null || candidate.normalMinutes === expectedLoad
+    }
+    case 'no-consecutive': {
+      return !isNextToDayOff(candidate.date, { rule, date, reason, isOff })
     }
   }
 }
@@ -247,6 +304,7 @@ const findTarget = ({
   reason,
   assignment,
   daysByDate,
+  adjacentOffDates,
   takenDates,
   offDays,
   restrictions,
@@ -258,6 +316,7 @@ const findTarget = ({
   reason: TRestMoveReason
   assignment: TShiftAssignmentInput
   daysByDate: Map<string, TResolvedDay>
+  adjacentOffDates: Set<string>
   takenDates: Set<string>
   offDays: TRestOffDays
   restrictions: TRestRestrictionInput[]
@@ -272,7 +331,10 @@ const findTarget = ({
     date: string
     broken: TRestRestrictionInput[]
     satisfaction: boolean[]
+    offCount: number
   }[] = []
+  const isOff = (day: string): boolean =>
+    adjacentOffDates.has(day) || (offDays.get(day)?.has(userId) ?? false)
   for (const candidateDate of getCandidateDates(rule, date)) {
     const candidate = daysByDate.get(candidateDate)
     if (
@@ -283,7 +345,15 @@ const findTarget = ({
       !isInWindow(rule, candidateDate)
     )
       continue
-    const context = { rule, date, candidate, isHoliday, expectedLoad }
+    const context = {
+      rule,
+      date,
+      reason,
+      candidate,
+      isHoliday,
+      isOff,
+      expectedLoad
+    }
     if (required.some((constraint) => !meetsConstraint(constraint, context)))
       continue
     const broken = findRestrictionBreaks({
@@ -298,15 +368,17 @@ const findTarget = ({
       broken,
       satisfaction: preferred.map((constraint) =>
         meetsConstraint(constraint, context)
-      )
+      ),
+      offCount: offDays.get(candidateDate)?.size ?? 0
     })
   }
   // A restriction between employees weighs more than the preferred constraints of the rule, since it
-  // keeps the store staffed (#118)
+  // keeps the store staffed (#118). The sort is stable, so the order of the distances breaks a tie
   const [best] = candidates.toSorted(
     (a, b) =>
       a.broken.length - b.broken.length ||
-      compareSatisfaction(a.satisfaction, b.satisfaction)
+      compareSatisfaction(a.satisfaction, b.satisfaction) ||
+      (rule.targetChoice === 'fewest-off' ? a.offCount - b.offCount : 0)
   )
   if (!best) {
     return { target: null, unmetConstraints: [], brokenRestrictions: [] }
@@ -339,6 +411,11 @@ export const findRestMoves = ({
   const states = users.map((user) => ({
     user,
     daysByDate: new Map(user.days.map((day) => [day.date, day])),
+    adjacentOffDates: new Set(
+      user.adjacentDays
+        ?.filter(({ kind }) => kind === 'off')
+        .map(({ date }) => date)
+    ),
     takenDates: new Set<string>()
   }))
   const entries = states
@@ -350,10 +427,10 @@ export const findRestMoves = ({
     )
   const moves: TRestMove[] = []
   for (const {
-    state: { user, daysByDate, takenDates },
+    state: { user, daysByDate, adjacentOffDates, takenDates },
     day
   } of entries) {
-    const match = findRuleOfDay(rules, user.assignments, day.date)
+    const match = findRuleOfDay(rules, user, day.date)
     if (!match) continue
     const { rule, assignment } = match
     const reason = getRestMoveReason(
@@ -369,6 +446,7 @@ export const findRestMoves = ({
       reason,
       assignment,
       daysByDate,
+      adjacentOffDates,
       takenDates,
       offDays,
       restrictions,
@@ -470,8 +548,38 @@ const isSameAdjustments = (
   )
 }
 
-// The base days hold only the manual adjustments, the ones `generate` keeps, and the days add the
-// adjustments it saves, so the plan is the one generating the month leaves
+// The day before takes every saved adjustment and the day after only the manual ones: a month depends on
+// the generated one before it and never on the one after, or each would put the other out of date
+const resolveAdjacentDays = <T extends TRestAssignment>({
+  initialDate,
+  finalDate,
+  assignments,
+  adjustments
+}: Pick<TRestPlanUserInput<T>, 'assignments' | 'adjustments'> & {
+  initialDate: string
+  finalDate: string
+}): TResolvedDay[] => {
+  const before = dayjs(initialDate).subtract(1, 'day').format(DATE_FORMAT)
+  const after = dayjs(finalDate).add(1, 'day').format(DATE_FORMAT)
+  return [
+    ...resolveDays({
+      initialDate: before,
+      finalDate: before,
+      assignments,
+      adjustments
+    }),
+    ...resolveDays({
+      initialDate: after,
+      finalDate: after,
+      assignments,
+      adjustments: adjustments.filter(({ origin }) => origin !== 'rule')
+    })
+  ]
+}
+
+// The adjustments may include the ones of the day before and of the day after the month. The base days hold
+// only the manual adjustments, the ones `generate` keeps, and the days add the adjustments it saves, so the
+// plan is the one generating the month leaves
 export const planRestMonth = <T extends TRestAssignment>({
   rules,
   restrictions,
@@ -487,7 +595,10 @@ export const planRestMonth = <T extends TRestAssignment>({
   finalDate: string
   users: TRestPlanUserInput<T>[]
 }): TRestMonthPlan<T> => {
-  const prepared = users.map(({ userId, assignments, adjustments }) => {
+  const prepared = users.map(({ userId, assignments, ...user }) => {
+    const adjustments = user.adjustments.filter(
+      ({ date }) => date >= initialDate && date <= finalDate
+    )
     const manual = adjustments.filter(({ origin }) => origin !== 'rule')
     return {
       userId,
@@ -499,6 +610,12 @@ export const planRestMonth = <T extends TRestAssignment>({
         finalDate,
         assignments,
         adjustments: manual
+      }),
+      adjacentDays: resolveAdjacentDays({
+        initialDate,
+        finalDate,
+        assignments,
+        adjustments: user.adjustments
       })
     }
   })
@@ -506,10 +623,11 @@ export const planRestMonth = <T extends TRestAssignment>({
     rules,
     restrictions,
     isHoliday,
-    users: prepared.map(({ userId, assignments, baseDays }) => ({
+    users: prepared.map(({ userId, assignments, baseDays, adjacentDays }) => ({
       userId,
       assignments,
-      days: baseDays
+      days: baseDays,
+      adjacentDays
     }))
   })
   const adjustments = toRuleAdjustments(moves)
@@ -560,7 +678,7 @@ export const findUnmovedRests = ({
     days
       .map((day) => ({
         day,
-        match: findRuleOfDay(rules, assignments, day.date)
+        match: findRuleOfDay(rules, { userId, assignments }, day.date)
       }))
       .filter(
         ({ day, match }) =>

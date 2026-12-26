@@ -10,13 +10,15 @@ import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
 import {
   getConstraintSummary,
+  getKeptSummary,
   HOLIDAY_REST_LABELS,
   LEVEL_LABELS
 } from '@/app/utils/rest-rule'
 import type { TRestRestrictionSummary } from '@/models/rest-restriction/utils'
 import type {
   THolidayRestPolicy,
-  TRestConstraintLevel
+  TRestConstraintLevel,
+  TTargetChoice
 } from '@/models/rest-rule/utils'
 import type { TScheduleReport } from '@/models/schedule-report/utils'
 
@@ -29,10 +31,26 @@ const DISTANCES_FORMAT = new Intl.ListFormat('pt-BR', {
   type: 'conjunction'
 })
 
+const getTargetText = (rule: TReportRule): string => {
+  const distances = DISTANCES_FORMAT.format(rule.distances.map(String))
+  return (rule.targetChoice as TTargetChoice) === 'fewest-off'
+    ? `o dia de trabalho com menos funcionários de folga, entre as distâncias de ${distances} dias`
+    : `o primeiro dia de trabalho que couber, tentando as distâncias de ${distances} dias, nessa ordem`
+}
+
+const getKeptLines = (rule: TReportRule): string[] => {
+  const { weekdays, userNames } = getKeptSummary(rule)
+  return [
+    ...(weekdays ? [`Folgas que não mudam: ${weekdays}`] : []),
+    ...(userNames ? [`Funcionários fora da regra: ${userNames}`] : [])
+  ]
+}
+
 const getRuleLines = (rule: TReportRule): string[] => [
   `Escalas: ${rule.shiftPatternNames.join(', ') || 'nenhuma'}`,
-  `A folga fica entre os dias ${rule.windowStartDay} e ${rule.windowEndDay} do mês; a que cai fora vai para o primeiro dia de trabalho que couber, tentando as distâncias de ${DISTANCES_FORMAT.format(rule.distances.map(String))} dias, nessa ordem`,
+  `A folga fica entre os dias ${rule.windowStartDay} e ${rule.windowEndDay} do mês; a que cai fora vai para ${getTargetText(rule)}`,
   `Feriado no dia da folga: ${HOLIDAY_REST_LABELS[rule.holidayRest as THolidayRestPolicy].toLowerCase()}`,
+  ...getKeptLines(rule),
   ...getConstraintSummary(rule)
 ]
 

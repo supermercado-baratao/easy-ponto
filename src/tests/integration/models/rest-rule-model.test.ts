@@ -75,6 +75,7 @@ let otherCompanyId: string
 let userId: string
 let patternId: string
 let otherPatternId: string
+let otherCompanyPatternId: string
 
 const findAdjustments = async (): Promise<
   { date: string; kind: string; origin: string }[]
@@ -110,6 +111,7 @@ beforeAll(async () => {
   ;[{ id: userId }] = await userModel.findManyByCompanyId(companyId)
   patternId = await createSixByOne(companyId, '6x1')
   otherPatternId = await createSixByOne(companyId, '6x1 tarde')
+  otherCompanyPatternId = await createSixByOne(otherCompanyId, '6x1')
   // The cycle starts on Monday, March 1, 2027, so the days off are the Sundays
   await shiftAssignmentModel.create(
     {
@@ -158,6 +160,46 @@ describe('Rest Rule Model', () => {
     expect(updated.constraints).toEqual([])
 
     await restRuleModel.remove({ id: rule.id, companyId })
+  })
+
+  test('Saves the weekdays that never move, the employees left out and the choice of the day', async () => {
+    const rule = await restRuleModel.create(
+      ruleData({
+        keptWeekdays: ['0'],
+        excludedUserIds: [userId],
+        targetChoice: 'fewest-off',
+        distances: '30'
+      })
+    )
+
+    const [saved] = await restRuleModel.findManyByCompanyId(companyId)
+    expect(saved).toMatchObject({
+      keptWeekdays: [0],
+      targetChoice: 'fewest-off',
+      distances: [30],
+      excludedUsers: [{ userId, user: { id: userId } }]
+    })
+
+    await restRuleModel.update({ ...ruleData(), id: rule.id })
+    const [updated] = await restRuleModel.findManyByCompanyId(companyId)
+    expect(updated).toMatchObject({ keptWeekdays: [], excludedUsers: [] })
+
+    await restRuleModel.remove({ id: rule.id, companyId })
+  })
+
+  test('Refuses to leave out an employee of another company', async () => {
+    const promise = restRuleModel.create(
+      ruleData({
+        companyId: otherCompanyId,
+        shiftPatternIds: [otherCompanyPatternId],
+        excludedUserIds: [userId]
+      })
+    )
+
+    expect(await getFieldErrors(promise)).toContainEqual({
+      path: 'excludedUserIds',
+      message: 'Um dos funcionários não foi encontrado'
+    })
   })
 
   test('Refuses a pattern that already follows another rule', async () => {
