@@ -281,13 +281,15 @@ export const getDayOffWorkday = (
 export const sumPairs = (pairs: TShiftPair[]): number =>
   pairs.reduce((total, { entry, exit }) => total + exit - entry, 0)
 
-const sumNormalMinutes = (
-  inEffect: TShiftAssignmentInput[],
-  date: string
-): number => {
+// Resolved once for each day, since a company resolves thousands of days on each read (#335)
+type TPatternDay = {
+  assignment: TShiftAssignmentInput
+  day: TScheduleDayTimes | null
+}
+
+const sumNormalMinutes = (patternDays: TPatternDay[]): number => {
   let total = 0
-  for (const assignment of inEffect) {
-    const day = getPatternDay(assignment, date)
+  for (const { day } of patternDays) {
     if (day) total += getNormalMinutes(day)
   }
   return total
@@ -295,10 +297,10 @@ const sumNormalMinutes = (
 
 const getUsualMinutes = (
   inEffect: TShiftAssignmentInput[],
+  normalMinutes: number,
   date: string
 ): number => {
-  const minutes = sumNormalMinutes(inEffect, date)
-  if (minutes > 0) return minutes
+  if (normalMinutes > 0) return normalMinutes
   let total = 0
   for (const assignment of inEffect) {
     const workday = getDayOffWorkday(assignment, date)
@@ -318,16 +320,13 @@ export const getBreaks = (pairs: TShiftPair[]): TBreak[] =>
 
 // The pairs of another pattern may fall inside the break, which is then worked
 const getPreAssignedBreaks = (
-  inEffect: TShiftAssignmentInput[],
+  patternDays: TPatternDay[],
   basePairs: TShiftPair[],
   date: string
 ): TBreak[] =>
-  inEffect
-    .filter((assignment) => hasPreAssignedBreak(assignment, date))
-    .flatMap((assignment) => {
-      const day = getPatternDay(assignment, date)
-      return day ? getBreaks(toPairs(day)) : []
-    })
+  patternDays
+    .filter(({ assignment }) => hasPreAssignedBreak(assignment, date))
+    .flatMap(({ day }) => (day ? getBreaks(toPairs(day)) : []))
     .filter(({ start, end }) =>
       basePairs.every(({ entry, exit }) => exit <= start || entry >= end)
     )
@@ -420,13 +419,15 @@ export const resolveDay = ({
   const inEffect = assignments.filter((assignment) =>
     isInEffect(assignment, date)
   )
-  const basePairs = inEffect.flatMap((assignment) => {
-    const day = getPatternDay(assignment, date)
-    return day ? toPairs(day) : []
-  })
+  const patternDays = inEffect.map((assignment) => ({
+    assignment,
+    day: getPatternDay(assignment, date)
+  }))
+  const basePairs = patternDays.flatMap(({ day }) => (day ? toPairs(day) : []))
+  const normalMinutes = sumNormalMinutes(patternDays)
   const base: TResolvedDayBase = {
     scheduledKind: getScheduledKind(inEffect, basePairs),
-    usualMinutes: getUsualMinutes(inEffect, date),
+    usualMinutes: getUsualMinutes(inEffect, normalMinutes, date),
     monthlyCompensation: inEffect.some(
       ({ shiftPattern }) => shiftPattern.monthlyCompensation
     ),
@@ -456,9 +457,9 @@ export const resolveDay = ({
   return toResolvedDay(
     date,
     basePairs,
-    sumNormalMinutes(inEffect, date),
+    normalMinutes,
     false,
-    getPreAssignedBreaks(inEffect, basePairs, date),
+    getPreAssignedBreaks(patternDays, basePairs, date),
     base
   )
 }

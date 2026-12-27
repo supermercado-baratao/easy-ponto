@@ -3,11 +3,9 @@ import { findRestBreaks } from '@/models/rest-restriction/utils'
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
 // A limit is broken by the day, not by one employee, so its item gathers everyone off on that date
-export const detectRestRestrictionBreaks: TPendingItemDetector = ({
-  users,
-  restDays,
-  restRestrictions
-}) => {
+export const detectRestRestrictionBreaks: TPendingItemDetector<
+  'users' | 'restDays' | 'restRestrictions'
+> = ({ users, restDays, restRestrictions }) => {
   const usersById = new Map(users.map((user) => [user.id, user]))
   const items = new Map<
     string,

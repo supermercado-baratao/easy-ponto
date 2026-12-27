@@ -24,133 +24,165 @@ import type { TAlertLimits } from '@/models/journey/types'
 import { SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
 import { MAX_WORKDAYS_IN_A_ROW } from '@/models/journey-regime/utils'
 import type {
+  TDismissedPendingItem,
   TPendingItem,
   TPendingItemType
 } from '@/models/pending-item/types'
-import { PUNCH_ALERT_DAYS } from '@/models/pending-item/utils'
+import {
+  PENDING_ITEM_TYPES,
+  PUNCH_ALERT_DAYS
+} from '@/models/pending-item/utils'
 import { OVERDUE_SYNCHRONIZATION_HOURS } from '@/models/synchronization/utils'
 import {
   BLOCKED_DAYS_BEFORE_REST,
   VACATION_DEADLINE_WARNING_DAYS
 } from '@/models/vacation-plan/utils'
 
+import type { TPendingItemGroup, TPendingItemsTab } from './types'
+
 export const PENDING_ITEM_GROUPS: Record<
   TPendingItemType,
-  { title: string; description: string }
+  // The slug names the group in the URL
+  { slug: string; title: string; description: string }
 > = {
   'company-setup': {
+    slug: 'configuracao-da-empresa',
     title: 'Configuração da empresa',
     description: 'O que falta para o Easy Ponto calcular a jornada.'
   },
   'device-swap': {
+    slug: 'troca-do-relogio',
     title: 'Troca do relógio',
     description:
       'O agente de sincronização encontrou um relógio de ponto diferente do relógio da empresa, e as sincronizações são recusadas até a troca ser confirmada ou recusada.'
   },
   'overdue-synchronization': {
+    slug: 'sincronizacao',
     title: 'Sincronização com o relógio',
     description: `O relógio de ponto não sincroniza com sucesso há mais de ${OVERDUE_SYNCHRONIZATION_HOURS} horas: as batidas desse tempo ainda não chegaram. Confira o erro da última sincronização e se o agente de sincronização está ligado na loja.`
   },
   'employee-request': {
+    slug: 'solicitacoes',
     title: 'Solicitações dos funcionários',
     description:
       'Inclusões de batida e justificativas de ausência que os funcionários pediram em Meu Ponto e esperam a aprovação ou a recusa.'
   },
   'user-without-schedule': {
+    slug: 'sem-escala',
     title: 'Funcionários sem escala',
     description:
       'Funcionários ativos sem nenhuma escala em vigor hoje: os dias deles não são calculados.'
   },
   'unnamed-user': {
+    slug: 'sem-nome',
     title: 'Ex-funcionários sem nome',
     description:
       'Ex-funcionários com batidas no relógio que não estão mais cadastrados nele nem têm o nome no AFD: o nome aparece se a pessoa for cadastrada no relógio de novo.'
   },
   'dismissed-on-device': {
+    slug: 'desligados-no-relogio',
     title: 'Desligados no relógio',
     description:
       'Funcionários desligados que continuam cadastrados no relógio de ponto e ainda conseguem bater o ponto nele. Remova-os do relógio em Funcionários.'
   },
   'incomplete-contract': {
+    slug: 'contratos-sem-limite',
     title: 'Contratos sem o limite de horas',
     description:
       'Funcionários de tempo parcial, aprendizes e estagiários ativos sem o limite do contrato: sem ele, os limites do contrato não são verificados e a hora extra do tempo parcial é calculada como a do tempo integral.'
   },
   'contract-limit': {
+    slug: 'acima-do-contrato',
     title: 'Escalas acima do contrato',
     description:
       'Funcionários cuja escala, de hoje até o fim do próximo mês, passa do limite diário ou semanal do contrato, e menores de 18 anos escalados para o trabalho noturno, das 22:00 às 05:00 (CLT, art. 404). Conta os ajustes do dia e as regras de folga.'
   },
   'regime-limit': {
+    slug: 'acima-do-regime',
     title: 'Escalas acima do regime de jornada',
     description:
       'Escalas em vigor de hoje até o fim do próximo mês que passam do limite diário do regime de jornada, e funcionários cuja escala passa do limite semanal, conferido pelo vínculo de cada um, com a folga fixa descontada.'
   },
   'holiday-limit': {
+    slug: 'feriados',
     title: 'Feriados acima do limite',
     description:
       'Feriados de hoje até o fim do próximo mês em que a escala do funcionário passa do limite de horas no feriado do regime de jornada. Ajuste o dia no calendário para encurtar o turno ou dar folga.'
   },
   'schedule-alert': {
+    slug: 'alertas-da-escala',
     title: 'Alertas da escala',
     description: `Dias de hoje até daqui a ${SCHEDULE_AGENDA_DAYS - 1} dias em que a escala passa dos limites das regras da jornada.`
   },
   'punch-alert': {
+    slug: 'alertas-das-batidas',
     title: 'Alertas das batidas',
     description: `Dias até ontem, dentro dos últimos ${PUNCH_ALERT_DAYS}, em que as batidas passam dos limites da CLT das regras da jornada (o intervalo, o descanso entre jornadas e as horas extras do dia) ou dos limites do tipo de contrato e do menor de 18 anos.`
   },
   'odd-punches': {
+    slug: 'batidas-impares',
     title: 'Batidas ímpares',
     description: `Dias até ontem com um número ímpar de batidas, em geral uma batida esquecida, desde o início do período aberto do banco de horas (sem banco de horas, nos últimos ${PUNCH_ALERT_DAYS} dias): o par sem a saída não conta como horas trabalhadas. Inclua a batida que falta ou desconsidere a que sobra, ou dispense a pendência se o dia estiver certo.`
   },
   'unmoved-rest': {
+    slug: 'folgas-nao-movidas',
     title: 'Folgas não movidas',
     description:
       'Folgas da escala, de hoje até o fim do próximo mês, que as regras de folga mandam mover e ainda não têm um ajuste do dia.'
   },
   'weekly-rest': {
+    slug: 'descansos-semanais',
     title: 'Descansos semanais abaixo do regime',
     description: `Semanas e meses, de hoje até o fim do próximo mês, em que o funcionário tem menos descansos que o regime de jornada, contando a escala, os ajustes do dia e as regras de folga. Na média do mês e com a folga movida compensada no mesmo mês, também as sequências de mais de ${MAX_WORKDAYS_IN_A_ROW} dias de trabalho.`
   },
   'sunday-rest': {
+    slug: 'domingos',
     title: 'Funcionários sem domingo de descanso',
     description:
       'Funcionários que, de hoje até o fim do próximo mês, passam o intervalo do regime de jornada sem uma folga no domingo. Para as funcionárias, vale o intervalo das mulheres.'
   },
   'unjustified-absence': {
+    slug: 'faltas',
     title: 'Faltas que podem virar folga',
     description:
       'Faltas injustificadas deste mês que o regime de jornada deixa trocar por uma folga do mês ainda não concedida. Sem a troca, a falta segue o tratamento de quando não há folga a usar.'
   },
   'vacation-deadline': {
+    slug: 'ferias-a-vencer',
     title: 'Férias a vencer',
     description: `Funcionários cujo período concessivo termina em até ${VACATION_DEADLINE_WARNING_DAYS} dias sem todos os dias de férias planejados. As férias tiradas depois do prazo são pagas em dobro.`
   },
   'outdated-collective-vacation': {
+    slug: 'ferias-coletivas-desatualizadas',
     title: 'Férias coletivas desatualizadas',
     description:
       'Férias coletivas em andamento ou futuras que mudariam se fossem salvas de novo, por uma alteração nos funcionários, nas faltas, nas justificativas ou nos feriados. Em Férias, edite e salve as férias coletivas para recalcular.'
   },
   'collective-vacation-start': {
+    slug: 'inicio-das-ferias-coletivas',
     title: 'Férias coletivas antes de uma folga',
     description: `Funcionários cujas férias coletivas começam nos ${BLOCKED_DAYS_BEFORE_REST} dias antes de uma folga da escala, o que a CLT proíbe (art. 134, § 3º). Mude a data das férias coletivas ou ajuste a escala, ou dispense a pendência se a contabilidade aceitar a data.`
   },
   'outdated-termination': {
+    slug: 'rescisoes',
     title: 'Rescisões desatualizadas',
     description:
       'Saldos do banco de horas fechados no desligamento que mudaram com uma alteração nos dados, como as batidas, as justificativas, os ajustes ou o regime de jornada. No relatório de horas, recalcule ou mantenha o saldo salvo.'
   },
   'time-sheet-signature': {
+    slug: 'espelhos-sem-assinatura',
     title: 'Espelhos de ponto sem assinatura',
     description:
       'Meses enviados para assinatura em que funcionários ainda não responderam pelo Meu Ponto, contando os que responderam antes de uma mudança nas batidas, nas justificativas ou nos totais do mês, que voltam para assinatura.'
   },
   'time-sheet-disagreement': {
+    slug: 'discordancias-do-espelho',
     title: 'Discordâncias do espelho de ponto',
     description:
       'Funcionários que discordaram do espelho de ponto do mês, com o comentário. Corrija o que estiver errado, e o mês volta para assinatura, ou dispense a pendência se o espelho estiver certo.'
   },
   'rest-restriction-break': {
+    slug: 'restricoes-entre-funcionarios',
     title: 'Restrições entre funcionários quebradas',
     description:
       'Dias, de hoje até o fim do próximo mês, em que as folgas quebram uma restrição entre funcionários das regras de folga.'
@@ -445,10 +477,62 @@ export const getLinkText = (
 ): string =>
   canEdit && !VIEW_ONLY_PENDING_ITEM_TYPES.has(type) ? 'Resolver' : 'Ver'
 
-export const groupPendingItems = <T extends TPendingItem>(
-  items: T[]
-): { type: TPendingItemType; items: T[] }[] =>
-  [...new Set(items.map(({ type }) => type))].map((type) => ({
-    type,
-    items: items.filter((item) => item.type === type)
-  }))
+export const PENDING_ITEMS_PER_PAGE = 20
+
+const DISMISSED_TAB_PARAM = 'dispensadas'
+
+export const getTabFromParameter = (
+  parameter: string | undefined
+): TPendingItemsTab =>
+  parameter === DISMISSED_TAB_PARAM ? 'dismissed' : 'open'
+
+export const getTypeFromParameter = (
+  parameter: string | undefined
+): TPendingItemType | null =>
+  PENDING_ITEM_TYPES.find(
+    (type) => PENDING_ITEM_GROUPS[type].slug === parameter
+  ) ?? null
+
+export const getPendingItemsHref = ({
+  tab,
+  type,
+  page = 1
+}: {
+  tab: TPendingItemsTab
+  type?: TPendingItemType
+  page?: number
+}): string => {
+  const parameters = new URLSearchParams()
+  if (tab === 'dismissed') parameters.set('aba', DISMISSED_TAB_PARAM)
+  if (type) parameters.set('grupo', PENDING_ITEM_GROUPS[type].slug)
+  if (type && page > 1) parameters.set('pagina', String(page))
+  const query = parameters.toString()
+  return query ? `/pendencias?${query}` : '/pendencias'
+}
+
+// A page past the last one is the last one, so dismissing the only item of a page shows the one before it
+export const paginateGroups = (
+  items: (TPendingItem | TDismissedPendingItem)[],
+  expanded: { type: TPendingItemType | null; page: number }
+): TPendingItemGroup[] =>
+  Map.groupBy(items, ({ type }) => type)
+    .entries()
+    .map(([type, groupItems]) => {
+      const total = groupItems.length
+      if (type !== expanded.type) return { type, total, expanded: null }
+      const pageCount = Math.ceil(total / PENDING_ITEMS_PER_PAGE)
+      const page = Number.isSafeInteger(expanded.page)
+        ? Math.min(Math.max(expanded.page, 1), pageCount)
+        : 1
+      const start = (page - 1) * PENDING_ITEMS_PER_PAGE
+      return {
+        type,
+        total,
+        expanded: {
+          items: groupItems.slice(start, start + PENDING_ITEMS_PER_PAGE),
+          page,
+          pageCount
+        }
+      }
+    })
+    .toArray()

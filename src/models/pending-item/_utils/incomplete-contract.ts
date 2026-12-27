@@ -2,10 +2,9 @@ import { isIncompleteContract } from '@/models/contract-limit/utils'
 
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectIncompleteContracts: TPendingItemDetector = ({
-  users,
-  contracts
-}) =>
+export const detectIncompleteContracts: TPendingItemDetector<
+  'users' | 'contracts'
+> = ({ users, contracts }) =>
   users
     .filter(({ id }) => {
       const contract = contracts.get(id)

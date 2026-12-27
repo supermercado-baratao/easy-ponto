@@ -2,12 +2,9 @@ import { findUnmovedRests } from '@/models/rest-rule/utils'
 
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectUnmovedRests: TPendingItemDetector = ({
-  users,
-  restRules,
-  restDays,
-  isHoliday
-}) => {
+export const detectUnmovedRests: TPendingItemDetector<
+  'users' | 'restRules' | 'restDays' | 'isHoliday'
+> = ({ users, restRules, restDays, isHoliday }) => {
   const usersById = new Map(users.map((user) => [user.id, user]))
   return findUnmovedRests({
     rules: restRules,

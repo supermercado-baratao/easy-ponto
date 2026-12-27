@@ -1,9 +1,8 @@
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectUnjustifiedAbsences: TPendingItemDetector = ({
-  allUsers,
-  restAbsences
-}) => {
+export const detectUnjustifiedAbsences: TPendingItemDetector<
+  'allUsers' | 'restAbsences'
+> = ({ allUsers, restAbsences }) => {
   const usersById = new Map(
     allUsers.map(({ id, name, pis }) => [id, { id, name, pis }])
   )

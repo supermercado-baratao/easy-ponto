@@ -3,7 +3,8 @@
 Code: `src/models/pending-item/`, `/pendencias` ("pendências" in the UI).
 
 - They gather the cases of the whole app that fall out of the pattern. A new rule that produces exceptions adds a detector instead of a warning of its own.
-- They are computed on each read from the current data, never saved, so a fixed case leaves the list by itself. Each type is a detector in `_utils/` (a pure function of the context, read once by `loadContext`), registered in `PENDING_ITEM_DETECTORS`, whose order is the order of the groups on the page.
+- They are computed on each read from the current data, never saved, so a fixed case leaves the list by itself. Each type is a detector in `_utils/` (a pure function of the context), registered in `PENDING_ITEM_DETECTORS` with the fields of the context it reads. The order of the list is the order of the groups on the page.
+- The calculation is the most expensive read of the app, so its data isn't read twice (#335): the fields made from the same data share one read, the sidebar's count and the page share one list per request, and dismissing an item loads only the fields of its type, which the start of its key names.
 - The employees outside the journey control are left out of the context's users, so only the detectors that read every user or a list of their own (the unnamed user, the vacation deadline) reach them.
 
 ## Detectors
@@ -26,6 +27,12 @@ Code: `src/models/pending-item/`, `/pendencias` ("pendências" in the UI).
 - The outdated terminations (see [hours bank](./hours-bank.md#terminations-142)).
 - The pending employee requests (see [employee requests](./employee-requests.md)).
 - The time sheet signatures still waiting and the disagreements (see [time sheet](./time-sheet.md#signature-229)).
+
+## Page
+
+- The groups start collapsed, with the total in the title, and one is expanded at a time, with 20 items a page. The pagination is by group, not of the whole list, so an important type never hides on the last page.
+- The tab, the group and the page are in the URL, so they stay after dismissing an item, reloading and coming back from "Resolver". A page past the last one shows the last one, since dismissing the only item of a page leaves it empty.
+- Only the items shown reach the browser: a real company may have thousands of them, each with its link and form.
 
 ## Dismissals
 

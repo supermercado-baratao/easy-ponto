@@ -4,65 +4,67 @@ import { Header } from '@/app/components/blocks/header'
 import { PageMessage } from '@/app/components/blocks/page-message'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import {
-  Tabs,
   TabsContent,
   TabsList,
   TabsTrigger
 } from '@/app/components/ui/shadcn/tabs'
-import type { TPendingItems } from '@/models/pending-item/types'
 
+import { NavigationProvider, NavigationTabs } from './navigation'
 import { PendingItemGroups } from './pending-item-groups'
+import type { TPendingItemsPageData } from './types'
+import { getPendingItemsHref } from './utils'
 
 export const MainContent = ({
-  open,
-  dismissed,
+  tab,
+  groups,
+  totals,
   limits,
   canEdit
-}: TPendingItems & { canEdit: boolean }) => (
+}: TPendingItemsPageData) => (
   <>
     <Header title="Pendências" />
     <_MainContent>
-      <Tabs defaultValue="open">
-        <TabsList>
-          <TabsTrigger value="open" id="open-tab">
-            Abertas ({open.length})
-          </TabsTrigger>
-          <TabsTrigger value="dismissed" id="dismissed-tab">
-            Dispensadas ({dismissed.length})
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="open" className="flex flex-col gap-4 pt-4">
-          {open.length > 0 ? (
-            <PendingItemGroups
-              items={open}
-              limits={limits}
-              canEdit={canEdit}
-              idPrefix="open"
-            />
-          ) : (
-            <PageMessage
-              icon={CircleCheck}
-              title="Nenhuma pendência"
-              titleAs="h2"
-              description="Tudo dentro do padrão por enquanto."
-            />
-          )}
-        </TabsContent>
-        <TabsContent value="dismissed" className="flex flex-col gap-4 pt-4">
-          {dismissed.length > 0 ? (
-            <PendingItemGroups
-              items={dismissed}
-              limits={limits}
-              canEdit={canEdit}
-              idPrefix="dismissed"
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Nenhuma pendência dispensada
-            </p>
-          )}
-        </TabsContent>
-      </Tabs>
+      <NavigationProvider>
+        <NavigationTabs
+          tab={tab}
+          hrefs={{
+            open: getPendingItemsHref({ tab: 'open' }),
+            dismissed: getPendingItemsHref({ tab: 'dismissed' })
+          }}
+        >
+          <TabsList>
+            <TabsTrigger value="open" id="open-tab">
+              Abertas ({totals.open})
+            </TabsTrigger>
+            <TabsTrigger value="dismissed" id="dismissed-tab">
+              Dispensadas ({totals.dismissed})
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value={tab} className="flex flex-col gap-4 pt-4">
+            {groups.length > 0 && (
+              <PendingItemGroups
+                tab={tab}
+                groups={groups}
+                limits={limits}
+                canEdit={canEdit}
+              />
+            )}
+            {groups.length === 0 && tab === 'open' && (
+              <PageMessage
+                icon={CircleCheck}
+                title="Nenhuma pendência"
+                titleAs="h2"
+                description="Tudo dentro do padrão por enquanto."
+              />
+            )}
+            {groups.length === 0 && tab === 'dismissed' && (
+              <p className="text-sm text-muted-foreground">
+                Nenhuma pendência dispensada
+              </p>
+            )}
+          </TabsContent>
+        </NavigationTabs>
+      </NavigationProvider>
     </_MainContent>
   </>
 )

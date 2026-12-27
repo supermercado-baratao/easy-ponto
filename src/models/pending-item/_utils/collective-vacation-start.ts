@@ -1,8 +1,8 @@
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectCollectiveVacationStarts: TPendingItemDetector = ({
-  collectiveVacations
-}) =>
+export const detectCollectiveVacationStarts: TPendingItemDetector<
+  'collectiveVacations'
+> = ({ collectiveVacations }) =>
   collectiveVacations.flatMap(({ startDate, usersBeforeDayOff }) =>
     usersBeforeDayOff.map(
       (user) =>

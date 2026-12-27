@@ -161,18 +161,19 @@ const findCompanyRestAbsences = async (
   const date = today()
   const month = getMonth(date)
   const monthPeriod = getMonthPeriod(month)
-  const savedUsers = await userRepository.findManyByCompanyId(id)
-  const users = savedUsers.filter((user) => !isInactiveUser(user))
-  const [rules, regimeVersions, isHoliday, shiftDays] = await Promise.all([
-    journeyRulesModel.findByCompanyId(id),
-    journeyRegimeModel.findManyByCompanyId(id),
-    loadIsHoliday(id),
-    shiftAssignmentModel.findCompanyDays({ companyId: id, ...monthPeriod })
-  ])
+  const regimeVersions = await journeyRegimeModel.findManyByCompanyId(id)
   if (
     regimeVersions.every(({ absenceTreatment }) => absenceTreatment !== 'rest')
   )
     return []
+
+  const [savedUsers, rules, isHoliday, shiftDays] = await Promise.all([
+    userRepository.findManyByCompanyId(id),
+    journeyRulesModel.findByCompanyId(id),
+    loadIsHoliday(id),
+    shiftAssignmentModel.findCompanyDays({ companyId: id, ...monthPeriod })
+  ])
+  const users = savedUsers.filter((user) => !isInactiveUser(user))
 
   const companyDays = await journeyModel.findCompanyDays({
     companyId: id,

@@ -6,6 +6,7 @@ import { companyModel } from '@/models/company/model'
 import { hoursBankModel } from '@/models/hours-bank/model'
 import { PendingItemNotFoundError } from '@/models/pending-item/errors'
 import { pendingItemModel } from '@/models/pending-item/model'
+import { isDismissible } from '@/models/pending-item/utils'
 import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
@@ -207,7 +208,7 @@ describe('pendingItemModel', () => {
 
   test('Moves a dismissed item to the dismissed list, with who dismissed it', async () => {
     const key = `user-without-schedule:${unscheduledUserId}`
-    const countBefore = await pendingItemModel.countOpen({
+    const { open: openBefore } = await pendingItemModel.findManyByCompanyId({
       companyId,
       canEdit: true
     })
@@ -227,9 +228,7 @@ describe('pendingItemModel', () => {
         dismissedAt: expect.any(Date)
       })
     ])
-    expect(await pendingItemModel.countOpen({ companyId, canEdit: true })).toBe(
-      countBefore - 1
-    )
+    expect(open).toHaveLength(openBefore.length - 1)
   })
 
   test('Keeps the dismissals of a company apart from the others', async () => {
@@ -272,6 +271,42 @@ describe('pendingItemModel', () => {
         dismissedById: adminId
       })
     ).rejects.toBeInstanceOf(PendingItemNotFoundError)
+  })
+
+  test('Refuses to dismiss a key of an unknown type', async () => {
+    await expect(
+      pendingItemModel.dismiss({
+        companyId,
+        key: `unknown:${scheduledUserId}`,
+        dismissedById: adminId
+      })
+    ).rejects.toBeInstanceOf(PendingItemNotFoundError)
+  })
+
+  test('Dismisses an item of each type of the list, which loads only the data of that type', async () => {
+    const { open } = await pendingItemModel.findManyByCompanyId({
+      companyId,
+      canEdit: true
+    })
+    const keys = Map.groupBy(
+      open.filter((item) => isDismissible(item)),
+      ({ type }) => type
+    )
+      .values()
+      .map(([{ key }]) => key)
+      .toArray()
+    expect(keys.length).toBeGreaterThan(1)
+
+    for (const key of keys) {
+      await pendingItemModel.dismiss({ companyId, key, dismissedById: adminId })
+    }
+    const { dismissed } = await pendingItemModel.findManyByCompanyId({
+      companyId,
+      canEdit: true
+    })
+    expect(getKeys(dismissed)).toEqual(keys)
+
+    for (const key of keys) await pendingItemModel.restore({ companyId, key })
   })
 
   test('Never dismisses the company setup', async () => {

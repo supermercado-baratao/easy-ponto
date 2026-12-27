@@ -2,12 +2,9 @@ import { selectRegimeVersionInEffect } from '@/models/journey-regime/utils'
 
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectHolidayLimits: TPendingItemDetector = ({
-  users,
-  restDays,
-  regimeVersions,
-  getHolidayName
-}) => {
+export const detectHolidayLimits: TPendingItemDetector<
+  'users' | 'restDays' | 'regimeVersions' | 'getHolidayName'
+> = ({ users, restDays, regimeVersions, getHolidayName }) => {
   const usersById = new Map(users.map((user) => [user.id, user]))
   return restDays
     .flatMap(({ userId, days }) => {

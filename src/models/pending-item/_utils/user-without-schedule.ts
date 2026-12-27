@@ -1,10 +1,8 @@
 import type { TPendingItemDetector } from '../types'
 
-export const detectUsersWithoutSchedule: TPendingItemDetector = ({
-  today,
-  users,
-  shiftDays
-}) =>
+export const detectUsersWithoutSchedule: TPendingItemDetector<
+  'today' | 'users' | 'shiftDays'
+> = ({ today, users, shiftDays }) =>
   users
     .filter((user) => {
       const day = shiftDays

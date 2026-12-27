@@ -1,9 +1,8 @@
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectOddPunches: TPendingItemDetector = ({
-  allUsers,
-  oddPunchDays
-}) => {
+export const detectOddPunches: TPendingItemDetector<
+  'allUsers' | 'oddPunchDays'
+> = ({ allUsers, oddPunchDays }) => {
   const usersById = new Map(
     allUsers.map(({ id, name, pis }) => [id, { id, name, pis }])
   )

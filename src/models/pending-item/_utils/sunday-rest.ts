@@ -2,7 +2,14 @@ import { findSundayRestBreaks } from '@/models/journey-regime/utils'
 
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectSundayRests: TPendingItemDetector = ({
+export const detectSundayRests: TPendingItemDetector<
+  | 'today'
+  | 'users'
+  | 'femaleUserIds'
+  | 'plannedDays'
+  | 'plannedFinalDate'
+  | 'regimeVersions'
+> = ({
   today,
   users,
   femaleUserIds,
