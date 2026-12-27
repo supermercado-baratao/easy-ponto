@@ -10,15 +10,13 @@ export const LEGAL_PUNCH_TOLERANCE = 5
 export const LEGAL_DAILY_TOLERANCE = 10
 
 // CLT art. 58, § 1º (up to 5 minutes per punch and 10 a day are neither discounted nor paid as
-// overtime), art. 71 (a break of 1 to 2 hours, required after 6 hours in a row), art. 58 (8 hours a
-// day), art. 66 (11 hours between two journeys) and art. 59 (at most 2 overtime hours a day). No law
+// overtime), art. 71 (a break of 1 to 2 hours, required after 6 hours in a row), art. 66 (11 hours between two journeys) and art. 59 (at most 2 overtime hours a day). No law
 // sets the paid breaks (#200), so their limit only warns. A collective agreement may change the others,
 // so each company edits its own
 export const DEFAULT_JOURNEY_RULES = {
   punchTolerance: LEGAL_PUNCH_TOLERANCE,
   dailyTolerance: LEGAL_DAILY_TOLERANCE,
   maxLunch: 120,
-  maxDailyJourney: 480,
   maxContinuousWork: 360,
   minBreak: 60,
   minRestBetweenJourneys: 660,
@@ -27,7 +25,7 @@ export const DEFAULT_JOURNEY_RULES = {
   maxPaidBreak: 20
 } as const satisfies Omit<
   JourneyRules,
-  'id' | 'companyId' | 'createdAt' | 'updatedAt'
+  'id' | 'companyId' | 'maxDailyJourney' | 'createdAt' | 'updatedAt'
 >
 
 export const MAX_TOLERANCE = 60

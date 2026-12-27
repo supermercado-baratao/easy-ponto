@@ -31,7 +31,8 @@ const workday = (date: string, adjusted = false): TResolvedDay => ({
   normalMinutes: sumPairs(MORNING),
   preAssignedBreaks: [],
   monthlyCompensation: false,
-  compensatedHolidays: false
+  compensatedHolidays: false,
+  dailyLimit: null
 })
 
 const dayOff = (date: string, adjusted = false): TResolvedDay => ({
@@ -44,13 +45,15 @@ const dayOff = (date: string, adjusted = false): TResolvedDay => ({
   normalMinutes: 0,
   preAssignedBreaks: [],
   monthlyCompensation: false,
-  compensatedHolidays: false
+  compensatedHolidays: false,
+  dailyLimit: null
 })
 
 const coveredBy12x36 = (day: TResolvedDay): TResolvedDay => ({
   ...day,
   monthlyCompensation: true,
-  compensatedHolidays: true
+  compensatedHolidays: true,
+  dailyLimit: null
 })
 
 const adjustment = (date: string): ShiftAdjustment => ({
@@ -230,7 +233,8 @@ describe('summarizeCalendarDays', () => {
           normalMinutes: 0,
           preAssignedBreaks: [],
           monthlyCompensation: false,
-          compensatedHolidays: false
+          compensatedHolidays: false,
+          dailyLimit: null
         }
       ],
       holidays: [

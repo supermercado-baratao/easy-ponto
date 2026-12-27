@@ -6,6 +6,7 @@ import type {
   TShiftPatternWithVersions
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import { minutesToTime } from '@/infra/time'
 import type { TRotationMonth } from '@/models/shift-assignment/types'
 import { isWeekly, selectVersionInEffect } from '@/models/shift-pattern/utils'
 
@@ -92,6 +93,11 @@ export const ShiftPatternSection = ({
           {shiftPattern.compensatedHolidays && (
             <Badge variant="outline">Feriados compensados</Badge>
           )}
+          {shiftPattern.dailyLimit !== null && (
+            <Badge variant="outline">
+              {`Limite diário de ${minutesToTime(shiftPattern.dailyLimit)}`}
+            </Badge>
+          )}
           {isEnded && <Badge variant="secondary">Encerrada</Badge>}
           {endDate && !isEnded && (
             <Badge variant="outline">{`Vigente até ${formatDate(endDate)}`}</Badge>
@@ -132,6 +138,10 @@ export const ShiftPatternSection = ({
                     !shiftPattern.monthlyCompensation ||
                       shiftPattern.compensatedHolidays
                   ),
+                  dailyLimit:
+                    shiftPattern.dailyLimit === null
+                      ? ''
+                      : minutesToTime(shiftPattern.dailyLimit),
                   startDate: today,
                   ...getVersionFormValues(copiedVersion)
                 }}

@@ -25,7 +25,7 @@ export const journeyRulesRepository = {
     }),
 
   save: async (
-    data: TInputData<JourneyRules>,
+    data: Omit<TInputData<JourneyRules>, 'maxDailyJourney'>,
     audit?: TAuditBuild<JourneyRules>
   ): Promise<JourneyRules> =>
     await writeAudited(
@@ -40,7 +40,6 @@ export const journeyRulesRepository = {
               punchTolerance: data.punchTolerance,
               dailyTolerance: data.dailyTolerance,
               maxLunch: data.maxLunch,
-              maxDailyJourney: data.maxDailyJourney,
               maxContinuousWork: data.maxContinuousWork,
               minBreak: data.minBreak,
               minRestBetweenJourneys: data.minRestBetweenJourneys,

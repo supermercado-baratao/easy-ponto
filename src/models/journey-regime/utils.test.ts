@@ -186,15 +186,18 @@ const pattern = (
   days: TCycleDayTimes[],
   {
     monthlyCompensation = false,
+    dailyLimit = null,
     startDate = '2026-01-01',
     endDate = null
   }: {
     monthlyCompensation?: boolean
+    dailyLimit?: number | null
     startDate?: string
     endDate?: string | null
   } = {}
 ): TInput['shiftPattern'] => ({
   monthlyCompensation,
+  dailyLimit,
   endDate,
   versions: [
     {
@@ -253,6 +256,26 @@ describe('findRegimeLimitBreaks', () => {
       }
     ])
   })
+
+  test.each([
+    [540, []],
+    [539, [539]]
+  ])(
+    'Checks the pattern by its own daily limit of %i minutes instead of the one of the regime',
+    (dailyLimit, expected) => {
+      const breaks = findRegimeLimitBreaks({
+        shiftPattern: pattern(fiveByTwo, { dailyLimit }),
+        regimeVersions: [regime('forty', '1988-10-05', 40 * 60)],
+        initialDate: '2026-12-01',
+        finalDate: '2026-12-31'
+      })
+      expect(
+        breaks
+          .filter(({ limit }) => limit === 'daily')
+          .map(({ limitMinutes }) => limitMinutes)
+      ).toEqual(expected)
+    }
+  )
 
   test('Skips the days after the end of the pattern', () => {
     expect(
@@ -484,7 +507,8 @@ const buildLimitDays = (
   exits.map((exit, index) => ({
     date: dayjs(initialDate).add(index, 'day').format('YYYY-MM-DD'),
     normalMinutes: exit ? exit - 480 : 0,
-    monthlyCompensation
+    monthlyCompensation,
+    dailyLimit: null
   }))
 
 describe('findDayRegimeLimitBreaks', () => {
@@ -510,6 +534,29 @@ describe('findDayRegimeLimitBreaks', () => {
         date: '2026-12-07',
         minutes: 540 + 4 * 480,
         limitMinutes: 40 * 60
+      }
+    ])
+  })
+
+  test('Checks a day by the limit of its pattern instead of the one of the regime', () => {
+    const days = buildLimitDays('2026-12-07', [1020, 1021]).map((day) => ({
+      ...day,
+      dailyLimit: 540
+    }))
+    expect(
+      findDayRegimeLimitBreaks({
+        regimeVersions: [regime('forty', '1988-10-05', 40 * 60)],
+        days,
+        initialDate: '2026-12-07',
+        finalDate: '2026-12-08'
+      })
+    ).toEqual([
+      {
+        limit: 'daily',
+        mode: null,
+        date: '2026-12-08',
+        minutes: 541,
+        limitMinutes: 540
       }
     ])
   })

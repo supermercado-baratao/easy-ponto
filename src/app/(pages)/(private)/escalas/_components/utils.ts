@@ -4,6 +4,7 @@ import type {
   TShiftPatternVersionWithDays
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import { minutesToTime } from '@/infra/time'
 import {
   DAYS_PER_WEEK,
   getCycleDayWeek,
@@ -92,6 +93,7 @@ export const getPatternFormValues = (
     | 'kind'
     | 'monthlyCompensation'
     | 'compensatedHolidays'
+    | 'dailyLimit'
     | 'endDate'
   >
 ): Record<
@@ -100,6 +102,7 @@ export const getPatternFormValues = (
   | 'kind'
   | 'monthlyCompensation'
   | 'compensatedHolidays'
+  | 'dailyLimit'
   | 'endDate',
   string
 > => ({
@@ -110,6 +113,10 @@ export const getPatternFormValues = (
   compensatedHolidays: String(
     !shiftPattern.monthlyCompensation || shiftPattern.compensatedHolidays
   ),
+  dailyLimit:
+    shiftPattern.dailyLimit === null
+      ? ''
+      : minutesToTime(shiftPattern.dailyLimit),
   endDate: shiftPattern.endDate ?? ''
 })
 

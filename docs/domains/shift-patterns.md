@@ -109,6 +109,7 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 
 ## Schedule agenda
 
-- `/expedientes` shows each employee's shift days from today to 6 days later (the adjusted ones marked), with the patterns in effect today, the lunch and journey of each day and the alerts by the limits of the company's journey rules: the longest lunch, the longest journey, the longest stretch without a break and the legal limits, where the overtime is the journey past the longest daily journey, plus the contract limits.
+- A pattern may have a daily limit of its own, in place of the regime's (see [journey settings](./journey-settings.md)). The one compensated in the month never has it.
+- `/expedientes` shows each employee's shift days from today to 6 days later (the adjusted ones marked), with the patterns in effect today, the lunch and journey of each day and the alerts by the limits of the company's journey rules: the longest lunch, the longest stretch without a break and the legal limits, plus the daily limit of the regime in effect on the day (or of the pattern) and the contract limits. The daily limit is compared with the normal load, without the planned overtime, and the overtime is the whole journey past it (#334). A 12x36 day has no daily limit, so neither alert.
 - The rest between journeys of a day takes the pairs of the day before, so the agenda reads the day before the first one and leaves it out.
 - The time filter matches the first entry or the last exit of any of those days.

@@ -27,7 +27,8 @@ const day = (kind: TResolvedDay['kind'], adjusted = false): TResolvedDay => ({
   normalMinutes: 0,
   preAssignedBreaks: [],
   monthlyCompensation: false,
-  compensatedHolidays: false
+  compensatedHolidays: false,
+  dailyLimit: null
 })
 
 const createRestriction = (

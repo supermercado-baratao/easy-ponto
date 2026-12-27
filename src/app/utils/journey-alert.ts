@@ -16,7 +16,6 @@ export const getAlertLabel = (
   alert: TScheduleAlert | TPunchAlert,
   {
     maxLunch,
-    maxDailyJourney,
     maxContinuousWork,
     minBreak,
     minRestBetweenJourneys,
@@ -24,14 +23,18 @@ export const getAlertLabel = (
     maxBreakShift,
     maxPaidBreak,
     punchTolerance
-  }: TAlertLimits
+  }: TAlertLimits,
+  // Of the day, which follows the regime in effect or the limit of its pattern (#334)
+  dailyLimit: number | null = null
 ): string => {
   switch (alert) {
     case 'long-lunch': {
       return `Almoço acima de ${formatHours(maxLunch)}`
     }
     case 'long-journey': {
-      return `Jornada acima de ${formatHours(maxDailyJourney)}`
+      return dailyLimit === null
+        ? 'Jornada acima do limite diário'
+        : `Jornada acima de ${formatHours(dailyLimit)}`
     }
     case 'long-continuous-work': {
       return `Mais de ${formatHours(maxContinuousWork)} sem intervalo`

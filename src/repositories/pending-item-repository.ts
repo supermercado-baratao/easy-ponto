@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 
 import { database } from '@/infra/database/client'
 import { authUsers, pendingItemDismissals } from '@/infra/database/schema'
@@ -44,17 +44,18 @@ export const pendingItemRepository = {
 
   restore: async ({
     companyId,
-    key
-  }: TDismissalKey): Promise<PendingItemDismissal | null> => {
-    const [dismissal = null] = await database
+    keys
+  }: {
+    companyId: string
+    keys: string[]
+  }): Promise<void> => {
+    await database
       .delete(pendingItemDismissals)
       .where(
         and(
           eq(pendingItemDismissals.companyId, companyId),
-          eq(pendingItemDismissals.key, key)
+          inArray(pendingItemDismissals.key, keys)
         )
       )
-      .returning()
-    return dismissal
   }
 }

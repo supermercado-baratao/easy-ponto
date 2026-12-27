@@ -34,7 +34,6 @@ export const journeyRulesSchema = z
     punchTolerance: toleranceSchema,
     dailyTolerance: toleranceSchema,
     maxLunch: durationSchema,
-    maxDailyJourney: durationSchema,
     maxContinuousWork: durationSchema,
     minBreak: durationSchema.refine((minutes) => minutes >= MIN_BREAK_LIMIT, {
       message: `Informe pelo menos ${MIN_BREAK_LIMIT} minutos`

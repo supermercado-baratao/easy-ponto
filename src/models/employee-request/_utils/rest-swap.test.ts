@@ -94,6 +94,7 @@ const DAY: Omit<
   usualMinutes: 480,
   monthlyCompensation: false,
   compensatedHolidays: false,
+  dailyLimit: null,
   preAssignedBreaks: []
 }
 

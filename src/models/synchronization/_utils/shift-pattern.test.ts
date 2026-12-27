@@ -71,6 +71,7 @@ const toSavedPattern = ({
   kind: 'weekly',
   monthlyCompensation: false,
   compensatedHolidays: false,
+  dailyLimit: null,
   endDate: null,
   companyId: COMPANY_ID,
   createdAt: new Date(),

@@ -343,6 +343,7 @@ test.describe('Shift patterns', () => {
     await page.getByRole('button', { name: 'Cadastrar escala' }).click()
     const createSheet = page.getByRole('dialog', { name: 'Cadastrar escala' })
     await createSheet.getByLabel('Nome').fill('Sábado alternado')
+    await createSheet.getByLabel('Limite diário desta escala').fill('08:48')
     await createSheet.getByLabel('Vigente a partir de').fill('2018-01-01')
     const full = createSheet.getByRole('group', { name: /^Horário 1/ })
     await full.getByLabel('Horário 1 – Entrada 1').fill('08:00')
@@ -368,6 +369,7 @@ test.describe('Shift patterns', () => {
     await expect(loads.getByRole('row', { name: /^B/ })).toContainText('40:00')
     await createSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(createSheet).toBeHidden()
+    await expect(page.getByText('Limite diário de 08:48')).toBeVisible()
 
     const section = page.getByRole('region', {
       name: 'Sábado alternado',

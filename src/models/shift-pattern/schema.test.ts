@@ -236,6 +236,18 @@ describe('createSchema with the holidays of the 12x36', () => {
       parse({ ...DAY_TIMES, compensatedHolidays: 'true' }).data
     ).toMatchObject({ monthlyCompensation: false, compensatedHolidays: false })
   })
+
+  test('Keeps the daily limit of the pattern, except in the one compensated in the month', () => {
+    expect(parse(DAY_TIMES).data).toMatchObject({ dailyLimit: null })
+    expect(parse({ ...DAY_TIMES, dailyLimit: '08:48' }).data).toMatchObject({
+      dailyLimit: 528
+    })
+    expect(
+      parse({ ...DAY_TIMES, dailyLimit: '08:48', monthlyCompensation: 'true' })
+        .data
+    ).toMatchObject({ dailyLimit: null })
+    expect(parse({ ...DAY_TIMES, dailyLimit: '00:00' }).success).toBe(false)
+  })
 })
 
 describe('createSchema with the end of the pattern', () => {

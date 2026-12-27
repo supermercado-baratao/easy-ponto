@@ -3,7 +3,7 @@ import type { User } from '@/infra/database/types'
 import type { TScheduleDaySummary } from '@/models/journey/types'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 
-export type TAgendaDay = TScheduleDaySummary &
+export type TAgendaDay = Omit<TScheduleDaySummary, 'severity'> &
   Pick<TResolvedDay, 'date' | 'kind' | 'adjusted'>
 
 export type TAgendaRow = {

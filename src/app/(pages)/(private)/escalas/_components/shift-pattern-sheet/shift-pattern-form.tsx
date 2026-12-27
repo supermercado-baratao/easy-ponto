@@ -432,6 +432,17 @@ export const ShiftPatternForm = ({
             </p>
           </div>
         )}
+        {!monthlyCompensation && (
+          <FormField
+            id={`${id}-daily-limit`}
+            name="dailyLimit"
+            type="time"
+            label="Limite diário desta escala"
+            description="Opcional, vale para todas as versões no lugar do limite do regime de jornada. Para a escala que passa do limite em alguns dias e compensa com dias menores na mesma semana. Da jornada normal, sem as horas extras."
+            defaultValue={values.dailyLimit}
+            error={errors.dailyLimit}
+          />
+        )}
         <FormField
           id={`${id}-end-date`}
           name="endDate"

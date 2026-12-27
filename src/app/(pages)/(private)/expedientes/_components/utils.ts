@@ -1,4 +1,4 @@
-import type { User } from '@/infra/database/types'
+import type { JourneyRegimeVersion, User } from '@/infra/database/types'
 import { findScheduleContractBreaks } from '@/models/contract-limit/utils'
 import type { TAlertLimits } from '@/models/journey/types'
 import { summarizeScheduleDays } from '@/models/journey/utils'
@@ -14,16 +14,19 @@ export const buildAgendaRow = ({
   user,
   shiftDays,
   limits,
+  regimeVersions,
   initialDate
 }: {
   user: User
   shiftDays: Pick<TUserShiftDays, 'assignments' | 'days'> | undefined
   limits: TAlertLimits
+  regimeVersions: JourneyRegimeVersion[]
   initialDate: string
 }): TAgendaRow => {
   const summaries = summarizeScheduleDays(
     shiftDays?.days ?? [],
     limits,
+    regimeVersions,
     initialDate
   )
   // The schedule of an employee outside the journey control is only planning, and they have no contract limit
@@ -56,15 +59,27 @@ export const buildAgendaRow = ({
     ],
     days: days.every(({ kind }) => kind === 'unassigned')
       ? null
-      : days.map(({ date, kind, adjusted, pairs, lunch, journey, alerts }) => ({
-          date,
-          kind,
-          adjusted,
-          pairs,
-          lunch,
-          journey,
-          alerts
-        }))
+      : days.map(
+          ({
+            date,
+            kind,
+            adjusted,
+            pairs,
+            lunch,
+            journey,
+            dailyLimit,
+            alerts
+          }) => ({
+            date,
+            kind,
+            adjusted,
+            pairs,
+            lunch,
+            journey,
+            dailyLimit,
+            alerts
+          })
+        )
   }
 }
 

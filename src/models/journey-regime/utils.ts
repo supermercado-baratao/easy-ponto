@@ -499,7 +499,7 @@ const hasMonthlyVariants = (version: TLimitPatternVersion): boolean =>
   (version.periods?.length ?? 0) > 0 || (version.rotationStages ?? 0) >= 2
 
 // A period or a stage may hold the heaviest day, so the daily limit checks them too (#300)
-const getHeaviestDay = (version: TLimitPatternVersion): number =>
+export const getHeaviestDay = (version: TLimitPatternVersion): number =>
   Math.max(
     ...getCycleMinutes(version),
     ...(version.variantDays ?? []).map((day) => getNormalMinutes(day))
@@ -507,7 +507,7 @@ const getHeaviestDay = (version: TLimitPatternVersion): number =>
 
 type TLimitShiftPattern = Pick<
   ShiftPattern,
-  'monthlyCompensation' | 'endDate'
+  'monthlyCompensation' | 'dailyLimit' | 'endDate'
 > & {
   versions: TLimitPatternVersion[]
 }
@@ -585,7 +585,8 @@ export const findRegimeLimitBreaks = (
           versionId: version.id,
           regimeVersionId: regimeVersion.id,
           minutes: getHeaviestDay(version),
-          limitMinutes: regimeVersion.dailyLimit
+          limitMinutes:
+            input.shiftPattern.dailyLimit ?? regimeVersion.dailyLimit
         }))
         .filter(({ minutes, limitMinutes }) => minutes > limitMinutes)
 
@@ -730,8 +731,23 @@ export type TDayRegimeLimitBreak = Pick<
 
 type TLimitDay = Pick<
   TResolvedDay,
-  'date' | 'normalMinutes' | 'monthlyCompensation'
+  'date' | 'normalMinutes' | 'monthlyCompensation' | 'dailyLimit'
 >
+
+// The limit of the pattern, or the one of the regime. A 12x36 day has none, whatever the pattern (CLT, art. 59-A)
+export const getDailyLimit = (
+  regimeVersions: Pick<JourneyRegimeVersion, 'startDate' | 'dailyLimit'>[],
+  {
+    date,
+    monthlyCompensation,
+    dailyLimit
+  }: Pick<TLimitDay, 'date' | 'monthlyCompensation' | 'dailyLimit'>
+): number | null =>
+  monthlyCompensation
+    ? null
+    : (dailyLimit ??
+      selectRegimeVersionInEffect(regimeVersions, date)?.dailyLimit ??
+      null)
 
 const sumDays = (days: TLimitDay[]): number =>
   days.reduce((total, { normalMinutes }) => total + normalMinutes, 0)
@@ -756,15 +772,15 @@ export const findDayRegimeLimitBreaks = ({
   const breaks: TDayRegimeLimitBreak[] = []
 
   for (const day of inPeriod) {
-    const version = selectRegimeVersionInEffect(regimeVersions, day.date)
+    const limitMinutes = getDailyLimit(regimeVersions, day)
     const minutes = day.normalMinutes
-    if (version && !day.monthlyCompensation && minutes > version.dailyLimit) {
+    if (limitMinutes !== null && minutes > limitMinutes) {
       breaks.push({
         limit: 'daily',
         mode: null,
         date: day.date,
         minutes,
-        limitMinutes: version.dailyLimit
+        limitMinutes
       })
     }
   }

@@ -9,7 +9,7 @@ import { timeToMinutes } from '@/infra/time'
 import type { TNightRegime } from '@/models/journey-regime/utils'
 import { DEFAULT_JOURNEY_RULES } from '@/models/journey-rules/utils'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
-import { sumPairs } from '@/models/shift-assignment/utils'
+import { sumPairs, type TShiftPair } from '@/models/shift-assignment/utils'
 import { MINUTES_PER_DAY } from '@/models/shift-pattern/utils'
 
 import type {
@@ -69,7 +69,8 @@ const WORKDAY: TResolvedDay = {
   normalMinutes: 480,
   preAssignedBreaks: [],
   monthlyCompensation: false,
-  compensatedHolidays: false
+  compensatedHolidays: false,
+  dailyLimit: null
 }
 
 const DAY_OFF: TResolvedDay = {
@@ -82,7 +83,8 @@ const DAY_OFF: TResolvedDay = {
   normalMinutes: 0,
   preAssignedBreaks: [],
   monthlyCompensation: false,
-  compensatedHolidays: false
+  compensatedHolidays: false,
+  dailyLimit: null
 }
 
 const RULES: TJourneyCalculationRules = {
@@ -772,10 +774,19 @@ describe('calculateDay', () => {
 
 const LIMITS = DEFAULT_JOURNEY_RULES
 
+const DAILY_LIMIT = 8 * 60
+
+const load = (
+  ...times: string[]
+): Parameters<typeof summarizeScheduleDay>[0] => ({
+  pairs: pairs(...times),
+  normalMinutes: sumPairs(pairs(...times))
+})
+
 const summarize = (
   ...times: string[]
 ): ReturnType<typeof summarizeScheduleDay> =>
-  summarizeScheduleDay(pairs(...times), LIMITS)
+  summarizeScheduleDay(load(...times), LIMITS, DAILY_LIMIT)
 
 describe('summarizeScheduleDay', () => {
   test('Sums the lunch and the journey of the day', () => {
@@ -786,7 +797,9 @@ describe('summarizeScheduleDay', () => {
       ],
       lunch: 120,
       journey: 440,
-      alerts: []
+      dailyLimit: DAILY_LIMIT,
+      alerts: [],
+      severity: {}
     })
   })
 
@@ -808,7 +821,9 @@ describe('summarizeScheduleDay', () => {
       pairs: [],
       lunch: 0,
       journey: 0,
-      alerts: []
+      dailyLimit: DAILY_LIMIT,
+      alerts: [],
+      severity: {}
     })
   })
 
@@ -838,15 +853,45 @@ describe('summarizeScheduleDay', () => {
     ])
   })
 
-  test('Follows the limits of the company', () => {
+  test('Follows the limits of the company and the daily limit of the day', () => {
     expect(
-      summarizeScheduleDay(pairs('07:00', '11:00', '12:30', '16:00'), {
-        ...LIMITS,
-        maxLunch: 60,
-        maxDailyJourney: 420,
-        maxContinuousWork: 240
-      }).alerts
+      summarizeScheduleDay(
+        load('07:00', '11:00', '12:30', '16:00'),
+        { ...LIMITS, maxLunch: 60, maxContinuousWork: 240 },
+        420
+      ).alerts
     ).toEqual(['long-lunch', 'long-journey'])
+  })
+
+  test('Accepts a day of 08:24 under a daily limit of 08:24', () => {
+    const day = load('07:00', '11:00', '12:00', '16:24')
+    expect(summarizeScheduleDay(day, LIMITS, 8 * 60 + 24).alerts).toEqual([])
+    expect(summarizeScheduleDay(day, LIMITS, DAILY_LIMIT).alerts).toEqual([
+      'long-journey'
+    ])
+  })
+
+  test('Leaves the planned overtime out of the daily limit, but not of the overtime', () => {
+    const day = (exit: string): Parameters<typeof summarizeScheduleDay>[0] => ({
+      ...load('06:00', '12:00', '13:00', exit),
+      normalMinutes: DAILY_LIMIT
+    })
+    expect(
+      summarizeScheduleDay(day('17:00'), LIMITS, DAILY_LIMIT).alerts
+    ).toEqual([])
+    expect(
+      summarizeScheduleDay(day('17:01'), LIMITS, DAILY_LIMIT).alerts
+    ).toEqual(['long-overtime'])
+  })
+
+  test('Alerts no journey nor overtime on a day without a daily limit, as in the 12x36', () => {
+    expect(
+      summarizeScheduleDay(
+        load('07:00', '12:00', '13:00', '19:00'),
+        LIMITS,
+        null
+      ).alerts
+    ).toEqual([])
   })
 
   test('Alerts every rule the day breaks', () => {
@@ -873,10 +918,11 @@ describe('summarizeScheduleDay with the limits of the CLT', () => {
 
   test('Follows the break a collective agreement reduces', () => {
     expect(
-      summarizeScheduleDay(pairs('07:00', '11:00', '11:30', '14:30'), {
-        ...LIMITS,
-        minBreak: 30
-      }).alerts
+      summarizeScheduleDay(
+        load('07:00', '11:00', '11:30', '14:30'),
+        { ...LIMITS, minBreak: 30 },
+        DAILY_LIMIT
+      ).alerts
     ).toEqual([])
   })
 
@@ -890,11 +936,12 @@ describe('summarizeScheduleDay with the limits of the CLT', () => {
   })
 
   test('Alerts less than 11 hours since the last exit of the day before', () => {
-    const day = pairs('07:00', '11:00', '12:00', '16:00')
+    const day = load('07:00', '11:00', '12:00', '16:00')
     expect(
       summarizeScheduleDay(
         day,
         LIMITS,
+        DAILY_LIMIT,
         pairs('14:00', '18:00', '19:00', '22:00')
       ).alerts
     ).toEqual(['short-rest-between-journeys'])
@@ -902,6 +949,7 @@ describe('summarizeScheduleDay with the limits of the CLT', () => {
       summarizeScheduleDay(
         day,
         LIMITS,
+        DAILY_LIMIT,
         pairs('12:00', '16:00', '17:00', '20:00')
       ).alerts
     ).toEqual([])
@@ -910,8 +958,9 @@ describe('summarizeScheduleDay with the limits of the CLT', () => {
   test('Counts the rest from the exit of a night shift of the day before', () => {
     expect(
       summarizeScheduleDay(
-        pairs('14:00', '18:00', '19:00', '22:00'),
+        load('14:00', '18:00', '19:00', '22:00'),
         LIMITS,
+        DAILY_LIMIT,
         pairs('22:00', '30:00')
       ).alerts
     ).toEqual(['short-rest-between-journeys'])
@@ -928,18 +977,51 @@ describe('summarizeScheduleDay with the limits of the CLT', () => {
   })
 })
 
+const toDay = (
+  date: string,
+  dayPairs: TShiftPair[]
+): Parameters<typeof summarizeScheduleDays>[0][number] => ({
+  date,
+  pairs: dayPairs,
+  normalMinutes: sumPairs(dayPairs),
+  monthlyCompensation: false,
+  dailyLimit: null
+})
+
 describe('summarizeScheduleDays', () => {
   const late = pairs('14:00', '18:00', '19:00', '22:00')
   const early = pairs('07:00', '11:00', '12:00', '16:00')
 
+  test('Follows the regime in effect on each day, or the limit of the pattern', () => {
+    const long = pairs('07:00', '11:00', '12:00', '16:24')
+    const days = [
+      toDay(SUNDAY, long),
+      toDay(MONDAY, long),
+      { ...toDay('2026-11-10', long), dailyLimit: 500 }
+    ]
+    expect(
+      summarizeScheduleDays(
+        days,
+        LIMITS,
+        [
+          { startDate: MONDAY, dailyLimit: 504 },
+          { startDate: '2026-01-01', dailyLimit: DAILY_LIMIT }
+        ],
+        SUNDAY
+      ).map(({ dailyLimit, alerts }) => ({ dailyLimit, alerts }))
+    ).toEqual([
+      { dailyLimit: DAILY_LIMIT, alerts: ['long-journey'] },
+      { dailyLimit: 504, alerts: [] },
+      { dailyLimit: 500, alerts: ['long-journey'] }
+    ])
+  })
+
   test('Checks the rest from the day before and leaves it out', () => {
     expect(
       summarizeScheduleDays(
-        [
-          { date: SUNDAY, pairs: late },
-          { date: MONDAY, pairs: early }
-        ],
+        [toDay(SUNDAY, late), toDay(MONDAY, early)],
         LIMITS,
+        [{ startDate: '2026-01-01', dailyLimit: DAILY_LIMIT }],
         MONDAY
       ).map(({ date, alerts }) => ({ date, alerts }))
     ).toEqual([{ date: MONDAY, alerts: ['short-rest-between-journeys'] }])
@@ -948,11 +1030,9 @@ describe('summarizeScheduleDays', () => {
   test('Checks no rest when the day before is missing', () => {
     expect(
       summarizeScheduleDays(
-        [
-          { date: '2026-11-07', pairs: late },
-          { date: MONDAY, pairs: early }
-        ],
+        [toDay('2026-11-07', late), toDay(MONDAY, early)],
         LIMITS,
+        [{ startDate: '2026-01-01', dailyLimit: DAILY_LIMIT }],
         MONDAY
       ).map(({ alerts }) => alerts)
     ).toEqual([[]])

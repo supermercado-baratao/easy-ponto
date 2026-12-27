@@ -30,7 +30,11 @@ import {
 type TCompanyScopedId = { id: string; companyId: string }
 
 type TDefaultColumn =
-  'kind' | 'monthlyCompensation' | 'compensatedHolidays' | 'endDate'
+  | 'kind'
+  | 'monthlyCompensation'
+  | 'compensatedHolidays'
+  | 'dailyLimit'
+  | 'endDate'
 
 // The columns have a default, so the report import doesn't need to send them
 type TShiftPatternInsert = Omit<TInputData<ShiftPattern>, TDefaultColumn> &
@@ -219,6 +223,7 @@ export const shiftPatternRepository = {
       kind,
       monthlyCompensation,
       compensatedHolidays,
+      dailyLimit,
       endDate,
       version
     }: TShiftPatternInsert & {
@@ -238,6 +243,7 @@ export const shiftPatternRepository = {
             kind,
             monthlyCompensation,
             compensatedHolidays,
+            dailyLimit,
             endDate
           })
           .returning({ id: shiftPatterns.id })
@@ -255,6 +261,7 @@ export const shiftPatternRepository = {
       kind,
       monthlyCompensation,
       compensatedHolidays,
+      dailyLimit,
       endDate,
       version
     }: TInputData<ShiftPattern> & {
@@ -273,6 +280,7 @@ export const shiftPatternRepository = {
             kind,
             monthlyCompensation,
             compensatedHolidays,
+            dailyLimit,
             endDate
           })
           .where(

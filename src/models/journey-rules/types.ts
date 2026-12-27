@@ -7,7 +7,6 @@ export type TJourneyRulesFormData = {
   punchTolerance: string
   dailyTolerance: string
   maxLunch: string
-  maxDailyJourney: string
   maxContinuousWork: string
   minBreak: string
   minRestBetweenJourneys: string

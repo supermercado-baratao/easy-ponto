@@ -70,8 +70,11 @@ export type TPendingItem = { key: string } & (
   | {
       type: 'schedule-alert'
       user: TPendingItemUser
-      date: string
+      // The days with the alert, in order
+      dates: string[]
       alert: TScheduleAlert
+      // Of the worst day
+      dailyLimit: number | null
     }
   | {
       type: 'punch-alert'
@@ -193,7 +196,7 @@ export type TPendingItemContext = {
   allUsers: (TPendingItemUser & Pick<User, 'pis' | 'status' | 'onDevice'>)[]
   // The date (YYYY-MM-DD) of the last punch of each PIS
   lastPunchDates: Map<string, string>
-  shiftDays: Pick<TUserShiftDays, 'userId' | 'days'>[]
+  shiftDays: TUserShiftDays[]
   limits: TAlertLimits
   restRules: TRestRuleInput[]
   restDays: TRestUserDays[]

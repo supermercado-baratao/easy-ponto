@@ -49,6 +49,7 @@ import {
   detectPendingItems,
   getKeyType,
   getPendingItemFields,
+  isDismissedBy,
   isDismissible,
   isEditOnly,
   PENDING_ITEM_TYPES,
@@ -395,15 +396,20 @@ const findManyByCompanyId = async (
   const dismissalsByKey = new Map(
     dismissals.map((dismissal) => [dismissal.key, dismissal])
   )
+  const findDismissal = (
+    key: string
+  ): (typeof dismissals)[number] | undefined =>
+    dismissalsByKey.get(key) ??
+    (getKeyType(key) === 'schedule-alert'
+      ? dismissals.find((dismissal) => isDismissedBy(key, dismissal.key))
+      : undefined)
   const open: TPendingItem[] = []
   const dismissed: TDismissedPendingItem[] = []
   const items = detectPendingItems(context).filter(
     (item) => canEdit || !isEditOnly(item)
   )
   for (const item of items) {
-    const dismissal = isDismissible(item)
-      ? dismissalsByKey.get(item.key)
-      : undefined
+    const dismissal = isDismissible(item) ? findDismissal(item.key) : undefined
     if (dismissal) {
       dismissed.push({
         ...item,
@@ -416,7 +422,6 @@ const findManyByCompanyId = async (
   }
   const {
     maxLunch,
-    maxDailyJourney,
     maxContinuousWork,
     minBreak,
     minRestBetweenJourneys,
@@ -430,7 +435,6 @@ const findManyByCompanyId = async (
     dismissed,
     limits: {
       maxLunch,
-      maxDailyJourney,
       maxContinuousWork,
       minBreak,
       minRestBetweenJourneys,
@@ -470,12 +474,18 @@ const dismiss = async (data: TPendingItemDismissData): Promise<void> => {
 }
 
 const restore = async (params: TPendingItemKey): Promise<void> => {
-  const validParams = keySchema.parse(params)
-  if (!(await pendingItemRepository.restore(validParams))) {
+  const { companyId, key } = keySchema.parse(params)
+  const dismissals =
+    await pendingItemRepository.findDismissalsByCompanyId(companyId)
+  const keys = dismissals
+    .map((dismissal) => dismissal.key)
+    .filter((dismissedKey) => isDismissedBy(key, dismissedKey))
+  if (keys.length === 0) {
     throw new PendingItemNotFoundError(
-      `Dismissal ${validParams.key} not found in company ${validParams.companyId}`
+      `Dismissal ${key} not found in company ${companyId}`
     )
   }
+  await pendingItemRepository.restore({ companyId, keys })
 }
 
 export const pendingItemModel = {

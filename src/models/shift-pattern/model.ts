@@ -133,6 +133,7 @@ const toSnapshot = (
   compensatedHolidays: shiftPattern.monthlyCompensation
     ? shiftPattern.compensatedHolidays
     : null,
+  dailyLimit: shiftPattern.dailyLimit,
   endDate: shiftPattern.endDate,
   versions: shiftPattern.versions
     .toSorted((a, b) => a.startDate.localeCompare(b.startDate))

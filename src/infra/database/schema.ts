@@ -143,7 +143,9 @@ export const journeyRules = pgTable(
     punchTolerance: integer('punch_tolerance').notNull(),
     dailyTolerance: integer('daily_tolerance').notNull(),
     maxLunch: integer('max_lunch').notNull(),
-    maxDailyJourney: integer('max_daily_journey').notNull(),
+    // Unused since the daily limit of the regime replaced it (#334). The version before still reads it while
+    // the migration runs, so only a later release drops the column
+    maxDailyJourney: integer('max_daily_journey').notNull().default(480),
     maxContinuousWork: integer('max_continuous_work').notNull(),
     minBreak: integer('min_break').notNull().default(60),
     minRestBetweenJourneys: integer('min_rest_between_journeys')
@@ -647,6 +649,8 @@ export const shiftPatterns = pgTable(
     // The end belongs to the pattern, not to each version: a version already ends the day before the
     // next one, so an end per version would leave gaps between them (#293)
     endDate: dateOnly('end_date'),
+    // In place of the regime's, for a pattern whose longer days are compensated in the same week (#334)
+    dailyLimit: integer('daily_limit'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },

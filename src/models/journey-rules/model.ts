@@ -41,7 +41,6 @@ const toRulesSnapshot = (rules: JourneyRules | null): TAuditSnapshot | null =>
     punchTolerance: rules.punchTolerance,
     dailyTolerance: rules.dailyTolerance,
     maxLunch: rules.maxLunch,
-    maxDailyJourney: rules.maxDailyJourney,
     maxContinuousWork: rules.maxContinuousWork,
     minBreak: rules.minBreak,
     minRestBetweenJourneys: rules.minRestBetweenJourneys,

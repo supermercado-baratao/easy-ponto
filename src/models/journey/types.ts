@@ -80,7 +80,10 @@ export type TScheduleDaySummary = {
   pairs: TShiftPair[]
   lunch: number
   journey: number
+  dailyLimit: number | null
   alerts: TScheduleAlert[]
+  // How far each alert goes, in minutes: a higher number is a worse day
+  severity: Partial<Record<TScheduleAlert, number>>
 }
 
 export type TLegalAlertLimits = Pick<
@@ -91,7 +94,6 @@ export type TLegalAlertLimits = Pick<
 export type TAlertLimits = Pick<
   JourneyRules,
   | 'maxLunch'
-  | 'maxDailyJourney'
   | 'maxContinuousWork'
   | 'maxBreakShift'
   | 'maxPaidBreak'
