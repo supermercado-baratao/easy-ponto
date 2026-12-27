@@ -620,11 +620,17 @@ const buildDays = (
   initialDate: string,
   pattern: string,
   scheduled = pattern
-): { date: string; kind: TDayKind; scheduledKind: TDayKind }[] =>
+): {
+  date: string
+  kind: TDayKind
+  scheduledKind: TDayKind
+  holidayOff: boolean
+}[] =>
   [...pattern].map((letter, index) => ({
     date: dayjs(initialDate).add(index, 'day').format('YYYY-MM-DD'),
     kind: KINDS[letter as keyof typeof KINDS],
-    scheduledKind: KINDS[scheduled[index] as keyof typeof KINDS]
+    scheduledKind: KINDS[scheduled[index] as keyof typeof KINDS],
+    holidayOff: false
   }))
 
 const repeat = (week: string, length: number): string =>
@@ -827,6 +833,19 @@ describe('findWeeklyRestBreaks in the week-compensated mode', () => {
   })
 })
 
+test('Never counts a holiday off as a weekly rest', () => {
+  const days = buildDays('2026-12-07', 'WWWWWWW')
+  days[6] = { ...days[6], kind: 'off', holidayOff: true }
+  expect(
+    findWeeklyRestBreaks({
+      versions: [restVersion('1988-10-05', 1)],
+      days,
+      initialDate: '2026-12-07',
+      finalDate: '2026-12-13'
+    })
+  ).toEqual([{ kind: 'week', date: '2026-12-07', rests: 0, requiredRests: 1 }])
+})
+
 describe('findSundayRestBreaks', () => {
   const sundays = [
     ['2026-11-22', 'work'],
@@ -837,7 +856,11 @@ describe('findSundayRestBreaks', () => {
     ['2026-12-27', 'work'],
     ['2027-01-03', 'work'],
     ['2027-01-10', 'work']
-  ].map(([date, kind]) => ({ date, kind: kind as 'work' | 'off' }))
+  ].map(([date, kind]) => ({
+    date,
+    kind: kind as 'work' | 'off',
+    holidayOff: false
+  }))
 
   test('Lists the Sunday that completes the interval without a Sunday off, once per run', () => {
     expect(
@@ -845,6 +868,26 @@ describe('findSundayRestBreaks', () => {
         versions: [restVersion('1988-10-05', 2)],
         female: false,
         days: [...buildDays('2026-12-07', 'WWWWWO'), ...sundays],
+        initialDate: '2026-12-01',
+        finalDate: '2027-01-31'
+      })
+    ).toEqual([
+      { date: '2026-12-06', intervalWeeks: 3 },
+      { date: '2027-01-03', intervalWeeks: 3 }
+    ])
+  })
+
+  test('Never counts a holiday off as a Sunday off', () => {
+    const withHolidayOff = sundays.map((day) =>
+      day.date === '2027-01-03'
+        ? { ...day, kind: 'off' as const, holidayOff: true }
+        : day
+    )
+    expect(
+      findSundayRestBreaks({
+        versions: [restVersion('1988-10-05', 2)],
+        female: false,
+        days: withHolidayOff,
         initialDate: '2026-12-01',
         finalDate: '2027-01-31'
       })
@@ -875,12 +918,12 @@ describe('findSundayRestBreaks', () => {
         versions: [restVersion('1988-10-05', 2)],
         female: false,
         days: [
-          { date: '2026-12-06', kind: 'work' },
-          { date: '2026-12-13', kind: 'work' },
-          { date: '2026-12-20', kind: 'unassigned' },
-          { date: '2026-12-27', kind: 'work' },
-          { date: '2027-01-03', kind: 'work' },
-          { date: '2027-01-17', kind: 'work' }
+          { date: '2026-12-06', kind: 'work', holidayOff: false },
+          { date: '2026-12-13', kind: 'work', holidayOff: false },
+          { date: '2026-12-20', kind: 'unassigned', holidayOff: false },
+          { date: '2026-12-27', kind: 'work', holidayOff: false },
+          { date: '2027-01-03', kind: 'work', holidayOff: false },
+          { date: '2027-01-17', kind: 'work', holidayOff: false }
         ],
         initialDate: '2026-12-01',
         finalDate: '2027-01-31'

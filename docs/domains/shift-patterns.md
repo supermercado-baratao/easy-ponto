@@ -94,6 +94,14 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 - A conflict with a neighboring day refuses the whole batch, naming who has it, so the editor unchecks them on purpose.
 - The save plans again, in case the days changed since the preview, and saves everyone in one transaction, each with an event in the activity log.
 
+## Holidays off (#333)
+
+- On a holiday with the `off` schedule (see [holidays](./holidays.md)), a workday of the pattern without an adjustment resolves to a day off marked `holidayOff`. A day off of the pattern stays the rest it already was, and the 12x36 whose pay covers the holidays keeps working.
+- The mark exists because this day off isn't a weekly rest (Lei 605/1949, art. 1º gives both): the rest rules never move it nor keep a rest away from it, the restrictions of the days off don't count it, the schedule report leaves it out of the rests, and the weekly and Sunday rest checks read it as a workday. A reader of the days off has to check it.
+- It keeps the usual minutes of the day, which the credited rest of a worked holiday takes.
+- A `work` adjustment on it takes the times the pattern has on that very day, not the most frequent ones, which are only for a day without times of its own.
+- The conflict check of the links ignores the holidays, since the patterns must fit together on any day.
+
 ## Using a day off
 
 - An absence is swapped for a day off when the regime's absence treatment is `rest` ("Usar uma folga" in the day menu of `/registros-de-ponto`). The rest balance counts the days off of the month: due, given until today and the ones after today that a link can turn into a workday (never a holiday).
@@ -102,7 +110,7 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 ## Calendar
 
 - `/calendario` shows the month of each employee from the resolved shift days, with no load of its own: the summary of every employee (workdays, days off, holidays, adjustments and load) and, for the one picked (`?funcionario=`), the grid of the month, Sunday to Saturday.
-- A holiday keeps the schedule of the day in the cell but has no load, as in the journey, unless the 12x36 of the day covers it ("Feriado compensado", `FC` in the year view). An optional holiday is only marked, with the load of the schedule.
+- A holiday that follows the schedule keeps it in the cell but has no load, as in the journey, unless the 12x36 of the day covers it ("Feriado compensado", `FC` in the year view). An optional holiday is only marked, with the load of the schedule.
 - An editor adjusts a day in the grid: follow the schedule, work, day off or another load. The day of an approved rest swap shows its note ("Troca de folga").
 - The year view (`?ano=`) reads the plan of the rest rules, like the schedule report, since the saved adjustments don't link a day off to the day it moved to, so it only covers the active employees: each month's workdays, days off, the load of the schedule with the manual adjustments, the load with the moves of the rest rules and their difference, the 12 months as small grids and the moved days off. Without `?funcionario=`, it shows the year of every employee of the filters, each printed on its own page.
 - The print button, the printed table container and the balance format are shared with `/relatorio-da-escala`.

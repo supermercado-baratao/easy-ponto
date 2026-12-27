@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  createHolidayOffCheck,
   findConflictingHoliday,
   findHoliday,
   findOptionalHoliday,
@@ -200,5 +201,47 @@ describe('getNationalHolidays', () => {
     expect(
       holidays.map((holiday) => getHolidayDateInYear(holiday, 2026)).slice(9)
     ).toEqual(['2026-02-16', '2026-02-17', '2026-04-03', '2026-06-04'])
+  })
+})
+
+describe('createHolidayOffCheck', () => {
+  const DATE = '2027-01-01'
+  const holiday = {
+    recurrence: 'yearly',
+    date: DATE,
+    easterOffset: null,
+    firstYear: null,
+    lastYear: null,
+    optional: false
+  }
+
+  test.each([
+    { name: 'the company rule', own: null, company: 'off', isOff: true },
+    { name: 'no choice', own: null, company: null, isOff: false },
+    { name: 'its own rule', own: 'off', company: 'schedule', isOff: true },
+    { name: 'its own schedule', own: 'schedule', company: 'off', isOff: false }
+  ])('Follows $name', ({ own, company, isOff }) => {
+    const check = createHolidayOffCheck(
+      [{ ...holiday, schedule: own }],
+      [{ startDate: '2026-01-01', holidaySchedule: company }]
+    )
+    expect(check(DATE)).toBe(isOff)
+    expect(check('2027-01-02')).toBe(false)
+  })
+
+  test('Reads the regime in effect on the date and never an optional holiday', () => {
+    const versions = [
+      { startDate: '2027-06-01', holidaySchedule: 'off' },
+      { startDate: '2026-01-01', holidaySchedule: 'schedule' }
+    ]
+    const yearly = { ...holiday, schedule: null }
+    const check = createHolidayOffCheck([yearly], versions)
+    expect([check(DATE), check('2028-01-01')]).toEqual([false, true])
+    expect(
+      createHolidayOffCheck(
+        [{ ...yearly, optional: true }],
+        versions
+      )('2028-01-01')
+    ).toBe(false)
   })
 })

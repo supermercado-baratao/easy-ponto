@@ -17,10 +17,15 @@ import { Button } from '@/app/components/ui/shadcn/button'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import { Label } from '@/app/components/ui/shadcn/label'
 import { showActionError } from '@/app/utils/action-error'
-import { RECURRENCE_LABELS, SCOPE_LABELS } from '@/app/utils/holiday'
+import {
+  HOLIDAY_SCHEDULE_LABELS,
+  RECURRENCE_LABELS,
+  SCOPE_LABELS
+} from '@/app/utils/holiday'
 import { MAX_YEAR, MIN_YEAR } from '@/constants/year'
 import { dayjs } from '@/infra/dayjs'
 import {
+  COMPANY_SCHEDULE,
   getEasterOffset,
   getHolidayDateInYear,
   HOLIDAY_RECURRENCES,
@@ -28,6 +33,7 @@ import {
   MAX_EASTER_OFFSET,
   MIN_EASTER_OFFSET
 } from '@/models/holiday/utils'
+import { HOLIDAY_SCHEDULES } from '@/models/journey-regime/utils'
 
 import { save } from './actions'
 import type { THolidayFormState, THolidayFormValues } from './types'
@@ -41,6 +47,14 @@ const RECURRENCE_OPTIONS = HOLIDAY_RECURRENCES.map((recurrence) => ({
   value: recurrence,
   label: RECURRENCE_LABELS[recurrence]
 }))
+
+const SCHEDULE_OPTIONS = [
+  { value: COMPANY_SCHEDULE, label: 'Regra da empresa' },
+  ...HOLIDAY_SCHEDULES.map((schedule) => ({
+    value: schedule,
+    label: HOLIDAY_SCHEDULE_LABELS[schedule]
+  }))
+]
 
 const EASTER_SIDE_OPTIONS = [
   { value: 'before', label: 'Antes da Páscoa' },
@@ -97,6 +111,7 @@ export const HolidayForm = ({
   const [easterDays, setEasterDays] = useState(values.easterDays ?? '')
   const [filledEasterDays, setFilledEasterDays] = useState<string>()
   const [easterSide, setEasterSide] = useState(values.easterSide ?? 'after')
+  const [optional, setOptional] = useState(values.optional === 'true')
   const id = useId()
   const formId = `${id}-form`
   const formReference = useRef<HTMLFormElement>(null)
@@ -192,6 +207,7 @@ export const HolidayForm = ({
               value="true"
               uncheckedValue="false"
               defaultChecked={values.optional === 'true'}
+              onCheckedChange={setOptional}
               aria-describedby={`${id}-optional-description`}
             />
             Ponto facultativo
@@ -204,6 +220,46 @@ export const HolidayForm = ({
             fica marcado no calendário e nos registros de ponto.
           </p>
         </div>
+        {!optional && (
+          <>
+            <Select
+              id={`${id}-schedule`}
+              name="schedule"
+              label="Escala no feriado"
+              placeholder="Selecione quem trabalha"
+              options={SCHEDULE_OPTIONS}
+              defaultValue={values.schedule ?? COMPANY_SCHEDULE}
+              description="A regra da empresa é a do regime de jornada. Com Folga, só trabalha quem for escalado para o feriado."
+              error={state.errors?.schedule}
+            />
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-sm font-medium">
+                Horário de funcionamento (opcional)
+              </legend>
+              <div className="grid grid-cols-2 items-start gap-4">
+                <FormField
+                  id={`${id}-opens-at`}
+                  name="opensAt"
+                  type="time"
+                  label="Abre às"
+                  defaultValue={values.opensAt}
+                  error={state.errors?.opensAt}
+                />
+                <FormField
+                  id={`${id}-closes-at`}
+                  name="closesAt"
+                  type="time"
+                  label="Fecha às"
+                  defaultValue={values.closesAt}
+                  error={state.errors?.closesAt}
+                />
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Preenche o horário ao escalar os funcionários.
+              </p>
+            </fieldset>
+          </>
+        )}
         <Select
           id={`${id}-recurrence`}
           name="recurrence"

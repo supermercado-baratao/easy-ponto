@@ -124,6 +124,11 @@ export const ABSENCE_FALLBACKS = ['bank', 'salary'] as const
 
 export type TAbsenceFallback = (typeof ABSENCE_FALLBACKS)[number]
 
+// `off` leaves only who has an adjustment of the day working on the holiday (#333)
+export const HOLIDAY_SCHEDULES = ['off', 'schedule'] as const
+
+export type THolidaySchedule = (typeof HOLIDAY_SCHEDULES)[number]
+
 // `overtime` splits the hours by the holiday bands, `rest` credits a day off in the hours bank whatever
 // the time worked and `pay` pays the hours in double (Lei 605/1949, art. 9º)
 export const HOLIDAY_TREATMENTS = ['overtime', 'rest', 'pay'] as const
@@ -217,6 +222,7 @@ export type TJourneyRegimeVersionData = Omit<
   bankDeadlineMode: TBankDeadlineMode | null
   absenceTreatment: TAbsenceTreatment
   absenceFallback: TAbsenceFallback | null
+  holidaySchedule: THolidaySchedule | null
   holidayTreatment: THolidayTreatment
   holidayRestMode: THolidayRestMode | null
   terminationNegativeBalances: TTerminationNegativeBalances
@@ -247,6 +253,7 @@ const LEGAL_VERSION = {
   bankFloor: null,
   absenceTreatment: 'salary',
   absenceFallback: null,
+  holidaySchedule: null,
   holidayTreatment: 'pay',
   holidayRestMode: null,
   holidayRestMinutes: null,
@@ -843,9 +850,14 @@ type TRestRegime = Pick<
   | 'womenSundayRestInterval'
 >
 
-type TRestDay = Pick<TResolvedDay, 'date' | 'kind'>
+type TRestDay = Pick<TResolvedDay, 'date' | 'kind' | 'holidayOff'>
 
-type TWeeklyRestDay = Pick<TResolvedDay, 'date' | 'kind' | 'scheduledKind'>
+type TWeeklyRestDay = TRestDay & Pick<TResolvedDay, 'scheduledKind'>
+
+// The holiday off isn't a weekly rest (Lei 605/1949, art. 1º gives both), so the rests are checked as if the
+// employee followed the schedule on it (#333)
+const withoutHolidaysOff = <T extends TRestDay>(days: T[]): T[] =>
+  days.map((day) => (day.holidayOff ? { ...day, kind: 'work' } : day))
 
 // Portaria MTE 2.041/2026, art. 4º, § 4º (as rectified on 25/11/2026): the rests of the month round up,
 // 9 in a month of 29, 30 or 31 days and 8 in a February of 28 days for 2 rests a week
@@ -896,7 +908,7 @@ const hasWorkdaysInARowLimit = (
 // row) is on or after `initialDate`, so the days before it only complete it
 export const findWeeklyRestBreaks = ({
   versions,
-  days,
+  days: allDays,
   initialDate,
   finalDate
 }: {
@@ -905,6 +917,7 @@ export const findWeeklyRestBreaks = ({
   initialDate: string
   finalDate: string
 }): TWeeklyRestBreak[] => {
+  const days = withoutHolidaysOff(allDays)
   const daysByDate = new Map(days.map((day) => [day.date, day]))
   const breaks: TWeeklyRestBreak[] = []
 
@@ -998,7 +1011,7 @@ export type TSundayRestBreak = {
 export const findSundayRestBreaks = ({
   versions,
   female,
-  days,
+  days: allDays,
   initialDate,
   finalDate
 }: {
@@ -1008,6 +1021,7 @@ export const findSundayRestBreaks = ({
   initialDate: string
   finalDate: string
 }): TSundayRestBreak[] => {
+  const days = withoutHolidaysOff(allDays)
   const breaks: TSundayRestBreak[] = []
   let workedSundays = 0
   let reported = false

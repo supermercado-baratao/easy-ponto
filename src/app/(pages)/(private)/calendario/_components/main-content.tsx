@@ -8,7 +8,7 @@ import { Typography } from '@/app/components/ui/custom/typography'
 import type { TSheetUser } from '@/app/utils/sheet-users'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 
-import { BulkAdjustmentSheet } from './bulk-adjustment/bulk-adjustment-sheet'
+import { BulkAdjustmentSheet } from './bulk-adjustment-sheet'
 import { MonthGrid } from './month-grid'
 import { MonthSummary } from './month-summary'
 import { SelectedUserHeading } from './selected-user-heading'

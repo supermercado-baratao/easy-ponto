@@ -26,7 +26,10 @@ describe('createSchema', () => {
       recurrence: 'once',
       easterOffset: null,
       firstYear: null,
-      lastYear: null
+      lastYear: null,
+      schedule: null,
+      opensAt: null,
+      closesAt: null
     })
     expect(
       createSchema.parse({
@@ -52,6 +55,42 @@ describe('createSchema', () => {
     expect(
       createSchema.parse({ ...moveable, easterDays: '2', easterSide: 'before' })
     ).toMatchObject({ easterOffset: -2 })
+  })
+
+  test('Keeps the schedule and the opening hours of the holiday, except of an optional one', () => {
+    const holiday = {
+      ...data,
+      recurrence: 'yearly',
+      schedule: 'off',
+      opensAt: '08:00',
+      closesAt: '12:00'
+    }
+    expect(createSchema.parse(holiday)).toMatchObject({
+      schedule: 'off',
+      opensAt: 480,
+      closesAt: 720
+    })
+    expect(
+      createSchema.parse({ ...holiday, schedule: 'company' })
+    ).toMatchObject({ schedule: null })
+    expect(createSchema.parse({ ...holiday, optional: 'true' })).toMatchObject({
+      schedule: null,
+      opensAt: null,
+      closesAt: null
+    })
+  })
+
+  test.each([
+    [{ opensAt: '08:00', closesAt: '' }, 'closesAt'],
+    [{ opensAt: '', closesAt: '12:00' }, 'opensAt'],
+    [{ opensAt: '12:00', closesAt: '08:00' }, 'closesAt']
+  ])('Refuses the opening hours %o', (hours, field) => {
+    const { error } = createSchema.safeParse({
+      ...data,
+      recurrence: 'once',
+      ...hours
+    })
+    expect(error?.issues.map(({ path }) => path.join('.'))).toEqual([field])
   })
 
   test('Reads whether the holiday is an optional day off', () => {

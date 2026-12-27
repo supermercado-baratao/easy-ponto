@@ -1,8 +1,18 @@
 import { z } from 'zod'
 
 import { MAX_YEAR, MIN_YEAR } from '@/constants/year'
+import { timeSchema, timeToMinutes } from '@/infra/time'
+import {
+  HOLIDAY_SCHEDULES,
+  type THolidaySchedule
+} from '@/models/journey-regime/utils'
 
-import { HOLIDAY_SCOPES, MAX_EASTER_OFFSET, MIN_EASTER_OFFSET } from './utils'
+import {
+  COMPANY_SCHEDULE,
+  HOLIDAY_SCOPES,
+  MAX_EASTER_OFFSET,
+  MIN_EASTER_OFFSET
+} from './utils'
 
 export const yearSchema = z.coerce.number().int().min(MIN_YEAR).max(MAX_YEAR)
 
@@ -21,11 +31,22 @@ const optionalYearSchema = z.preprocess(
 
 const dateSchema = z.iso.date({ error: 'Informe uma data válida' })
 
+const optionalTimeSchema = timeSchema.transform((value) =>
+  value === '' ? null : timeToMinutes(value)
+)
+
 const baseSchema = z.object({
   companyId: z.uuidv4(),
   name: z.string().trim().min(1, 'Informe o nome'),
   scope: z.enum(HOLIDAY_SCOPES, { error: 'Selecione a abrangência' }),
-  optional: z.stringbool().default(false)
+  optional: z.stringbool().default(false),
+  schedule: z
+    .enum([COMPANY_SCHEDULE, ...HOLIDAY_SCHEDULES], {
+      error: 'Selecione a escala no feriado'
+    })
+    .default(COMPANY_SCHEDULE),
+  opensAt: optionalTimeSchema,
+  closesAt: optionalTimeSchema
 })
 
 const validitySchema = z.object({
@@ -58,6 +79,25 @@ const easterSchema = baseSchema.extend({
   })
 })
 
+// An optional holiday follows the schedule, so it has no rule nor opening hours of its own
+const toHolidaySchedule = ({
+  optional,
+  schedule,
+  opensAt,
+  closesAt
+}: z.output<typeof baseSchema>): {
+  schedule: THolidaySchedule | null
+  opensAt: number | null
+  closesAt: number | null
+} =>
+  optional
+    ? { schedule: null, opensAt: null, closesAt: null }
+    : {
+        schedule: schedule === COMPANY_SCHEDULE ? null : schedule,
+        opensAt,
+        closesAt
+      }
+
 const dataSchema = z
   .discriminatedUnion('recurrence', [onceSchema, yearlySchema, easterSchema], {
     error: 'Selecione a repetição'
@@ -69,6 +109,7 @@ const dataSchema = z
           name: data.name,
           scope: data.scope,
           optional: data.optional,
+          ...toHolidaySchedule(data),
           recurrence: data.recurrence,
           date: null,
           easterOffset:
@@ -81,6 +122,7 @@ const dataSchema = z
           name: data.name,
           scope: data.scope,
           optional: data.optional,
+          ...toHolidaySchedule(data),
           recurrence: data.recurrence,
           date: data.date,
           easterOffset: null,
@@ -90,6 +132,21 @@ const dataSchema = z
             data.recurrence === 'yearly' ? (data.lastYear ?? null) : null
         }
   )
+  .superRefine(({ opensAt, closesAt }, context) => {
+    if ((opensAt === null) !== (closesAt === null)) {
+      context.addIssue({
+        code: 'custom',
+        path: [opensAt === null ? 'opensAt' : 'closesAt'],
+        message: 'Informe os dois horários ou nenhum'
+      })
+    } else if (opensAt !== null && closesAt !== null && opensAt >= closesAt) {
+      context.addIssue({
+        code: 'custom',
+        path: ['closesAt'],
+        message: 'A empresa deve fechar depois de abrir'
+      })
+    }
+  })
   .superRefine(({ easterOffset, firstYear, lastYear }, context) => {
     if (
       easterOffset !== null &&

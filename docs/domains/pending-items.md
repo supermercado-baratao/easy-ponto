@@ -16,7 +16,7 @@ Code: `src/models/pending-item/`, `/pendencias` ("pendências" in the UI).
 - The overdue synchronization and the pending device swap (see [synchronization](./synchronization.md)).
 - The contracts without their limit, and the schedules past the limits of the contract type or with a minor's night work (see [employees](./employees.md#contract-limits-163)).
 - The patterns over the daily limit (the one of the regime or their own) and the active employees whose link passes the weekly one (with the fixed days off left out), from today to the end of the next month.
-- The holidays in the same period whose shift day (with the adjustments) passes the `holiday_limit` of the regime in effect, except the ones a 12x36 covers.
+- The holidays in the same period whose shift day (with the adjustments) passes the `holiday_limit` of the regime in effect, except the ones a 12x36 covers. On a holiday off only who was scheduled for it has times, so only they can pass it.
 - The alerts of the schedule agenda in its days (`SCHEDULE_AGENDA_DAYS`), one item per employee and alert with its days together, since a schedule repeats them (#334). A long journey no heavier than the heaviest day of the employee's pattern is left to the item of the pattern, so only an adjusted day or the sum of two patterns shows it.
 - The alerts of the punches of the active employees in the `PUNCH_ALERT_DAYS` before today, whose link is "Ver", since the day was already worked.
 - The calculated days with odd punches of the active employees (#216), from the start of the open hours bank period (or the `PUNCH_ALERT_DAYS` without a closing) to the day before today, so none reaches the closing untreated.

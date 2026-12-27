@@ -8,19 +8,26 @@ import {
   TableHeader,
   TableRow
 } from '@/app/components/ui/shadcn/table'
+import { HOLIDAY_SCHEDULE_LABELS } from '@/app/utils/holiday'
 import { dayjs } from '@/infra/dayjs'
-import type { THolidayInYear } from '@/models/holiday/types'
+import { minutesToTime } from '@/infra/time'
+import { COMPANY_SCHEDULE } from '@/models/holiday/utils'
 
 import { HolidaySheet } from './holiday-sheet/holiday-sheet'
 import { RemoveHolidayButton } from './remove-holiday-button/remove-holiday-button'
-import { getRecurrenceLabel, getScopeLabel } from './utils'
+import { ScheduleEmployeesSheet } from './schedule-employees-sheet'
+import type { THolidayRow, TTeamOptions } from './types'
+import { getOpeningHours, getRecurrenceLabel, getScopeLabel } from './utils'
 
-const getFormValues = (holiday: THolidayInYear): THolidayFormValues => ({
+const getFormValues = (holiday: THolidayRow): THolidayFormValues => ({
   id: holiday.id,
   date: holiday.dateInYear,
   name: holiday.name,
   scope: holiday.scope,
   recurrence: holiday.recurrence,
+  schedule: holiday.schedule ?? COMPANY_SCHEDULE,
+  opensAt: holiday.opensAt === null ? '' : minutesToTime(holiday.opensAt),
+  closesAt: holiday.closesAt === null ? '' : minutesToTime(holiday.closesAt),
   easterDays:
     holiday.easterOffset === null
       ? undefined
@@ -37,11 +44,11 @@ const getFormValues = (holiday: THolidayInYear): THolidayFormValues => ({
 export const HolidaysTable = ({
   year,
   holidays,
-  canEdit
+  team
 }: {
   year: number
-  holidays: THolidayInYear[]
-  canEdit: boolean
+  holidays: THolidayRow[]
+  team: TTeamOptions | null
 }) => (
   <Table aria-label={`Feriados de ${year}`}>
     <TableHeader>
@@ -51,7 +58,8 @@ export const HolidaysTable = ({
         <TableHead>Nome</TableHead>
         <TableHead>Abrangência</TableHead>
         <TableHead>Repetição</TableHead>
-        {canEdit && (
+        <TableHead>Escala no feriado</TableHead>
+        {team && (
           <TableHead>
             <span className="sr-only">Ações</span>
           </TableHead>
@@ -80,9 +88,20 @@ export const HolidaysTable = ({
             </TableHead>
             <TableCell>{getScopeLabel(holiday.scope)}</TableCell>
             <TableCell>{getRecurrenceLabel(holiday)}</TableCell>
-            {canEdit && (
+            <TableCell>
+              {[
+                HOLIDAY_SCHEDULE_LABELS[holiday.scheduleInEffect],
+                getOpeningHours(holiday)
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </TableCell>
+            {team && (
               <TableCell>
                 <div className="flex justify-end gap-1">
+                  {!holiday.optional && (
+                    <ScheduleEmployeesSheet holiday={holiday} team={team} />
+                  )}
                   <HolidaySheet
                     year={year}
                     holiday={holiday}

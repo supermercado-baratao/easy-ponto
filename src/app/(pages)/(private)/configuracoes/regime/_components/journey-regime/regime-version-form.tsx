@@ -18,6 +18,7 @@ import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
 import { DISMISSAL_REASON_LABELS } from '@/app/utils/dismissal'
+import { HOLIDAY_SCHEDULE_LABELS } from '@/app/utils/holiday'
 import {
   ABSENCE_FALLBACK_LABELS,
   ABSENCE_TREATMENT_LABELS,
@@ -41,6 +42,7 @@ import {
   EXCEPTION_BASES,
   getBankDeadlineModes,
   HOLIDAY_REST_MODES,
+  HOLIDAY_SCHEDULES,
   HOLIDAY_TREATMENTS,
   MAX_BANK_DEADLINE_DAYS,
   MAX_BANK_DEADLINE_MONTHS,
@@ -112,6 +114,11 @@ const ABSENCE_FALLBACK_OPTIONS = ABSENCE_FALLBACKS.map((fallback) => ({
 const WEEKLY_REST_LOSS_OPTIONS = WEEKLY_REST_LOSSES.map((loss) => ({
   value: loss,
   label: WEEKLY_REST_LOSS_LABELS[loss]
+}))
+
+const HOLIDAY_SCHEDULE_OPTIONS = HOLIDAY_SCHEDULES.map((value) => ({
+  value,
+  label: HOLIDAY_SCHEDULE_LABELS[value]
 }))
 
 const HOLIDAY_TREATMENT_OPTIONS = HOLIDAY_TREATMENTS.map((treatment) => ({
@@ -513,6 +520,16 @@ export const RegimeVersionForm = ({
           defaultValue={values.weeklyRestLoss ?? 'absence'}
           description="Quem não cumpre integralmente o horário da semana perde a remuneração do descanso semanal e dos feriados dela (Lei 605/1949, art. 6º). O atraso e a saída antecipada contam só fora da tolerância e sem abono. Confirme com a contabilidade."
           error={state.errors?.weeklyRestLoss}
+        />
+        <Select
+          id={`${id}-holiday-schedule`}
+          name="holidaySchedule"
+          label="Escala no feriado"
+          placeholder="Selecione quem trabalha no feriado"
+          options={HOLIDAY_SCHEDULE_OPTIONS}
+          defaultValue={values.holidaySchedule || undefined}
+          description="Com Folga, só trabalha no feriado quem for escalado para ele, em Feriados ou no calendário. Sem uma escolha, o feriado segue a escala. Um feriado pode ter a própria regra, e o ponto facultativo e a 12x36 com os feriados compensados sempre seguem a escala."
+          error={state.errors?.holidaySchedule}
         />
         <Select
           id={`${id}-holiday-treatment`}

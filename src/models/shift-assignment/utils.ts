@@ -95,6 +95,8 @@ export type TResolvedDay = {
   compensatedHolidays: boolean
   // The pattern's own limit, in place of the one of the regime (#334)
   dailyLimit: number | null
+  // A workday of the schedule turned into a day off by the holiday, which isn't a weekly rest (#333)
+  holidayOff: boolean
   // CLT art. 74, § 2º: the breaks that count without punches, only the ones inside a pattern with the
   // option, since the time between two patterns is not a break of either (#164)
   preAssignedBreaks: TBreak[]
@@ -345,6 +347,8 @@ const getOwnDailyLimit = (inEffect: TShiftAssignmentInput[]): number | null => {
   return limits.length > 0 ? Math.max(...limits) : null
 }
 
+export type THolidayOffCheck = (date: string) => boolean
+
 type TResolvedDayBase = Pick<
   TResolvedDay,
   | 'scheduledKind'
@@ -367,6 +371,7 @@ const toResolvedDay = (
   pairs: sortPairs(pairs),
   normalMinutes,
   adjusted,
+  holidayOff: false,
   preAssignedBreaks,
   ...base
 })
@@ -374,7 +379,8 @@ const toResolvedDay = (
 const resolveAdjustment = (
   adjustment: TShiftAdjustmentInput,
   assignments: TShiftAssignmentInput[],
-  base: TResolvedDayBase
+  base: TResolvedDayBase,
+  isHolidayOff: THolidayOffCheck
 ): TResolvedDay => {
   const { date } = adjustment
   if (adjustment.kind === 'custom') {
@@ -399,7 +405,11 @@ const resolveAdjustment = (
     const version =
       assignment &&
       selectVersionInEffect(assignment.shiftPattern.versions, date)
-    const workday = assignment ? getDayOffWorkday(assignment, date) : null
+    // Who works on a holiday off keeps the times the schedule has on it
+    const scheduled =
+      assignment && isHolidayOff(date) ? getPatternDay(assignment, date) : null
+    const usual = assignment ? getDayOffWorkday(assignment, date) : null
+    const workday = scheduled && !isDayOff(scheduled) ? scheduled : usual
     const pairs = workday ? toPairs(workday) : []
     return toResolvedDay(
       date,
@@ -424,11 +434,13 @@ const getScheduledKind = (
 export const resolveDay = ({
   date,
   assignments,
-  adjustments
+  adjustments,
+  isHolidayOff
 }: {
   date: string
   assignments: TShiftAssignmentInput[]
   adjustments: TShiftAdjustmentInput[]
+  isHolidayOff: THolidayOffCheck
 }): TResolvedDay => {
   const inEffect = assignments.filter((assignment) =>
     isInEffect(assignment, date)
@@ -452,7 +464,7 @@ export const resolveDay = ({
   }
   const adjustment = adjustments.find((adjustment) => adjustment.date === date)
   if (adjustment) {
-    return resolveAdjustment(adjustment, assignments, base)
+    return resolveAdjustment(adjustment, assignments, base, isHolidayOff)
   }
 
   if (inEffect.length === 0) {
@@ -462,6 +474,7 @@ export const resolveDay = ({
       pairs: [],
       normalMinutes: 0,
       adjusted: false,
+      holidayOff: false,
       scheduledKind: 'unassigned',
       usualMinutes: 0,
       monthlyCompensation: false,
@@ -469,6 +482,10 @@ export const resolveDay = ({
       dailyLimit: null,
       preAssignedBreaks: []
     }
+  }
+  // CLT, art. 59-A, parágrafo único: the 12x36 works on the holidays its pay covers
+  if (basePairs.length > 0 && !base.compensatedHolidays && isHolidayOff(date)) {
+    return { ...toResolvedDay(date, [], 0, false, [], base), holidayOff: true }
   }
   return toResolvedDay(
     date,
@@ -484,12 +501,14 @@ export const resolveDays = ({
   initialDate,
   finalDate,
   assignments,
-  adjustments
+  adjustments,
+  isHolidayOff
 }: {
   initialDate: string
   finalDate: string
   assignments: TShiftAssignmentInput[]
   adjustments: TShiftAdjustmentInput[]
+  isHolidayOff: THolidayOffCheck
 }): TResolvedDay[] => {
   const days: TResolvedDay[] = []
   for (
@@ -498,7 +517,12 @@ export const resolveDays = ({
     date = date.add(1, 'day')
   ) {
     days.push(
-      resolveDay({ date: date.format(DATE_FORMAT), assignments, adjustments })
+      resolveDay({
+        date: date.format(DATE_FORMAT),
+        assignments,
+        adjustments,
+        isHolidayOff
+      })
     )
   }
   return days
@@ -620,7 +644,9 @@ export const findShiftConflict = (
       .format(DATE_FORMAT),
     finalDate: dayjs(finalDate).add(1, 'day').format(DATE_FORMAT),
     assignments,
-    adjustments: []
+    adjustments: [],
+    // The patterns must fit together on any day, whatever the company chooses for the holidays
+    isHolidayOff: () => false
   })
   for (const [index, day] of days.entries()) {
     if (index === 0) continue
@@ -637,11 +663,13 @@ export type TAdjustmentConflict = 'previous' | 'next'
 export const findAdjustmentConflict = ({
   adjustment,
   assignments,
-  adjustments
+  adjustments,
+  isHolidayOff
 }: {
   adjustment: TShiftAdjustmentInput
   assignments: TShiftAssignmentInput[]
   adjustments: TShiftAdjustmentInput[]
+  isHolidayOff: THolidayOffCheck
 }): TAdjustmentConflict | null => {
   const [previous, day, next] = resolveDays({
     initialDate: dayjs(adjustment.date).subtract(1, 'day').format(DATE_FORMAT),
@@ -650,7 +678,8 @@ export const findAdjustmentConflict = ({
     adjustments: [
       ...adjustments.filter(({ date }) => date !== adjustment.date),
       adjustment
-    ]
+    ],
+    isHolidayOff
   })
   if (startsBeforePreviousEnd(day.pairs, previous.pairs)) return 'previous'
   return startsBeforePreviousEnd(next.pairs, day.pairs) ? 'next' : null
@@ -673,7 +702,8 @@ export type TBulkAdjustmentPlan<TUser> = {
 const findBulkExclusion = (
   { date, kind }: Pick<TShiftAdjustmentInput, 'date' | 'kind'>,
   assignments: TShiftAssignmentInput[],
-  adjustments: (TShiftAdjustmentInput & Pick<ShiftAdjustment, 'origin'>)[]
+  adjustments: (TShiftAdjustmentInput & Pick<ShiftAdjustment, 'origin'>)[],
+  isHolidayOff: THolidayOffCheck
 ): TBulkAdjustmentExclusion | null => {
   const saved = adjustments.find((adjustment) => adjustment.date === date)
   if (saved && saved.origin !== 'rule') {
@@ -683,7 +713,7 @@ const findBulkExclusion = (
       origin: saved.origin as TShiftAdjustmentOrigin
     }
   }
-  const day = resolveDay({ date, assignments, adjustments })
+  const day = resolveDay({ date, assignments, adjustments, isHolidayOff })
   if (kind === 'off') return day.kind === 'off' ? { reason: 'off' } : null
   if (kind !== 'work') return null
   // The adjustment takes the most frequent times of the pattern, which would replace the ones of the day
@@ -700,13 +730,15 @@ export const planBulkAdjustment = <TUser extends { id: string }>({
   adjustment,
   users,
   assignments,
-  adjustments
+  adjustments,
+  isHolidayOff
 }: {
   adjustment: Omit<TShiftAdjustmentInput, 'shiftAssignmentId'>
   users: TUser[]
   assignments: (TShiftAssignmentInput & { userId: string })[]
   adjustments: (TShiftAdjustmentInput &
     Pick<ShiftAdjustment, 'origin' | 'userId'>)[]
+  isHolidayOff: THolidayOffCheck
 }): TBulkAdjustmentPlan<TUser> => {
   const plan: TBulkAdjustmentPlan<TUser> = {
     users: [],
@@ -723,7 +755,8 @@ export const planBulkAdjustment = <TUser extends { id: string }>({
     const exclusion = findBulkExclusion(
       adjustment,
       userAssignments,
-      userAdjustments
+      userAdjustments,
+      isHolidayOff
     )
     if (exclusion) {
       plan.excluded.push({ user, ...exclusion })
@@ -738,7 +771,8 @@ export const planBulkAdjustment = <TUser extends { id: string }>({
     const conflict = findAdjustmentConflict({
       adjustment: { ...adjustment, shiftAssignmentId },
       assignments: userAssignments,
-      adjustments: userAdjustments
+      adjustments: userAdjustments,
+      isHolidayOff
     })
     if (conflict) plan.conflicting.push(user)
     else plan.users.push({ user, shiftAssignmentId })

@@ -20,6 +20,7 @@ import {
   type TAuditSnapshot,
   type TAuditSource
 } from '@/models/audit-event/utils'
+import { createHolidayOffCheck } from '@/models/holiday/utils'
 import { ShiftPatternNotFoundError } from '@/models/shift-pattern/errors'
 import {
   DAYS_PER_WEEK,
@@ -31,6 +32,8 @@ import {
 } from '@/models/shift-pattern/utils'
 import { INACTIVE_USER_STATUSES, isInactiveUser } from '@/models/user/utils'
 import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
+import { holidayRepository } from '@/repositories/holiday-repository'
+import { journeyRegimeRepository } from '@/repositories/journey-regime-repository'
 import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
 import { shiftPatternRepository } from '@/repositories/shift-pattern-repository'
 import { userRepository } from '@/repositories/user-repository'
@@ -90,6 +93,7 @@ import {
   SHIFT_ADJUSTMENT_KIND_LABELS,
   type TAdjustmentConflict,
   type TBulkAdjustmentPlan,
+  type THolidayOffCheck,
   toPairs,
   type TResolvedDay,
   type TShiftAdjustmentInput,
@@ -696,21 +700,39 @@ const remove = async (
   return assignment
 }
 
+// Read on its own by the models that resolve the days themselves
+const findHolidayOffCheck = async (
+  companyId: string
+): Promise<THolidayOffCheck> => {
+  const [holidays, regimeVersions] = await Promise.all([
+    holidayRepository.findManyByCompanyId(companyId),
+    journeyRegimeRepository.findManyByCompanyId(companyId)
+  ])
+  return createHolidayOffCheck(holidays, regimeVersions)
+}
+
 const findUserDays = async (
   params: TShiftAssignmentFindUserDaysParams
 ): Promise<TResolvedDay[]> => {
   const { userId, companyId, initialDate, finalDate } =
     findUserDaysParamsSchema.parse(params)
   await assertUserInCompany({ userId, companyId })
-  const [assignments, adjustments] = await Promise.all([
+  const [assignments, adjustments, isHolidayOff] = await Promise.all([
     shiftAssignmentRepository.findManyByUserIds([userId]),
     shiftAssignmentRepository.findAdjustmentsByUserId({
       userId,
       initialDate,
       finalDate
-    })
+    }),
+    findHolidayOffCheck(companyId)
   ])
-  return resolveDays({ initialDate, finalDate, assignments, adjustments })
+  return resolveDays({
+    initialDate,
+    finalDate,
+    assignments,
+    adjustments,
+    isHolidayOff
+  })
 }
 
 const findCompanyDays = async (
@@ -720,13 +742,14 @@ const findCompanyDays = async (
     findCompanyDaysParamsSchema.parse(params)
   const users = await userRepository.findManyByCompanyId(companyId)
   const userIds = users.map(({ id }) => id)
-  const [assignments, adjustments] = await Promise.all([
+  const [assignments, adjustments, isHolidayOff] = await Promise.all([
     shiftAssignmentRepository.findManyByUserIds(userIds),
     shiftAssignmentRepository.findAdjustmentsByUserIds({
       userIds,
       initialDate,
       finalDate
-    })
+    }),
+    findHolidayOffCheck(companyId)
   ])
   const assignmentsByUserId = Map.groupBy(assignments, ({ userId }) => userId)
   const adjustmentsByUserId = Map.groupBy(adjustments, ({ userId }) => userId)
@@ -739,7 +762,8 @@ const findCompanyDays = async (
         initialDate,
         finalDate,
         assignments: userAssignments,
-        adjustments: adjustmentsByUserId.get(userId) ?? []
+        adjustments: adjustmentsByUserId.get(userId) ?? [],
+        isHolidayOff
       })
     }
   })
@@ -800,17 +824,19 @@ const saveAdjustment = async (
       )
     }
   }
-  const [assignments, adjustments] = await Promise.all([
+  const [assignments, adjustments, isHolidayOff] = await Promise.all([
     shiftAssignmentRepository.findManyByUserIds([adjustment.userId]),
     shiftAssignmentRepository.findAdjustmentsByUserId({
       userId: adjustment.userId,
       ...getNeighborDates(adjustment.date)
-    })
+    }),
+    findHolidayOffCheck(companyId)
   ])
   const conflict = findAdjustmentConflict({
     adjustment,
     assignments,
-    adjustments
+    adjustments,
+    isHolidayOff
   })
   if (conflict) {
     throwFieldError(
@@ -845,12 +871,13 @@ const planAdjustments = async ({
     })
   }
   const ids = new Set(userIds)
-  const [assignments, adjustments] = await Promise.all([
+  const [assignments, adjustments, isHolidayOff] = await Promise.all([
     shiftAssignmentRepository.findManyByUserIds([...ids]),
     shiftAssignmentRepository.findAdjustmentsByUserIds({
       userIds: [...ids],
       ...getNeighborDates(adjustment.date)
-    })
+    }),
+    findHolidayOffCheck(companyId)
   ])
   const plan = planBulkAdjustment({
     adjustment,
@@ -858,7 +885,8 @@ const planAdjustments = async ({
       .filter(({ id }) => ids.has(id))
       .toSorted((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
     assignments,
-    adjustments
+    adjustments,
+    isHolidayOff
   })
   // A field error stays beside the list of the form, where the editor unchecks the employees it names
   if (plan.conflicting.length > 0) {
@@ -1223,6 +1251,7 @@ export const shiftAssignmentModel = {
   createMany,
   update,
   remove,
+  findHolidayOffCheck,
   findUserDays,
   findCompanyDays,
   findAdjustmentsByUserId,

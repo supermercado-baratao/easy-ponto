@@ -19,6 +19,8 @@ import {
   type TRestUserDays
 } from './utils'
 
+const isHolidayOff = (): boolean => false
+
 const OFF: TCycleDayTimes = {
   entry1: null,
   exit1: null,
@@ -150,6 +152,7 @@ const createUser = ({
     userId: 'user',
     assignments: [assignment],
     days: resolveDays({
+      isHolidayOff,
       initialDate: '2027-03-01',
       finalDate,
       assignments: [assignment],
@@ -157,6 +160,8 @@ const createUser = ({
     })
   }
 }
+
+const HOLIDAY_OFF = '2027-03-25'
 
 const createDayOff = (date: string): TShiftAdjustmentInput => ({
   date,
@@ -235,6 +240,7 @@ const findEdgeTarget = (
 ): string | null | undefined => {
   const march = month === '2027-03'
   return planRestMonth({
+    isHolidayOff,
     rules: [
       createRule({
         windowStartDay: march ? 29 : 1,
@@ -275,6 +281,33 @@ describe('isInWindow', () => {
 })
 
 describe('findRestMoves', () => {
+  test('Never moves a holiday off, nor keeps a rest away from it', () => {
+    const user = createUser()
+    const days = user.days.map((day) =>
+      day.date === HOLIDAY_OFF
+        ? { ...day, kind: 'off' as const, holidayOff: true, pairs: [] }
+        : day
+    )
+    const moves = findMoves({
+      rule: createRule({
+        constraints: [
+          { constraint: 'no-consecutive', level: 'required', position: null }
+        ]
+      }),
+      user: { ...user, days }
+    })
+    expect(moves.map(({ date }) => date)).not.toContain(HOLIDAY_OFF)
+    expect(moves).toEqual(
+      findMoves({
+        rule: createRule({
+          constraints: [
+            { constraint: 'no-consecutive', level: 'required', position: null }
+          ]
+        })
+      })
+    )
+  })
+
   test('Moves only the days off outside the window, each by the first distance that fits', () => {
     expect(findMoves({ rule: createRule({ windowStartDay: 10 }) })).toEqual([
       {
@@ -850,6 +883,7 @@ const plan = (
   >[0]['users'][number]['adjustments'] = []
 ): ReturnType<typeof planRestMonth> =>
   planRestMonth({
+    isHolidayOff,
     rules: [createRule()],
     restrictions: [],
     isHoliday: () => false,

@@ -18,6 +18,7 @@ import {
   getDayOffWorkday,
   isInEffect,
   resolveDays,
+  type THolidayOffCheck,
   type TResolvedDay,
   type TShiftAdjustmentInput,
   type TShiftAssignmentInput
@@ -184,7 +185,12 @@ export const getRestMoveReason = (
   >,
   isHoliday: boolean
 ): TRestMoveReason | null => {
-  if (day.kind !== 'off' || day.adjusted || isKeptWeekday(rule, day.date)) {
+  if (
+    day.kind !== 'off' ||
+    day.adjusted ||
+    day.holidayOff ||
+    isKeptWeekday(rule, day.date)
+  ) {
     return null
   }
   const inWindow = isInWindow(rule, day.date)
@@ -413,7 +419,7 @@ export const findRestMoves = ({
     daysByDate: new Map(user.days.map((day) => [day.date, day])),
     adjacentOffDates: new Set(
       user.adjacentDays
-        ?.filter(({ kind }) => kind === 'off')
+        ?.filter(({ kind, holidayOff }) => kind === 'off' && !holidayOff)
         .map(({ date }) => date)
     ),
     takenDates: new Set<string>()
@@ -554,10 +560,12 @@ const resolveAdjacentDays = <T extends TRestAssignment>({
   initialDate,
   finalDate,
   assignments,
-  adjustments
+  adjustments,
+  isHolidayOff
 }: Pick<TRestPlanUserInput<T>, 'assignments' | 'adjustments'> & {
   initialDate: string
   finalDate: string
+  isHolidayOff: THolidayOffCheck
 }): TResolvedDay[] => {
   const before = dayjs(initialDate).subtract(1, 'day').format(DATE_FORMAT)
   const after = dayjs(finalDate).add(1, 'day').format(DATE_FORMAT)
@@ -566,13 +574,15 @@ const resolveAdjacentDays = <T extends TRestAssignment>({
       initialDate: before,
       finalDate: before,
       assignments,
-      adjustments
+      adjustments,
+      isHolidayOff
     }),
     ...resolveDays({
       initialDate: after,
       finalDate: after,
       assignments,
-      adjustments: adjustments.filter(({ origin }) => origin !== 'rule')
+      adjustments: adjustments.filter(({ origin }) => origin !== 'rule'),
+      isHolidayOff
     })
   ]
 }
@@ -584,6 +594,7 @@ export const planRestMonth = <T extends TRestAssignment>({
   rules,
   restrictions,
   isHoliday,
+  isHolidayOff,
   initialDate,
   finalDate,
   users
@@ -591,6 +602,7 @@ export const planRestMonth = <T extends TRestAssignment>({
   rules: TRestRuleInput[]
   restrictions: TRestRestrictionInput[]
   isHoliday: (date: string) => boolean
+  isHolidayOff: THolidayOffCheck
   initialDate: string
   finalDate: string
   users: TRestPlanUserInput<T>[]
@@ -609,13 +621,15 @@ export const planRestMonth = <T extends TRestAssignment>({
         initialDate,
         finalDate,
         assignments,
-        adjustments: manual
+        adjustments: manual,
+        isHolidayOff
       }),
       adjacentDays: resolveAdjacentDays({
         initialDate,
         finalDate,
         assignments,
-        adjustments: user.adjustments
+        adjustments: user.adjustments,
+        isHolidayOff
       })
     }
   })
@@ -651,7 +665,8 @@ export const planRestMonth = <T extends TRestAssignment>({
             adjustments: [
               ...manual,
               ...own.map((adjustment) => toAdjustmentInput(adjustment))
-            ]
+            ],
+            isHolidayOff
           })
         }
       }

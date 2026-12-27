@@ -4,7 +4,11 @@ import {
   UNTRACKED_REASON_LABELS
 } from '@/app/utils/contract-type'
 import { DISMISSAL_REASON_LABELS } from '@/app/utils/dismissal'
-import { RECURRENCE_LABELS, SCOPE_LABELS } from '@/app/utils/holiday'
+import {
+  HOLIDAY_SCHEDULE_LABELS,
+  RECURRENCE_LABELS,
+  SCOPE_LABELS
+} from '@/app/utils/holiday'
 import {
   ABSENCE_FALLBACK_LABELS,
   ABSENCE_TREATMENT_LABELS,
@@ -272,6 +276,12 @@ const FIELDS: Record<string, TField> = {
     label: 'Quando não houver folga a usar',
     values: ABSENCE_FALLBACK_LABELS
   },
+  holidaySchedule: {
+    label: 'Escala no feriado',
+    values: HOLIDAY_SCHEDULE_LABELS
+  },
+  opensAt: { label: 'Abre às', format: 'time' },
+  closesAt: { label: 'Fecha às', format: 'time' },
   holidayTreatment: {
     label: 'Feriado trabalhado',
     values: HOLIDAY_TREATMENT_LABELS

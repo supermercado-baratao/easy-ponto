@@ -69,6 +69,19 @@ O regime vale para todos os dias, mas cada caso ainda pode ter outro destino: em
 
 **Perda do descanso semanal remunerado:** quem não cumpre o horário da semana perde a remuneração do descanso e dos feriados dela (Lei 605/1949, art. 6º). Escolha se a perda vem só da falta descontada do salário ou também do atraso e da saída antecipada fora da tolerância. O Easy Ponto aponta as semanas, e a folha calcula o desconto.
 
+## A escala no feriado
+
+**Escala no feriado** diz quem trabalha num feriado cadastrado em **Feriados**:
+
+- **Folga:** ninguém trabalha, só quem for escalado para o feriado. Para escalar, abra **Feriados** e clique no botão **Escalar** do feriado: marque os funcionários, confira o horário e veja a prévia antes de salvar. Também dá para ajustar o dia de cada um no **Calendário**.
+- **Segue a escala:** o feriado é um dia como os outros, e trabalha quem a escala põe naquele dia. Para dar folga, ajuste o dia no **Calendário**.
+
+Enquanto nada for escolhido, o feriado segue a escala.
+
+Um feriado pode ter uma regra diferente da regra da empresa, no campo **Escala no feriado** do próprio feriado, e um **Horário de funcionamento**, que preenche o horário ao escalar os funcionários.
+
+A folga do feriado não conta como descanso semanal: a lei garante os dois (Lei 605/1949, art. 1º). O ponto facultativo e a escala 12x36 com os feriados compensados sempre seguem a escala.
+
 ## O feriado trabalhado
 
 **Feriado trabalhado** diz como são tratadas as horas de quem trabalha num feriado cadastrado em **Feriados**:
@@ -77,7 +90,7 @@ O regime vale para todos os dias, mas cada caso ainda pode ter outro destino: em
 - **Crédito de uma folga no banco de horas:** o feriado trabalhado vale um dia de folga no banco, qualquer que seja o tempo trabalhado. O dia é o da escala do funcionário ou uma duração fixa.
 - **Pagamento em dobro:** as horas são pagas a 100%, quaisquer que sejam os adicionais. É o que a lei prevê sem folga compensatória (Lei 605/1949, art. 9º).
 
-**Limite de horas no feriado:** quando preenchido, a central de pendências avisa do feriado em que a escala do funcionário passa dele. No comércio, o trabalho no feriado depende da convenção coletiva e da lei municipal.
+**Limite de horas no feriado:** quando preenchido, a central de pendências avisa do feriado em que a escala do funcionário passa dele. Com **Escala no feriado** em **Folga**, isso só acontece com quem foi escalado. No comércio, o trabalho no feriado depende da convenção coletiva e da lei municipal.
 
 ## A rescisão
 

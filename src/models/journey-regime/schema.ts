@@ -13,6 +13,7 @@ import {
   getBankDeadlineModes,
   getOvertimePolicy,
   HOLIDAY_REST_MODES,
+  HOLIDAY_SCHEDULES,
   HOLIDAY_TREATMENTS,
   MAX_BANK_BALANCE_LIMIT,
   MAX_BANK_DEADLINE_DAYS,
@@ -245,6 +246,12 @@ const dataSchema = z
       error: 'Selecione o tratamento da falta injustificada'
     }),
     absenceFallback: z.string().trim().optional(),
+    holidaySchedule: z
+      .union([z.literal(''), z.enum(HOLIDAY_SCHEDULES)], {
+        error: 'Selecione a escala no feriado'
+      })
+      .optional()
+      .transform((value = '') => (value === '' ? null : value)),
     holidayTreatment: z.enum(HOLIDAY_TREATMENTS, {
       error: 'Selecione o tratamento do feriado trabalhado'
     }),

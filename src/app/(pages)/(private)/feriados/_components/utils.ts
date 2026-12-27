@@ -1,13 +1,46 @@
+import type { TBulkAdjustmentFormValues } from '@/app/components/blocks/bulk-adjustment/types'
 import { RECURRENCE_LABELS, SCOPE_LABELS } from '@/app/utils/holiday'
 import { dayjs } from '@/infra/dayjs'
+import { minutesToTime } from '@/infra/time'
 import type { THolidayInYear } from '@/models/holiday/types'
 import type { THolidayRule, THolidayScope } from '@/models/holiday/utils'
+
+import type { THolidayRow } from './types'
 
 export const getHolidayLabel = ({
   name,
   dateInYear
 }: Pick<THolidayInYear, 'name' | 'dateInYear'>): string =>
   `${name} (${dayjs(dateInYear).format('DD/MM/YYYY')})`
+
+export const getOpeningHours = ({
+  opensAt,
+  closesAt
+}: Pick<THolidayInYear, 'opensAt' | 'closesAt'>): string | null =>
+  opensAt === null || closesAt === null
+    ? null
+    : `${minutesToTime(opensAt)}–${minutesToTime(closesAt)}`
+
+// Whoever follows the schedule already works, so only other times change the day
+export const getScheduleFormValues = ({
+  dateInYear,
+  opensAt,
+  closesAt,
+  scheduleInEffect
+}: THolidayRow): TBulkAdjustmentFormValues => {
+  if (opensAt !== null && closesAt !== null) {
+    return {
+      date: dateInYear,
+      kind: 'custom',
+      entry1: minutesToTime(opensAt),
+      exit1: minutesToTime(closesAt)
+    }
+  }
+  return {
+    date: dateInYear,
+    kind: scheduleInEffect === 'off' ? 'work' : 'custom'
+  }
+}
 
 export const getScopeLabel = (scope: string): string =>
   SCOPE_LABELS[scope as THolidayScope] ?? scope

@@ -21,17 +21,21 @@ export const useUsersPicker = ({
   users,
   groups,
   jobFunctions,
-  defaultFilters
+  defaultFilters,
+  startsMarked = true
 }: {
   users: TSheetUser[]
   groups: UserGroup[]
   jobFunctions: JobFunction[]
   defaultFilters: TUsersFilterValues
+  startsMarked?: boolean
 }): TUsersPicker => {
   const organization = { groups, jobFunctions }
   const [filters, setFilters] = useState(defaultFilters)
   const listed = filterSheetUsers(users, filters, organization)
-  const [selected, setSelected] = useState(() => getIds(listed))
+  const [selected, setSelected] = useState(() =>
+    startsMarked ? getIds(listed) : []
+  )
 
   return {
     filters,

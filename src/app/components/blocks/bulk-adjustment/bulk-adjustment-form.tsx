@@ -11,6 +11,7 @@ import {
 import { toast } from 'sonner'
 
 import { BulkPreview } from '@/app/components/blocks/bulk-preview'
+import { TimesFields } from '@/app/components/blocks/times-fields'
 import type { TUsersFilterValues } from '@/app/components/blocks/users-filter'
 import { useUsersPicker } from '@/app/components/blocks/users-picker/use-users-picker'
 import { UsersPicker } from '@/app/components/blocks/users-picker/users-picker'
@@ -19,6 +20,10 @@ import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
+import {
+  DAY_CHOICE_DESCRIPTIONS,
+  DAY_CHOICE_LABELS
+} from '@/app/utils/day-choice'
 import type { TSheetUser } from '@/app/utils/sheet-users'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 import {
@@ -26,8 +31,6 @@ import {
   type TShiftAdjustmentKind
 } from '@/models/shift-assignment/utils'
 
-import { DAY_CHOICE_DESCRIPTIONS, DAY_CHOICE_LABELS } from '../day-sheet/utils'
-import { TimesFields } from '../times-fields'
 import { previewBulkAdjustment, saveBulkAdjustment } from './actions'
 import type {
   TBulkAdjustmentFormValues,
@@ -41,8 +44,6 @@ const findKind = (
 ): TShiftAdjustmentKind | undefined =>
   SHIFT_ADJUSTMENT_KINDS.find((kind) => kind === value)
 
-const DEFAULT_VALUES: TBulkAdjustmentFormValues = { kind: 'work' }
-
 // The preview replaces the fields, so what is saved is always what it showed
 export const BulkAdjustmentForm = ({
   users,
@@ -50,6 +51,8 @@ export const BulkAdjustmentForm = ({
   groups,
   jobFunctions,
   defaultFilters,
+  defaultValues = { kind: 'work' },
+  startsMarked = true,
   onSaved
 }: {
   users: TSheetUser[]
@@ -57,6 +60,8 @@ export const BulkAdjustmentForm = ({
   groups: UserGroup[]
   jobFunctions: JobFunction[]
   defaultFilters: TUsersFilterValues
+  defaultValues?: TBulkAdjustmentFormValues
+  startsMarked?: boolean
   onSaved: () => void
 }) => {
   const id = useId()
@@ -67,10 +72,13 @@ export const BulkAdjustmentForm = ({
     users,
     groups,
     jobFunctions,
-    defaultFilters
+    defaultFilters,
+    startsMarked
   })
   const { selected } = picker
-  const [kind, setKind] = useState<TShiftAdjustmentKind>('work')
+  const [kind, setKind] = useState<TShiftAdjustmentKind>(
+    findKind(defaultValues.kind) ?? 'work'
+  )
   const [reviewing, setReviewing] = useState(false)
   // The fields the save refused, shown on the form it goes back to
   const [saveErrors, setSaveErrors] = useState<TSaveState['errors']>()
@@ -115,7 +123,7 @@ export const BulkAdjustmentForm = ({
     },
     {}
   )
-  const values = state.values ?? DEFAULT_VALUES
+  const values = state.values ?? defaultValues
   const preview = reviewing ? state.data : null
   const isPreviewing = !!preview
   const errors = saveErrors ?? state.errors

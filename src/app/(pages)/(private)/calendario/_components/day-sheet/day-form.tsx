@@ -3,24 +3,24 @@
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { TimesFields } from '@/app/components/blocks/times-fields'
 import { Select } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { SheetClose, SheetFooter } from '@/app/components/ui/shadcn/sheet'
 import { showActionError } from '@/app/utils/action-error'
-
-import { TimesFields } from '../times-fields'
-import type { TCalendarAssignmentOption } from '../types'
-import { save } from './actions'
-import type { TDayFormState, TDayFormValues } from './types'
 import {
   DAY_CHOICE_DESCRIPTIONS,
   DAY_CHOICE_LABELS,
   DAY_CHOICES,
-  getAssignmentsInEffect,
   isDayChoice,
   type TDayChoice
-} from './utils'
+} from '@/app/utils/day-choice'
+
+import type { TCalendarAssignmentOption } from '../types'
+import { save } from './actions'
+import type { TDayFormState, TDayFormValues } from './types'
+import { getAssignmentsInEffect } from './utils'
 
 export const DayForm = ({
   assignments,

@@ -7,11 +7,12 @@ import type {
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { buildAuditEvent, type TAuditActor } from '@/models/audit-event/utils'
-import { findHoliday } from '@/models/holiday/utils'
+import { createHolidayOffCheck, findHoliday } from '@/models/holiday/utils'
 import { restRestrictionModel } from '@/models/rest-restriction/model'
 import type { TShiftAdjustmentInput } from '@/models/shift-assignment/utils'
 import { isInactiveUser } from '@/models/user/utils'
 import { holidayRepository } from '@/repositories/holiday-repository'
+import { journeyRegimeRepository } from '@/repositories/journey-regime-repository'
 import { restRuleRepository } from '@/repositories/rest-rule-repository'
 import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
 import { shiftPatternRepository } from '@/repositories/shift-pattern-repository'
@@ -165,12 +166,14 @@ const planMonths = async (
 ): Promise<TRestPlan> => {
   const { companyId, months } = planMonthsSchema.parse(params)
   const periods = months.map((month) => ({ month, ...getPeriod(month) }))
-  const [rules, holidays, users, restrictions] = await Promise.all([
-    restRuleRepository.findManyByCompanyId(companyId),
-    holidayRepository.findManyByCompanyId(companyId),
-    userRepository.findManyByCompanyId(companyId),
-    restRestrictionModel.findInputsByCompanyId(companyId)
-  ])
+  const [rules, holidays, regimeVersions, users, restrictions] =
+    await Promise.all([
+      restRuleRepository.findManyByCompanyId(companyId),
+      holidayRepository.findManyByCompanyId(companyId),
+      journeyRegimeRepository.findManyByCompanyId(companyId),
+      userRepository.findManyByCompanyId(companyId),
+      restRestrictionModel.findInputsByCompanyId(companyId)
+    ])
   const activeUsers = users.filter((user) => !isInactiveUser(user))
   const activeIds = activeUsers.map(({ id }) => id)
   const firstDay = dayjs(periods[0].initialDate)
@@ -194,6 +197,7 @@ const planMonths = async (
   ]
   const ruleInputs = rules.map((rule) => toRestRuleInput(rule))
   const isHoliday = (date: string): boolean => !!findHoliday(date, holidays)
+  const isHolidayOff = createHolidayOffCheck(holidays, regimeVersions)
   const assignmentsByUserId = Map.groupBy(assignments, ({ userId }) => userId)
   const adjustmentsByUserId = Map.groupBy(adjustments, ({ userId }) => userId)
   const planUsers = activeIds.map((userId) => ({
@@ -215,6 +219,7 @@ const planMonths = async (
         rules: ruleInputs,
         restrictions,
         isHoliday,
+        isHolidayOff,
         initialDate,
         finalDate,
         users: planUsers

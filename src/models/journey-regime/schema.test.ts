@@ -48,6 +48,7 @@ describe('createSchema', () => {
       holidayRestMode: null,
       holidayRestMinutes: null,
       holidayLimit: null,
+      holidaySchedule: null,
       nightWork: false,
       nightStart: null,
       nightEnd: null,

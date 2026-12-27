@@ -74,6 +74,7 @@ const day = (date: string, kind: TResolvedDay['kind']): TResolvedDay => ({
   adjusted: false,
   usualMinutes: 0,
   normalMinutes: 0,
+  holidayOff: false,
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false,

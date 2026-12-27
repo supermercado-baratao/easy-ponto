@@ -179,8 +179,8 @@ const getLoad = ({
   normalMinutes
 }: Pick<TResolvedDay, 'normalMinutes'>): number => normalMinutes
 
-const isCycleRest = ({ kind, adjusted }: TResolvedDay): boolean =>
-  kind === 'off' && !adjusted
+const isCycleRest = ({ kind, adjusted, holidayOff }: TResolvedDay): boolean =>
+  kind === 'off' && !adjusted && !holidayOff
 
 // A day with no one off isn't a worst day, so an empty month has none
 const findWorstDay = (
@@ -525,7 +525,7 @@ export const buildScheduleReport = ({
   const offByDate = new Map<string, Set<string>>()
   for (const { user, days } of employees) {
     for (const day of days) {
-      if (day.kind !== 'off') continue
+      if (day.kind !== 'off' || day.holidayOff) continue
       const off = offByDate.get(day.date) ?? new Set<string>()
       off.add(user.id)
       offByDate.set(day.date, off)

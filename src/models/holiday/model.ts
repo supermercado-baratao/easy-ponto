@@ -100,7 +100,10 @@ const toSnapshot = (holiday: Holiday): TAuditSnapshot => ({
   easterOffset: holiday.easterOffset,
   firstYear: holiday.firstYear,
   lastYear: holiday.lastYear,
-  optional: holiday.optional
+  optional: holiday.optional,
+  holidaySchedule: holiday.schedule,
+  opensAt: holiday.opensAt,
+  closesAt: holiday.closesAt
 })
 
 const buildHolidayEvent = ({

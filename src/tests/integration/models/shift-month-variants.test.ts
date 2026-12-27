@@ -15,6 +15,8 @@ import { deviceUsers } from '@/tests/_mocks/device-users'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
+const isHolidayOff = (): boolean => false
+
 const variantDay = (
   cycleDay: number,
   entry1: string,
@@ -148,7 +150,12 @@ describe('A pattern with month periods and a monthly rotation', () => {
       assignment: typeof first,
       date: string
     ): ReturnType<typeof resolveDay> =>
-      resolveDay({ date, assignments: [assignment], adjustments: [] })
+      resolveDay({
+        isHolidayOff,
+        date,
+        assignments: [assignment],
+        adjustments: []
+      })
 
     // Wednesday, January 13, 2027: stage A for the first, B for the second
     expect(day(first, '2027-01-13')).toMatchObject({
