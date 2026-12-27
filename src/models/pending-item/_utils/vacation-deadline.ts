@@ -1,8 +1,8 @@
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectVacationDeadlines: TPendingItemDetector = ({
-  vacationDeadlines
-}) =>
+export const detectVacationDeadlines: TPendingItemDetector<
+  'vacationDeadlines'
+> = ({ vacationDeadlines }) =>
   vacationDeadlines
     .toSorted((a, b) => a.concessionEnd.localeCompare(b.concessionEnd))
     .map(

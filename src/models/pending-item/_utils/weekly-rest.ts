@@ -2,13 +2,9 @@ import { findWeeklyRestBreaks } from '@/models/journey-regime/utils'
 
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectWeeklyRests: TPendingItemDetector = ({
-  today,
-  users,
-  plannedDays,
-  plannedFinalDate,
-  regimeVersions
-}) => {
+export const detectWeeklyRests: TPendingItemDetector<
+  'today' | 'users' | 'plannedDays' | 'plannedFinalDate' | 'regimeVersions'
+> = ({ today, users, plannedDays, plannedFinalDate, regimeVersions }) => {
   const usersById = new Map(users.map((user) => [user.id, user]))
   return plannedDays
     .flatMap(({ userId, days }) => {

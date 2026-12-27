@@ -192,8 +192,8 @@ export const DAYS_PER_MONTH = 31
 
 const DATE_FORMAT = 'YYYY-MM-DD'
 
-export const toMonthKey = (date: string): string =>
-  dayjs(date).startOf('month').format(DATE_FORMAT)
+// Cut from the text, since the schedule reads the month of thousands of days (#335)
+export const toMonthKey = (date: string): string => `${date.slice(0, 7)}-01`
 
 export const countMonths = (fromMonth: string, toMonth: string): number =>
   dayjs(toMonth).diff(dayjs(fromMonth), 'month')
@@ -243,6 +243,8 @@ export const findPeriod = (
   periods: TPeriod[],
   date: string
 ): TPeriodMatch | null => {
+  // Most patterns have no period, and a company resolves thousands of days on each read (#335)
+  if (periods.length === 0) return null
   const month = dayjs(toMonthKey(date))
   const months = [-1, 0, 1].map((offset) =>
     month.add(offset, 'month').format(DATE_FORMAT)

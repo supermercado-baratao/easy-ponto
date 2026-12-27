@@ -1,9 +1,8 @@
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectPunchAlerts: TPendingItemDetector = ({
-  allUsers,
-  punchAlerts
-}) => {
+export const detectPunchAlerts: TPendingItemDetector<
+  'allUsers' | 'punchAlerts'
+> = ({ allUsers, punchAlerts }) => {
   const usersById = new Map(
     allUsers.map(({ id, name, pis }) => [id, { id, name, pis }])
   )

@@ -3,9 +3,9 @@ import { isAwaitingAnswer } from '@/models/time-sheet-signature/utils'
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
 // One item per month, since the employees answer it, never the editor (#229)
-export const detectTimeSheetSignatures: TPendingItemDetector = ({
-  timeSheetSignatures
-}) => {
+export const detectTimeSheetSignatures: TPendingItemDetector<
+  'timeSheetSignatures'
+> = ({ timeSheetSignatures }) => {
   const months = [
     ...new Set(
       timeSheetSignatures
@@ -28,9 +28,9 @@ export const detectTimeSheetSignatures: TPendingItemDetector = ({
 }
 
 // The key holds the answer, so a new disagreement after a change comes back even when the last one was dismissed
-export const detectTimeSheetDisagreements: TPendingItemDetector = ({
-  timeSheetSignatures
-}) =>
+export const detectTimeSheetDisagreements: TPendingItemDetector<
+  'timeSheetSignatures'
+> = ({ timeSheetSignatures }) =>
   timeSheetSignatures
     .filter(({ status }) => status === 'disagreed')
     .toSorted((a, b) => a.month.localeCompare(b.month))

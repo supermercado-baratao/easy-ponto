@@ -233,8 +233,11 @@ export type TPendingItemContext = {
   getHolidayName: (date: string) => string | null
 }
 
-export type TPendingItemDetector = (
-  context: TPendingItemContext
+export type TPendingItemField = keyof TPendingItemContext
+
+// Each detector names the fields it reads, so checking a single type loads only its data (#335)
+export type TPendingItemDetector<T extends TPendingItemField> = (
+  context: Pick<TPendingItemContext, T>
 ) => TPendingItem[]
 
 export type TPendingItemDismissData = z.infer<typeof dismissSchema>

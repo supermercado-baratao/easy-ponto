@@ -1,8 +1,8 @@
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectOutdatedCollectiveVacations: TPendingItemDetector = ({
-  collectiveVacations
-}) =>
+export const detectOutdatedCollectiveVacations: TPendingItemDetector<
+  'collectiveVacations'
+> = ({ collectiveVacations }) =>
   collectiveVacations
     .filter(({ outdated }) => outdated)
     .map(

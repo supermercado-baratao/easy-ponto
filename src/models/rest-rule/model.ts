@@ -194,6 +194,13 @@ const planMonths = async (
   ]
   const ruleInputs = rules.map((rule) => toRestRuleInput(rule))
   const isHoliday = (date: string): boolean => !!findHoliday(date, holidays)
+  const assignmentsByUserId = Map.groupBy(assignments, ({ userId }) => userId)
+  const adjustmentsByUserId = Map.groupBy(adjustments, ({ userId }) => userId)
+  const planUsers = activeIds.map((userId) => ({
+    userId,
+    assignments: assignmentsByUserId.get(userId) ?? [],
+    adjustments: adjustmentsByUserId.get(userId) ?? []
+  }))
   return {
     users,
     activeUsers,
@@ -210,15 +217,7 @@ const planMonths = async (
         isHoliday,
         initialDate,
         finalDate,
-        users: activeIds.map((userId) => ({
-          userId,
-          assignments: assignments.filter(
-            (assignment) => assignment.userId === userId
-          ),
-          adjustments: adjustments.filter(
-            (adjustment) => adjustment.userId === userId
-          )
-        }))
+        users: planUsers
       })
     }))
   }

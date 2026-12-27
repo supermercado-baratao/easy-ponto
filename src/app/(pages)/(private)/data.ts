@@ -1,13 +1,27 @@
+import { cache } from 'react'
+
 import { employeeRequestModel } from '@/models/employee-request/model'
 import { pendingItemModel } from '@/models/pending-item/model'
+import type { TPendingItems } from '@/models/pending-item/types'
+
+// The layout's count and the page calculate the same list, so they share it within a request. The
+// parameters are apart because `cache` compares an object by reference (#335)
+export const getPendingItems = cache(
+  async (companyId: string, canEdit: boolean): Promise<TPendingItems> =>
+    await pendingItemModel.findManyByCompanyId({ companyId, canEdit })
+)
 
 // A failure only hides the count of the sidebar, never the page
-export const countPendingItems = async (params: {
+export const countPendingItems = async ({
+  companyId,
+  canEdit
+}: {
   companyId: string
   canEdit: boolean
 }): Promise<number | null> => {
   try {
-    return await pendingItemModel.countOpen(params)
+    const { open } = await getPendingItems(companyId, canEdit)
+    return open.length
   } catch (error) {
     console.error(error)
     return null

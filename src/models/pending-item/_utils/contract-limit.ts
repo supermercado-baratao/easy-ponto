@@ -4,13 +4,9 @@ import type { TPendingItem, TPendingItemDetector } from '../types'
 
 // A schedule past a limit usually passes it every day, so each limit of an employee is a single item. Its key
 // has no date, which would move with today, but it has the minutes, so a heavier schedule is another item
-export const detectContractLimits: TPendingItemDetector = ({
-  today,
-  users,
-  contracts,
-  plannedDays,
-  plannedFinalDate
-}) =>
+export const detectContractLimits: TPendingItemDetector<
+  'today' | 'users' | 'contracts' | 'plannedDays' | 'plannedFinalDate'
+> = ({ today, users, contracts, plannedDays, plannedFinalDate }) =>
   users
     .flatMap((user) => {
       const contract = contracts.get(user.id)

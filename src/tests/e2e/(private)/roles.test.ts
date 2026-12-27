@@ -55,6 +55,9 @@ test.describe('Viewer', () => {
     const unscheduled = page.getByRole('region', {
       name: /^Funcionários sem escala/
     })
+    await unscheduled
+      .getByRole('link', { name: /^Funcionários sem escala/ })
+      .click()
     await expect(
       unscheduled.getByRole('link', { name: /^Ver: / }).first()
     ).toBeVisible()

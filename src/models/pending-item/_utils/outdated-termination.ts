@@ -1,8 +1,8 @@
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectOutdatedTerminations: TPendingItemDetector = ({
-  outdatedTerminations
-}) =>
+export const detectOutdatedTerminations: TPendingItemDetector<
+  'outdatedTerminations'
+> = ({ outdatedTerminations }) =>
   outdatedTerminations
     .toSorted((a, b) => a.endDate.localeCompare(b.endDate))
     .map(

@@ -6,13 +6,9 @@ import { getRestPlanningFinalDate } from '@/models/rest-rule/utils'
 
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
-export const detectRegimeLimits: TPendingItemDetector = ({
-  today,
-  users,
-  shiftPatterns,
-  restDays,
-  regimeVersions
-}) => {
+export const detectRegimeLimits: TPendingItemDetector<
+  'today' | 'users' | 'shiftPatterns' | 'restDays' | 'regimeVersions'
+> = ({ today, users, shiftPatterns, restDays, regimeVersions }) => {
   const period = {
     regimeVersions,
     initialDate: today,

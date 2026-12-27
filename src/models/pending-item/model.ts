@@ -1,3 +1,4 @@
+import type { JourneyRegimeVersion, User } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { absenceModel } from '@/models/absence/model'
 import { collectiveVacationModel } from '@/models/collective-vacation/model'
@@ -11,6 +12,7 @@ import { journeyModel } from '@/models/journey/model'
 import { isOddPunchDay, SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
+import type { TCompanyJourneyRules } from '@/models/journey-rules/types'
 import { restRestrictionModel } from '@/models/rest-restriction/model'
 import { restRuleModel } from '@/models/rest-rule/model'
 import {
@@ -18,6 +20,7 @@ import {
   toRestRuleInput
 } from '@/models/rest-rule/utils'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
+import type { TUserShiftDays } from '@/models/shift-assignment/types'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
 import { synchronizationModel } from '@/models/synchronization/model'
@@ -37,14 +40,18 @@ import type {
   TPendingItem,
   TPendingItemContext,
   TPendingItemDismissData,
+  TPendingItemField,
   TPendingItemFindManyParams,
   TPendingItemKey,
   TPendingItems
 } from './types'
 import {
   detectPendingItems,
+  getKeyType,
+  getPendingItemFields,
   isDismissible,
   isEditOnly,
+  PENDING_ITEM_TYPES,
   PUNCH_ALERT_DAYS
 } from './utils'
 
@@ -54,18 +61,25 @@ const MONTH_FORMAT = 'YYYY-MM'
 
 // The Sunday rest needs the weeks of the longest interval of the regime before today and the month
 // average needs the whole month, so a break that ends today is found
-const loadPlannedDays = async (
-  companyId: string,
-  today: string,
+const loadPlannedDays = async ({
+  companyId,
+  today,
+  finalDate,
+  regimeVersions
+}: {
+  companyId: string
+  today: string
   finalDate: string
-): Promise<TPendingItemContext['plannedDays']> => {
-  const versions = await journeyRegimeModel.findManyByCompanyId(companyId)
+  regimeVersions: JourneyRegimeVersion[]
+}): Promise<TPendingItemContext['plannedDays']> => {
   const weeks = Math.max(
     1,
-    ...versions.flatMap(({ sundayRestInterval, womenSundayRestInterval }) => [
-      sundayRestInterval,
-      womenSundayRestInterval
-    ])
+    ...regimeVersions.flatMap(
+      ({ sundayRestInterval, womenSundayRestInterval }) => [
+        sundayRestInterval,
+        womenSundayRestInterval
+      ]
+    )
   )
   const months: string[] = []
   for (
@@ -90,15 +104,19 @@ const loadPlannedDays = async (
 
 // The odd punches reach back to the start of the open hours bank period, so none reaches the closing
 // untreated (#216)
-const loadPunchDays = async (
-  companyId: string,
+const loadPunchDays = async ({
+  companyId,
+  today,
+  users,
+  rules,
+  regimeVersions
+}: {
+  companyId: string
   today: string
-): Promise<Pick<TPendingItemContext, 'punchAlerts' | 'oddPunchDays'>> => {
-  const [savedUsers, rules, regimeVersions] = await Promise.all([
-    userRepository.findManyByCompanyId(companyId),
-    journeyRulesModel.findByCompanyId(companyId),
-    journeyRegimeModel.findManyByCompanyId(companyId)
-  ])
+  users: User[]
+  rules: TCompanyJourneyRules
+  regimeVersions: JourneyRegimeVersion[]
+}): Promise<Pick<TPendingItemContext, 'punchAlerts' | 'oddPunchDays'>> => {
   const lastClosing = await hoursBankClosingRepository.findLast(companyId)
   const alertStart = dayjs(today)
     .subtract(PUNCH_ALERT_DAYS, 'day')
@@ -106,7 +124,7 @@ const loadPunchDays = async (
   const bankStart = getNextStartDate(lastClosing) ?? alertStart
   const companyDays = await journeyModel.findCompanyDays({
     companyId,
-    users: savedUsers.filter((user) => !isInactiveUser(user)),
+    users: users.filter((user) => !isInactiveUser(user)),
     period: {
       initialDate: [bankStart, alertStart].toSorted((a, b) =>
         a.localeCompare(b)
@@ -138,151 +156,229 @@ const loadPunchDays = async (
   }
 }
 
-const loadContext = async (companyId: string): Promise<TPendingItemContext> => {
+const once = <T>(load: () => Promise<T>): (() => Promise<T>) => {
+  let result: Promise<T> | undefined
+  return () => (result ??= load())
+}
+
+type TContextLoaders = {
+  [K in TPendingItemField]: () => Promise<TPendingItemContext[K]>
+}
+
+// The fields made from the same data share a single read of it (#335)
+const createContextLoaders = (companyId: string): TContextLoaders => {
   const today = wallClockNow().format(DATE_FORMAT)
   const plannedFinalDate = getRestPlanningFinalDate(today)
-  const [
-    company,
-    { journeyRules, overtimeBands },
-    users,
-    shiftDays,
-    restRules,
-    holidays,
-    restDays,
-    restRestrictions,
-    lastPunchDatetimes,
-    shiftPatterns,
-    regimeVersions,
-    restAbsences,
-    plannedDays,
-    punchDays,
-    vacationDeadlines,
-    collectiveVacations,
-    outdatedTerminations,
-    synchronization,
-    employeeRequests,
-    timeSheetSignatures
-  ] = await Promise.all([
-    companyModel.findUniqueById(companyId),
-    journeyRulesModel.findByCompanyId(companyId),
-    userRepository.findManyByCompanyId(companyId),
+  const agendaInitialDate = dayjs(today).subtract(1, 'day').format(DATE_FORMAT)
+  const agendaFinalDate = dayjs(today)
+    .add(SCHEDULE_AGENDA_DAYS - 1, 'day')
+    .format(DATE_FORMAT)
+
+  const loadCompany = once(() => companyModel.findUniqueById(companyId))
+  const loadUsers = once(() => userRepository.findManyByCompanyId(companyId))
+  const loadRules = once(() => journeyRulesModel.findByCompanyId(companyId))
+  const loadRegimeVersions = once(() =>
+    journeyRegimeModel.findManyByCompanyId(companyId)
+  )
+  const loadHolidays = once(() =>
+    holidayRepository.findManyByCompanyId(companyId)
+  )
+  const loadCompanyDays = once(() =>
     shiftAssignmentModel.findCompanyDays({
       companyId,
-      initialDate: dayjs(today).subtract(1, 'day').format(DATE_FORMAT),
-      finalDate: dayjs(today)
-        .add(SCHEDULE_AGENDA_DAYS - 1, 'day')
-        .format(DATE_FORMAT)
-    }),
-    restRuleModel.findManyByCompanyId(companyId),
-    holidayRepository.findManyByCompanyId(companyId),
-    shiftAssignmentModel.findCompanyDays({
-      companyId,
-      initialDate: today,
-      finalDate: plannedFinalDate
-    }),
-    restRestrictionModel.findInputsByCompanyId(companyId),
-    punchRecordRepository.findLastDatetimesByCompanyId(companyId),
-    shiftPatternModel.findManyByCompanyId(companyId),
-    journeyRegimeModel.findManyByCompanyId(companyId),
-    absenceModel.findCompanyRestAbsences(companyId),
-    loadPlannedDays(companyId, today, plannedFinalDate),
-    loadPunchDays(companyId, today),
-    vacationPlanModel.findDeadlines(companyId),
-    collectiveVacationModel.findChecks(companyId),
-    hoursBankModel.findOutdatedTerminations(companyId),
-    synchronizationModel.findStatus(companyId),
-    employeeRequestModel.findManyByCompany({ companyId, status: 'pending' }),
-    timeSheetSignatureModel.findOpen({ companyId })
-  ])
-  return {
-    today,
-    company,
-    synchronization: company.deviceCredentials && {
-      lastSucceededAt: synchronization.lastSucceededAt,
-      since: company.deviceCredentials.createdAt,
-      now: new Date(),
-      pendingSerialNumber: company.deviceCredentials.pendingSerialNumber
-    },
-    overtimeBands,
-    users: users
-      .filter((user) => !isInactiveUser(user) && !isUntracked(user))
-      .map(({ id, name }) => ({ id, name })),
-    contracts: new Map(
-      users.map(
-        ({
-          id,
-          contractType,
-          contractVariant,
-          contractWeeklyMinutes,
-          birthDate
-        }) => [
-          id,
-          { contractType, contractVariant, contractWeeklyMinutes, birthDate }
-        ]
-      )
-    ),
-    allUsers: users.map(({ id, name, pis, status, onDevice }) => ({
-      id,
-      name,
-      pis,
-      status,
-      onDevice
-    })),
-    lastPunchDates: new Map(
-      lastPunchDatetimes.flatMap(({ pis, datetime }) =>
-        datetime ? [[pis, dayjs(datetime).format(DATE_FORMAT)] as const] : []
-      )
-    ),
-    shiftDays,
-    limits: journeyRules,
-    restRules: restRules.map((rule) => toRestRuleInput(rule)),
-    restDays,
-    restRestrictions,
-    plannedDays,
-    plannedFinalDate,
-    femaleUserIds: new Set(
-      users.filter(({ sex }) => sex === 'female').map(({ id }) => id)
-    ),
-    shiftPatterns,
-    regimeVersions,
-    restAbsences,
-    vacationDeadlines,
-    collectiveVacations,
-    outdatedTerminations: outdatedTerminations.map(
-      ({ user: { id, name }, termination: { startDate, endDate } }) => ({
-        user: { id, name },
-        startDate,
-        endDate
-      })
-    ),
-    ...punchDays,
-    employeeRequests: employeeRequests
-      .toReversed()
-      .map(
-        ({
-          id,
-          user,
-          type,
-          startDate,
-          endDate,
-          newRestDate,
-          time,
-          justificationType
-        }) => ({
-          id,
-          user: { id: user.id, name: user.name },
-          requestType: type as TEmployeeRequestType,
-          startDate,
-          endDate,
-          newRestDate,
-          time,
-          justificationTypeName: justificationType?.name ?? null
-        })
-      ),
-    timeSheetSignatures,
-    isHoliday: (date) => !!findHoliday(date, holidays),
-    getHolidayName: (date) => findHoliday(date, holidays)?.name ?? null
+      initialDate: agendaInitialDate,
+      finalDate: [agendaFinalDate, plannedFinalDate].toSorted((a, b) =>
+        b.localeCompare(a)
+      )[0]
+    })
+  )
+  const loadDaysIn = async (
+    initialDate: string,
+    finalDate: string
+  ): Promise<TUserShiftDays[]> => {
+    const companyDays = await loadCompanyDays()
+    return companyDays.map(({ days, ...user }) => ({
+      ...user,
+      days: days.filter(({ date }) => date >= initialDate && date <= finalDate)
+    }))
   }
+  const loadPunches = once(async () => {
+    const [users, rules, regimeVersions] = await Promise.all([
+      loadUsers(),
+      loadRules(),
+      loadRegimeVersions()
+    ])
+    return await loadPunchDays({
+      companyId,
+      today,
+      users,
+      rules,
+      regimeVersions
+    })
+  })
+
+  const loaders: TContextLoaders = {
+    today: async () => today,
+    plannedFinalDate: async () => plannedFinalDate,
+    company: loadCompany,
+    synchronization: async () => {
+      const { deviceCredentials } = await loadCompany()
+      if (!deviceCredentials) return null
+      const { lastSucceededAt } =
+        await synchronizationModel.findStatus(companyId)
+      return {
+        lastSucceededAt,
+        since: deviceCredentials.createdAt,
+        now: new Date(),
+        pendingSerialNumber: deviceCredentials.pendingSerialNumber
+      }
+    },
+    overtimeBands: async () => {
+      const { overtimeBands } = await loadRules()
+      return overtimeBands
+    },
+    limits: async () => {
+      const { journeyRules } = await loadRules()
+      return journeyRules
+    },
+    users: async () => {
+      const users = await loadUsers()
+      return users
+        .filter((user) => !isInactiveUser(user) && !isUntracked(user))
+        .map(({ id, name }) => ({ id, name }))
+    },
+    contracts: async () => {
+      const users = await loadUsers()
+      return new Map(
+        users.map(
+          ({
+            id,
+            contractType,
+            contractVariant,
+            contractWeeklyMinutes,
+            birthDate
+          }) => [
+            id,
+            { contractType, contractVariant, contractWeeklyMinutes, birthDate }
+          ]
+        )
+      )
+    },
+    allUsers: async () => {
+      const users = await loadUsers()
+      return users.map(({ id, name, pis, status, onDevice }) => ({
+        id,
+        name,
+        pis,
+        status,
+        onDevice
+      }))
+    },
+    femaleUserIds: async () => {
+      const users = await loadUsers()
+      return new Set(
+        users.filter(({ sex }) => sex === 'female').map(({ id }) => id)
+      )
+    },
+    lastPunchDates: async () => {
+      const lastPunchDatetimes =
+        await punchRecordRepository.findLastDatetimesByCompanyId(companyId)
+      return new Map(
+        lastPunchDatetimes.flatMap(({ pis, datetime }) =>
+          datetime ? [[pis, dayjs(datetime).format(DATE_FORMAT)] as const] : []
+        )
+      )
+    },
+    shiftDays: () => loadDaysIn(agendaInitialDate, agendaFinalDate),
+    restDays: () => loadDaysIn(today, plannedFinalDate),
+    restRules: async () => {
+      const restRules = await restRuleModel.findManyByCompanyId(companyId)
+      return restRules.map((rule) => toRestRuleInput(rule))
+    },
+    restRestrictions: () =>
+      restRestrictionModel.findInputsByCompanyId(companyId),
+    plannedDays: async () =>
+      await loadPlannedDays({
+        companyId,
+        today,
+        finalDate: plannedFinalDate,
+        regimeVersions: await loadRegimeVersions()
+      }),
+    shiftPatterns: () => shiftPatternModel.findManyByCompanyId(companyId),
+    regimeVersions: loadRegimeVersions,
+    restAbsences: () => absenceModel.findCompanyRestAbsences(companyId),
+    vacationDeadlines: () => vacationPlanModel.findDeadlines(companyId),
+    collectiveVacations: () => collectiveVacationModel.findChecks(companyId),
+    outdatedTerminations: async () => {
+      const outdatedTerminations =
+        await hoursBankModel.findOutdatedTerminations(companyId)
+      return outdatedTerminations.map(
+        ({ user: { id, name }, termination: { startDate, endDate } }) => ({
+          user: { id, name },
+          startDate,
+          endDate
+        })
+      )
+    },
+    punchAlerts: async () => {
+      const { punchAlerts } = await loadPunches()
+      return punchAlerts
+    },
+    oddPunchDays: async () => {
+      const { oddPunchDays } = await loadPunches()
+      return oddPunchDays
+    },
+    employeeRequests: async () => {
+      const employeeRequests = await employeeRequestModel.findManyByCompany({
+        companyId,
+        status: 'pending'
+      })
+      return employeeRequests
+        .toReversed()
+        .map(
+          ({
+            id,
+            user,
+            type,
+            startDate,
+            endDate,
+            newRestDate,
+            time,
+            justificationType
+          }) => ({
+            id,
+            user: { id: user.id, name: user.name },
+            requestType: type as TEmployeeRequestType,
+            startDate,
+            endDate,
+            newRestDate,
+            time,
+            justificationTypeName: justificationType?.name ?? null
+          })
+        )
+    },
+    timeSheetSignatures: () => timeSheetSignatureModel.findOpen({ companyId }),
+    isHoliday: async () => {
+      const holidays = await loadHolidays()
+      return (date) => !!findHoliday(date, holidays)
+    },
+    getHolidayName: async () => {
+      const holidays = await loadHolidays()
+      return (date) => findHoliday(date, holidays)?.name ?? null
+    }
+  }
+  return loaders
+}
+
+const loadContext = async (
+  companyId: string,
+  fields: TPendingItemField[]
+): Promise<TPendingItemContext> => {
+  const loaders = createContextLoaders(companyId)
+  const entries = await Promise.all(
+    fields.map(async (field) => [field, await loaders[field]()] as const)
+  )
+  return Object.fromEntries(entries) as TPendingItemContext
 }
 
 const findManyByCompanyId = async (
@@ -290,7 +386,10 @@ const findManyByCompanyId = async (
 ): Promise<TPendingItems> => {
   const { companyId, canEdit } = findManyByCompanyIdSchema.parse(params)
   const [context, dismissals] = await Promise.all([
-    loadContext(companyId),
+    loadContext(companyId, [
+      ...getPendingItemFields(PENDING_ITEM_TYPES),
+      'limits'
+    ]),
     pendingItemRepository.findDismissalsByCompanyId(companyId)
   ])
   const dismissalsByKey = new Map(
@@ -343,18 +442,14 @@ const findManyByCompanyId = async (
   }
 }
 
-const countOpen = async (
-  params: TPendingItemFindManyParams
-): Promise<number> => {
-  const { open } = await findManyByCompanyId(params)
-  return open.length
-}
-
 const findDismissible = async ({
   companyId,
   key
 }: TPendingItemKey): Promise<TPendingItem> => {
-  const item = detectPendingItems(await loadContext(companyId)).find(
+  const type = getKeyType(key)
+  const types = type ? [type] : []
+  const context = await loadContext(companyId, getPendingItemFields(types))
+  const item = detectPendingItems(context, types).find(
     (item) => item.key === key
   )
   if (!item) {
@@ -385,7 +480,6 @@ const restore = async (params: TPendingItemKey): Promise<void> => {
 
 export const pendingItemModel = {
   findManyByCompanyId,
-  countOpen,
   dismiss,
   restore
 }

@@ -3,12 +3,9 @@ import { summarizeScheduleDays } from '@/models/journey/utils'
 import type { TPendingItem, TPendingItemDetector } from '../types'
 
 // The shift days start the day before today, for the rest between journeys of today
-export const detectScheduleAlerts: TPendingItemDetector = ({
-  today,
-  users,
-  shiftDays,
-  limits
-}) =>
+export const detectScheduleAlerts: TPendingItemDetector<
+  'today' | 'users' | 'shiftDays' | 'limits'
+> = ({ today, users, shiftDays, limits }) =>
   users
     .flatMap((user) =>
       summarizeScheduleDays(

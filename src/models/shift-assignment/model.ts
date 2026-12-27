@@ -728,10 +728,10 @@ const findCompanyDays = async (
       finalDate
     })
   ])
+  const assignmentsByUserId = Map.groupBy(assignments, ({ userId }) => userId)
+  const adjustmentsByUserId = Map.groupBy(adjustments, ({ userId }) => userId)
   return userIds.map((userId) => {
-    const userAssignments = assignments.filter(
-      (assignment) => assignment.userId === userId
-    )
+    const userAssignments = assignmentsByUserId.get(userId) ?? []
     return {
       userId,
       assignments: userAssignments,
@@ -739,9 +739,7 @@ const findCompanyDays = async (
         initialDate,
         finalDate,
         assignments: userAssignments,
-        adjustments: adjustments.filter(
-          (adjustment) => adjustment.userId === userId
-        )
+        adjustments: adjustmentsByUserId.get(userId) ?? []
       })
     }
   })
