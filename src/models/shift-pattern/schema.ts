@@ -618,15 +618,28 @@ const monthlyCompensationSchema = z.stringbool().default(false)
 // double of TST, Súmula 444 when the agreement doesn't say so, so the company may turn it off (#160)
 const compensatedHolidaysSchema = z.stringbool().default(true)
 
-const toCompensationFlags = ({
-  monthlyCompensation,
-  compensatedHolidays
-}: {
+// Empty follows the limit of the regime (#334)
+const dailyLimitSchema = timeSchema
+  .transform((value) => (value === '' ? null : timeToMinutes(value)))
+  .refine((minutes) => minutes !== 0, {
+    message: 'Informe uma duração maior que zero'
+  })
+
+type TCompensation = {
   monthlyCompensation: boolean
   compensatedHolidays: boolean
-}): { monthlyCompensation: boolean; compensatedHolidays: boolean } => ({
+  dailyLimit: number | null
+}
+
+// A pattern compensated in the month has no daily limit (Decreto 13.173/2026, art. 3º)
+const toCompensation = ({
   monthlyCompensation,
-  compensatedHolidays: monthlyCompensation && compensatedHolidays
+  compensatedHolidays,
+  dailyLimit
+}: TCompensation): TCompensation => ({
+  monthlyCompensation,
+  compensatedHolidays: monthlyCompensation && compensatedHolidays,
+  dailyLimit: monthlyCompensation ? null : dailyLimit
 })
 
 export const createSchema = z
@@ -636,6 +649,7 @@ export const createSchema = z
     kind: kindSchema,
     monthlyCompensation: monthlyCompensationSchema,
     compensatedHolidays: compensatedHolidaysSchema,
+    dailyLimit: dailyLimitSchema,
     endDate: endDateSchema,
     ...versionShape
   })
@@ -649,13 +663,18 @@ export const createSchema = z
       kind,
       monthlyCompensation,
       compensatedHolidays,
+      dailyLimit,
       endDate,
       ...version
     }) => ({
       companyId,
       name,
       kind,
-      ...toCompensationFlags({ monthlyCompensation, compensatedHolidays }),
+      ...toCompensation({
+        monthlyCompensation,
+        compensatedHolidays,
+        dailyLimit
+      }),
       endDate,
       version: toVersion(version)
     })
@@ -670,6 +689,7 @@ export const updateSchema = z
     kind: kindSchema,
     monthlyCompensation: monthlyCompensationSchema,
     compensatedHolidays: compensatedHolidaysSchema,
+    dailyLimit: dailyLimitSchema,
     endDate: endDateSchema,
     ...versionShape
   })
@@ -685,6 +705,7 @@ export const updateSchema = z
       kind,
       monthlyCompensation,
       compensatedHolidays,
+      dailyLimit,
       endDate,
       ...version
     }) => ({
@@ -692,7 +713,11 @@ export const updateSchema = z
       companyId,
       name,
       kind,
-      ...toCompensationFlags({ monthlyCompensation, compensatedHolidays }),
+      ...toCompensation({
+        monthlyCompensation,
+        compensatedHolidays,
+        dailyLimit
+      }),
       endDate,
       version: { id: versionId, ...toVersion(version) }
     })

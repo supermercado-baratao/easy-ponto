@@ -11,6 +11,7 @@ import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
+import { pendingItemRepository } from '@/repositories/pending-item-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
@@ -136,14 +137,14 @@ describe('pendingItemModel', () => {
         ? [item.alert]
         : []
     )
-    expect(scheduleAlerts).toHaveLength(28)
-    expect(new Set(scheduleAlerts)).toEqual(
-      new Set([
-        'long-journey',
-        'long-continuous-work',
-        'short-meal-break',
-        'long-overtime'
-      ])
+    // The long journey is of the pattern, which has an item of its own
+    expect(scheduleAlerts).toEqual([
+      'long-continuous-work',
+      'short-meal-break',
+      'long-overtime'
+    ])
+    expect(open.filter(({ type }) => type === 'regime-limit')).toContainEqual(
+      expect.objectContaining({ limit: 'daily', user: null })
     )
   })
 
@@ -261,6 +262,33 @@ describe('pendingItemModel', () => {
     await expect(
       pendingItemModel.restore({ companyId, key })
     ).rejects.toBeInstanceOf(PendingItemNotFoundError)
+  })
+
+  test('Restores a schedule alert dismissed when it was worse', async () => {
+    const findAlert = async (): Promise<{
+      openKey?: string
+      dismissedKey?: string
+    }> => {
+      const { open, dismissed } = await pendingItemModel.findManyByCompanyId({
+        companyId,
+        canEdit: true
+      })
+      const prefix = 'schedule-alert:long-overtime:'
+      return {
+        openKey: getKeys(open).find((key) => key.startsWith(prefix)),
+        dismissedKey: getKeys(dismissed).find((key) => key.startsWith(prefix))
+      }
+    }
+    const { openKey: key } = await findAlert()
+    await pendingItemRepository.dismiss({
+      companyId,
+      key: key!.replace(/\d+$/, '900'),
+      dismissedById: adminId
+    })
+    expect(await findAlert()).toEqual({ dismissedKey: key })
+
+    await pendingItemModel.restore({ companyId, key: key! })
+    expect(await findAlert()).toEqual({ openKey: key })
   })
 
   test('Refuses to dismiss a case that no longer exists', async () => {

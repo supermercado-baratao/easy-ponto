@@ -15,9 +15,9 @@ Code: `src/models/pending-item/`, `/pendencias` ("pendências" in the UI).
 - The dismissed employees still on the device (see [device](./device.md#device-commands-231)).
 - The overdue synchronization and the pending device swap (see [synchronization](./synchronization.md)).
 - The contracts without their limit, and the schedules past the limits of the contract type or with a minor's night work (see [employees](./employees.md#contract-limits-163)).
-- The patterns over the daily limit of the regime and the active employees whose link passes the weekly one (with the fixed days off left out), from today to the end of the next month.
+- The patterns over the daily limit (the one of the regime or their own) and the active employees whose link passes the weekly one (with the fixed days off left out), from today to the end of the next month.
 - The holidays in the same period whose shift day (with the adjustments) passes the `holiday_limit` of the regime in effect, except the ones a 12x36 covers.
-- The alerts of the schedule agenda in its days (`SCHEDULE_AGENDA_DAYS`).
+- The alerts of the schedule agenda in its days (`SCHEDULE_AGENDA_DAYS`), one item per employee and alert with its days together, since a schedule repeats them (#334). A long journey no heavier than the heaviest day of the employee's pattern is left to the item of the pattern, so only an adjusted day or the sum of two patterns shows it.
 - The alerts of the punches of the active employees in the `PUNCH_ALERT_DAYS` before today, whose link is "Ver", since the day was already worked.
 - The calculated days with odd punches of the active employees (#216), from the start of the open hours bank period (or the `PUNCH_ALERT_DAYS` without a closing) to the day before today, so none reaches the closing untreated.
 - The days off a rest rule moves that have no adjustment yet, and the days off that break a restriction between employees, from today to the end of the next month (see [rest rules](./rest-rules.md)).
@@ -37,6 +37,7 @@ Code: `src/models/pending-item/`, `/pendencias` ("pendências" in the UI).
 ## Dismissals
 
 - An item has a stable key (its type, the employee and the date), and only the dismissals are saved (`pending_item_dismissals`, by company and key, with who dismissed it), so a case dismissed stays dismissed while it lasts and the others of its type stay open.
+- The key of a schedule alert ends with the minutes of its worst day instead of a date, since its days change every day. Its dismissal also holds for the milder ones, so it only comes back once a day is worse, and a Saturday that alternates doesn't bring it back every other week. Restoring it removes every dismissal that holds for it.
 - The company setup, the outdated termination (kept in the hours report instead) and the pending employee request can't be dismissed and only the editors see them, since only an editor clears them, so the viewer's count never holds what they can't clear.
 - Dismissing and restoring is editing: the viewer sees the other items without the buttons, with "Ver" instead of "Resolver". The unnamed user's link is "Ver" even for an editor.
 - The private layout passes the open count to the sidebar as a promise, read with `use()` inside `Suspense`, so no page waits for it.

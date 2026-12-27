@@ -46,7 +46,8 @@ const createDays = ({
       normalMinutes: isOff ? 0 : sumPairs(pairs),
       preAssignedBreaks: [],
       monthlyCompensation: compensatedHolidays,
-      compensatedHolidays
+      compensatedHolidays,
+      dailyLimit: null
     }
   })
 

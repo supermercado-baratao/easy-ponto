@@ -37,10 +37,11 @@ O intervalo não concedido é pago com 50% de adicional, só pelo tempo que falt
 Os limites que só chamam a atenção, sem mudar o cálculo das horas. Eles ficam fechados em **Avisos das escalas e das batidas**:
 
 - **Pausa máxima:** **Expedientes** avisa quando a pausa da escala passa disso. Começa com 2 horas, o máximo sem acordo (CLT, art. 71).
-- **Jornada diária máxima:** **Expedientes** avisa quando a jornada do dia passa disso. Começa com 8 horas (CLT, art. 58).
 - **Tempo máximo sem pausa:** **Expedientes** avisa quando um turno passa disso. Começa com 6 horas (CLT, art. 71).
 - **Intervalo fora do horário:** **Registros de Ponto** e **Intervalos** avisam quando o intervalo batido começa mais longe que isso do intervalo da escala. Começa com 15 minutos. A CLT pede a duração do intervalo, não o horário, então é só um aviso.
 - **Alerta de pausa remunerada longa:** com as pausas remuneradas ligadas no regime de jornada, **Registros de Ponto** avisa da pausa mais longa que isso. Começa com 20 minutos, e a pausa continua paga inteira.
+
+O limite de horas por dia fica no [regime de jornada](./regime-de-jornada.md), e **Expedientes** usa o mesmo limite.
 
 ## Onde encontrar as regras da empresa
 

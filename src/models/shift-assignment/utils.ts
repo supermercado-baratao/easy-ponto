@@ -59,7 +59,11 @@ export type TShiftAssignmentInput = Pick<
     stages?: TStageMark[]
     shiftPattern: Pick<
       TShiftPatternWithVersions,
-      'versions' | 'monthlyCompensation' | 'compensatedHolidays' | 'endDate'
+      | 'versions'
+      | 'monthlyCompensation'
+      | 'compensatedHolidays'
+      | 'dailyLimit'
+      | 'endDate'
     >
   }
 
@@ -89,6 +93,8 @@ export type TResolvedDay = {
   monthlyCompensation: boolean
   // CLT art. 59-A, parágrafo único: the 12x36 pay may also cover the holidays, a day of the schedule (#160)
   compensatedHolidays: boolean
+  // The pattern's own limit, in place of the one of the regime (#334)
+  dailyLimit: number | null
   // CLT art. 74, § 2º: the breaks that count without punches, only the ones inside a pattern with the
   // option, since the time between two patterns is not a break of either (#164)
   preAssignedBreaks: TBreak[]
@@ -332,12 +338,20 @@ const getPreAssignedBreaks = (
     )
     .toSorted((a, b) => a.start - b.start)
 
+const getOwnDailyLimit = (inEffect: TShiftAssignmentInput[]): number | null => {
+  const limits = inEffect
+    .map(({ shiftPattern }) => shiftPattern.dailyLimit)
+    .filter((limit) => limit !== null)
+  return limits.length > 0 ? Math.max(...limits) : null
+}
+
 type TResolvedDayBase = Pick<
   TResolvedDay,
   | 'scheduledKind'
   | 'usualMinutes'
   | 'monthlyCompensation'
   | 'compensatedHolidays'
+  | 'dailyLimit'
 >
 
 const toResolvedDay = (
@@ -433,7 +447,8 @@ export const resolveDay = ({
     ),
     compensatedHolidays: inEffect.some(
       ({ shiftPattern }) => shiftPattern.compensatedHolidays
-    )
+    ),
+    dailyLimit: getOwnDailyLimit(inEffect)
   }
   const adjustment = adjustments.find((adjustment) => adjustment.date === date)
   if (adjustment) {
@@ -451,6 +466,7 @@ export const resolveDay = ({
       usualMinutes: 0,
       monthlyCompensation: false,
       compensatedHolidays: false,
+      dailyLimit: null,
       preAssignedBreaks: []
     }
   }

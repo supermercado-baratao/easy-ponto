@@ -85,6 +85,7 @@ const assignment = ({
   shiftPattern: {
     monthlyCompensation: false,
     compensatedHolidays: false,
+    dailyLimit: null,
     endDate: patternEndDate,
     versions: data.versions.toSorted((a, b) =>
       b.startDate.localeCompare(a.startDate)
@@ -221,7 +222,8 @@ describe('resolveDay', () => {
       normalMinutes: 480,
       preAssignedBreaks: [],
       monthlyCompensation: false,
-      compensatedHolidays: false
+      compensatedHolidays: false,
+      dailyLimit: null
     })
   })
 
@@ -236,7 +238,8 @@ describe('resolveDay', () => {
         shiftPattern: {
           ...twelveByThirtySix.shiftPattern,
           monthlyCompensation: true,
-          compensatedHolidays: true
+          compensatedHolidays: true,
+          dailyLimit: null
         }
       }
     ]

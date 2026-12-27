@@ -9,6 +9,7 @@ import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { timeSchema, timeToMinutes } from '@/infra/time'
 import type { TAlertLimits } from '@/models/journey/types'
 import { getWeekStart, SCHEDULE_AGENDA_DAYS } from '@/models/journey/utils'
+import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { userModel } from '@/models/user/model'
@@ -57,7 +58,8 @@ export const getAgendaPageData = async (searchParameters: {
   const [
     { users: allUsers, groups, jobFunctions },
     companyDays,
-    { journeyRules: limits }
+    { journeyRules: limits },
+    regimeVersions
   ] = await Promise.all([
     userModel.findManyWithOrganization(companyId),
     shiftAssignmentModel.findCompanyDays({
@@ -66,7 +68,8 @@ export const getAgendaPageData = async (searchParameters: {
       initialDate: getWeekStart(yesterday),
       finalDate: dates.at(-1)!
     }),
-    journeyRulesModel.findByCompanyId(companyId)
+    journeyRulesModel.findByCompanyId(companyId),
+    journeyRegimeModel.findManyByCompanyId(companyId)
   ])
   const name = searchParameters.name?.trim() ?? ''
   const position = searchParameters.position?.trim() || null
@@ -96,6 +99,7 @@ export const getAgendaPageData = async (searchParameters: {
         user,
         shiftDays: companyDays.find(({ userId }) => userId === user.id),
         limits,
+        regimeVersions,
         initialDate: dates[0]
       })
     )

@@ -23,7 +23,7 @@ Sem convenção, a CLT não tem banco de horas, então essas versões pagam as h
 
 ## Os limites e os descansos
 
-- **Limite diário** e **Limite semanal:** a jornada máxima da escala. O limite semanal é medido em cada semana (segunda a domingo) ou pela média semanal do mês, quando a convenção permite compensar as horas dentro do mês. As escalas compensadas no mês, como a 12x36, sempre usam a média do mês.
+- **Limite diário** e **Limite semanal:** a jornada máxima da escala, sem contar as horas extras já planejadas nela. Use a carga de um dia normal: numa 5x2 de 42 horas semanais, por exemplo, o limite diário é 08:24. Se só uma escala passa do limite em alguns dias e compensa com dias menores na mesma semana, preencha **Limite diário desta escala** no cadastro dela, em **Escalas**, sem mudar o limite dos outros. O limite semanal é medido em cada semana (segunda a domingo) ou pela média semanal do mês, quando a convenção permite compensar as horas dentro do mês. As escalas compensadas no mês, como a 12x36, sempre usam a média do mês.
 - **Descansos por semana:** contados de três formas:
   - **Cada semana:** os descansos de cada semana, de segunda a domingo.
   - **Média do mês:** o regime compensatório de um acordo ou convenção coletiva. Para 2 descansos por semana, são 9 nos meses de 29, 30 ou 31 dias e 8 em fevereiro de 28 dias, com no máximo 6 dias de trabalho seguidos.

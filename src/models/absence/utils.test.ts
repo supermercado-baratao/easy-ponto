@@ -36,6 +36,7 @@ const assignment = (
   shiftPattern: {
     monthlyCompensation: false,
     compensatedHolidays: false,
+    dailyLimit: null,
     endDate: null,
     versions: [
       {
@@ -75,7 +76,8 @@ const day = (date: string, kind: TResolvedDay['kind']): TResolvedDay => ({
   normalMinutes: 0,
   preAssignedBreaks: [],
   monthlyCompensation: false,
-  compensatedHolidays: false
+  compensatedHolidays: false,
+  dailyLimit: null
 })
 
 describe('isRestAbsence', () => {

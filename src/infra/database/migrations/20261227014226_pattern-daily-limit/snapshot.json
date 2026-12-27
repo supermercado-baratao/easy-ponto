@@ -1,0 +1,72 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d5da36aa-75d9-4080-b6b0-1bb9430737bc",
+  "prevIds": [
+    "da23198f-a3e0-4ee2-8af0-e17162fac22b"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "shift_patterns",
+        "daily_limit"
+      ],
+      "writes": [
+        "s|col|public.shift_patterns.daily_limit",
+        "n|col|public.shift_patterns.daily_limit",
+        "e|col|public.shift_patterns.daily_limit"
+      ],
+      "reads": [
+        "n|tbl|public.shift_patterns",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_rules",
+        "max_daily_journey"
+      ],
+      "writes": [
+        "s|colprop|public.journey_rules.max_daily_journey.default"
+      ],
+      "reads": [
+        "n|tbl|public.journey_rules",
+        "n|sch|public",
+        "n|col|public.journey_rules.max_daily_journey"
+      ],
+      "sqlHash": "65810f3f96a91b76"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shift_patterns",
+        "name": "daily_limit",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"journey_rules\",\"max_daily_journey\"]",
+      "set": {
+        "default": "480"
+      }
+    }
+  ]
+}

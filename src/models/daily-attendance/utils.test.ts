@@ -52,7 +52,8 @@ const shiftDay = (
   normalMinutes: sumPairs(shiftPairs),
   preAssignedBreaks: [],
   monthlyCompensation: false,
-  compensatedHolidays: false
+  compensatedHolidays: false,
+  dailyLimit: null
 })
 
 const SCHEDULE = pairs('07:00', '11:00', '13:00', '17:00')

@@ -82,7 +82,7 @@ const PENDING_ITEM_DETECTORS: Record<
     detectHolidayLimits
   ),
   'schedule-alert': register(
-    ['today', 'users', 'shiftDays', 'limits'],
+    ['today', 'users', 'shiftDays', 'limits', 'regimeVersions'],
     detectScheduleAlerts
   ),
   'punch-alert': register(['allUsers', 'punchAlerts'], detectPunchAlerts),
@@ -179,6 +179,21 @@ export const getPendingItemFields = (
 
 export const getKeyType = (key: string): TPendingItemType | null =>
   PENDING_ITEM_TYPES.find((type) => key.split(':', 1)[0] === type) ?? null
+
+const splitSeverity = (key: string): { group: string; severity: number } => {
+  const index = key.lastIndexOf(':')
+  return { group: key.slice(0, index), severity: Number(key.slice(index + 1)) }
+}
+
+// The days of a schedule alert change every day, so its dismissal also holds for the milder ones, or a
+// Saturday that alternates would bring it back every other week (#334)
+export const isDismissedBy = (key: string, dismissedKey: string): boolean => {
+  if (key === dismissedKey) return true
+  if (getKeyType(key) !== 'schedule-alert') return false
+  const item = splitSeverity(key)
+  const dismissed = splitSeverity(dismissedKey)
+  return item.group === dismissed.group && dismissed.severity >= item.severity
+}
 
 // The context needs only the fields of the types, which `getPendingItemFields` lists
 export const detectPendingItems = (

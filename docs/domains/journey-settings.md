@@ -6,7 +6,7 @@ Scales, workloads, overtime and the rules of a collective agreement are the comp
 
 ## Journey rules
 
-- One row per company (`journey_rules`): the tolerances (per punch and per day, in minutes), the alert limits (the longest break, the longest daily journey, the longest stretch without a break, `max_break_shift` of the break map and `max_paid_break`) and the legal limits of the alerts (`min_break`, `min_rest_between_journeys`, `max_daily_overtime`, see [journey](./journey.md#legal-limits-139)).
+- One row per company (`journey_rules`): the tolerances (per punch and per day, in minutes), the alert limits (the longest break, the longest stretch without a break, `max_break_shift` of the break map and `max_paid_break`) and the legal limits of the alerts (`min_break`, `min_rest_between_journeys`, `max_daily_overtime`, see [journey](./journey.md#legal-limits-139)). `max_daily_journey` is unused since the daily limit of the regime replaced it (#334): two limits with the same default let a company change one and keep the alerts of the other.
 - A company is created with the rules of the CLT (`DEFAULT_JOURNEY_RULES`), which a collective agreement may change.
 - A tolerance past the CLT's (5 minutes per punch and 10 a day, art. 58, § 1º) is accepted up to `MAX_TOLERANCE`, and the form warns that it depends on the collective agreement, since the TST still diverges on it.
 
@@ -28,7 +28,7 @@ The regime belongs to the company, not to a group of employees. It has versions 
 
 ### Limits and rests
 
-- The daily limit and the weekly limit, checked each Monday to Sunday week or by the weekly average of the calendar month (`month-average`, Portaria MTE 2.041/2026).
+- The daily limit (of the normal load, so 08:24 for a 5x2 of 42 hours) and the weekly limit, checked each Monday to Sunday week or by the weekly average of the calendar month (`month-average`, Portaria MTE 2.041/2026).
 - The rests per week, counted in one of three modes:
   - `week`: each Monday to Sunday week.
   - `month-average`: the compensatory regime of a collective agreement, with `getMonthlyRests` rests in the calendar month and at most `MAX_WORKDAYS_IN_A_ROW` workdays in a row (Portaria MTE 2.041/2026, art. 5º). The rests round up (art. 4º, § 4º, as rectified on 25/11/2026): for 2 a week, 9 in a month of 29, 30 or 31 days and 8 in a February of 28 days.
@@ -60,6 +60,7 @@ The regime belongs to the company, not to a group of employees. It has versions 
 - The limits read the normal load of each day, without the planned overtime (#300).
 - `findRegimeLimitBreaks` checks the daily limit of each pattern version against the regime versions in effect in a period, taking its heaviest day, the times of its periods and stages included.
 - `findAssignmentRegimeLimitBreaks` checks the weekly limit by link (#299): the link's start and fixed days off say which days the employee works, so a pattern of six days doesn't pass the limit for whoever has a fixed day off and works five. It takes the heaviest Monday to Sunday week of the link's days (or the heaviest month, which may start on any of them), and a pattern nobody follows isn't checked. A version with month periods or a monthly rotation doesn't repeat with the cycle, so its days are the ones of the calendar, from the Monday of the period to its end.
+- A pattern may have a daily limit of its own (`shift_patterns.daily_limit`, #334), which replaces the one of the regime in every check: longer days compensated by shorter ones in the same week usually depend on an agreement, so the exception is saved where it happens instead of raising the limit of the whole company. `getDailyLimit` gives the limit of a day.
 - A pattern with `monthly_compensation` (the 12x36) has no daily limit and checks the weekly limit by the average of each calendar month (Decreto 13.173/2026, art. 3º).
 - `findDayRegimeLimitBreaks` checks the same limits over an employee's days (the rest swaps of the employee requests).
 - `findWeeklyRestBreaks` and `findSundayRestBreaks` check each employee's days, never the company's opening days, since each employee follows a schedule of their own: the weeks (by the version in effect on their Monday) or the months below the rests, the months whose moved rests weren't compensated, the runs of more than 6 workdays outside the `week` mode and the Sunday that completes the interval without a Sunday off (by the employee's `sex`). A day off is an `off` day, a holiday included, and a week or a month with a day without a schedule isn't checked.

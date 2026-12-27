@@ -72,7 +72,8 @@ const toShiftDays = (week: string[][]): TResolvedDay[] =>
     normalMinutes: sumPairs(toPairs(times)),
     preAssignedBreaks: [],
     monthlyCompensation: false,
-    compensatedHolidays: false
+    compensatedHolidays: false,
+    dailyLimit: null
   }))
 
 const calculate = (

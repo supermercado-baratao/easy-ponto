@@ -40,7 +40,6 @@ const toFormValues = (rules: JourneyRules): TJourneyRulesFormValues => ({
   punchTolerance: String(rules.punchTolerance),
   dailyTolerance: String(rules.dailyTolerance),
   maxLunch: minutesToTime(rules.maxLunch),
-  maxDailyJourney: minutesToTime(rules.maxDailyJourney),
   maxContinuousWork: minutesToTime(rules.maxContinuousWork),
   minBreak: minutesToTime(rules.minBreak),
   minRestBetweenJourneys: minutesToTime(rules.minRestBetweenJourneys),
@@ -52,7 +51,6 @@ const toFormValues = (rules: JourneyRules): TJourneyRulesFormValues => ({
 // Only warned about, never refused, so they start closed
 const WARNING_FIELDS = [
   'maxLunch',
-  'maxDailyJourney',
   'maxContinuousWork',
   'maxBreakShift',
   'maxPaidBreak'
@@ -225,15 +223,6 @@ export const JourneyRulesForm = ({
               description="A página Expedientes avisa quando a pausa passa disso (em horas e minutos, por exemplo 02:00)."
               defaultValue={values.maxLunch}
               error={state.errors?.maxLunch}
-            />
-            <FormField
-              layout="row"
-              name="maxDailyJourney"
-              type="time"
-              label="Jornada diária máxima"
-              description="A página Expedientes avisa quando a jornada do dia passa disso (em horas e minutos, por exemplo 02:00)."
-              defaultValue={values.maxDailyJourney}
-              error={state.errors?.maxDailyJourney}
             />
             <FormField
               layout="row"

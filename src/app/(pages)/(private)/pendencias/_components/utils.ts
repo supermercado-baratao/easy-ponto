@@ -101,7 +101,7 @@ export const PENDING_ITEM_GROUPS: Record<
     slug: 'acima-do-regime',
     title: 'Escalas acima do regime de jornada',
     description:
-      'Escalas em vigor de hoje até o fim do próximo mês que passam do limite diário do regime de jornada, e funcionários cuja escala passa do limite semanal, conferido pelo vínculo de cada um, com a folga fixa descontada.'
+      'Escalas em vigor de hoje até o fim do próximo mês que passam do limite diário do regime de jornada, ou do próprio limite, e funcionários cuja escala passa do limite semanal, conferido pelo vínculo de cada um, com a folga fixa descontada.'
   },
   'holiday-limit': {
     slug: 'feriados',
@@ -112,7 +112,7 @@ export const PENDING_ITEM_GROUPS: Record<
   'schedule-alert': {
     slug: 'alertas-da-escala',
     title: 'Alertas da escala',
-    description: `Dias de hoje até daqui a ${SCHEDULE_AGENDA_DAYS - 1} dias em que a escala passa dos limites das regras da jornada.`
+    description: `Dias de hoje até daqui a ${SCHEDULE_AGENDA_DAYS - 1} dias em que a escala passa dos limites das regras da jornada ou do limite diário, juntos por funcionário e tipo de alerta. A escala que já passa do limite diário aparece só em Escalas acima do regime de jornada. Um alerta dispensado só volta se piorar.`
   },
   'punch-alert': {
     slug: 'alertas-das-batidas',
@@ -265,10 +265,10 @@ export const getPendingItemLabel = (
       }
     }
     case 'schedule-alert': {
-      const day = dayjs(item.date)
+      const days = item.dates.map((date) => dayjs(date).format('ddd DD/MM'))
       return {
         title: item.user.name,
-        description: `${day.format('ddd, DD/MM')} · ${getAlertLabel(item.alert, limits)}`
+        description: `${getAlertLabel(item.alert, limits, item.dailyLimit)} · ${days.join(', ')}`
       }
     }
     case 'punch-alert': {

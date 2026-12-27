@@ -97,7 +97,6 @@ describe('Journey Model', () => {
           punchTolerance: '0',
           dailyTolerance: '0',
           maxLunch: '02:00',
-          maxDailyJourney: '08:00',
           maxContinuousWork: '06:00',
           minBreak: '01:00',
           minRestBetweenJourneys: '11:00',

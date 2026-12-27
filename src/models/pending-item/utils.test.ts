@@ -7,13 +7,19 @@ import type {
 import { dayjs } from '@/infra/dayjs'
 import { toTerminationNegativeBalances } from '@/models/journey-regime/utils'
 import type { TRestUserDays } from '@/models/rest-rule/utils'
+import type { TUserShiftDays } from '@/models/shift-assignment/types'
 import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import { sumPairs } from '@/models/shift-assignment/utils'
 import type { TSignatureAnswer } from '@/models/time-sheet-signature/types'
 import { getPlaceholderName } from '@/models/user/utils'
 
 import type { TPendingItemContext } from './types'
-import { detectPendingItems, isDismissible, isEditOnly } from './utils'
+import {
+  detectPendingItems,
+  isDismissedBy,
+  isDismissible,
+  isEditOnly
+} from './utils'
 
 const TODAY = '2026-12-01'
 
@@ -34,15 +40,19 @@ const day = (
   normalMinutes: sumPairs(pairs),
   preAssignedBreaks: [],
   monthlyCompensation: false,
-  compensatedHolidays: false
+  compensatedHolidays: false,
+  dailyLimit: null
 })
 
 type TContextUser = TPendingItemContext['allUsers'][number]
 
 const createContext = ({
   allUsers = [],
+  shiftDays = [],
   ...context
-}: Partial<Omit<TPendingItemContext, 'allUsers'>> & {
+}: Partial<Omit<TPendingItemContext, 'allUsers' | 'shiftDays'>> & {
+  shiftDays?: (Pick<TUserShiftDays, 'userId' | 'days'> &
+    Partial<TUserShiftDays>)[]
   allUsers?: (Pick<TContextUser, 'id' | 'name' | 'pis'> &
     Partial<TContextUser>)[]
 } = {}): TPendingItemContext => ({
@@ -57,10 +67,8 @@ const createContext = ({
   users: [],
   contracts: new Map(),
   lastPunchDates: new Map(),
-  shiftDays: [],
   limits: {
     maxLunch: 120,
-    maxDailyJourney: 600,
     maxContinuousWork: 360,
     minBreak: 60,
     minRestBetweenJourneys: 660,
@@ -88,6 +96,7 @@ const createContext = ({
   isHoliday: () => false,
   getHolidayName: () => null,
   ...context,
+  shiftDays: shiftDays.map((item) => ({ assignments: [], ...item })),
   allUsers: allUsers.map((user) => ({
     status: 'registered',
     onDevice: false,
@@ -146,6 +155,7 @@ const sixByOne: TShiftPatternWithVersions = {
   kind: 'cycle',
   monthlyCompensation: false,
   compensatedHolidays: false,
+  dailyLimit: null,
   endDate: null,
   companyId: 'company',
   ...TIMESTAMPS,
@@ -351,43 +361,111 @@ describe('detectPendingItems', () => {
     ).toEqual(['user-without-schedule:ana'])
   })
 
-  test('Lists each schedule alert of each day, by date', () => {
-    const longJourney = [{ entry: 420, exit: 1140 }]
-    const longLunch = [
+  describe('schedule alerts', () => {
+    const LUNCH = [
       { entry: 480, exit: 720 },
       { entry: 900, exit: 1080 }
     ]
-    const items = detectPendingItems(
-      createContext({
-        users: [ana, bruno],
-        shiftDays: [
-          {
-            userId: 'ana',
-            days: [
-              day(TODAY, 'work', longLunch),
-              day('2026-12-02', 'work', longJourney)
+    const LONG = [
+      { entry: 420, exit: 720 },
+      { entry: 780, exit: 1044 }
+    ]
+    const regimeVersions = [regimeVersion('regime', '2026-01-01', 44 * 60)]
+    const assignment: TUserShiftDays['assignments'][number] = {
+      id: 'link',
+      startDate: '2026-01-05',
+      endDate: null,
+      cycleStartDay: 1,
+      daysOff: [],
+      rotationStage: null,
+      stages: [],
+      userId: 'ana',
+      shiftPatternId: sixByOne.id,
+      shiftPattern: sixByOne,
+      ...TIMESTAMPS
+    }
+
+    test('Gathers the days of each alert of an employee in one item', () => {
+      const items = detectPendingItems(
+        createContext({
+          regimeVersions,
+          users: [ana, bruno],
+          shiftDays: [
+            {
+              userId: 'ana',
+              days: [
+                day(TODAY, 'work', LUNCH),
+                day('2026-12-02', 'work', LONG),
+                day('2026-12-03', 'work', LUNCH)
+              ]
+            },
+            {
+              userId: 'bruno',
+              days: [day(TODAY, 'off'), day('2026-12-02', 'work', LUNCH)]
+            }
+          ]
+        })
+      )
+      expect(items).toEqual([
+        {
+          key: 'schedule-alert:long-lunch:ana:180',
+          type: 'schedule-alert',
+          user: ana,
+          dates: [TODAY, '2026-12-03'],
+          alert: 'long-lunch',
+          dailyLimit: 480
+        },
+        {
+          key: 'schedule-alert:long-journey:ana:564',
+          type: 'schedule-alert',
+          user: ana,
+          dates: ['2026-12-02'],
+          alert: 'long-journey',
+          dailyLimit: 480
+        },
+        {
+          key: 'schedule-alert:long-lunch:bruno:180',
+          type: 'schedule-alert',
+          user: bruno,
+          dates: ['2026-12-02'],
+          alert: 'long-lunch',
+          dailyLimit: 480
+        }
+      ])
+    })
+
+    test('Leaves the journey of a pattern past the limit to the item of the pattern', () => {
+      const versions = sixByOne.versions.map((version) => ({
+        ...version,
+        days: version.days.map((item) => ({ ...item, exit2: 1044 }))
+      }))
+      const usual = [
+        { entry: 480, exit: 720 },
+        { entry: 780, exit: 1044 }
+      ]
+      const findKeys = (pairs: TResolvedDay['pairs']): string[] =>
+        detectPendingItems(
+          createContext({
+            regimeVersions,
+            users: [ana],
+            shiftDays: [
+              {
+                userId: 'ana',
+                assignments: [
+                  {
+                    ...assignment,
+                    shiftPattern: { ...assignment.shiftPattern, versions }
+                  }
+                ],
+                days: [day(TODAY, 'work', pairs)]
+              }
             ]
-          },
-          {
-            userId: 'bruno',
-            days: [day(TODAY, 'off'), day('2026-12-02', 'work', longLunch)]
-          }
-        ]
-      })
-    )
-    expect(items.map(({ key }) => key)).toEqual([
-      `schedule-alert:long-lunch:ana:${TODAY}`,
-      'schedule-alert:long-journey:ana:2026-12-02',
-      'schedule-alert:long-continuous-work:ana:2026-12-02',
-      'schedule-alert:short-meal-break:ana:2026-12-02',
-      'schedule-alert:long-lunch:bruno:2026-12-02'
-    ])
-    expect(items[0]).toEqual({
-      key: `schedule-alert:long-lunch:ana:${TODAY}`,
-      type: 'schedule-alert',
-      user: ana,
-      date: TODAY,
-      alert: 'long-lunch'
+          })
+        ).map(({ key }) => key)
+
+      expect(findKeys(usual)).toEqual([])
+      // An adjusted day heavier than the pattern
+      expect(findKeys(LONG)).toEqual(['schedule-alert:long-journey:ana:564'])
     })
   })
 
@@ -786,6 +864,7 @@ describe('detectUnmovedRests', () => {
     shiftPattern: {
       monthlyCompensation: false,
       compensatedHolidays: false,
+      dailyLimit: null,
       endDate: null,
       versions: []
     }
@@ -1013,11 +1092,13 @@ describe('detectHolidayLimits', () => {
           days: [
             {
               ...day('2026-12-08', 'work', twelveHours),
-              compensatedHolidays: true
+              compensatedHolidays: true,
+              dailyLimit: null
             },
             {
               ...day('2026-12-25', 'work', twelveHours),
-              compensatedHolidays: false
+              compensatedHolidays: false,
+              dailyLimit: null
             }
           ]
         }
@@ -1124,5 +1205,35 @@ describe('isDismissible', () => {
     expect(isDismissible({ type: 'unmoved-rest' })).toBe(true)
     expect(isDismissible({ type: 'rest-restriction-break' })).toBe(true)
     expect(isDismissible({ type: 'regime-limit' })).toBe(true)
+  })
+})
+
+describe('isDismissedBy', () => {
+  test('Keeps a schedule alert dismissed until a day is worse', () => {
+    const dismissed = 'schedule-alert:long-lunch:ana:180'
+    expect(isDismissedBy(dismissed, dismissed)).toBe(true)
+    expect(isDismissedBy('schedule-alert:long-lunch:ana:150', dismissed)).toBe(
+      true
+    )
+    expect(isDismissedBy('schedule-alert:long-lunch:ana:181', dismissed)).toBe(
+      false
+    )
+  })
+
+  test('Never holds for another employee, another alert, another type or a dismissal by date', () => {
+    const key = 'schedule-alert:long-lunch:ana:150'
+    for (const dismissed of [
+      'schedule-alert:long-lunch:bruno:180',
+      'schedule-alert:long-journey:ana:180',
+      'schedule-alert:long-lunch:ana:2026-12-02'
+    ]) {
+      expect(isDismissedBy(key, dismissed)).toBe(false)
+    }
+    expect(
+      isDismissedBy(
+        'contract-limit:daily:ana:300:240',
+        'contract-limit:daily:ana:300:360'
+      )
+    ).toBe(false)
   })
 })

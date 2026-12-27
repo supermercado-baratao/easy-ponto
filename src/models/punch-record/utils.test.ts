@@ -43,7 +43,8 @@ const workday = (date: string, ...times: string[]): TResolvedDay => {
     normalMinutes: sumPairs(pairs),
     preAssignedBreaks: [],
     monthlyCompensation: false,
-    compensatedHolidays: false
+    compensatedHolidays: false,
+    dailyLimit: null
   }
 }
 
@@ -59,7 +60,8 @@ const dayOff = (date: string): TResolvedDay => ({
   normalMinutes: 0,
   preAssignedBreaks: [],
   monthlyCompensation: false,
-  compensatedHolidays: false
+  compensatedHolidays: false,
+  dailyLimit: null
 })
 
 const groupDates = (

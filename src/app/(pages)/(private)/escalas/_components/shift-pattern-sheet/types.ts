@@ -13,6 +13,7 @@ export type TShiftPatternFormValues = Partial<
     | 'kind'
     | 'monthlyCompensation'
     | 'compensatedHolidays'
+    | 'dailyLimit'
     | 'endDate'
     | 'startDate'
     | 'cycleLength'

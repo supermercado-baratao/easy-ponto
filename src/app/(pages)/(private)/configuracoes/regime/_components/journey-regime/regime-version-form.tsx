@@ -286,6 +286,7 @@ export const RegimeVersionForm = ({
             name="dailyLimit"
             type="time"
             label="Limite diário"
+            description="Da jornada normal, sem as horas extras. Por exemplo, 08:24 numa 5x2 de 42 horas."
             defaultValue={values.dailyLimit}
             error={state.errors?.dailyLimit}
           />

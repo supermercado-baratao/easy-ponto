@@ -5,6 +5,7 @@ import type {
 import { dayjs } from '@/infra/dayjs'
 import {
   getAbsenceTreatment,
+  getDailyLimit,
   getHolidayRestMinutes,
   getHolidayTreatment,
   getNightWork,
@@ -1239,12 +1240,14 @@ export const sumDays = (days: TJourneyDay[]): TJourneyTotals => {
 // The schedule agenda and its pending items look at the same days, from today on
 export const SCHEDULE_AGENDA_DAYS = 7
 
+// The daily limit is of the normal load, while the overtime is the whole journey past it (#334)
 export const summarizeScheduleDay = (
-  pairs: TShiftPair[],
+  { pairs, normalMinutes }: Pick<TResolvedDay, 'pairs' | 'normalMinutes'>,
   limits: TAlertLimits,
+  dailyLimit: number | null,
   previousPairs: TShiftPair[] = []
 ): TScheduleDaySummary => {
-  const { maxLunch, maxDailyJourney, maxContinuousWork } = limits
+  const { maxLunch, maxContinuousWork } = limits
   const scheduled = toIntervals(pairs)
   const lunch = scheduled
     .slice(1)
@@ -1253,34 +1256,53 @@ export const summarizeScheduleDay = (
       0
     )
   const journey = sumIntervals(scheduled)
-  const alerts: TScheduleAlert[] = []
-  if (lunch > maxLunch) alerts.push('long-lunch')
-  if (journey > maxDailyJourney) alerts.push('long-journey')
-  if (scheduled.some(({ start, end }) => end - start > maxContinuousWork)) {
-    alerts.push('long-continuous-work')
+  const longestWork = Math.max(
+    0,
+    ...scheduled.map(({ start, end }) => end - start)
+  )
+  const severity: TScheduleDaySummary['severity'] = {}
+  if (lunch > maxLunch) severity['long-lunch'] = lunch
+  if (dailyLimit !== null && normalMinutes > dailyLimit) {
+    severity['long-journey'] = normalMinutes
+  }
+  if (longestWork > maxContinuousWork) {
+    severity['long-continuous-work'] = longestWork
   }
   const previousExit = getLastExit(previousPairs)
-  // The schedule makes the expected hours, so its overtime is the journey past the daily limit
-  alerts.push(
-    ...findLegalAlerts({
-      intervals: scheduled,
-      firstEntry: pairs[0]?.entry ?? null,
-      previousExit:
-        previousExit === null ? null : previousExit - MINUTES_PER_DAY,
-      weeklyRest: false,
-      overtime: journey - maxDailyJourney,
-      limits
-    }).alerts
-  )
-  return { pairs, lunch, journey, alerts }
+  const legal = findLegalAlerts({
+    intervals: scheduled,
+    firstEntry: pairs[0]?.entry ?? null,
+    previousExit: previousExit === null ? null : previousExit - MINUTES_PER_DAY,
+    weeklyRest: false,
+    overtime: dailyLimit === null ? 0 : journey - dailyLimit,
+    limits
+  })
+  for (const alert of legal.alerts) {
+    if (alert === 'long-overtime') severity[alert] = journey
+    else if (alert === 'short-rest-between-journeys') {
+      severity[alert] = legal.suppressedRest
+    } else severity[alert] = legal.suppressedBreak
+  }
+  return {
+    pairs,
+    lunch,
+    journey,
+    dailyLimit,
+    alerts: Object.keys(severity) as TScheduleAlert[],
+    severity
+  }
 }
 
 // Each day takes the pairs of the day before for the rest between journeys, so the first one is left out
 export const summarizeScheduleDays = <
-  T extends { date: string; pairs: TShiftPair[] }
+  T extends Pick<
+    TResolvedDay,
+    'date' | 'pairs' | 'normalMinutes' | 'monthlyCompensation' | 'dailyLimit'
+  >
 >(
   days: T[],
   limits: TAlertLimits,
+  regimeVersions: Parameters<typeof getDailyLimit>[0],
   initialDate: string
 ): (T & TScheduleDaySummary)[] =>
   days
@@ -1293,7 +1315,12 @@ export const summarizeScheduleDays = <
           : []
       return {
         ...day,
-        ...summarizeScheduleDay(day.pairs, limits, previousPairs)
+        ...summarizeScheduleDay(
+          day,
+          limits,
+          getDailyLimit(regimeVersions, day),
+          previousPairs
+        )
       }
     })
     .filter(({ date }) => date >= initialDate)

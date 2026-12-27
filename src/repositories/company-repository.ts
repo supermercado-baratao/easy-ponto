@@ -31,7 +31,7 @@ export type TCompanyCreateData = {
   company: TCompanyInsert
   justificationTypes: Omit<TInputData<JustificationType>, 'companyId'>[]
   punchReasons: Omit<TInputData<PunchReason>, 'companyId'>[]
-  journeyRules: Omit<TInputData<JourneyRules>, 'companyId'>
+  journeyRules: Omit<TInputData<JourneyRules>, 'companyId' | 'maxDailyJourney'>
   journeyRegimeVersions: Omit<TInputData<JourneyRegimeVersion>, 'companyId'>[]
   holidays: Omit<TInputData<Holiday>, 'companyId'>[]
 }
