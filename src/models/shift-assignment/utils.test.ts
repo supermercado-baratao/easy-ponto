@@ -15,6 +15,8 @@ import {
   type TShiftAssignmentInput
 } from './utils'
 
+const isHolidayOff = (): boolean => false
+
 const OFF: TCycleDayTimes = {
   entry1: null,
   exit1: null,
@@ -110,6 +112,73 @@ describe('getCycleDay', () => {
   })
 })
 
+describe('resolveDay on a holiday off', () => {
+  // Sunday to Saturday, with a shorter Saturday
+  const WEEK = [OFF, MORNING, MORNING, MORNING, MORNING, MORNING, AFTERNOON]
+  const link = assignment({
+    startDate: '2026-11-01',
+    versions: [version('2026-01-01', WEEK)]
+  })
+  const SATURDAY = '2026-11-07'
+  const resolve = (
+    date: string,
+    adjustments: Parameters<typeof resolveDay>[0]['adjustments'] = [],
+    assignments = [link]
+  ): ReturnType<typeof resolveDay> =>
+    resolveDay({ date, assignments, adjustments, isHolidayOff: () => true })
+
+  test('Turns a workday off, keeping its usual minutes for the credited rest', () => {
+    expect(resolve(SATURDAY)).toMatchObject({
+      kind: 'off',
+      holidayOff: true,
+      adjusted: false,
+      pairs: [],
+      normalMinutes: 0,
+      usualMinutes: 240
+    })
+  })
+
+  test('Leaves a day off of the schedule as a rest', () => {
+    expect(resolve('2026-11-01')).toMatchObject({
+      kind: 'off',
+      holidayOff: false
+    })
+  })
+
+  test('Works by the adjustment, with the times of the day in place of the most frequent ones', () => {
+    expect(
+      resolve(SATURDAY, [
+        { date: SATURDAY, kind: 'work', shiftAssignmentId: link.id, ...OFF }
+      ])
+    ).toMatchObject({
+      kind: 'work',
+      holidayOff: false,
+      pairs: pairs('13:00', '17:00')
+    })
+    expect(
+      resolve(SATURDAY, [
+        {
+          date: SATURDAY,
+          kind: 'custom',
+          shiftAssignmentId: null,
+          ...work('08:00', '12:00')
+        }
+      ])
+    ).toMatchObject({ kind: 'work', pairs: pairs('08:00', '12:00') })
+  })
+
+  test('Keeps the 12x36 working on the holidays its pay covers', () => {
+    const covered = {
+      ...link,
+      shiftPattern: { ...link.shiftPattern, compensatedHolidays: true }
+    }
+    expect(resolve(SATURDAY, [], [covered])).toMatchObject({
+      kind: 'work',
+      holidayOff: false
+    })
+  })
+})
+
 describe('resolveDay', () => {
   test('Follows the cycle from the day the employee starts in', () => {
     const assignments = [
@@ -121,6 +190,7 @@ describe('resolveDay', () => {
 
     expect(
       resolveDays({
+        isHolidayOff,
         initialDate: '2026-11-02',
         finalDate: '2026-11-04',
         assignments,
@@ -132,11 +202,13 @@ describe('resolveDay', () => {
   test('Gives two employees on the same pattern a different day off by their start day', () => {
     const versions = [version('2026-01-01', TWELVE_BY_THIRTY_SIX)]
     const first = resolveDay({
+      isHolidayOff,
       date: '2026-11-02',
       assignments: [assignment({ cycleStartDay: 1, versions })],
       adjustments: []
     })
     const second = resolveDay({
+      isHolidayOff,
       date: '2026-11-02',
       assignments: [assignment({ cycleStartDay: 2, versions })],
       adjustments: []
@@ -157,10 +229,20 @@ describe('resolveDay', () => {
     ]
 
     expect(
-      resolveDay({ date: '2026-11-09', assignments, adjustments: [] }).pairs
+      resolveDay({
+        isHolidayOff,
+        date: '2026-11-09',
+        assignments,
+        adjustments: []
+      }).pairs
     ).toEqual(pairs('08:00', '17:00'))
     expect(
-      resolveDay({ date: '2026-11-10', assignments, adjustments: [] }).pairs
+      resolveDay({
+        isHolidayOff,
+        date: '2026-11-10',
+        assignments,
+        adjustments: []
+      }).pairs
     ).toEqual(pairs('08:00', '16:00'))
   })
 
@@ -174,10 +256,20 @@ describe('resolveDay', () => {
     ]
 
     expect(
-      resolveDay({ date: '2026-11-01', assignments, adjustments: [] }).kind
+      resolveDay({
+        isHolidayOff,
+        date: '2026-11-01',
+        assignments,
+        adjustments: []
+      }).kind
     ).toBe('unassigned')
     expect(
-      resolveDay({ date: '2026-11-06', assignments, adjustments: [] }).kind
+      resolveDay({
+        isHolidayOff,
+        date: '2026-11-06',
+        assignments,
+        adjustments: []
+      }).kind
     ).toBe('unassigned')
   })
 
@@ -191,10 +283,20 @@ describe('resolveDay', () => {
     ]
 
     expect(
-      resolveDay({ date: '2026-11-05', assignments, adjustments: [] }).kind
+      resolveDay({
+        isHolidayOff,
+        date: '2026-11-05',
+        assignments,
+        adjustments: []
+      }).kind
     ).toBe('work')
     expect(
-      resolveDay({ date: '2026-11-06', assignments, adjustments: [] })
+      resolveDay({
+        isHolidayOff,
+        date: '2026-11-06',
+        assignments,
+        adjustments: []
+      })
     ).toMatchObject({ kind: 'unassigned', scheduledKind: 'unassigned' })
   })
 
@@ -211,7 +313,12 @@ describe('resolveDay', () => {
     ]
 
     expect(
-      resolveDay({ date: '2026-11-03', assignments, adjustments: [] })
+      resolveDay({
+        isHolidayOff,
+        date: '2026-11-03',
+        assignments,
+        adjustments: []
+      })
     ).toEqual({
       date: '2026-11-03',
       kind: 'work',
@@ -220,6 +327,7 @@ describe('resolveDay', () => {
       scheduledKind: 'work',
       usualMinutes: 480,
       normalMinutes: 480,
+      holidayOff: false,
       preAssignedBreaks: [],
       monthlyCompensation: false,
       compensatedHolidays: false,
@@ -245,10 +353,20 @@ describe('resolveDay', () => {
     ]
 
     expect(
-      resolveDay({ date: '2026-11-03', assignments, adjustments: [] })
+      resolveDay({
+        isHolidayOff,
+        date: '2026-11-03',
+        assignments,
+        adjustments: []
+      })
     ).toMatchObject({ kind: 'off', compensatedHolidays: true })
     expect(
-      resolveDay({ date: '2026-10-01', assignments, adjustments: [] })
+      resolveDay({
+        isHolidayOff,
+        date: '2026-10-01',
+        assignments,
+        adjustments: []
+      })
     ).toMatchObject({ kind: 'unassigned', compensatedHolidays: false })
   })
 
@@ -275,6 +393,7 @@ describe('resolveDay', () => {
     ]
 
     const days = resolveDays({
+      isHolidayOff,
       initialDate: '2026-11-02',
       finalDate: '2026-11-05',
       assignments,
@@ -319,6 +438,7 @@ describe('resolveDay', () => {
     ]
 
     const days = resolveDays({
+      isHolidayOff,
       initialDate: '2026-11-02',
       finalDate: '2026-11-06',
       assignments,
@@ -376,6 +496,7 @@ const getPreAssignedBreaks = (
   date = '2026-11-03'
 ): { start: number; end: number }[] =>
   resolveDay({
+    isHolidayOff,
     date,
     assignments,
     adjustments: adjustment
@@ -458,6 +579,7 @@ describe('resolveDay with fixed days off', () => {
 
   test('Treats a fixed day off as a day off of the pattern', () => {
     const days = resolveDays({
+      isHolidayOff,
       initialDate: '2026-11-02',
       finalDate: '2026-11-08',
       // Wednesday
@@ -482,6 +604,7 @@ describe('resolveDay with fixed days off', () => {
     const assignments = [assignment({ versions: [weekly], daysOff: [6] })]
 
     const [saturday, sunday] = resolveDays({
+      isHolidayOff,
       initialDate: '2026-11-07',
       finalDate: '2026-11-08',
       assignments,
@@ -491,8 +614,12 @@ describe('resolveDay with fixed days off', () => {
     expect(saturday.pairs).toEqual(pairs('08:00', '12:00'))
     expect(sunday.pairs).toEqual(pairs('08:00', '12:00', '13:00', '17:00'))
     expect(
-      resolveDay({ date: '2026-11-07', assignments, adjustments: [] })
-        .usualMinutes
+      resolveDay({
+        isHolidayOff,
+        date: '2026-11-07',
+        assignments,
+        adjustments: []
+      }).usualMinutes
     ).toBe(240)
   })
 
@@ -802,25 +929,42 @@ describe('resolveDay with periods and the monthly rotation', () => {
   test('Follows the weekly rotation and the stage of the month', () => {
     // Monday, January 18, 2027: day 1 of the cycle, stage A, outside the period
     expect(
-      resolveDay({ date: '2027-01-18', assignments: [link], adjustments: [] })
-        .pairs
+      resolveDay({
+        isHolidayOff,
+        date: '2027-01-18',
+        assignments: [link],
+        adjustments: []
+      }).pairs
     ).toEqual(pairs('08:00', '12:00', '13:00', '17:00'))
     // Monday, February 15, 2027: day 1 of the cycle, stage B
     expect(
-      resolveDay({ date: '2027-02-15', assignments: [link], adjustments: [] })
-        .pairs
+      resolveDay({
+        isHolidayOff,
+        date: '2027-02-15',
+        assignments: [link],
+        adjustments: []
+      }).pairs
     ).toEqual(pairs('12:00', '16:00', '17:00', '21:00'))
     // Monday, February 22, 2027: day 8 of the cycle, the second week
     expect(
-      resolveDay({ date: '2027-02-22', assignments: [link], adjustments: [] })
-        .pairs
+      resolveDay({
+        isHolidayOff,
+        date: '2027-02-22',
+        assignments: [link],
+        adjustments: []
+      }).pairs
     ).toEqual(pairs('10:00', '14:00', '15:00', '19:00'))
   })
 
   test('Takes the times of the period, with the planned overtime beyond the normal load', () => {
     // Monday, March 1, 2027: day 1 of the cycle, inside the period from February 27
     expect(
-      resolveDay({ date: '2027-03-01', assignments: [link], adjustments: [] })
+      resolveDay({
+        isHolidayOff,
+        date: '2027-03-01',
+        assignments: [link],
+        adjustments: []
+      })
     ).toMatchObject({
       pairs: pairs('07:00', '12:00', '13:00', '17:00'),
       normalMinutes: 480
@@ -849,6 +993,7 @@ describe('resolveDay with periods and the monthly rotation', () => {
     // Monday, February 1, 2027, stage B of the month, but inside the period started in January (stage A)
     expect(
       resolveDay({
+        isHolidayOff,
         date: '2027-02-01',
         assignments: [stageOnly],
         adjustments: []
@@ -857,6 +1002,7 @@ describe('resolveDay with periods and the monthly rotation', () => {
     // Monday, March 1, 2027, inside the period started in February (stage B)
     expect(
       resolveDay({
+        isHolidayOff,
         date: '2027-03-01',
         assignments: [stageOnly],
         adjustments: []

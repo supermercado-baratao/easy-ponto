@@ -1,6 +1,14 @@
 import { MIN_YEAR } from '@/constants/year'
-import type { Holiday, TInputData } from '@/infra/database/types'
+import type {
+  Holiday,
+  JourneyRegimeVersion,
+  TInputData
+} from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
+import {
+  selectRegimeVersionInEffect,
+  type THolidaySchedule
+} from '@/models/journey-regime/utils'
 
 export const HOLIDAY_SCOPES = ['national', 'state', 'municipal'] as const
 
@@ -9,6 +17,9 @@ export type THolidayScope = (typeof HOLIDAY_SCOPES)[number]
 export const HOLIDAY_RECURRENCES = ['once', 'yearly', 'easter'] as const
 
 export type THolidayRecurrence = (typeof HOLIDAY_RECURRENCES)[number]
+
+// The value of the choice that saves none, since a select can't go back to an empty one
+export const COMPANY_SCHEDULE = 'company'
 
 // Easter falls between March 22 and April 25, so these offsets keep a moveable holiday in the year of its Easter
 export const MIN_EASTER_OFFSET = -80
@@ -68,6 +79,40 @@ export const findHoliday = <T extends THolidayRule & Pick<Holiday, 'optional'>>(
     date,
     holidays.filter(({ optional }) => !optional)
   )
+
+type THolidayScheduleRegime = Pick<
+  JourneyRegimeVersion,
+  'startDate' | 'holidaySchedule'
+>
+
+export const getHolidaySchedule = (
+  { schedule, optional }: Pick<Holiday, 'schedule' | 'optional'>,
+  date: string,
+  regimeVersions: THolidayScheduleRegime[]
+): THolidaySchedule => {
+  if (optional) return 'schedule'
+  const choice =
+    schedule ??
+    selectRegimeVersionInEffect(regimeVersions, date)?.holidaySchedule
+  return choice === 'off' ? 'off' : 'schedule'
+}
+
+// Asked for each employee and day of a company, so each date is looked up only once (#335)
+export const createHolidayOffCheck = (
+  holidays: (THolidayRule & Pick<Holiday, 'schedule' | 'optional'>)[],
+  regimeVersions: THolidayScheduleRegime[]
+): ((date: string) => boolean) => {
+  const results = new Map<string, boolean>()
+  return (date) => {
+    const saved = results.get(date)
+    if (saved !== undefined) return saved
+    const holiday = findHoliday(date, holidays)
+    const isOff =
+      !!holiday && getHolidaySchedule(holiday, date, regimeVersions) === 'off'
+    results.set(date, isOff)
+    return isOff
+  }
+}
 
 export const findOptionalHoliday = <
   T extends THolidayRule & Pick<Holiday, 'optional'>
@@ -157,6 +202,12 @@ const EASTER_BASED_HOLIDAYS: {
   { easterOffset: 60, name: 'Corpus Christi', optional: true }
 ]
 
+const COMPANY_HOLIDAY_SCHEDULE = {
+  schedule: null,
+  opensAt: null,
+  closesAt: null
+}
+
 export const getNationalHolidays = (): Omit<
   TInputData<Holiday>,
   'companyId'
@@ -170,7 +221,8 @@ export const getNationalHolidays = (): Omit<
     easterOffset: null,
     firstYear: null,
     lastYear: null,
-    optional: false
+    optional: false,
+    ...COMPANY_HOLIDAY_SCHEDULE
   })),
   ...EASTER_BASED_HOLIDAYS.map(({ easterOffset, name, optional }) => ({
     date: null,
@@ -180,6 +232,7 @@ export const getNationalHolidays = (): Omit<
     recurrence: 'easter' as const,
     easterOffset,
     firstYear: null,
-    lastYear: null
+    lastYear: null,
+    ...COMPANY_HOLIDAY_SCHEDULE
   }))
 ]

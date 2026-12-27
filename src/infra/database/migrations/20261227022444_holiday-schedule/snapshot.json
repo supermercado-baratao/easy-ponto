@@ -1,0 +1,149 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5f285e33-34f2-4061-8b41-44c8c94a92ec",
+  "prevIds": [
+    "d5da36aa-75d9-4080-b6b0-1bb9430737bc"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "holidays",
+        "schedule"
+      ],
+      "writes": [
+        "s|col|public.holidays.schedule",
+        "n|col|public.holidays.schedule",
+        "e|col|public.holidays.schedule"
+      ],
+      "reads": [
+        "n|tbl|public.holidays",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "holidays",
+        "opens_at"
+      ],
+      "writes": [
+        "s|col|public.holidays.opens_at",
+        "n|col|public.holidays.opens_at",
+        "e|col|public.holidays.opens_at"
+      ],
+      "reads": [
+        "n|tbl|public.holidays",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "holidays",
+        "closes_at"
+      ],
+      "writes": [
+        "s|col|public.holidays.closes_at",
+        "n|col|public.holidays.closes_at",
+        "e|col|public.holidays.closes_at"
+      ],
+      "reads": [
+        "n|tbl|public.holidays",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_regime_versions",
+        "holiday_schedule"
+      ],
+      "writes": [
+        "s|col|public.journey_regime_versions.holiday_schedule",
+        "n|col|public.journey_regime_versions.holiday_schedule",
+        "e|col|public.journey_regime_versions.holiday_schedule"
+      ],
+      "reads": [
+        "n|tbl|public.journey_regime_versions",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "holidays",
+        "name": "schedule",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "holidays",
+        "name": "opens_at",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "holidays",
+        "name": "closes_at",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_regime_versions",
+        "name": "holiday_schedule",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

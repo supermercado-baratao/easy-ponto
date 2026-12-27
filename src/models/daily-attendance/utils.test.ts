@@ -50,6 +50,7 @@ const shiftDay = (
   adjusted: false,
   usualMinutes: 480,
   normalMinutes: sumPairs(shiftPairs),
+  holidayOff: false,
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false,

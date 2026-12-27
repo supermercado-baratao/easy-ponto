@@ -121,7 +121,8 @@ export const getOffDays = (users: TRestDaysOfUser[]): TRestOffDays => {
   const offDays: TRestOffDays = new Map()
   for (const { userId, days } of users) {
     for (const day of days) {
-      if (day.kind !== 'off') continue
+      // On a holiday off the whole team is off, which no restriction is about (#333)
+      if (day.kind !== 'off' || day.holidayOff) continue
       const userIds = offDays.get(day.date) ?? new Set<string>()
       userIds.add(userId)
       offDays.set(day.date, userIds)
@@ -175,7 +176,7 @@ export const findRestBreaks = ({
   const offDays = getOffDays(users)
   return users.flatMap(({ userId, days }) =>
     days
-      .filter(({ kind }) => kind === 'off')
+      .filter(({ kind, holidayOff }) => kind === 'off' && !holidayOff)
       .flatMap((day) =>
         findRestrictionBreaks({
           restrictions,

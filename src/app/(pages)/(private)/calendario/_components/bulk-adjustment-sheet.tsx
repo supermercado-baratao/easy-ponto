@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 
+import { BulkAdjustmentForm } from '@/app/components/blocks/bulk-adjustment/bulk-adjustment-form'
 import type { TUsersFilterValues } from '@/app/components/blocks/users-filter'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
@@ -14,8 +15,6 @@ import {
 } from '@/app/components/ui/shadcn/sheet'
 import type { TSheetUser } from '@/app/utils/sheet-users'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
-
-import { BulkAdjustmentForm } from './bulk-adjustment-form'
 
 export const BulkAdjustmentSheet = ({
   users,

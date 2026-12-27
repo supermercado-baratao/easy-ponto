@@ -1,5 +1,6 @@
 import { dayjs } from '@/infra/dayjs'
 import type { THolidayRecurrence, THolidayScope } from '@/models/holiday/utils'
+import type { THolidaySchedule } from '@/models/journey-regime/utils'
 
 export const SCOPE_LABELS: Record<THolidayScope, string> = {
   national: 'Nacional',
@@ -11,6 +12,11 @@ export const RECURRENCE_LABELS: Record<THolidayRecurrence, string> = {
   once: 'Só nesta data',
   yearly: 'Todo ano no mesmo dia',
   easter: 'Móvel (a partir da Páscoa)'
+}
+
+export const HOLIDAY_SCHEDULE_LABELS: Record<THolidaySchedule, string> = {
+  off: 'Folga',
+  schedule: 'Segue a escala'
 }
 
 export const formatHolidayDates = (dates: string[]): string =>

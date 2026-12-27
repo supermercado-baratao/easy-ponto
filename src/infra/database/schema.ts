@@ -197,6 +197,8 @@ export const journeyRegimeVersions = pgTable(
     absenceTreatment: text('absence_treatment').notNull().default('bank'),
     // Only the `rest` treatment can fail (no day off left in the month), so the others keep it null
     absenceFallback: text('absence_fallback'),
+    // Null until the company chooses, and then the holiday follows the schedule (#333)
+    holidaySchedule: text('holiday_schedule'),
     holidayTreatment: text('holiday_treatment').notNull().default('overtime'),
     // Only the `rest` treatment credits a day off, so the others keep the mode and the minutes null
     holidayRestMode: text('holiday_rest_mode'),
@@ -1063,6 +1065,10 @@ export const holidays = pgTable(
     firstYear: integer('first_year'),
     lastYear: integer('last_year'),
     optional: boolean('optional').notNull().default(false),
+    // Null follows the regime in effect on the date (#333)
+    schedule: text('schedule'),
+    opensAt: integer('opens_at'),
+    closesAt: integer('closes_at'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },

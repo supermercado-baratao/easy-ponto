@@ -161,6 +161,7 @@ export const toFormValues = (
   bankFloor: version.bankFloor === null ? '' : minutesToTime(version.bankFloor),
   absenceTreatment: version.absenceTreatment,
   absenceFallback: version.absenceFallback ?? '',
+  holidaySchedule: version.holidaySchedule ?? '',
   holidayTreatment: version.holidayTreatment,
   holidayRestMode: version.holidayRestMode ?? '',
   holidayRestMinutes:

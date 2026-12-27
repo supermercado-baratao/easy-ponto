@@ -24,7 +24,10 @@ import type { TRestDaysOfUser } from '@/models/rest-restriction/utils'
 import { restRuleModel } from '@/models/rest-rule/model'
 import type { TRestPlan } from '@/models/rest-rule/types'
 import { getRestPlanningFinalDate } from '@/models/rest-rule/utils'
-import { buildAdjustmentEvent } from '@/models/shift-assignment/model'
+import {
+  buildAdjustmentEvent,
+  shiftAssignmentModel
+} from '@/models/shift-assignment/model'
 import { resolveDay } from '@/models/shift-assignment/utils'
 import { employeeRequestRepository } from '@/repositories/employee-request-repository'
 import { holidayRepository } from '@/repositories/holiday-repository'
@@ -276,15 +279,16 @@ const loadRestSwapContext = async (
   const { id: userId, companyId } = user
   const today = wallClockNow().format(DATE_FORMAT)
   const finalDate = getRestPlanningFinalDate(today)
-  const [assignments, adjustments, holidays] = await Promise.all([
+  const [assignments, adjustments, holidays, isHolidayOff] = await Promise.all([
     shiftAssignmentRepository.findManyByUserIds([userId]),
     shiftAssignmentRepository.findAdjustmentsByUserId({ userId }),
-    holidayRepository.findManyByCompanyId(companyId)
+    holidayRepository.findManyByCompanyId(companyId),
+    shiftAssignmentModel.findHolidayOffCheck(companyId)
   ])
   const lastClosing = await hoursBankClosingRepository.findLast(companyId)
   const getDay = (date: string): TRestSwapDay => ({
     date,
-    kind: resolveDay({ date, assignments, adjustments }).kind,
+    kind: resolveDay({ date, assignments, adjustments, isHolidayOff }).kind,
     holiday: !!findHoliday(date, holidays),
     adjustmentOrigin:
       adjustments.find((adjustment) => adjustment.date === date)?.origin ??

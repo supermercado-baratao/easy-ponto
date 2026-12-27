@@ -12,6 +12,9 @@ export type THolidayFormValues = Partial<
     | 'firstYear'
     | 'lastYear'
     | 'optional'
+    | 'schedule'
+    | 'opensAt'
+    | 'closesAt'
     | 'fromYear',
     string
   >

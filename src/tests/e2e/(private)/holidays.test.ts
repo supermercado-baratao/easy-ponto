@@ -1,5 +1,11 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { shiftAssignmentModel } from '@/models/shift-assignment/model'
+import { userModel } from '@/models/user/model'
+import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
+import { TEST_ACTOR } from '@/tests/_utils/audit'
+import orchestrator from '@/tests/orchestrator'
+
 const pick = async (
   page: Page,
   scope: Locator,
@@ -37,6 +43,7 @@ test.describe('Holidays', () => {
       'Paixão de Cristo',
       'Nacional',
       'Móvel · 2 dias antes da Páscoa',
+      'Segue a escala',
       ''
     ])
     await expect(
@@ -61,6 +68,16 @@ test.describe('Holidays', () => {
 
     await createSheet.getByLabel('Data').fill('2026-03-19')
     await pick(page, createSheet, 'Repetição', 'Todo ano no mesmo dia')
+    await pick(page, createSheet, 'Escala no feriado', 'Folga')
+    await createSheet.getByLabel('Abre às').fill('08:00')
+    await createSheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(
+      createSheet.getByText('Informe os dois horários ou nenhum')
+    ).toBeVisible()
+    await expect(
+      createSheet.getByRole('combobox', { name: 'Escala no feriado' })
+    ).toContainText('Folga')
+    await createSheet.getByLabel('Fecha às').fill('12:00')
     await createSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(createSheet).toBeHidden()
     await expect(
@@ -73,6 +90,7 @@ test.describe('Holidays', () => {
       'Aniversário da cidade',
       'Municipal',
       'Todo ano',
+      'Folga · 08:00–12:00',
       ''
     ])
 
@@ -85,6 +103,9 @@ test.describe('Holidays', () => {
     await createSheet
       .getByRole('checkbox', { name: 'Ponto facultativo' })
       .check()
+    await expect(
+      createSheet.getByRole('combobox', { name: 'Escala no feriado' })
+    ).toBeHidden()
     await createSheet.getByLabel('Primeiro ano').fill('2027')
     await createSheet.getByLabel('Último ano').fill('2026')
     await createSheet.getByRole('button', { name: 'Salvar' }).click()
@@ -106,6 +127,7 @@ test.describe('Holidays', () => {
       'Festa da cidade, Ponto facultativo',
       'Municipal',
       'Móvel · 48 dias depois da Páscoa',
+      'Segue a escala',
       ''
     ])
 
@@ -183,5 +205,52 @@ test.describe('Holidays', () => {
     await expect(
       previousYearTable.getByRole('row', { name: /Festa da cidade/ })
     ).toHaveCount(0)
+  })
+
+  test('Schedules employees for a holiday with its opening hours', async ({
+    page
+  }) => {
+    const companyId = await orchestrator.findMockedCompanyId()
+    const users = await userModel.findManyByCompanyId(companyId)
+    const user = users[10]
+    await page.goto('/feriados?ano=2026')
+    const table = getTable(page, 2026)
+    await expect(
+      table.getByRole('button', { name: /^Escalar funcionários para Corpus/ })
+    ).toHaveCount(0)
+
+    await table
+      .getByRole('button', {
+        name: 'Escalar funcionários para Aniversário da cidade (19/03/2026)'
+      })
+      .click()
+    const sheet = page.getByRole('dialog', { name: 'Escalar funcionários' })
+    await expect(sheet.getByLabel('Data')).toHaveValue('2026-03-19')
+    await expect(sheet.getByLabel('Entrada 1')).toHaveValue('08:00')
+    await expect(sheet.getByLabel('Saída 1')).toHaveValue('12:00')
+    const employee = sheet.getByRole('checkbox', { name: user.name })
+    await expect(employee).not.toBeChecked()
+    await employee.check()
+    await sheet.getByRole('button', { name: 'Ver prévia' }).click()
+    await expect(sheet.getByText('1 funcionário recebe o ajuste')).toBeVisible()
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(sheet).toBeHidden()
+
+    const [day] = await shiftAssignmentModel.findUserDays({
+      companyId,
+      userId: user.id,
+      initialDate: '2026-03-19',
+      finalDate: '2026-03-19'
+    })
+    expect(day).toMatchObject({
+      kind: 'work',
+      pairs: [{ entry: 480, exit: 720 }]
+    })
+    const [{ id }] = await shiftAssignmentRepository.findAdjustmentsByUserId({
+      userId: user.id,
+      initialDate: '2026-03-19',
+      finalDate: '2026-03-19'
+    })
+    await shiftAssignmentModel.removeAdjustment({ id, companyId }, TEST_ACTOR)
   })
 })

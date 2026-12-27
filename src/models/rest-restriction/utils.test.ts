@@ -25,6 +25,7 @@ const day = (kind: TResolvedDay['kind'], adjusted = false): TResolvedDay => ({
   adjusted,
   usualMinutes: 0,
   normalMinutes: 0,
+  holidayOff: false,
   preAssignedBreaks: [],
   monthlyCompensation: false,
   compensatedHolidays: false,
@@ -43,6 +44,16 @@ const createRestriction = (
   groupName: 'Caixa',
   userIds: ['ana', 'bruno', 'carla'],
   ...restriction
+})
+
+describe('getOffDays', () => {
+  test('Leaves the holidays off out', () => {
+    expect(
+      getOffDays([
+        { userId: 'ana', days: [{ ...day('off'), holidayOff: true }] }
+      ]).size
+    ).toBe(0)
+  })
 })
 
 describe('findRestrictionBreaks', () => {

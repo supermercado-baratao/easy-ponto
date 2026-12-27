@@ -95,6 +95,7 @@ const DAY: Omit<
   monthlyCompensation: false,
   compensatedHolidays: false,
   dailyLimit: null,
+  holidayOff: false,
   preAssignedBreaks: []
 }
 
