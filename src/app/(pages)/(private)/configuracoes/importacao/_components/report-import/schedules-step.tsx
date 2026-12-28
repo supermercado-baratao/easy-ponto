@@ -1,0 +1,343 @@
+'use client'
+
+import { TriangleAlert } from 'lucide-react'
+import { type FormEvent, useId, useState } from 'react'
+
+import { PendingContent } from '@/app/components/ui/custom/pending-content'
+import { Alert, AlertTitle } from '@/app/components/ui/shadcn/alert'
+import { Button } from '@/app/components/ui/shadcn/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger
+} from '@/app/components/ui/shadcn/collapsible'
+import { getScheduleErrorKey } from '@/entry/import-resolutions'
+import type { TShiftPatternWithVersions } from '@/infra/database/types'
+import type {
+  TScheduleGroup,
+  TScheduleUser
+} from '@/models/synchronization/types'
+
+import { LinkDetailsFields } from './link-details-fields'
+import { ReplacedLinks } from './replaced-links'
+import { SchedulePicker } from './schedule-picker'
+import {
+  DEFAULT_DETAILS,
+  fitDetails,
+  getDefaultPick,
+  getReplacedLinks,
+  type TLinkDetails,
+  toScheduleChoice,
+  type TSchedulePick
+} from './schedule-state'
+import { StepSection } from './step-section'
+import type { TImportErrors, TScheduleChoices } from './types'
+import { formatCount, formatDate } from './utils'
+
+const describeReplaced = (ended: number, removed: number): string =>
+  [
+    ended > 0 &&
+      formatCount(ended, 'vínculo será encerrado', 'vínculos serão encerrados'),
+    removed > 0 &&
+      formatCount(removed, 'vínculo será removido', 'vínculos serão removidos')
+  ]
+    .filter(Boolean)
+    .join(' e ')
+
+export const SchedulesStep = ({
+  active,
+  focusOnActive,
+  groups,
+  periodStart,
+  shiftPatterns,
+  errors,
+  pending,
+  onSubmit,
+  onBack
+}: {
+  active: boolean
+  focusOnActive: boolean
+  groups: TScheduleGroup[]
+  periodStart: string
+  shiftPatterns: TShiftPatternWithVersions[]
+  errors: TImportErrors
+  pending: boolean
+  onSubmit: (choices: TScheduleChoices) => void
+  onBack: () => void
+}) => {
+  const id = useId()
+  const formId = `${id}-form`
+  const [groupPicks, setGroupPicks] = useState<Record<string, TSchedulePick>>(
+    {}
+  )
+  const [userPicks, setUserPicks] = useState<
+    Record<string, TSchedulePick | null>
+  >({})
+  // By employee and pattern, since the week, the day and the stage of a pattern mean nothing in another one
+  const [details, setDetails] = useState<Record<string, TLinkDetails>>({})
+  const [daysOff, setDaysOff] = useState<Record<string, string[]>>({})
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
+  const [shownErrors, setShownErrors] = useState(errors)
+
+  const hasGroupErrors = ({ users }: TScheduleGroup): boolean =>
+    Object.keys(errors).some((key) =>
+      users.some((user) => key.startsWith(getScheduleErrorKey(user.id, '')))
+    )
+
+  // New errors open their groups once, before the focus goes to the first invalid field
+  if (errors !== shownErrors) {
+    setShownErrors(errors)
+    setOpenGroups((current) => ({
+      ...current,
+      ...Object.fromEntries(
+        groups
+          .filter((group) => hasGroupErrors(group))
+          .map(({ key }) => [key, true])
+      )
+    }))
+  }
+
+  const getGroupPick = (group: TScheduleGroup): TSchedulePick =>
+    groupPicks[group.key] ?? getDefaultPick(group, periodStart)
+  const getUserPick = (user: TScheduleUser): TSchedulePick | null =>
+    userPicks[user.id] ?? null
+  const getPick = (group: TScheduleGroup, user: TScheduleUser): TSchedulePick =>
+    getUserPick(user) ?? getGroupPick(group)
+  const getDetailsKey = (
+    user: TScheduleUser,
+    { shiftPatternId }: TSchedulePick
+  ): string => `${user.id}|${shiftPatternId}`
+  const getDetails = (user: TScheduleUser, pick: TSchedulePick): TLinkDetails =>
+    fitDetails(
+      {
+        ...(details[getDetailsKey(user, pick)] ?? DEFAULT_DETAILS),
+        daysOff: daysOff[user.id] ?? []
+      },
+      shiftPatterns.find(({ id }) => id === pick.shiftPatternId),
+      pick.startDate
+    )
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault()
+    onSubmit(
+      Object.fromEntries(
+        groups.flatMap((group) =>
+          group.users.map((user) => {
+            const pick = getPick(group, user)
+            return [user.id, toScheduleChoice(pick, getDetails(user, pick))]
+          })
+        )
+      )
+    )
+  }
+
+  return (
+    <StepSection
+      title="Escalas"
+      description={`O relatório traz só o horário atual do sistema anterior. Escolha o que fazer com a escala de cada grupo, ou de um funcionário em separado. O horário do relatório vale a partir de ${formatDate(periodStart)}, o primeiro dia do período.`}
+      active={active}
+      focusOnActive={focusOnActive}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={onBack}
+          >
+            Voltar
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            disabled={pending}
+            focusableWhenDisabled
+          >
+            <PendingContent pending={pending}>Revisar</PendingContent>
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        noValidate
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-6"
+      >
+        {groups.map((group, groupIndex) => {
+          const groupId = `${id}-group-${groupIndex}`
+          const groupPick = getGroupPick(group)
+          const hasLinks = group.currentPatterns.length > 0
+          const rows = group.users.map((user) => {
+            const pick = getPick(group, user)
+            const getError = (field: string): string | undefined =>
+              errors[getScheduleErrorKey(user.id, field)]
+            return {
+              user,
+              pick,
+              getError,
+              shiftPattern:
+                pick.kind === 'pattern'
+                  ? shiftPatterns.find(({ id }) => id === pick.shiftPatternId)
+                  : undefined,
+              replaced: getReplacedLinks({
+                user,
+                pick,
+                details: getDetails(user, pick),
+                shiftPatterns,
+                periodStart
+              })
+            }
+          })
+          const follower = rows.find(({ user }) => getUserPick(user) === null)
+          const hasDetails = rows.some(({ shiftPattern }) => shiftPattern)
+          const ended = rows.reduce(
+            (total, { replaced }) => total + replaced.ended.length,
+            0
+          )
+          const removed = rows.reduce(
+            (total, { replaced }) => total + replaced.removed.length,
+            0
+          )
+          return (
+            <section
+              key={group.key}
+              aria-labelledby={`${groupId}-title`}
+              className="flex flex-col gap-4 rounded-lg border p-4"
+            >
+              <h3 id={`${groupId}-title`} className="font-medium">
+                Grupo {groupIndex + 1}:{' '}
+                {formatCount(group.users.length, 'funcionário', 'funcionários')}
+              </h3>
+              <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+                <dt className="text-muted-foreground">Horário do relatório</dt>
+                <dd>
+                  {group.reportSchedule
+                    ? group.reportSchedule.map((line) => (
+                        <span key={line} className="block">
+                          {line}
+                        </span>
+                      ))
+                    : 'Sem horário'}
+                </dd>
+                <dt className="text-muted-foreground">Escala atual</dt>
+                <dd>
+                  {hasLinks ? group.currentPatterns.join(', ') : 'Sem escala'}
+                </dd>
+              </dl>
+              <SchedulePicker
+                id={groupId}
+                label="Escala do grupo"
+                pick={groupPick}
+                hasLinks={hasLinks}
+                hasReportSchedule={group.reportSchedule !== null}
+                shiftPatterns={shiftPatterns}
+                errors={{
+                  shiftPatternId: follower?.getError('shiftPatternId'),
+                  startDate: follower?.getError('startDate')
+                }}
+                onChange={(pick) =>
+                  pick &&
+                  setGroupPicks((current) => ({
+                    ...current,
+                    [group.key]: pick
+                  }))
+                }
+              />
+              {ended + removed > 0 && (
+                <Alert variant="warning">
+                  <TriangleAlert aria-hidden="true" />
+                  <AlertTitle>
+                    Com esta escolha, {describeReplaced(ended, removed)}. Veja
+                    quais em cada funcionário.
+                  </AlertTitle>
+                </Alert>
+              )}
+              <Collapsible
+                // The fields to fill can't start out of sight
+                open={openGroups[group.key] ?? hasDetails}
+                onOpenChange={(open) =>
+                  setOpenGroups((current) => ({
+                    ...current,
+                    [group.key]: open
+                  }))
+                }
+                className="flex flex-col gap-3"
+              >
+                <CollapsibleTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="self-start"
+                    />
+                  }
+                >
+                  Funcionários do grupo {groupIndex + 1}
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <ul className="flex flex-col divide-y">
+                    {rows.map(
+                      ({ user, pick, getError, shiftPattern, replaced }) => (
+                        <li key={user.id} className="py-4 first:pt-0 last:pb-0">
+                          <div
+                            role="group"
+                            aria-label={user.name}
+                            className="flex flex-col gap-3"
+                          >
+                            <SchedulePicker
+                              id={`${id}-user-${user.id}`}
+                              label={user.name}
+                              pick={pick}
+                              followsGroup={getUserPick(user) === null}
+                              groupPick={groupPick}
+                              hasLinks={hasLinks}
+                              hasReportSchedule={group.reportSchedule !== null}
+                              shiftPatterns={shiftPatterns}
+                              errors={{
+                                shiftPatternId: getError('shiftPatternId'),
+                                startDate: getError('startDate')
+                              }}
+                              onChange={(next) =>
+                                setUserPicks((current) => ({
+                                  ...current,
+                                  [user.id]: next
+                                }))
+                              }
+                            />
+                            {shiftPattern && pick.startDate && (
+                              <LinkDetailsFields
+                                id={`${id}-user-${user.id}`}
+                                name={user.name}
+                                shiftPattern={shiftPattern}
+                                startDate={pick.startDate}
+                                details={getDetails(user, pick)}
+                                getError={getError}
+                                onChange={(next) => {
+                                  setDetails((current) => ({
+                                    ...current,
+                                    [getDetailsKey(user, pick)]: next
+                                  }))
+                                  setDaysOff((current) => ({
+                                    ...current,
+                                    [user.id]: next.daysOff
+                                  }))
+                                }}
+                              />
+                            )}
+                            <ReplacedLinks {...replaced} />
+                          </div>
+                        </li>
+                      )
+                    )}
+                  </ul>
+                </CollapsibleContent>
+              </Collapsible>
+            </section>
+          )
+        })}
+      </form>
+    </StepSection>
+  )
+}

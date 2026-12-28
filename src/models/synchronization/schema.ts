@@ -1,10 +1,18 @@
 import { z } from 'zod'
 
 import { DEVICE_COMPANY_FIELDS } from '@/models/company/utils'
+import { linkStartSchema } from '@/models/shift-assignment/schema'
 
 const motiveResolutionsSchema = z
   .record(z.string(), z.uuidv4({ error: 'Selecione o motivo' }))
   .default({})
+
+// What the import does with the schedule of an employee (#342)
+export const scheduleChoiceSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('keep') }),
+  z.object({ kind: z.literal('report') }),
+  linkStartSchema.extend({ kind: z.literal('pattern') })
+])
 
 export const importFileSchema = z.object({
   resolutions: z
@@ -15,7 +23,8 @@ export const importFileSchema = z.object({
       inclusion: motiveResolutionsSchema,
       disregard: motiveResolutionsSchema
     })
-    .default({ inclusion: {}, disregard: {} })
+    .default({ inclusion: {}, disregard: {} }),
+  scheduleChoices: z.record(z.uuidv4(), scheduleChoiceSchema).default({})
 })
 
 export const companySynchronizationSchema = z.object({

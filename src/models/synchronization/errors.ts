@@ -237,3 +237,13 @@ export class EmptyAfdFileError extends ValidationError {
     this.name = 'EmptyAfdFileError'
   }
 }
+
+export class ImportReviewOutdatedError extends ValidationError {
+  constructor() {
+    super({
+      message: 'Os dados mudaram depois da revisão, e nada foi importado.',
+      action: 'Revise a importação de novo antes de confirmar.'
+    })
+    this.name = 'ImportReviewOutdatedError'
+  }
+}

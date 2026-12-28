@@ -74,6 +74,16 @@ const assignmentShape = {
   daysOff: daysOffSchema
 }
 
+// The start of a link without the employee and the end, which the report import knows (#342)
+export const linkStartSchema = z.object(assignmentShape).pick({
+  shiftPatternId: true,
+  startDate: true,
+  cycleStartDay: true,
+  startWeek: true,
+  rotationStage: true,
+  daysOff: true
+})
+
 const refinePeriod = (
   { startDate, endDate }: { startDate: string; endDate: string | null },
   context: z.RefinementCtx

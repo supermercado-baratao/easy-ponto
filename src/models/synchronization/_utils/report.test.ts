@@ -296,6 +296,9 @@ describe('planPunchRecords', () => {
     })
 
     expect(plan.disregard).toEqual([{ id: 'p1', reason: 'Batida duplicada' }])
-    expect(plan.skippedDisregards).toBe(1)
+    expect(plan.unchanged).toEqual([punch(other, 'Batida duplicada')])
+    expect(plan.skippedDisregards).toEqual([
+      punch(new Date('2025-10-01T15:00:00.000Z'), 'Batida duplicada')
+    ])
   })
 })

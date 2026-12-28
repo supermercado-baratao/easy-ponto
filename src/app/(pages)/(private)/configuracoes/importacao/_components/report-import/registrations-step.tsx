@@ -20,29 +20,29 @@ import {
   DialogTitle
 } from '@/app/components/ui/shadcn/dialog'
 import { getWeekdayLabel } from '@/app/utils/weekday'
-import { getMotiveErrorKey } from '@/entry/import-resolutions'
+import {
+  getHolidayErrorKey,
+  getMotiveErrorKey
+} from '@/entry/import-resolutions'
 import { dayjs } from '@/infra/dayjs'
 import {
   PUNCH_TREATMENTS,
   type TPunchTreatment
 } from '@/models/punch-reason/utils'
 import type {
-  TCodeResolutions,
   TMotiveResolutions,
   TReportMotive,
   TUnresolvedImport
 } from '@/models/synchronization/types'
+
+import { StepSection } from './step-section'
+import type { TImportErrors, TImportResolutions } from './types'
 
 const CREATE_CHOICE = 'create'
 
 const MOTIVE_SECTION_TITLES: Record<TPunchTreatment, string> = {
   inclusion: 'Motivos das batidas incluídas',
   disregard: 'Motivos das batidas desconsideradas'
-}
-
-export type TImportResolutions = {
-  resolutions: TCodeResolutions
-  motiveResolutions: TMotiveResolutions
 }
 
 type TCreation =
@@ -84,20 +84,22 @@ const getCreationDescription = (creation: TCreation): string => {
   return `O relatório marca ${formatDate(creation.date)} como feriado.`
 }
 
-export const ImportResolutionDialog = ({
-  open,
+export const RegistrationsStep = ({
+  active,
+  focusOnActive,
   unresolved,
   errors,
   pending,
   onSubmit,
-  onCancel
+  onBack
 }: {
-  open: boolean
-  unresolved: Omit<TUnresolvedImport, 'status'>
-  errors?: Record<string, string>
+  active: boolean
+  focusOnActive: boolean
+  unresolved: TUnresolvedImport
+  errors: TImportErrors
   pending: boolean
   onSubmit: (resolutions: TImportResolutions) => void
-  onCancel: () => void
+  onBack: () => void
 }) => {
   const id = useId()
   const formId = `${id}-form`
@@ -205,24 +207,39 @@ export const ImportResolutionDialog = ({
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(isOpen) => !isOpen && !pending && onCancel()}
-    >
-      <DialogContent className="max-h-[90dvh] grid-rows-[auto_1fr_auto] sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Dados do relatório sem cadastro</DialogTitle>
-          <DialogDescription>
-            O relatório tem dados que ainda não estão cadastrados. Resolva cada
-            um para importar. As escolhas ficam salvas para as próximas
-            importações.
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <StepSection
+        title="Cadastros"
+        description="O relatório tem dados que ainda não estão cadastrados. Resolva cada um para continuar. As escolhas ficam salvas para as próximas importações depois que você importar."
+        active={active}
+        focusOnActive={focusOnActive}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={onBack}
+            >
+              Voltar
+            </Button>
+            <Button
+              id={submitId}
+              type="submit"
+              form={formId}
+              disabled={pending}
+              focusableWhenDisabled
+            >
+              <PendingContent pending={pending}>Continuar</PendingContent>
+            </Button>
+          </>
+        }
+      >
         <form
           id={formId}
           noValidate
           onSubmit={handleSubmit}
-          className="-mx-4 flex flex-col gap-8 overflow-y-auto px-4"
+          className="flex max-w-lg flex-col gap-8"
         >
           {unknownHolidays.length > 0 && (
             <section
@@ -239,7 +256,7 @@ export const ImportResolutionDialog = ({
                 {unknownHolidays.map((date, index) => (
                   <li
                     key={date}
-                    className="flex items-center justify-between gap-2 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 py-2"
                   >
                     <span>{formatDate(date)}</span>
                     {registeredHolidays.includes(date) ? (
@@ -253,6 +270,14 @@ export const ImportResolutionDialog = ({
                         type="button"
                         variant="outline"
                         size="sm"
+                        aria-invalid={
+                          errors[getHolidayErrorKey(date)] !== undefined
+                        }
+                        aria-describedby={
+                          errors[getHolidayErrorKey(date)] === undefined
+                            ? undefined
+                            : `${id}-holiday-${index}-error`
+                        }
                         aria-label={`Cadastrar feriado de ${dayjs(date).format('DD/MM/YYYY')}`}
                         onClick={() =>
                           openCreation(
@@ -264,6 +289,15 @@ export const ImportResolutionDialog = ({
                         Cadastrar feriado
                       </Button>
                     )}
+                    {errors[getHolidayErrorKey(date)] &&
+                      !registeredHolidays.includes(date) && (
+                        <p
+                          id={`${id}-holiday-${index}-error`}
+                          className="w-full text-sm text-destructive"
+                        >
+                          {errors[getHolidayErrorKey(date)]}
+                        </p>
+                      )}
                   </li>
                 ))}
               </ul>
@@ -298,7 +332,7 @@ export const ImportResolutionDialog = ({
                       `${id}-code-${index}`
                     )
                   }
-                  error={errors?.[code]}
+                  error={errors[code]}
                 />
               ))}
             </section>
@@ -340,7 +374,7 @@ export const ImportResolutionDialog = ({
                           `${id}-${treatment}-${index}`
                         )
                       }
-                      error={errors?.[choiceKey]}
+                      error={errors[choiceKey]}
                     />
                   )
                 })}
@@ -348,61 +382,47 @@ export const ImportResolutionDialog = ({
             )
           })}
         </form>
-        <DialogFooter>
-          <DialogClose render={<Button variant="outline" />} disabled={pending}>
-            Cancelar
-          </DialogClose>
-          <Button
-            id={submitId}
-            type="submit"
-            form={formId}
-            disabled={pending}
-            focusableWhenDisabled
-          >
-            <PendingContent pending={pending}>Importar</PendingContent>
-          </Button>
-        </DialogFooter>
-        <Dialog
-          open={creationOpen}
-          onOpenChange={(isOpen) => !isOpen && closeCreation()}
-          onOpenChangeComplete={(isOpen) => !isOpen && setCreation(null)}
+      </StepSection>
+      <Dialog
+        open={creationOpen}
+        onOpenChange={(isOpen) => !isOpen && closeCreation()}
+        onOpenChangeComplete={(isOpen) => !isOpen && setCreation(null)}
+      >
+        <DialogContent
+          className="max-h-[90dvh] grid-rows-[auto_1fr_auto] sm:max-w-md"
+          finalFocus={() =>
+            returnFocusId
+              ? document.querySelector<HTMLElement>(
+                  `#${CSS.escape(returnFocusId)}`
+                )
+              : null
+          }
         >
-          <DialogContent
-            className="max-h-[90dvh] grid-rows-[auto_1fr_auto] sm:max-w-md"
-            finalFocus={() =>
-              returnFocusId
-                ? document.querySelector<HTMLElement>(
-                    `#${CSS.escape(returnFocusId)}`
-                  )
-                : null
-            }
-          >
-            {creation && (
-              <>
-                <DialogHeader>
-                  <DialogTitle>{getCreationTitle(creation)}</DialogTitle>
-                  <DialogDescription>
-                    {getCreationDescription(creation)}
-                  </DialogDescription>
-                </DialogHeader>
-                <CreationForm
-                  creation={creation}
-                  onTypeSaved={(type) => {
-                    setCreatedTypes((current) => [...current, type])
-                    closeCreation(type.id)
-                  }}
-                  onReasonSaved={(reason) => {
-                    setCreatedReasons((current) => [...current, reason])
-                    closeCreation(reason.id)
-                  }}
-                  onHolidaySaved={handleHolidaySaved}
-                />
-              </>
-            )}
-          </DialogContent>
-        </Dialog>
-      </DialogContent>
-    </Dialog>
+          {creation && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{getCreationTitle(creation)}</DialogTitle>
+                <DialogDescription>
+                  {getCreationDescription(creation)}
+                </DialogDescription>
+              </DialogHeader>
+              <CreationForm
+                creation={creation}
+                onTypeSaved={(type) => {
+                  setCreatedTypes((current) => [...current, type])
+                  closeCreation(type.id)
+                }}
+                onReasonSaved={(reason) => {
+                  setCreatedReasons((current) => [...current, reason])
+                  closeCreation(reason.id)
+                }}
+                onHolidaySaved={handleHolidaySaved}
+              />
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 

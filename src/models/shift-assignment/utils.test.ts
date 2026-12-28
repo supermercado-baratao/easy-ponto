@@ -9,6 +9,7 @@ import {
   groupStageMembers,
   listFirstWeekDaysOff,
   planEveClosings,
+  planLinkReplacement,
   resolveDay,
   resolveDays,
   type TShiftAdjustmentInput,
@@ -1041,5 +1042,73 @@ describe('groupStageMembers', () => {
       { stage: 2, assignmentIds: ['ana', 'bruno'] },
       { stage: 3, assignmentIds: ['carla'] }
     ])
+  })
+})
+
+describe('planLinkReplacement', () => {
+  const rotation = {
+    id: 'pattern',
+    versions: [
+      {
+        ...version('2026-01-01', [MORNING, MORNING, AFTERNOON]),
+        rotationStages: 2
+      }
+    ]
+  }
+  // Day 1 of the cycle on 2026-03-02, in the stage A of March
+  const link = {
+    shiftPatternId: 'pattern',
+    startDate: '2026-03-02',
+    endDate: null,
+    cycleStartDay: 1,
+    rotationStage: 1,
+    daysOff: [3]
+  }
+  const next = {
+    shiftPattern: rotation,
+    startDate: '2026-04-01',
+    endDate: null,
+    cycleStartDay: 1,
+    rotationStage: 2,
+    daysOff: [3]
+  }
+
+  test('Keeps the link that already gives the same days from the new start', () => {
+    expect(planLinkReplacement([link], next)).toEqual({
+      isUnchanged: true,
+      ended: [],
+      removed: []
+    })
+  })
+
+  test('Replaces a link of the same pattern with another cycle day, stage or fixed day off', () => {
+    for (const change of [
+      { cycleStartDay: 2 },
+      { rotationStage: 1 },
+      { daysOff: [5] },
+      { endDate: '2026-12-31' }
+    ]) {
+      expect(planLinkReplacement([link], { ...next, ...change })).toEqual({
+        isUnchanged: false,
+        ended: [link],
+        removed: []
+      })
+    }
+  })
+
+  test('Ends the links in effect, removes the later ones and leaves the ones already ended', () => {
+    const ended = { ...link, startDate: '2026-01-05', endDate: '2026-03-01' }
+    const later = { ...link, startDate: '2026-06-01' }
+
+    expect(
+      planLinkReplacement(
+        [ended, { ...link, endDate: '2026-05-31' }, later],
+        next
+      )
+    ).toEqual({
+      isUnchanged: false,
+      ended: [{ ...link, endDate: '2026-05-31' }],
+      removed: [later]
+    })
   })
 })
