@@ -15,7 +15,7 @@ export type TAbsenteeismMonth = TAbsenteeismValues & { month: string }
 export type TAbsenteeismUserRow = TAbsenteeismValues & {
   userId: string
   name: string
-  pis: string
+  pis: string | null
 }
 
 export type TAbsenteeismGroupRow = TAbsenteeismValues & {
@@ -33,7 +33,7 @@ export type TJustificationTypeTotal = {
 export type TJustificationTotalsRow = {
   userId: string
   name: string
-  pis: string
+  pis: string | null
   types: TJustificationTypeTotal[]
 }
 
@@ -43,7 +43,7 @@ export type THolidayWork = {
   users: {
     userId: string
     name: string
-    pis: string
+    pis: string | null
     minutes: number
     compensated: boolean
   }[]

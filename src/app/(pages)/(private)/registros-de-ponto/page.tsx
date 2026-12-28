@@ -8,9 +8,9 @@ const getFirstValue = (
 const PunchRecords = async ({
   searchParams
 }: PageProps<'/registros-de-ponto'>) => {
-  const { pis, inicio, fim } = await searchParams
+  const { funcionario, inicio, fim } = await searchParams
   const data = await getPunchRecordsPageData({
-    pis: getFirstValue(pis),
+    userId: getFirstValue(funcionario),
     initialDate: getFirstValue(inicio),
     finalDate: getFirstValue(fim)
   })

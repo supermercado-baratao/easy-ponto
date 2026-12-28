@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
+import { DeviceUserDocumentMissingError } from '@/models/device/errors'
+
 import {
   mapControlIdCompany,
   mapControlIdSerialNumber,
@@ -90,21 +92,57 @@ describe('mapControlIdSerialNumber', () => {
 describe('mapToControlIdUser', () => {
   test('Sends the PIS and the registration as the numbers the device keeps', () => {
     expect(
-      mapToControlIdUser({
-        name: 'Maria Teste',
-        pis: '012345678901',
-        registration: '00042'
-      })
+      mapToControlIdUser(
+        {
+          name: 'Maria Teste',
+          pis: '012345678901',
+          cpf: '02998224725',
+          registration: '00042'
+        },
+        'pis'
+      )
     ).toEqual({ name: 'Maria Teste', pis: 12_345_678_901, registration: 42 })
+  })
+
+  test('Sends the CPF in place of the PIS to a device that identifies by it', () => {
+    expect(
+      mapToControlIdUser(
+        {
+          name: 'Maria Teste',
+          pis: '012345678901',
+          cpf: '02998224725',
+          registration: '42'
+        },
+        'cpf'
+      )
+    ).toEqual({ name: 'Maria Teste', cpf: 2_998_224_725, registration: 42 })
+  })
+
+  test('Refuses an employee without the document the device identifies by', () => {
+    expect(() =>
+      mapToControlIdUser(
+        {
+          name: 'Maria Teste',
+          pis: '012345678901',
+          cpf: null,
+          registration: ''
+        },
+        'cpf'
+      )
+    ).toThrow(DeviceUserDocumentMissingError)
   })
 
   test('Sends 0 for an employee without a registration', () => {
     expect(
-      mapToControlIdUser({
-        name: 'Maria Teste',
-        pis: '012345678901',
-        registration: ''
-      }).registration
+      mapToControlIdUser(
+        {
+          name: 'Maria Teste',
+          pis: '012345678901',
+          cpf: null,
+          registration: ''
+        },
+        'pis'
+      ).registration
     ).toBe(0)
   })
 })

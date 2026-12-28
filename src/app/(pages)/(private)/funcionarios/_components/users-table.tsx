@@ -120,7 +120,7 @@ export const UsersTable = ({
           <TableRow key={user.id}>
             <TableHead scope="row" className="font-normal">
               <Link
-                href={`/registros-de-ponto?${new URLSearchParams({ pis: user.pis })}`}
+                href={`/registros-de-ponto?${new URLSearchParams({ funcionario: user.id })}`}
                 className="underline-offset-4 hover:underline"
               >
                 <span className="sr-only">Registros de ponto de </span>
@@ -219,7 +219,7 @@ export const UsersTable = ({
                     defaultValues={{
                       id: user.id,
                       name: user.name,
-                      pis: user.pis,
+                      pis: user.pis ?? '',
                       cpf: user.cpf ?? '',
                       // The device keeps 0 for an employee without a registration
                       registration:

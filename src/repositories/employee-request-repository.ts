@@ -35,12 +35,12 @@ type TReview = Pick<EmployeeRequest, 'reviewerId' | 'reviewerName'> & {
 
 type TEmployeeRequestWithUser = EmployeeRequest & {
   justificationType: { id: string; name: string } | null
-  user: { id: string; name: string; pis: string }
+  user: { id: string; name: string }
 }
 
 const WITH_RELATIONS = {
   justificationType: { columns: { id: true, name: true } },
-  user: { columns: { id: true, name: true, pis: true } }
+  user: { columns: { id: true, name: true } }
 } as const
 
 const whereOwnedPending = (id: string, companyId: string): SQL | undefined =>
@@ -166,7 +166,7 @@ export const employeeRequestRepository = {
     review: TReview,
     write:
       | {
-          punchRecord: Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'> &
+          punchRecord: Pick<PunchRecord, 'companyId' | 'userId' | 'datetime'> &
             Partial<TInputData<PunchRecord>>
           event: TPunchRecordEventInsert
         }

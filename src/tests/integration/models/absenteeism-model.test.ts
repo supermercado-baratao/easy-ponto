@@ -26,11 +26,11 @@ let cashierId: string
 let medicalTypeId: string
 let vacationTypeId: string
 
-const punch = async (pis: string, date: string, ...times: string[]) => {
+const punch = async (userId: string, date: string, ...times: string[]) => {
   for (const time of times) {
     await punchRecordModel.createNonExistentInAfd({
       companyId,
-      pis,
+      userId,
       datetime: new Date(`${date}T${time}:00.000Z`)
     })
   }
@@ -131,12 +131,12 @@ beforeAll(async () => {
   )
 
   for (const date of ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-06']) {
-    await punch(late.pis, date, '07:30', '11:00', '13:00', '17:00')
+    await punch(late.id, date, '07:30', '11:00', '13:00', '17:00')
   }
-  await punch(late.pis, '2026-11-05', '07:00', '11:00')
-  await punch(onLeave.pis, '2026-11-04', '13:00', '17:00')
-  await punch(onLeave.pis, '2026-11-06', '07:00', '11:00', '13:00', '17:00')
-  await punch(untracked.pis, '2026-11-05', '07:00', '11:00')
+  await punch(late.id, '2026-11-05', '07:00', '11:00')
+  await punch(onLeave.id, '2026-11-04', '13:00', '17:00')
+  await punch(onLeave.id, '2026-11-06', '07:00', '11:00', '13:00', '17:00')
+  await punch(untracked.id, '2026-11-05', '07:00', '11:00')
 })
 
 describe('absenteeismModel', () => {

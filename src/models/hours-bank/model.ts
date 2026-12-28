@@ -412,7 +412,7 @@ const findTerminationStart = async ({
   // data would count as absences
   const firstPunch = await punchRecordRepository.findFirstDatetime({
     companyId,
-    pis: user.pis
+    userId: user.id
   })
   return [
     ...(firstPunch ? [dayjs(firstPunch).format(DATE_FORMAT)] : []),

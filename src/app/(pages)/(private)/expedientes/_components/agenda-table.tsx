@@ -119,7 +119,7 @@ export const AgendaTable = ({
         <TableRow key={user.id} className="[&>td]:align-top [&>th]:align-top">
           <TableHead scope="row" className="py-2 font-normal">
             <Link
-              href={`/registros-de-ponto?${new URLSearchParams({ pis: user.pis })}`}
+              href={`/registros-de-ponto?${new URLSearchParams({ funcionario: user.id })}`}
               className="underline-offset-4 hover:underline"
             >
               <span className="sr-only">Registros de ponto de </span>

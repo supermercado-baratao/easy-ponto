@@ -8,12 +8,14 @@ import {
 import type {
   TDeviceAdapter,
   TDeviceConnection,
+  TDeviceIdentifier,
   TDeviceSessionStore,
   TDeviceUser
 } from '@/models/device/types'
 
 import { controlIdApi, createApiInstance } from './api'
 import {
+  getDocument,
   isSameControlIdUser,
   mapControlIdCompany,
   mapControlIdSerialNumber,
@@ -22,6 +24,7 @@ import {
   mapToControlIdUser
 } from './mappers'
 import { getSession } from './session'
+import type { TControlIdUser } from './types'
 
 export const createControlIdAdapter = (
   credentials: TDeviceConnection,
@@ -31,6 +34,13 @@ export const createControlIdAdapter = (
   let session: Promise<string> | undefined
   const getAdapterSession = (): Promise<string> =>
     (session ??= getSession(api, credentials, store))
+
+  const loadIdentifier = async (): Promise<TDeviceIdentifier> =>
+    await controlIdApi.loadIdentifier(api, await getAdapterSession())
+
+  let identifier: Promise<TDeviceIdentifier> | undefined
+  const getIdentifier = (): Promise<TDeviceIdentifier> =>
+    (identifier ??= loadIdentifier())
 
   return {
     loadCompany: async () =>
@@ -50,32 +60,42 @@ export const createControlIdAdapter = (
         ...query,
         session: await getAdapterSession()
       }),
+    loadIdentifier: getIdentifier,
     // The device answers these without a result, so the user is read back to know it was saved (#231)
     saveUser: async (input): Promise<void> => {
       const session = await getAdapterSession()
-      const user = mapToControlIdUser(input)
-      const [saved] = await controlIdApi.loadUsersByPis(api, session, [
-        user.pis
-      ])
-      await (saved
-        ? controlIdApi.updateUsers(api, session, [user])
-        : controlIdApi.addUsers(api, session, [user]))
-      const [result] = await controlIdApi.loadUsersByPis(api, session, [
-        user.pis
-      ])
-      if (!result || !isSameControlIdUser(result, user)) {
+      const identifier = await getIdentifier()
+      const user = mapToControlIdUser(input, identifier)
+      const loadSaved = async (): Promise<TControlIdUser | undefined> => {
+        const [saved] = await controlIdApi.loadUsersByDocument(
+          api,
+          session,
+          identifier,
+          [getDocument(input, identifier)]
+        )
+        return saved
+      }
+      await ((await loadSaved())
+        ? controlIdApi.updateUsers(api, session, identifier, [user])
+        : controlIdApi.addUsers(api, session, identifier, [user]))
+      const result = await loadSaved()
+      if (!result || !isSameControlIdUser(result, user, identifier)) {
         throw new DeviceUserNotSavedError(
           result ? 'Device user differs after saving' : 'Device user missing'
         )
       }
     },
-    removeUser: async (pis): Promise<void> => {
+    removeUser: async (user): Promise<void> => {
       const session = await getAdapterSession()
-      const pisNumber = Number(pis)
-      await controlIdApi.removeUsers(api, session, [pisNumber])
-      const remaining = await controlIdApi.loadUsersByPis(api, session, [
-        pisNumber
-      ])
+      const identifier = await getIdentifier()
+      const documents = [getDocument(user, identifier)]
+      await controlIdApi.removeUsers(api, session, identifier, documents)
+      const remaining = await controlIdApi.loadUsersByDocument(
+        api,
+        session,
+        identifier,
+        documents
+      )
       if (remaining.length > 0) {
         throw new DeviceUserNotRemovedError('Device user still listed')
       }

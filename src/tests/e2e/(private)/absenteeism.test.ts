@@ -60,7 +60,7 @@ test.beforeAll(async () => {
       '2023-02-08T11:00'
     ].map((datetime) => ({
       companyId,
-      pis: user.pis,
+      userId: user.id,
       datetime: new Date(`${datetime}:00.000Z`),
       reason: 'Esqueceu de bater o ponto'
     }))

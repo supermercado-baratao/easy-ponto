@@ -83,7 +83,7 @@ export type TPunchRecordEventData = TPunchRecordEventInsert & {
   source?: TPunchRecordEventSource
 }
 
-// The client only shows the history, so it never gets the actor's account or the employee's PIS
+// The client only shows the history, so it never gets the actor's account or the employee's id
 export type TPunchRecordHistoryEvent = Pick<
   PunchRecordEvent,
   | 'id'

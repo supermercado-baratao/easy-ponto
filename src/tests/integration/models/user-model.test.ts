@@ -666,7 +666,7 @@ describe('User Model', () => {
       const user = await createRegistered()
       await punchRecordModel.createNonExistentInAfd({
         companyId,
-        pis: user.pis,
+        userId: user.id,
         datetime: new Date('2026-12-01T08:00:00.000Z')
       })
 

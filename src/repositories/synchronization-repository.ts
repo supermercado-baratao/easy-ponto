@@ -49,7 +49,7 @@ type TFileImportData = {
   punchRecords: {
     data: Pick<
       PunchRecord,
-      'companyId' | 'pis' | 'datetime' | 'origin' | 'reason'
+      'companyId' | 'userId' | 'datetime' | 'origin' | 'reason'
     >
     event: TPunchRecordEventInsert
   }[]
@@ -99,8 +99,8 @@ type TRecordsSaveData = {
   synchronization: Pick<Synchronization, 'id' | 'firstNsr' | 'lastNsr'>
   deviceId: string
   marker: Pick<Device, 'lastNsr' | 'lastRecordHash'> | null
-  formerUsers: TUserInputData[]
-  punchRecords: Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'>[]
+  formerUsers: (TUserInputData & Pick<User, 'id'>)[]
+  punchRecords: Pick<PunchRecord, 'companyId' | 'userId' | 'datetime'>[]
 }
 
 const RUNNING_STATUS = 'running'
@@ -252,11 +252,14 @@ export const synchronizationRepository = {
   saveDeviceData: async ({
     synchronizationId,
     deviceId,
+    identifier,
     deviceCredentialsId,
     deviceCompany
   }: {
     synchronizationId: string
     deviceId: string
+    // Undefined from an agent before #340, which leaves the saved one as it is
+    identifier: Device['identifier'] | undefined
     deviceCredentialsId: string
   } & Pick<DeviceCredentials, 'deviceCompany'>): Promise<void> => {
     await database.transaction(async (tx) => {
@@ -264,6 +267,12 @@ export const synchronizationRepository = {
         .update(devicesCredentials)
         .set({ deviceCompany })
         .where(eq(devicesCredentials.id, deviceCredentialsId))
+      if (identifier) {
+        await tx
+          .update(devices)
+          .set({ identifier })
+          .where(eq(devices.id, deviceId))
+      }
       await tx
         .update(synchronizations)
         .set({ deviceId })

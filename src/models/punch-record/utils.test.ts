@@ -22,7 +22,7 @@ const createRecord = (
   disregardedAt: Date | null = null
 ): PunchRecord =>
   ({
-    pis: '012345678901',
+    userId: 'employee',
     datetime: new Date(datetime),
     nsr,
     disregardedAt
@@ -393,7 +393,7 @@ const createEvent = (
     previousReason: null,
     actorId: 'actor',
     actorName: 'Editora',
-    pis: '012345678901',
+    userId: 'employee',
     companyId: 'company',
     createdAt: new Date('2026-03-20T12:00:00Z'),
     updatedAt: new Date('2026-03-20T12:00:00Z')

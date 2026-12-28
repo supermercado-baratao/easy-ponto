@@ -1,6 +1,7 @@
 'use client'
 
 import { TriangleAlert } from 'lucide-react'
+import Link from 'next/link'
 import { type ReactNode, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
@@ -104,10 +105,12 @@ const AnswerButton = ({
 
 export const DeviceSwapAlert = ({
   currentSerialNumber,
-  pendingSerialNumber
+  pendingSerialNumber,
+  usersWithoutCpf
 }: {
   currentSerialNumber: string | null
   pendingSerialNumber: string
+  usersWithoutCpf: string[]
 }) => {
   const [pending, setPending] = useState(false)
   const serialNumber = <span className="font-mono">{pendingSerialNumber}</span>
@@ -131,6 +134,20 @@ export const DeviceSwapAlert = ({
           IP do relógio e recuse. As sincronizações ficam recusadas até você
           confirmar ou recusar a troca.
         </p>
+        {usersWithoutCpf.length > 0 && (
+          <>
+            <p>
+              Os relógios da Portaria 671 identificam os funcionários pelo CPF.
+              Se for o caso do relógio novo, preencha antes, em{' '}
+              <Link href="/funcionarios">Funcionários</Link>, o CPF que falta:
+            </p>
+            <ul className="list-disc pl-5">
+              {usersWithoutCpf.map((name, index) => (
+                <li key={`${name}|${index}`}>{name}</li>
+              ))}
+            </ul>
+          </>
+        )}
         <div className="mt-2 flex flex-wrap gap-2">
           <AnswerButton
             label="Confirmar a troca"

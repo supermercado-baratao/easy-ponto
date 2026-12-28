@@ -406,7 +406,7 @@ export const getResolvePath = (item: TPendingItem): string => {
       }).toString()}`
     }
     case 'unnamed-user': {
-      const parameters = new URLSearchParams({ pis: item.user.pis })
+      const parameters = new URLSearchParams({ funcionario: item.user.id })
       if (item.lastPunchDate) {
         const month = dayjs(item.lastPunchDate)
         parameters.set('inicio', month.startOf('month').format('YYYY-MM-DD'))
@@ -436,7 +436,7 @@ export const getResolvePath = (item: TPendingItem): string => {
     case 'unjustified-absence': {
       const month = dayjs(item.date)
       return `/registros-de-ponto?${new URLSearchParams({
-        pis: item.user.pis,
+        funcionario: item.user.id,
         inicio: month.startOf('month').format('YYYY-MM-DD'),
         fim: month.endOf('month').format('YYYY-MM-DD')
       }).toString()}`

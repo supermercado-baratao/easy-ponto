@@ -33,11 +33,6 @@ const DATE_FORMAT = 'YYYY-MM-DD'
 const daysAgo = (days: number): string =>
   wallClockNow().subtract(days, 'day').format(DATE_FORMAT)
 
-const findPis = async (userId: string): Promise<string> => {
-  const users = await userModel.findManyByCompanyId(companyId)
-  return users.find(({ id }) => id === userId)!.pis
-}
-
 let deviceId: string
 let lastNsr = 0
 
@@ -46,14 +41,13 @@ const punch = async (
   date: string,
   ...times: string[]
 ): Promise<void> => {
-  const pis = await findPis(userId)
   await punchRecordModel.createManyExistentsInAfd(
     times.map((time) => {
       lastNsr += 1
       return {
         companyId,
         deviceId,
-        pis,
+        userId,
         datetime: new Date(`${date}T${time}:00Z`),
         afdDatetime: new Date(`${date}T${time}:00Z`),
         nsr: lastNsr,
@@ -423,7 +417,7 @@ describe('pendingItemModel', () => {
     test('Leaves the day out once a punch is disregarded and the day is even', async () => {
       const [record] = await punchRecordModel.findMany({
         companyId,
-        pis: await findPis(scheduledUserId),
+        userId: scheduledUserId,
         initialDate: yesterday,
         finalDate: yesterday
       })

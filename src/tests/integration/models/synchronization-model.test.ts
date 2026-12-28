@@ -40,10 +40,12 @@ import {
   AfdFileSerialNumberMissingError,
   AfdFileSerialNumberUnknownError,
   AfdGapError,
+  AfdLayoutError,
   AfdMarkerChangedError,
   DeviceCompanyMissingError,
   DeviceSwapNotPendingError,
   DeviceSwapPendingError,
+  DeviceUserWithoutCpfError,
   EmptyAfdFileError,
   ImportReviewOutdatedError,
   InvalidAfdRecordError,
@@ -53,7 +55,8 @@ import {
   SynchronizationPeriodBeforeStartError,
   SynchronizationPeriodFutureError,
   SynchronizationRunningError,
-  SynchronizationStartDateMissingError
+  SynchronizationStartDateMissingError,
+  UnknownAfdPunchError
 } from '@/models/synchronization/errors'
 import { synchronizationModel } from '@/models/synchronization/model'
 import type {
@@ -136,7 +139,7 @@ const synchronize = async (users: TDeviceUser[], { company }: TData) => {
   return await userModel.findManyByCompanyId(company.id)
 }
 
-const createPunchLine = (nsr: number, pis: string): string =>
+const createPunchLine = (nsr: number, pis: string | null): string =>
   `${nsr.toString().padStart(9, '0')}301102025072${nsr % 10}${pis}687a\r`
 
 const createDatedPunchLine = (nsr: number, date: string): string =>
@@ -162,7 +165,7 @@ const mockRealtime = ({ hasPresence }: { hasPresence: boolean }) => {
 
 const FORMER_EMPLOYEE_NAME = 'Former Employee'
 
-const createEmployeeLine = (nsr: number, pis: string): string =>
+const createEmployeeLine = (nsr: number, pis: string | null): string =>
   `${nsr.toString().padStart(9, '0')}5130220231555E${pis}${FORMER_EMPLOYEE_NAME.padEnd(52)}1abc12345678901c3d4\r`
 
 const synchronizeAfd = async (
@@ -500,18 +503,33 @@ const findReasonId = async (
 }
 
 const findReasons = async ({ company }: TData) => {
-  const records = await punchRecordModel.findMany({ companyId: company.id })
-  return Object.fromEntries(records.map(({ pis, reason }) => [pis, reason]))
+  const [records, users] = await Promise.all([
+    punchRecordModel.findMany({ companyId: company.id }),
+    userModel.findManyByCompanyId(company.id)
+  ])
+  const names = new Map(users.map(({ id, name }) => [id, name]))
+  return Object.fromEntries(
+    records.map(({ userId, reason }) => [names.get(userId!), reason])
+  )
 }
 
-const findHistory = async ({ company }: TData, pis: string) => {
+const findUserId = async (
+  companyId: string,
+  pis: string | null
+): Promise<string> => {
+  const users = await userModel.findManyByCompanyId(companyId)
+  return users.find((user) => user.pis === pis)!.id
+}
+
+const findHistory = async ({ company }: TData, pis: string | null) => {
+  const userId = await findUserId(company.id, pis)
   const records = await punchRecordModel.findMany({
     companyId: company.id,
-    pis
+    userId
   })
   const events = await punchRecordModel.findHistory({
     companyId: company.id,
-    pisList: [pis],
+    userIds: [userId],
     recordIds: records.map(({ id }) => id),
     initialDate: '2025-10-01',
     finalDate: '2025-10-31'
@@ -748,8 +766,8 @@ describe('Synchronization Model', () => {
       const users = await synchronize([kept], data)
 
       expect(
-        Object.fromEntries(users.map(({ pis, onDevice }) => [pis, onDevice]))
-      ).toEqual({ [kept.pis]: true, [removed.pis]: false })
+        Object.fromEntries(users.map(({ name, onDevice }) => [name, onDevice]))
+      ).toEqual({ [kept.name]: true, [removed.name]: false })
     })
 
     test('Replaces the saved CPF when the device has one', async () => {
@@ -855,7 +873,7 @@ describe('Synchronization Model', () => {
           },
           {
             pis: unnamedPis,
-            name: getPlaceholderName(unnamedPis),
+            name: getPlaceholderName({ pis: unnamedPis, cpf: null }),
             status: 'dismissed',
             authUserId: null
           }
@@ -1281,6 +1299,153 @@ describe('Synchronization Model', () => {
     })
   })
 
+  describe('swap to a device that identifies by the CPF', () => {
+    const NEW_SERIAL_NUMBER = '00000000000000043'
+    const cpf = CPF.fake().value
+    const unknownCpf = CPF.fake().value
+    // The new device returns the same person without the PIS
+    const cpfDeviceUser: TDeviceUser = { ...deviceUser, pis: null, cpf }
+    const afd = [1, 2, 3].map((nsr) => createPunchLine(nsr, deviceUser.pis))
+
+    const createCpfPunchLine = (nsr: number, document = cpf): string =>
+      `${nsr.toString().padStart(9, '0')}32025-11-02T07:2${nsr}:00-03000${document}687a\r`
+
+    const synchronizeCpfDevice = async ({ company }: TData, lines: string[]) =>
+      await synchronizeDevice({
+        companyId: company.id,
+        users: [cpfDeviceUser],
+        afd: lines.join('\n'),
+        serialNumber: NEW_SERIAL_NUMBER,
+        identifier: 'cpf'
+      })
+
+    // The editor fills in the CPF before the swap, or leaves it out to see it refused
+    const populateSwapped = async (savedCpf: string | null = cpf) => {
+      const data = await populate()
+      await synchronizeAfd(afd.join('\n'), data)
+      const [user] = await userModel.findManyByCompanyId(data.company.id)
+      await userModel.updateMany([{ id: user.id, cpf: savedCpf }])
+      await expect(synchronizeCpfDevice(data, [])).rejects.toBeInstanceOf(
+        DeviceSwapPendingError
+      )
+      await synchronizationModel.confirmDeviceSwap({
+        companyId: data.company.id
+      })
+      return { data, user }
+    }
+
+    test('Keeps the employee, the PIS and the punches of both devices', async () => {
+      const { data, user } = await populateSwapped()
+
+      await synchronizeCpfDevice(
+        data,
+        [1, 2].map((nsr) => createCpfPunchLine(nsr))
+      )
+
+      const users = await userModel.findManyByCompanyId(data.company.id)
+      expect(users).toHaveLength(1)
+      expect(users[0]).toMatchObject({
+        id: user.id,
+        pis: deviceUser.pis,
+        cpf,
+        onDevice: true
+      })
+      const records = await punchRecordModel.findMany({
+        companyId: data.company.id,
+        userId: user.id
+      })
+      expect(
+        records
+          .map(({ datetime }) => datetime.toISOString())
+          .toSorted(compareNames)
+      ).toEqual([
+        '2025-10-01T07:21:00.000Z',
+        '2025-10-01T07:22:00.000Z',
+        '2025-10-01T07:23:00.000Z',
+        '2025-11-02T07:21:00.000Z',
+        '2025-11-02T07:22:00.000Z'
+      ])
+    })
+
+    test('Refuses an active employee of the same name without a CPF, creating nobody', async () => {
+      const { data } = await populateSwapped(null)
+
+      await expect(
+        synchronizeCpfDevice(data, [createCpfPunchLine(1)])
+      ).rejects.toBeInstanceOf(DeviceUserWithoutCpfError)
+
+      expect(await userModel.findManyByCompanyId(data.company.id)).toHaveLength(
+        1
+      )
+      expect(await findNsrs(data.company.id)).toEqual([1, 2, 3])
+      expect(await findMarker(data.company.id)).toBeNull()
+    })
+
+    test('Saves the punches of a CPF nobody has with a dismissed employee', async () => {
+      const { data } = await populateSwapped()
+
+      await synchronizeCpfDevice(data, [createCpfPunchLine(1, unknownCpf)])
+
+      const users = await userModel.findManyByCompanyId(data.company.id)
+      const former = users.find((user) => user.cpf === unknownCpf)!
+      expect(former).toMatchObject({
+        pis: null,
+        name: getPlaceholderName({ pis: null, cpf: unknownCpf }),
+        status: 'dismissed'
+      })
+      expect(
+        await punchRecordModel.findMany({
+          companyId: data.company.id,
+          userId: former.id
+        })
+      ).toHaveLength(1)
+    })
+
+    test('Refuses a punch in an unknown layout without moving the marker', async () => {
+      const { data } = await populateSwapped()
+      await synchronizeCpfDevice(data, [createCpfPunchLine(1)])
+
+      await expect(
+        synchronizeCpfDevice(data, [
+          createCpfPunchLine(1),
+          createCpfPunchLine(2).replace('687a', '687a00')
+        ])
+      ).rejects.toBeInstanceOf(UnknownAfdPunchError)
+
+      expect(await findMarker(data.company.id)).toBe(1)
+    })
+
+    test('Refuses a file of the new device exported in the old layout', async () => {
+      const { data } = await populateSwapped()
+      await synchronizeCpfDevice(data, [createCpfPunchLine(1)])
+
+      await expect(
+        importAfd(createPunchLine(2, `0${cpf}`), data, NEW_SERIAL_NUMBER)
+      ).rejects.toBeInstanceOf(AfdLayoutError)
+    })
+
+    test('Imports a file of each device to the same employee', async () => {
+      const { data, user } = await populateSwapped()
+      await synchronizeCpfDevice(data, [createCpfPunchLine(1)])
+
+      await importAfd(
+        [...afd, createPunchLine(4, deviceUser.pis)].join('\n'),
+        data
+      )
+      await importAfd(
+        [createCpfPunchLine(1), createCpfPunchLine(2)].join('\n'),
+        data,
+        NEW_SERIAL_NUMBER
+      )
+
+      const records = await punchRecordModel.findMany({
+        companyId: data.company.id,
+        userId: user.id
+      })
+      expect(records).toHaveLength(6)
+    })
+  })
+
   describe('synchronize a period', () => {
     // Synchronized from 1 to 3, the device then records a punch on each of the next days
     const afd = [
@@ -1618,6 +1783,7 @@ describe('Synchronization Model', () => {
         loadUsers: async () => [deviceUser],
         loadCompany: async () => DEVICE_COMPANY,
         loadSerialNumber: async () => SERIAL_NUMBER,
+        loadIdentifier: async () => 'pis',
         loadAfd: async () => createPunchLine(1, deviceUser.pis)
       })
 
@@ -2172,7 +2338,7 @@ describe('Synchronization Model', () => {
       const [user] = await synchronize([deviceUser], data)
       await punchRecordModel.createNonExistentInAfd({
         companyId: data.company.id,
-        pis: user.pis,
+        userId: user.id,
         datetime: new Date('2025-10-01T13:00:00.000Z'),
         reason: 'Importada do relatório do Secullum'
       })
@@ -2189,7 +2355,7 @@ describe('Synchronization Model', () => {
       expect(
         await punchRecordModel.findHistory({
           companyId: data.company.id,
-          pisList: [user.pis],
+          userIds: [user.id],
           recordIds: records.map(({ id }) => id),
           initialDate: '2025-10-01',
           finalDate: '2025-10-01'
@@ -2272,7 +2438,7 @@ describe('Synchronization Model', () => {
       })
       const history = await punchRecordModel.findHistory({
         companyId: data.company.id,
-        pisList: [deviceUser.pis],
+        userIds: [await findUserId(data.company.id, deviceUser.pis)],
         recordIds: records.map(({ id }) => id),
         initialDate: '2025-10-01',
         finalDate: '2025-10-01'
@@ -2332,7 +2498,7 @@ describe('Synchronization Model', () => {
       await importReviewed(file, data, { punchReasons })
 
       const reasons = await findReasons(data)
-      expect(reasons[kept.pis]).toBe('Esquecimento')
+      expect(reasons[kept.name]).toBe('Esquecimento')
       expect(
         Object.values(reasons).filter((reason) => reason === 'Falta de energia')
       ).toHaveLength(TEAM.length - 1)
@@ -2355,7 +2521,7 @@ describe('Synchronization Model', () => {
       const [byHand, changed] = TEAM
       const [record] = await punchRecordModel.findMany({
         companyId,
-        pis: byHand.pis
+        userId: await findUserId(companyId, byHand.pis)
       })
       await punchRecordModel.updateIncluded({
         id: record.id,
@@ -2369,7 +2535,7 @@ describe('Synchronization Model', () => {
 
       await importReviewed(file, data)
       const unchanged = await findReasons(data)
-      expect(unchanged[changed.pis]).toBe('Esquecimento')
+      expect(unchanged[changed.name]).toBe('Esquecimento')
 
       const punchReasons = await chooseForGap(
         file,
@@ -2381,8 +2547,8 @@ describe('Synchronization Model', () => {
       const records = await punchRecordModel.findMany({ companyId })
       expect(records).toHaveLength(TEAM.length)
       const reasons = await findReasons(data)
-      expect(reasons[byHand.pis]).toBe('Trabalho externo')
-      expect(reasons[changed.pis]).toBe('Relógio com defeito')
+      expect(reasons[byHand.name]).toBe('Trabalho externo')
+      expect(reasons[changed.name]).toBe('Relógio com defeito')
       expect(await findHistory(data, changed.pis)).toEqual([
         expect.objectContaining({ action: 'include', reason: 'Esquecimento' }),
         {
@@ -2406,7 +2572,7 @@ describe('Synchronization Model', () => {
 
       await importReviewed(file, data)
       const reasons = await findReasons(data)
-      expect(reasons[gone.pis]).toBe('Esquecimento')
+      expect(reasons[gone.name]).toBe('Esquecimento')
     })
 
     test('Leaves out the punch and the justification chosen, and counts the day left incomplete', async () => {
@@ -2431,7 +2597,7 @@ describe('Synchronization Model', () => {
       // A punch on the justified day
       await punchRecordModel.createNonExistentInAfd({
         companyId: data.company.id,
-        pis: user.pis,
+        userId: user.id,
         datetime: new Date('2025-10-02T08:00:00Z'),
         reason: 'Esquecimento'
       })

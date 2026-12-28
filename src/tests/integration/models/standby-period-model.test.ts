@@ -138,7 +138,7 @@ describe('standbyPeriodModel', () => {
     for (const time of ['20:00', '21:00']) {
       await punchRecordModel.createNonExistentInAfd({
         companyId,
-        pis: employee.pis,
+        userId: employee.id,
         datetime: new Date(`2026-10-05T${time}:00.000Z`)
       })
     }

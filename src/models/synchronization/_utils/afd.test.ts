@@ -2,7 +2,9 @@ import { describe, expect, test } from 'vitest'
 
 import { getPlaceholderName } from '@/models/user/utils'
 
+import { DeviceUserWithoutCpfError, UnknownAfdPunchError } from '../errors'
 import {
+  assertNoMissingCpf,
   filterAfterDate,
   filterBeforeDate,
   filterDiscardedRecords,
@@ -29,18 +31,51 @@ const createEmployeeLine = ({
 } = {}): string =>
   `${nsr.toString().padStart(9, '0')}5130220231555${operation}${pis}${name.padEnd(52)}1abc12345678901c3d4\r`
 
+// The layout of Portaria 671, where the CPF takes the last 11 of the 12 digits
+const createCpfLine = (datetime = '2026-12-21T16:57:00-0300'): string =>
+  `0000003443${datetime}052998224725687a\r`
+
+const createCpfEmployeeLine = (name = 'Maria da Silva'): string =>
+  `00000012552026-12-21T16:57:00-0300I052998224725${name.padEnd(52)}1abc12345678901c3d4\r`
+
 describe('parseAfd', () => {
   test('Parses each field of a punch record', () => {
     expect(parseAfd(createLine())).toEqual([
       {
         nsr: 344,
         registrationType: '3',
-        date: '01102025',
-        time: '0727',
+        date: '2025-10-01',
+        time: '07:27',
         pis: '012345678901',
+        cpf: null,
         hexadecimalCheckDigit: '687a'
       }
     ])
+  })
+
+  test('Parses a punch of Portaria 671, with the CPF and the time of the clock', () => {
+    expect(parseAfd(createCpfLine())).toEqual([
+      {
+        nsr: 344,
+        registrationType: '3',
+        date: '2026-12-21',
+        time: '16:57',
+        pis: null,
+        cpf: '52998224725',
+        hexadecimalCheckDigit: '687a'
+      }
+    ])
+  })
+
+  test.each([
+    ['a layout it does not know', `${createCpfLine().slice(0, -1)}00\r`],
+    ['an impossible date', createLine({ date: '32102025' })],
+    ['an impossible time', createCpfLine('2026-12-21T25:00:00-0300')],
+    ['a REP-P', `0000003447${'0'.repeat(127)}\r`]
+  ])('Refuses a punch of %s instead of leaving it out', (_, line) => {
+    expect(() => parseAfd([createLine(), line].join('\n'))).toThrow(
+      UnknownAfdPunchError
+    )
   })
 
   test('Keeps the records in the file order', () => {
@@ -74,13 +109,14 @@ describe('mapParsedAfdToPunchRecordCreateMany', () => {
 
     const [punchRecord] = mapParsedAfdToPunchRecordCreateMany([record], {
       companyId,
-      deviceId
+      deviceId,
+      users: [{ id: 'maria', pis: '012345678901', cpf: null }]
     })
 
     expect(punchRecord).toEqual({
       companyId,
       deviceId,
-      pis: '012345678901',
+      userId: 'maria',
       datetime: new Date('2025-12-31T23:59:00.000Z'),
       afdDatetime: new Date('2025-12-31T23:59:00.000Z'),
       nsr: 344,
@@ -88,12 +124,42 @@ describe('mapParsedAfdToPunchRecordCreateMany', () => {
       hexadecimalCheckDigit: '687a'
     })
   })
+
+  test('Gives the punches of both layouts to the same employee', () => {
+    const records = parseAfd([createLine(), createCpfLine()].join('\n'))
+
+    const punchRecords = mapParsedAfdToPunchRecordCreateMany(records, {
+      companyId: crypto.randomUUID(),
+      deviceId: crypto.randomUUID(),
+      users: [{ id: 'maria', pis: '012345678901', cpf: '52998224725' }]
+    })
+
+    expect(punchRecords.map(({ userId }) => userId)).toEqual(['maria', 'maria'])
+  })
 })
 
 describe('parseAfdEmployeeRecords', () => {
   test('Parses the operation, the PIS and the name of an employee record', () => {
     expect(parseAfdEmployeeRecords(createEmployeeLine())).toEqual([
-      { nsr: 125, operation: 'I', pis: '012345678901', name: 'Maria da Silva' }
+      {
+        nsr: 125,
+        operation: 'I',
+        pis: '012345678901',
+        cpf: null,
+        name: 'Maria da Silva'
+      }
+    ])
+  })
+
+  test('Parses the CPF of an employee record of Portaria 671', () => {
+    expect(parseAfdEmployeeRecords(createCpfEmployeeLine())).toEqual([
+      {
+        nsr: 125,
+        operation: 'I',
+        pis: null,
+        cpf: '52998224725',
+        name: 'Maria da Silva'
+      }
     ])
   })
 
@@ -109,6 +175,7 @@ describe('parseAfdEmployeeRecords', () => {
 })
 
 describe('getFormerUsersToCreate', () => {
+  const ana = { name: 'Ana', pis: null, cpf: null, status: 'registered' }
   const companyId = crypto.randomUUID()
 
   test('Creates one dismissed user per PIS that no saved user has', () => {
@@ -123,7 +190,7 @@ describe('getFormerUsersToCreate', () => {
       employeeRecords: parseAfdEmployeeRecords(
         createEmployeeLine({ pis: '000000000002', name: 'Ana' })
       ),
-      users: [{ pis: '000000000001' }],
+      users: [{ ...ana, pis: '000000000001' }],
       companyId
     })
 
@@ -165,18 +232,67 @@ describe('getFormerUsersToCreate', () => {
       companyId
     })
 
-    expect(user.name).toBe(getPlaceholderName('000000000003'))
+    expect(user.name).toBe(
+      getPlaceholderName({ pis: '000000000003', cpf: null })
+    )
+  })
+
+  test('Creates a dismissed user for a CPF nobody has', () => {
+    const [user] = getFormerUsersToCreate({
+      records: parseAfd(createCpfLine()),
+      employeeRecords: [],
+      users: [],
+      companyId
+    })
+
+    expect(user).toMatchObject({
+      pis: null,
+      cpf: '52998224725',
+      name: getPlaceholderName({ pis: null, cpf: '52998224725' }),
+      status: 'dismissed'
+    })
+  })
+
+  test('Refuses a CPF nobody has when an active employee of the same name has none', () => {
+    expect(() =>
+      getFormerUsersToCreate({
+        records: parseAfd(createCpfLine()),
+        employeeRecords: parseAfdEmployeeRecords(createCpfEmployeeLine('ANA')),
+        users: [ana],
+        companyId
+      })
+    ).toThrow(DeviceUserWithoutCpfError)
   })
 
   test('Creates nothing when every PIS is saved', () => {
     const users = getFormerUsersToCreate({
       records: parseAfd(createLine()),
       employeeRecords: [],
-      users: [{ pis: '012345678901' }],
+      users: [{ ...ana, pis: '012345678901' }],
       companyId
     })
 
     expect(users).toEqual([])
+  })
+})
+
+describe('assertNoMissingCpf', () => {
+  const joao = { name: 'João  da Silva', cpf: null, status: 'registered' }
+
+  test('Compares the names without the case, the accents and the extra spaces', () => {
+    expect(() =>
+      assertNoMissingCpf([{ name: 'JOAO DA SILVA', pis: null }], [joao])
+    ).toThrow(DeviceUserWithoutCpfError)
+  })
+
+  test.each([
+    ['someone identified by the PIS', { pis: '1' }, joao],
+    ['a dismissed employee', { pis: null }, { ...joao, status: 'dismissed' }],
+    ['an employee with a CPF', { pis: null }, { ...joao, cpf: '52998224725' }]
+  ])('Lets %s through', (_, documents, user) => {
+    expect(() =>
+      assertNoMissingCpf([{ name: joao.name, ...documents }], [user])
+    ).not.toThrow()
   })
 })
 
@@ -191,7 +307,9 @@ describe('filterDiscardedRecords', () => {
 
   test('Skips the punches of a discarded PIS up to the NSR of the discard', () => {
     expect(
-      filterDiscardedRecords(records, [{ pis: '012345678901', untilNsr: 15 }])
+      filterDiscardedRecords(records, [
+        { pis: '012345678901', cpf: null, untilNsr: 15 }
+      ])
         .map(({ nsr }) => nsr)
         .toSorted((a, b) => a - b)
     ).toEqual([15, 20])
@@ -203,16 +321,18 @@ describe('filterDiscardedRecords', () => {
 
   test('Keeps every punch of a PIS discarded before the company had any', () => {
     expect(
-      filterDiscardedRecords(records, [{ pis: '012345678901', untilNsr: null }])
+      filterDiscardedRecords(records, [
+        { pis: '012345678901', cpf: null, untilNsr: null }
+      ])
     ).toHaveLength(3)
   })
 })
 
 describe('filterAfterDate', () => {
   const records = [
-    { nsr: 1, date: '31122025' },
-    { nsr: 2, date: '01012026' },
-    { nsr: 3, date: '02012026' }
+    { nsr: 1, date: '2025-12-31' },
+    { nsr: 2, date: '2026-01-01' },
+    { nsr: 3, date: '2026-01-02' }
   ]
 
   test('Skips the punches after the end date, comparing across the years', () => {
@@ -228,9 +348,9 @@ describe('filterAfterDate', () => {
 
 describe('filterBeforeDate', () => {
   const records = [
-    { nsr: 1, date: '30122025' },
-    { nsr: 2, date: '31122025' },
-    { nsr: 3, date: '01012026' }
+    { nsr: 1, date: '2025-12-30' },
+    { nsr: 2, date: '2025-12-31' },
+    { nsr: 3, date: '2026-01-01' }
   ]
 
   test('Skips the punches before the start date, comparing across the years', () => {

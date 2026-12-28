@@ -1,7 +1,5 @@
-import { isPIS } from 'validation-br'
 import { z } from 'zod'
 
-import { PIS_LENGTH } from '@/constants/length'
 import { dayjs } from '@/infra/dayjs'
 import { TIME_PATTERN } from '@/infra/time'
 
@@ -9,19 +7,13 @@ import { REASON_MAX_LENGTH } from './utils'
 
 const isValidDate = (date: string): boolean => dayjs(date).isValid()
 
-const pisSchema = z
-  .string()
-  .refine((value) => isPIS(value) || value.length === PIS_LENGTH, {
-    message: `PIS inválido`
-  })
-
 const dateSchema = z.string().refine((value) => isValidDate(value), {
   message: 'Data deve estar no formato yyyy-mm-dd'
 })
 
 export const createNonExistentInAfdSchema = z.object({
   companyId: z.uuid(),
-  pis: pisSchema,
+  userId: z.uuidv4(),
   datetime: z.coerce.date()
 })
 
@@ -53,14 +45,14 @@ export const updateManySchema = z.array(updateSchema).nonempty()
 
 export const findManyParamsSchema = z.object({
   companyId: z.uuid(),
-  pis: pisSchema.nullish(),
+  userId: z.uuidv4().nullish(),
   initialDate: dateSchema.nullish(),
   finalDate: dateSchema.nullish()
 })
 
 export const findManyByDayParamsSchema = z.object({
   companyId: z.uuid(),
-  pis: pisSchema,
+  userId: z.uuidv4(),
   initialDate: dateSchema,
   finalDate: dateSchema
 })
@@ -109,7 +101,7 @@ export const treatmentReferenceSchema =
 
 export const findHistoryParamsSchema = z.object({
   companyId: z.uuidv4(),
-  pisList: z.array(pisSchema),
+  userIds: z.array(z.uuidv4()),
   recordIds: z.array(z.string()),
   initialDate: dateSchema,
   finalDate: dateSchema

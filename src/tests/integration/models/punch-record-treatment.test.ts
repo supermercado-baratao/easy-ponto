@@ -35,7 +35,7 @@ const devicePunch = async (datetime: string, nsr: number) => {
     {
       companyId,
       deviceId,
-      pis: user.pis,
+      userId: user.id,
       datetime: new Date(datetime),
       afdDatetime: new Date(datetime),
       nsr,
@@ -63,7 +63,7 @@ const toTimes = (records: { datetime: Date }[]): string[] =>
 const findHistory = async (date: string, recordIds: string[] = []) =>
   await punchRecordModel.findHistory({
     companyId,
-    pisList: [user.pis],
+    userIds: [user.id],
     recordIds,
     initialDate: date,
     finalDate: date
@@ -421,7 +421,7 @@ describe('Punch record treatment', () => {
       expect(
         await punchRecordModel.findHistory({
           companyId: otherCompanyId,
-          pisList: [user.pis],
+          userIds: [user.id],
           recordIds: [record.id],
           initialDate: '2026-11-16',
           finalDate: '2026-11-16'

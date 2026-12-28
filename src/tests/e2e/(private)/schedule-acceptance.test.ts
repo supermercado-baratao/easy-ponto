@@ -27,7 +27,7 @@ test.beforeAll(async () => {
     ['08:30', '12:00', '13:00', '17:30'].map((time, index) => ({
       companyId,
       deviceId,
-      pis: user.pis,
+      userId: user.id,
       datetime: new Date(`${DATE}T${time}:00Z`),
       afdDatetime: new Date(`${DATE}T${time}:00Z`),
       nsr: FIRST_NSR + index,
@@ -42,7 +42,7 @@ test.describe('Schedule acceptance', () => {
     page
   }) => {
     await page.goto(
-      `/registros-de-ponto?${new URLSearchParams({ pis: user.pis, inicio: DATE, fim: DATE })}`
+      `/registros-de-ponto?${new URLSearchParams({ funcionario: user.id, inicio: DATE, fim: DATE })}`
     )
     const table = page.getByRole('table', { name: 'Registros de ponto' })
     const menu = page.getByRole('button', { name: 'Ações de 07/02/2024' })

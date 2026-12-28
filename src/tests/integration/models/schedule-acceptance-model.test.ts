@@ -66,7 +66,7 @@ beforeAll(async () => {
       punches.map((datetime) => ({
         companyId,
         deviceId: device.id,
-        pis: user.pis,
+        userId: user.id,
         datetime: new Date(`${datetime}:00Z`),
         afdDatetime: new Date(`${datetime}:00Z`),
         nsr: ++nsr,

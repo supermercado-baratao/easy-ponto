@@ -28,7 +28,7 @@ test.beforeAll(async () => {
   await punchRecordModel.createManyNonExistentInAfd(
     ['07:30', '11:00', '13:00', '17:00'].map((time) => ({
       companyId,
-      pis: present.pis,
+      userId: present.id,
       datetime: new Date(`${DATE}T${time}:00.000Z`),
       reason: 'Esqueceu de bater o ponto'
     }))

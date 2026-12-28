@@ -18,9 +18,12 @@ export const hashRecord = (line: string): string =>
 export const parseSequence = (afd: string): TAfdSequenceRecord[] =>
   getRecordLines(afd).map((line) => ({ nsr: Number(line.slice(0, 9)), line }))
 
-// Every record of the AFD has the date it was written after its type, as ddmmyyyy
+// Every record of the AFD has the date it was written after its type, as ddmmyyyy or, in the layout of
+// Portaria 671, as yyyy-mm-dd (#340)
 export const getRecordDate = (line: string): string =>
-  `${line.slice(14, 18)}-${line.slice(12, 14)}-${line.slice(10, 12)}`
+  line[14] === '-'
+    ? line.slice(10, 20)
+    : `${line.slice(14, 18)}-${line.slice(12, 14)}-${line.slice(10, 12)}`
 
 const checkContiguous = (records: TAfdSequenceRecord[]): void => {
   for (let index = 1; index < records.length; index++) {

@@ -5,8 +5,11 @@ import { ADMIN_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { DeviceSwapPendingError } from '@/models/synchronization/errors'
 import { synchronizationModel } from '@/models/synchronization/model'
+import { userModel } from '@/models/user/model'
+import { deviceUsers } from '@/tests/_mocks/device-users'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { SIGNED_OUT_STORAGE_STATE } from '@/tests/_utils/e2e-auth'
 import {
@@ -15,6 +18,8 @@ import {
   startSynchronization
 } from '@/tests/_utils/synchronization'
 import orchestrator from '@/tests/orchestrator'
+
+const withoutCpf = { ...deviceUsers[0], cpf: null }
 
 const NEW_SERIAL_NUMBER = '00000000000000043'
 
@@ -46,6 +51,7 @@ const admin = {
 // A company of its own, so the mocked one keeps its device for the other tests
 test.beforeAll(async () => {
   const company = await companyModel.create(orchestrator.createCompanyData())
+  await userModel.createMany(mapDeviceUserToUser([withoutCpf], company.id))
   await deviceCredentialsModel.upsert(
     {
       model: DEFAULT_DEVICE_MODEL,
@@ -84,6 +90,7 @@ test.describe('Device swap', () => {
       hasText: 'O agente encontrou outro relógio de ponto'
     })
     await expect(alert).toContainText(NEW_SERIAL_NUMBER)
+    await expect(alert.getByRole('listitem')).toHaveText([withoutCpf.name])
 
     await alert.getByRole('button', { name: 'Confirmar a troca' }).click()
     await page

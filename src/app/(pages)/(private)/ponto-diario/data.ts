@@ -122,7 +122,7 @@ export const getDailyAttendancePageData = async (searchParameters: {
       canEdit
         ? punchRecordModel.findHistory({
             companyId,
-            pisList: allRows.map(({ user }) => user.pis),
+            userIds: allRows.map(({ user }) => user.id),
             recordIds: allRows.flatMap(({ day }) =>
               [...day.punchRecords, ...day.disregardedRecords].map(
                 ({ id }) => id
@@ -152,7 +152,7 @@ export const getDailyAttendancePageData = async (searchParameters: {
       punchHistory:
         groupEventsByDay(
           [row.day],
-          events.filter(({ pis }) => pis === row.user.pis)
+          events.filter(({ userId }) => userId === row.user.id)
         )[date] ?? [],
       restBalance: getRestBalanceOfDay(
         restBalances[index],

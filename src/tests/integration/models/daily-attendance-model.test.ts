@@ -38,7 +38,7 @@ beforeAll(async () => {
     { ...fourth, admissionDate: new Date(`${NEXT_DAY}T00:00:00Z`) }
   ])
   const users = await userModel.findManyByCompanyId(companyId)
-  const findByPis = (pis: string): User =>
+  const findByPis = (pis: string | null): User =>
     users.find((user) => user.pis === pis)!
   night = findByPis(first.pis)
   absent = findByPis(second.pis)
@@ -64,7 +64,7 @@ beforeAll(async () => {
     [`${DATE}T22:00`, `${NEXT_DAY}T06:00`].map((datetime, index) => ({
       companyId,
       deviceId: device.id,
-      pis: night.pis,
+      userId: night.id,
       datetime: new Date(`${datetime}:00Z`),
       afdDatetime: new Date(`${datetime}:00Z`),
       nsr: index + 1,

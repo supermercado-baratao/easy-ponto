@@ -15,11 +15,11 @@ const JOURNEY_PUNCH_TIMES = ['07:00', '11:00', '13:00', '17:30']
 
 let users: User[]
 
-const getHref = (pis: string, { initialDate, finalDate } = PERIOD): string =>
-  `/registros-de-ponto?${new URLSearchParams({ pis, inicio: initialDate, fim: finalDate })}`
+const getHref = (userId: string, { initialDate, finalDate } = PERIOD): string =>
+  `/registros-de-ponto?${new URLSearchParams({ funcionario: userId, inicio: initialDate, fim: finalDate })}`
 
 const expectSelectedUser = async (page: Page, user: User): Promise<void> => {
-  await expect(page).toHaveURL(getHref(user.pis))
+  await expect(page).toHaveURL(getHref(user.id))
   await expect(
     page.getByRole('heading', { name: user.name, level: 2 })
   ).toBeAttached()
@@ -34,13 +34,13 @@ test.beforeAll(async () => {
   await punchRecordModel.createManyNonExistentInAfd([
     {
       companyId,
-      pis: users[0].pis,
+      userId: users[0].id,
       datetime: new Date(MANUAL_PUNCH_DATETIME),
       reason: MANUAL_PUNCH_REASON
     },
     ...JOURNEY_PUNCH_TIMES.map((time) => ({
       companyId,
-      pis: users[5].pis,
+      userId: users[5].id,
       datetime: new Date(`2024-01-08T${time}:00.000Z`),
       reason: MANUAL_PUNCH_REASON
     }))
@@ -76,7 +76,7 @@ test.describe('Punch Records Page', () => {
   })
 
   test('Switches the employee through the arrows', async ({ page }) => {
-    await page.goto(getHref(users[0].pis))
+    await page.goto(getHref(users[0].id))
 
     await page
       .getByRole('link', { name: `Próximo funcionário: ${users[1].name}` })
@@ -90,7 +90,7 @@ test.describe('Punch Records Page', () => {
   })
 
   test('Switches the employee through the select', async ({ page }) => {
-    await page.goto(getHref(users[0].pis))
+    await page.goto(getHref(users[0].id))
 
     await page.getByRole('combobox', { name: 'Funcionário' }).click()
     await page.getByRole('option', { name: users[2].name, exact: true }).click()
@@ -101,16 +101,16 @@ test.describe('Punch Records Page', () => {
   test('Filters the punch records by period', async ({ page }) => {
     const period = { initialDate: '2025-11-03', finalDate: '2025-11-07' }
     const user = users[1]
-    await page.goto(getHref(user.pis))
+    await page.goto(getHref(user.id))
 
     await page.getByLabel('Início').fill(period.initialDate)
     await page.getByLabel('Fim').fill(period.finalDate)
     await page.getByRole('button', { name: 'Filtrar' }).click()
 
-    await expect(page).toHaveURL(getHref(user.pis, period))
+    await expect(page).toHaveURL(getHref(user.id, period))
     const days = await punchRecordModel.findManyByDay({
       companyId: await orchestrator.findMockedCompanyId(),
-      pis: user.pis,
+      userId: user.id,
       ...period
     })
     const rows = page
@@ -139,7 +139,7 @@ test.describe('Punch Records Page', () => {
   test('Lets the keyboard reach the scroll area of the records', async ({
     page
   }) => {
-    await page.goto(getHref(users[0].pis))
+    await page.goto(getHref(users[0].id))
     const region = page.getByRole('region', { name: 'Registros de ponto' })
 
     await expect(region).toHaveAttribute('tabindex', '0')
@@ -151,7 +151,7 @@ test.describe('Punch Records Page', () => {
   })
 
   test('Marks the punch records added by hand', async ({ page }) => {
-    await page.goto(getHref(users[0].pis))
+    await page.goto(getHref(users[0].id))
 
     const table = page.getByRole('table', { name: 'Registros de ponto' })
     await expect(table.getByText('* Batida incluída manualmente')).toBeVisible()
@@ -162,7 +162,7 @@ test.describe('Punch Records Page', () => {
       })
     ).toBeVisible()
 
-    await page.goto(getHref(users[1].pis))
+    await page.goto(getHref(users[1].id))
 
     await expect(
       page.getByRole('table', { name: 'Registros de ponto' })
@@ -171,7 +171,7 @@ test.describe('Punch Records Page', () => {
   })
 
   test('Shows the journey of each day', async ({ page }) => {
-    await page.goto(getHref(users[5].pis, JOURNEY_PERIOD))
+    await page.goto(getHref(users[5].id, JOURNEY_PERIOD))
 
     const rows = page
       .getByRole('table', { name: 'Registros de ponto' })

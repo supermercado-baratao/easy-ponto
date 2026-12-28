@@ -108,6 +108,12 @@ describe('getRecordDate', () => {
       '2023-02-13'
     )
   })
+
+  test('Reads the date of a record of Portaria 671', () => {
+    expect(
+      getRecordDate('00000000732026-12-21T16:57:00-0300052998224725687a')
+    ).toBe('2026-12-21')
+  })
 })
 
 describe('checkPeriodSequence', () => {

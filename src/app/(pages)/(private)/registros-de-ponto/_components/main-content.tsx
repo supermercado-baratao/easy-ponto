@@ -97,7 +97,7 @@ export const MainContent = ({
       {user ? (
         <>
           <UserHeader users={users} user={user} period={period} />
-          <PeriodFilter pis={user.pis} period={period} />
+          <PeriodFilter userId={user.id} period={period} />
           <JustificationProvider types={justificationTypes}>
             <PunchRecordsTable
               days={days}

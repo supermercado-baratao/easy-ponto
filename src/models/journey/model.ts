@@ -206,7 +206,7 @@ const findUserDays = async ({
   ])
   const days = calculateDays({
     days: await punchRecordModel.findManyByDay(
-      { companyId, pis: user.pis, ...calculatedPeriod },
+      { companyId, userId: user.id, ...calculatedPeriod },
       { shiftDays, maxContinuousWork: rules.journeyRules.maxContinuousWork }
     ),
     shiftDays,
@@ -268,7 +268,7 @@ const findCompanyDays = async ({
       companyId,
       initialDate: dayjs(surroundingPeriod.initialDate).startOf('day').toDate(),
       finalDate: dayjs(surroundingPeriod.finalDate).endOf('day').toDate(),
-      pisList: users.map(({ pis }) => pis)
+      userIds: users.map(({ id }) => id)
     }),
     shiftAssignmentModel.findCompanyDays({
       companyId,
@@ -306,7 +306,7 @@ const findCompanyDays = async ({
   const byUserId = <T extends { userId: string }>(
     items: T[]
   ): Map<string, T[]> => Map.groupBy(items, ({ userId }) => userId)
-  const punchRecordsByPis = Map.groupBy(punchRecords, ({ pis }) => pis)
+  const punchRecordsByUserId = Map.groupBy(punchRecords, ({ userId }) => userId)
   const shiftDaysByUserId = new Map(
     shiftDays.map(({ userId, days }) => [userId, days])
   )
@@ -324,7 +324,7 @@ const findCompanyDays = async ({
       userId: user.id,
       days: calculateDays({
         days: groupByDay(
-          punchRecordsByPis.get(user.pis) ?? [],
+          punchRecordsByUserId.get(user.id) ?? [],
           withDaysBefore(period),
           {
             shiftDays: userShiftDays,

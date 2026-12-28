@@ -64,13 +64,10 @@ import {
 
 const getRecordKey = ({
   companyId,
-  pis,
+  userId,
   datetime
-}: {
-  companyId: string
-  pis: string
-  datetime: Date
-}): string => `${companyId}|${pis}|${datetime.getTime()}`
+}: Pick<PunchRecord, 'companyId' | 'userId' | 'datetime'>): string =>
+  `${companyId}|${userId}|${datetime.getTime()}`
 
 const createNonExistentInAfd = async (
   data: TPunchRecordCreateIncludedData
@@ -85,15 +82,15 @@ const createNonExistentInAfd = async (
 const findNewNonExistentInAfd = async (
   data: TPunchRecordCreateIncludedData[]
 ): Promise<
-  (Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'> & {
+  (Pick<PunchRecord, 'companyId' | 'userId' | 'datetime'> & {
     reason?: string | null
   })[]
 > => {
   if (data.length === 0) return []
   const validData = await createManyIncludedSchema.parseAsync(data)
-  const savedRecords = await punchRecordRepository.findManyByPisList({
+  const savedRecords = await punchRecordRepository.findManyByUserIds({
     companyIds: [...new Set(validData.map(({ companyId }) => companyId))],
-    pisList: [...new Set(validData.map(({ pis }) => pis))]
+    userIds: [...new Set(validData.map(({ userId }) => userId))]
   })
   const seenRecords = new Set(
     savedRecords.map((record) => getRecordKey(record))
@@ -106,16 +103,16 @@ const findNewNonExistentInAfd = async (
   })
 }
 
-const findManyByPisList = async ({
+const findManyByUserIds = async ({
   companyId,
-  pisList
+  userIds
 }: {
   companyId: string
-  pisList: string[]
+  userIds: string[]
 }): Promise<PunchRecord[]> =>
-  await punchRecordRepository.findManyByPisList({
+  await punchRecordRepository.findManyByUserIds({
     companyIds: [companyId],
-    pisList
+    userIds
   })
 
 const createManyNonExistentInAfd = async (
@@ -137,7 +134,7 @@ const createManyExistentsInAfd = async (
 const findMany = async (
   params: TPunchRecordFindManyParams
 ): Promise<PunchRecord[]> => {
-  const { companyId, initialDate, finalDate, pis } =
+  const { companyId, initialDate, finalDate, userId } =
     await findManyParamsSchema.parseAsync(params)
 
   const startOfInitialDay = initialDate ? new Date(initialDate) : undefined
@@ -149,7 +146,7 @@ const findMany = async (
     companyId,
     initialDate: startOfInitialDay,
     finalDate: endOfFinalDay,
-    pis
+    userId
   })
 }
 
@@ -157,11 +154,11 @@ const findManyByDay = async (
   params: TPunchRecordFindManyByDayParams,
   options?: TGroupByDayOptions
 ): Promise<TPunchRecordDay[]> => {
-  const { companyId, pis, ...period } =
+  const { companyId, userId, ...period } =
     await findManyByDayParamsSchema.parseAsync(params)
   const punchRecords = await findMany({
     companyId,
-    pis,
+    userId,
     ...getSurroundingPeriod(period)
   })
   return groupByDay(punchRecords, period, options)
@@ -240,7 +237,7 @@ const assertOpenPeriod = async (
 }
 
 const assertFreeMinute = async (
-  record: Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'>,
+  record: Pick<PunchRecord, 'companyId' | 'userId' | 'datetime'>,
   id?: string
 ): Promise<void> => {
   const saved = await punchRecordRepository.findActiveAt(record)
@@ -286,7 +283,11 @@ const include = async (data: TPunchRecordIncludeData): Promise<PunchRecord> => {
     companyId,
     treatment: 'inclusion'
   })
-  const record = { companyId, pis: user.pis, datetime: toDatetime(date, time) }
+  const record = {
+    companyId,
+    userId: user.id,
+    datetime: toDatetime(date, time)
+  }
   await assertOpenPeriod(companyId, record.datetime)
   await assertFreeMinute(record)
   return await punchRecordRepository.createTreated(
@@ -415,12 +416,12 @@ const restore = async (
 const findHistory = async (
   params: TPunchRecordFindHistoryParams
 ): Promise<PunchRecordEvent[]> => {
-  const { companyId, pisList, recordIds, initialDate, finalDate } =
+  const { companyId, userIds, recordIds, initialDate, finalDate } =
     findHistoryParamsSchema.parse(params)
-  if (pisList.length === 0) return []
+  if (userIds.length === 0) return []
   return await punchRecordRepository.findEvents({
     companyId,
-    pisList,
+    userIds,
     recordIds,
     initialDate: dayjs(initialDate).startOf('day').toDate(),
     finalDate: dayjs(finalDate).endOf('day').toDate()
@@ -440,7 +441,7 @@ export const punchRecordModel = {
   createManyExistentsInAfd,
   findMany,
   findManyByDay,
-  findManyByPisList,
+  findManyByUserIds,
   getMonthPeriod,
   resolvePeriod,
   update,

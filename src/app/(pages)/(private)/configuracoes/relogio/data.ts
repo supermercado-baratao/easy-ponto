@@ -9,6 +9,8 @@ import type {
 } from '@/models/synchronization/types'
 import { synchronizationTokenModel } from '@/models/synchronization-token/model'
 import type { TSynchronizationTokenSummary } from '@/models/synchronization-token/types'
+import { userModel } from '@/models/user/model'
+import { isInactiveUser } from '@/models/user/utils'
 
 import {
   getAgentState,
@@ -26,6 +28,8 @@ type TSynchronizationData = {
   agentState: TAgentState
   nextRun: Date | null
   datetimeCommand: TDeviceCommandSummary | null
+  // Only read while a swap waits for an answer
+  usersWithoutCpf: string[]
 }
 
 type TDeviceSettingsData = {
@@ -47,6 +51,9 @@ export const getDeviceSettingsData = async (): Promise<TDeviceSettingsData> => {
     synchronizationModel.findStatus(companyId),
     deviceCommandModel.findLatestDatetime(companyId)
   ])
+  const users = devices.pendingSerialNumber
+    ? await userModel.findManyByCompanyId(companyId)
+    : []
   const currentDevice = devices.devices.find(
     ({ id }) => id === devices.currentDeviceId
   )
@@ -71,7 +78,10 @@ export const getDeviceSettingsData = async (): Promise<TDeviceSettingsData> => {
         now: new Date()
       }),
       nextRun: getNextAutomaticRun(history),
-      datetimeCommand
+      datetimeCommand,
+      usersWithoutCpf: users
+        .filter((user) => user.cpf === null && !isInactiveUser(user))
+        .map(({ name }) => name)
     }
   }
 }

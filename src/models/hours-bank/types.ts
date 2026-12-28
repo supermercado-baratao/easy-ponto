@@ -88,7 +88,7 @@ export type THoursBankRowTermination = Pick<
 export type THoursBankRow = TBankLedger & {
   userId: string
   name: string
-  pis: string
+  pis: string | null
   previousBalance: number
   absence: number
   salaryAbsence: number

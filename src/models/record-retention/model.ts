@@ -45,7 +45,7 @@ const findPunchRange = async (
   const ranges = await punchRecordRepository.findDatetimeRangesByCompanyId(
     user.companyId
   )
-  const range = ranges.find(({ pis }) => pis === user.pis)
+  const range = ranges.find(({ userId }) => userId === user.id)
   return {
     first: toDate(range?.first ?? null),
     last: toDate(range?.last ?? null)
@@ -79,13 +79,15 @@ const findRetentions = async (
     userRepository.findManyByCompanyId(validCompanyId),
     punchRecordRepository.findDatetimeRangesByCompanyId(validCompanyId)
   ])
-  const lastByPis = new Map(ranges.map(({ pis, last }) => [pis, toDate(last)]))
+  const lastByUserId = new Map(
+    ranges.map(({ userId, last }) => [userId, toDate(last)])
+  )
   return Object.fromEntries(
     users
       .filter(({ status }) => status === 'dismissed')
       .map((user) => [
         user.id,
-        getRetention(user, lastByPis.get(user.pis) ?? null)
+        getRetention(user, lastByUserId.get(user.id) ?? null)
       ])
   )
 }

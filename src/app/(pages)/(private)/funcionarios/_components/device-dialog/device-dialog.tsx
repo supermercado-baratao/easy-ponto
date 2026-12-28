@@ -87,8 +87,9 @@ export const DeviceDialog = ({
           {active && (
             <p className="text-muted-foreground">
               Enviar cadastra o funcionário no relógio, ou altera o cadastro que
-              já está nele, com o nome, o PIS e a matrícula do Easy Ponto. A
-              biometria continua sendo cadastrada no próprio relógio.
+              já está nele, com o nome, o PIS ou o CPF, conforme o relógio, e a
+              matrícula do Easy Ponto. A biometria continua sendo cadastrada no
+              próprio relógio.
             </p>
           )}
           {command && <DeviceCommandStatus command={command} />}

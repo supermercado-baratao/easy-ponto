@@ -185,7 +185,7 @@ export const toSpreadsheetRows = (report: TPeriodTotals): string[][] => {
     ['Funcionário', 'PIS', ...columns.map(({ label }) => label)],
     ...report.rows.map((row) => [
       row.name,
-      row.pis,
+      row.pis ?? '',
       ...columns.map(({ getValue }) => getValue(row))
     ]),
     [

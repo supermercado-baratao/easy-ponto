@@ -119,15 +119,15 @@ const CheckSection = ({
 
 const PunchRecordsLink = ({
   name,
-  pis,
+  userId,
   date
 }: {
   name: string
-  pis: string
+  userId: string
   date: string
 }) => (
   <Link
-    href={getPunchRecordsHref({ pis, initialDate: date, finalDate: date })}
+    href={getPunchRecordsHref({ userId, initialDate: date, finalDate: date })}
     target="_blank"
     className="underline underline-offset-4"
   >
@@ -364,12 +364,12 @@ export const PunchesStep = ({
           details={formatCount(oddDays.length, 'dia', 'dias')}
           count={oddDays.length}
         >
-          {oddDays.map(({ userId, name, pis, date, punches }) => (
+          {oddDays.map(({ userId, name, date, punches }) => (
             <li key={`${userId}-${date}`} className="flex flex-col gap-2 py-3">
               <span>
                 {name}, {formatDate(date)}:{' '}
                 {formatTimes(punches.map(({ datetime }) => datetime))}.{' '}
-                <PunchRecordsLink name={name} pis={pis} date={date} />
+                <PunchRecordsLink name={name} userId={userId} date={date} />
               </span>
               {punches.map(
                 (punch) =>
@@ -452,13 +452,15 @@ export const PunchesStep = ({
           details={formatCount(missing.length, 'batida', 'batidas')}
           count={missing.length}
         >
-          {missing.map(({ id: itemId, name, pis, date, datetime, reason }) => (
-            <li key={itemId} className="py-3">
-              {name}, {formatDate(getPunchDate(datetime))} às{' '}
-              {formatTime(datetime)}. Motivo: {formatReason(reason)}.{' '}
-              <PunchRecordsLink name={name} pis={pis} date={date} />
-            </li>
-          ))}
+          {missing.map(
+            ({ id: itemId, name, userId, date, datetime, reason }) => (
+              <li key={itemId} className="py-3">
+                {name}, {formatDate(getPunchDate(datetime))} às{' '}
+                {formatTime(datetime)}. Motivo: {formatReason(reason)}.{' '}
+                <PunchRecordsLink name={name} userId={userId} date={date} />
+              </li>
+            )
+          )}
         </CheckSection>
       </form>
     </StepSection>

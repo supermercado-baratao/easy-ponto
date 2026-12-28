@@ -60,11 +60,11 @@ type TPunchRecordsPageData = {
 }
 
 export const getPunchRecordsPageData = async ({
-  pis,
+  userId,
   initialDate,
   finalDate
 }: {
-  pis?: string
+  userId?: string
   initialDate?: string
   finalDate?: string
 }): Promise<TPunchRecordsPageData> => {
@@ -79,7 +79,7 @@ export const getPunchRecordsPageData = async ({
   const users = savedUsers.toSorted(
     (a, b) => Number(isInactiveUser(a)) - Number(isInactiveUser(b))
   )
-  const user = users.find((user) => user.pis === pis) ?? users[0] ?? null
+  const user = users.find((user) => user.id === userId) ?? users[0] ?? null
   const period = punchRecordModel.resolvePeriod({ initialDate, finalDate })
   const { days, justifications, overtimePercentages, alertLimits } = user
     ? await journeyModel.findUserDays({
@@ -130,7 +130,7 @@ export const getPunchRecordsPageData = async ({
           days,
           await punchRecordModel.findHistory({
             companyId: company.id,
-            pisList: [user.pis],
+            userIds: [user.id],
             recordIds: days.flatMap(({ punchRecords, disregardedRecords }) =>
               [...punchRecords, ...disregardedRecords].map(({ id }) => id)
             ),

@@ -291,7 +291,7 @@ export const BreaksTable = ({
             <TableHead scope="row" className="py-2 font-normal">
               <Link
                 href={getPunchRecordsHref({
-                  pis: row.user.pis,
+                  userId: row.user.id,
                   initialDate: date,
                   finalDate: date
                 })}

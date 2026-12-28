@@ -50,6 +50,9 @@ export const devices = pgTable(
     // kept as a hash to check the device didn't change (#196)
     lastNsr: integer('last_nsr'),
     lastRecordHash: text('last_record_hash'),
+    // Which document the device identifies the employees by, which it says on each synchronization. A clock of
+    // Portaria 671 may export the old layout too, with the CPF where the PIS was (#340)
+    identifier: text('identifier').$type<'pis' | 'cpf'>(),
     replacedAt: datetime('replaced_at'),
     companyId: text('company_id').notNull(),
     ...timestamps()
@@ -431,7 +434,8 @@ export const users = pgTable(
   {
     id: id(),
     name: text('name').notNull(),
-    pis: text('pis').notNull(),
+    // A clock of Portaria 671 identifies the employee by the CPF and has no PIS (#340)
+    pis: text('pis'),
     cpf: text('cpf'),
     code: text('code').notNull(),
     templatesCount: integer('templates_count').notNull(),
@@ -523,7 +527,10 @@ export const punchRecords = pgTable(
   'punch_records',
   {
     id: id(),
-    pis: text('pis').notNull(),
+    // Null only in a punch the previous version saved while this one was being deployed. A later release
+    // fills them again, makes it required and drops the PIS, which new punches no longer have (#340)
+    userId: text('user_id'),
+    pis: text('pis'),
     datetime: datetime('datetime').notNull(),
     afdDatetime: datetime('afd_datetime'),
     nsr: integer('nsr'),
@@ -543,6 +550,15 @@ export const punchRecords = pgTable(
     // The NSR restarts on a new device (#208)
     unique('punch_records_device_id_nsr_key').on(table.deviceId, table.nsr),
     index('punch_records_company_id_pis_idx').on(table.companyId, table.pis),
+    index('punch_records_company_id_user_id_idx').on(
+      table.companyId,
+      table.userId
+    ),
+    foreignKey({
+      name: 'punch_records_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade'),
     foreignKey({
       name: 'punch_records_device_id_fkey',
       columns: [table.deviceId],
@@ -558,7 +574,7 @@ export const punchRecords = pgTable(
 
 // Who treated each punch, when and what changed, for an inspection or a labor claim (#197). A removed punch
 // keeps its events, so `punch_record_id` has no foreign key, and the employee's discard (#170) takes them
-// through the PIS. The actor's name is copied, since the member may leave the company
+// through the employee. The actor's name is copied, since the member may leave the company
 export const punchRecordEvents = pgTable(
   'punch_record_events',
   {
@@ -572,7 +588,9 @@ export const punchRecordEvents = pgTable(
     previousReason: text('previous_reason'),
     actorId: text('actor_id'),
     actorName: text('actor_name').notNull(),
-    pis: text('pis').notNull(),
+    // Like in the punches (#340)
+    userId: text('user_id'),
+    pis: text('pis'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
@@ -581,6 +599,15 @@ export const punchRecordEvents = pgTable(
       table.companyId,
       table.pis
     ),
+    index('punch_record_events_company_id_user_id_idx').on(
+      table.companyId,
+      table.userId
+    ),
+    foreignKey({
+      name: 'punch_record_events_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade'),
     index('punch_record_events_punch_record_id_idx').on(table.punchRecordId),
     foreignKey({
       name: 'punch_record_events_company_id_pis_fkey',
@@ -2096,13 +2123,14 @@ export const signingCertificates = pgTable(
 )
 
 // The AFD of the device keeps the punches of a discarded employee, so the synchronization skips the ones
-// up to `until_nsr` instead of saving them again as a former employee (#170). Only the PIS stays, which
-// the AFD identifies them by, with a row per device, since the NSR restarts on each one (#208)
+// up to `until_nsr` instead of saving them again as a former employee (#170). Only the PIS and the CPF stay,
+// which the AFD identifies them by (#340), with a row per device, since the NSR restarts on each one (#208)
 export const recordDiscards = pgTable(
   'record_discards',
   {
     id: id(),
-    pis: text('pis').notNull(),
+    pis: text('pis'),
+    cpf: text('cpf'),
     deviceId: text('device_id'),
     untilNsr: integer('until_nsr'),
     companyId: text('company_id').notNull(),
@@ -2110,8 +2138,8 @@ export const recordDiscards = pgTable(
     ...timestamps()
   },
   (table) => [
-    unique('record_discards_company_id_pis_device_id_key')
-      .on(table.companyId, table.pis, table.deviceId)
+    unique('record_discards_company_id_pis_cpf_device_id_key')
+      .on(table.companyId, table.pis, table.cpf, table.deviceId)
       .nullsNotDistinct(),
     foreignKey({
       name: 'record_discards_device_id_fkey',
@@ -2209,8 +2237,8 @@ export const synchronizations = pgTable(
 )
 
 // What the editors ask the device through the synchronization agent, which only reaches the device at the
-// store (#231). The PIS of a removal is copied when it is asked, and a registration reads the employee when
-// the agent runs it. The discard of the employee (#170) takes their commands with the PIS. The requester's
+// store (#231). The documents of a removal are copied when it is asked, and a registration reads the employee when
+// the agent runs it. The discard of the employee (#170) takes their commands with the documents. The requester's
 // name is copied, since the member may leave
 export const deviceCommands = pgTable(
   'device_commands',
@@ -2220,6 +2248,7 @@ export const deviceCommands = pgTable(
     status: text('status').notNull().default('pending'),
     userId: text('user_id'),
     pis: text('pis'),
+    cpf: text('cpf'),
     // What a `save-company` sent, read when the agent took it, which becomes the device's copy once it
     // succeeds (#270)
     company: jsonb('company').$type<{

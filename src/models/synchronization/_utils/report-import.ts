@@ -467,7 +467,7 @@ type TPlannedJustification = {
   reviewed: TReviewJustification
 }
 
-type TReportPunch = Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'> & {
+type TReportPunch = Pick<PunchRecord, 'companyId' | 'userId' | 'datetime'> & {
   reason: string
 }
 
@@ -529,12 +529,12 @@ const checkPunches = async ({
   leftOutIds: Set<string>
 }): Promise<{
   punchRecordPlan: TCheckedPlan
-  closed: Pick<PunchRecord, 'pis'>[]
+  closed: Pick<PunchRecord, 'userId'>[]
   check: TPunchCheck | null
   oddDays: number
 }> => {
   const chosen = resolveChosenReasons(chosenReasons, reasons)
-  const usersByPis = new Map(users.map((user) => [user.pis, user]))
+  const usersById = new Map(users.map((user) => [user.id, user]))
   const [{ journeyRules }, shiftDays] = await Promise.all([
     journeyRulesModel.findByCompanyId(companyId),
     shiftAssignmentModel.findCompanyDays({
@@ -553,7 +553,9 @@ const checkPunches = async ({
     isClosed
   )
 
-  const userRecords = savedRecords.filter(({ pis }) => usersByPis.has(pis))
+  const userRecords = savedRecords.filter(
+    ({ userId }) => userId !== null && usersById.has(userId)
+  )
   const savedIncluded = userRecords.filter((record) => {
     const date = getPunchDate(record.datetime)
     return (
@@ -572,9 +574,12 @@ const checkPunches = async ({
       sources.get(id) === 'import' ||
       (!sources.has(id) && reason === legacyReason)
   )
-  const getUser = (pis: string): User => usersByPis.get(pis)!
-  const getId = ({ pis, datetime }: { pis: string; datetime: Date }): string =>
-    getPunchId({ userId: getUser(pis).id, datetime })
+  const getUser = (userId: string | null): User => usersById.get(userId!)!
+  const getId = ({
+    userId,
+    datetime
+  }: Pick<PunchRecord, 'userId' | 'datetime'>): string =>
+    getPunchId({ userId: userId!, datetime })
   const punchRecordPlan = applyPunchChoices({
     plan,
     changeable,
@@ -583,27 +588,31 @@ const checkPunches = async ({
     leftOut: leftOutIds
   })
 
-  const toRecord = (pis: string, datetime: Date): PunchRecord =>
+  const toRecord = (userId: string | null, datetime: Date): PunchRecord =>
     ({
-      id: getId({ pis, datetime }),
+      id: getId({ userId, datetime }),
       companyId,
-      pis,
+      userId,
       datetime,
       disregardedAt: null
     }) as PunchRecord
   const disregardedIds = new Set(plan.disregard.map(({ id }) => id))
   const clockRecords = reportClock.flatMap(({ user, datetime }) =>
-    user ? toRecord(user.pis, datetime) : []
+    user ? toRecord(user.id, datetime) : []
   )
-  const listPunches = (create: TReportPunch[]): Map<string, PunchRecord[]> =>
+  const listPunches = (
+    create: TReportPunch[]
+  ): Map<string | null, PunchRecord[]> =>
     Map.groupBy(
       mergePunches({
         saved: userRecords,
         disregardedIds,
-        created: create.map(({ pis, datetime }) => toRecord(pis, datetime)),
+        created: create.map(({ userId, datetime }) =>
+          toRecord(userId, datetime)
+        ),
         reportClock: clockRecords
       }),
-      ({ pis }) => pis
+      ({ userId }) => userId
     )
   const shiftDaysByUserId = new Map(
     shiftDays.map(({ userId, days }) => [userId, days])
@@ -611,12 +620,12 @@ const checkPunches = async ({
   // A day that isn't over still waits for its punches
   const yesterday = wallClockNow().subtract(1, 'day').format('YYYY-MM-DD')
   const listDays = (
-    punches: Map<string, PunchRecord[]>
+    punches: Map<string | null, PunchRecord[]>
   ): { user: User; days: TPunchRecordDay[] }[] =>
     users.map((user) => ({
       user,
       days: groupByDay(
-        punches.get(user.pis) ?? [],
+        punches.get(user.id) ?? [],
         { initialDate: period.startDate, finalDate: period.endDate },
         {
           shiftDays: shiftDaysByUserId.get(user.id) ?? [],
@@ -645,12 +654,12 @@ const checkPunches = async ({
   const changeableIds = new Set(changeable.map(({ id }) => id))
   const reportIds = new Set(included.map((record) => getId(record)))
   const toChecked = (
-    { pis, datetime }: Pick<PunchRecord, 'pis' | 'datetime'>,
+    { userId, datetime }: Pick<PunchRecord, 'userId' | 'datetime'>,
     fields: Pick<TCheckedPunch, 'reason' | 'isSaved' | 'canChange'>
   ): TCheckedPunch => ({
-    id: getId({ pis, datetime }),
-    userId: getUser(pis).id,
-    name: getUser(pis).name,
+    id: getId({ userId, datetime }),
+    userId: getUser(userId).id,
+    name: getUser(userId).name,
     datetime,
     ...fields
   })
@@ -681,15 +690,15 @@ const checkPunches = async ({
         )
       ]
     }).filter(({ punches }) => punches.some(({ canChange }) => canChange)),
-    nearby: plan.create.flatMap(({ pis, datetime }) => {
+    nearby: plan.create.flatMap(({ userId, datetime }) => {
       const others = findNearbyTimes(
         datetime,
-        (punches.get(pis) ?? []).map((record) => record.datetime)
+        (punches.get(userId) ?? []).map((record) => record.datetime)
       )
       return others.length > 0
         ? {
-            id: getId({ pis, datetime }),
-            name: getUser(pis).name,
+            id: getId({ userId, datetime }),
+            name: getUser(userId).name,
             date: getPunchDate(datetime),
             datetime,
             others
@@ -702,7 +711,6 @@ const checkPunches = async ({
         .map(({ date, punchRecords }) => ({
           userId: user.id,
           name: user.name,
-          pis: user.pis,
           date,
           punches: punchRecords.map(({ id, datetime }) => ({
             id: createdIds.has(id) ? id : null,
@@ -729,10 +737,10 @@ const checkPunches = async ({
     missing: changeable
       .filter((record) => !reportIds.has(getId(record)))
       .toSorted((a, b) => a.datetime.getTime() - b.datetime.getTime())
-      .map(({ id, pis, datetime, reason }) => ({
+      .map(({ id, userId, datetime, reason }) => ({
         id,
-        name: getUser(pis).name,
-        pis,
+        name: getUser(userId).name,
+        userId: getUser(userId).id,
         date: dayById.get(id) ?? getPunchDate(datetime),
         datetime,
         reason
@@ -901,9 +909,9 @@ const planImport = async ({
       }),
       matchedUsers.length > 0
         ? // Every employee, since the punches of the others tell whether the clock was working (#343)
-          punchRecordModel.findManyByPisList({
+          punchRecordModel.findManyByUserIds({
             companyId,
-            pisList: users.map(({ pis }) => pis)
+            userIds: users.map(({ id }) => id)
           })
         : [],
       userEmploymentRepository.findManyByUserIds(userIds)
@@ -1025,9 +1033,14 @@ const planImport = async ({
     datetime: Date,
     treatment: TPunchTreatment,
     motive: string
-  ): { companyId: string; pis: string; datetime: Date; reason: string } => ({
+  ): {
+    companyId: string
+    userId: string
+    datetime: Date
+    reason: string
+  } => ({
     companyId,
-    pis: matches.get(employeeName)!.pis,
+    userId: matches.get(employeeName)!.id,
     datetime,
     reason: punchReasons.reasonsByMotive.get(
       `${treatment}|${getMotiveKey(motive)}`
@@ -1106,28 +1119,34 @@ const planImport = async ({
   }))
   const changedUsers = updates.filter(({ changes }) => changes.length > 0)
 
-  const pisById = new Map(savedRecords.map(({ id, pis }) => [id, pis]))
-  const countByPis = (pisList: (string | undefined)[]): Map<string, number> => {
+  const userIdByRecordId = new Map(
+    savedRecords.map(({ id, userId }) => [id, userId])
+  )
+  const countByUserId = (
+    ids: (string | null | undefined)[]
+  ): Map<string, number> => {
     const counts = new Map<string, number>()
-    for (const pis of pisList) {
-      if (pis) counts.set(pis, (counts.get(pis) ?? 0) + 1)
+    for (const id of ids) {
+      if (id) counts.set(id, (counts.get(id) ?? 0) + 1)
     }
     return counts
   }
   const punchCounts = {
-    created: countByPis(punchRecordPlan.create.map(({ pis }) => pis)),
-    updated: countByPis(
-      punchRecordPlan.updateReasons.map(({ id }) => pisById.get(id))
+    created: countByUserId(punchRecordPlan.create.map(({ userId }) => userId)),
+    updated: countByUserId(
+      punchRecordPlan.updateReasons.map(({ id }) => userIdByRecordId.get(id))
     ),
-    disregarded: countByPis(
-      punchRecordPlan.disregard.map(({ id }) => pisById.get(id))
+    disregarded: countByUserId(
+      punchRecordPlan.disregard.map(({ id }) => userIdByRecordId.get(id))
     ),
-    unchanged: countByPis(punchRecordPlan.unchanged.map(({ pis }) => pis)),
-    notFound: countByPis(
-      punchRecordPlan.skippedDisregards.map(({ pis }) => pis)
+    unchanged: countByUserId(
+      punchRecordPlan.unchanged.map(({ userId }) => userId)
     ),
-    closed: countByPis(closedPunches.map(({ pis }) => pis)),
-    leftOut: countByPis(punchRecordPlan.leftOut.map(({ pis }) => pis))
+    notFound: countByUserId(
+      punchRecordPlan.skippedDisregards.map(({ userId }) => userId)
+    ),
+    closed: countByUserId(closedPunches.map(({ userId }) => userId)),
+    leftOut: countByUserId(punchRecordPlan.leftOut.map(({ userId }) => userId))
   }
 
   // A report without the registration keeps the saved one
@@ -1146,16 +1165,16 @@ const planImport = async ({
       changes
     })),
     punches: matchedUsers
-      .map(({ id, name, pis }) => ({
+      .map(({ id, name }) => ({
         userId: id,
         name,
-        created: punchCounts.created.get(pis) ?? 0,
-        updated: punchCounts.updated.get(pis) ?? 0,
-        disregarded: punchCounts.disregarded.get(pis) ?? 0,
-        unchanged: punchCounts.unchanged.get(pis) ?? 0,
-        notFound: punchCounts.notFound.get(pis) ?? 0,
-        closed: punchCounts.closed.get(pis) ?? 0,
-        leftOut: punchCounts.leftOut.get(pis) ?? 0
+        created: punchCounts.created.get(id) ?? 0,
+        updated: punchCounts.updated.get(id) ?? 0,
+        disregarded: punchCounts.disregarded.get(id) ?? 0,
+        unchanged: punchCounts.unchanged.get(id) ?? 0,
+        notFound: punchCounts.notFound.get(id) ?? 0,
+        closed: punchCounts.closed.get(id) ?? 0,
+        leftOut: punchCounts.leftOut.get(id) ?? 0
       }))
       .filter((row) =>
         Object.values(row).some(
@@ -1291,13 +1310,13 @@ export const importFile = async ({
       punchRecords: punchRecordPlan.create.map((record) => {
         const {
           companyId,
-          pis,
+          userId,
           datetime,
           reason = null
         } = createIncludedSchema.parse(record)
         const { previousReason } = record
         return {
-          data: { companyId, pis, datetime, reason, origin: 'included' },
+          data: { companyId, userId, datetime, reason, origin: 'included' },
           event: toEvent({
             action: 'include',
             datetime,

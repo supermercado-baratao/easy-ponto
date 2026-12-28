@@ -39,7 +39,7 @@ const execute = async (
       return
     }
     case 'remove-user': {
-      await device.removeUser(command.pis)
+      await device.removeUser({ pis: command.pis, cpf: command.cpf })
       return
     }
     case 'save-company': {

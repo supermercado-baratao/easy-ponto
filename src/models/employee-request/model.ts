@@ -117,12 +117,12 @@ const isClosed = async (companyId: string, date: string): Promise<boolean> =>
   isInClosedPeriod(date, await hoursBankClosingRepository.findLast(companyId))
 
 const isMinuteTaken = async (
-  user: Pick<User, 'companyId' | 'pis'>,
+  user: Pick<User, 'id' | 'companyId'>,
   datetime: Date
 ): Promise<boolean> => {
   const records = await punchRecordRepository.findActiveAt({
     companyId: user.companyId,
-    pis: user.pis,
+    userId: user.id,
     datetime
   })
   return records.length > 0
@@ -556,7 +556,7 @@ const planApproval = async (
     return {
       punchRecord: {
         companyId: user.companyId,
-        pis: user.pis,
+        userId: user.id,
         datetime,
         origin: 'included',
         reason: request.punchReason

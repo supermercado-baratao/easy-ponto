@@ -116,11 +116,11 @@ const createCompany = async (): Promise<string> => {
   return id
 }
 
-const punch = async (pis: string, date: string, ...times: string[]) => {
+const punch = async (userId: string, date: string, ...times: string[]) => {
   for (const time of times) {
     await punchRecordModel.createNonExistentInAfd({
       companyId,
-      pis,
+      userId,
       datetime: new Date(`${date}T${time}:00.000Z`)
     })
   }
@@ -170,10 +170,10 @@ beforeAll(async () => {
     TEST_ACTOR
   )
 
-  await punch(scheduled.pis, '2026-10-05', '07:00', '11:00')
-  await punch(scheduled.pis, '2026-10-06', '07:00', '12:00')
-  await punch(scheduled.pis, '2026-10-09', '07:30', '11:00')
-  await punch(scheduled.pis, '2026-10-10', '07:00', '11:00')
+  await punch(scheduled.id, '2026-10-05', '07:00', '11:00')
+  await punch(scheduled.id, '2026-10-06', '07:00', '12:00')
+  await punch(scheduled.id, '2026-10-09', '07:30', '11:00')
+  await punch(scheduled.id, '2026-10-10', '07:00', '11:00')
 })
 
 describe('Hours Bank Model', () => {
@@ -274,7 +274,7 @@ describe('Hours Bank Model', () => {
       TEST_ACTOR
     )
     firstClosingId = closing.id
-    await punch(scheduled.pis, '2026-10-08', '07:00', '11:00')
+    await punch(scheduled.id, '2026-10-08', '07:00', '11:00')
 
     const report = await hoursBankModel.generate({ companyId, ...FIRST_PERIOD })
     expect(report.closing?.id).toBe(closing.id)
@@ -399,7 +399,7 @@ describe('Hours Bank Model', () => {
         '2026-10-11T06:00'
       ].map((datetime) => ({
         companyId: nightCompanyId,
-        pis: nightEmployee.pis,
+        userId: nightEmployee.id,
         datetime: new Date(`${datetime}:00.000Z`)
       }))
     )
@@ -543,10 +543,10 @@ describe('Hours Bank Overtime Destination', () => {
     ])
 
     companyId = destinationCompanyId
-    await punch(employee.pis, '2026-10-05', '07:00', '14:00')
-    await punch(employee.pis, '2026-10-06', '08:00', '09:00')
+    await punch(employee.id, '2026-10-05', '07:00', '14:00')
+    await punch(employee.id, '2026-10-06', '08:00', '09:00')
     for (const date of ['2026-10-12', '2026-10-19', '2026-10-26']) {
-      await punch(employee.pis, date, '07:00', '11:00')
+      await punch(employee.id, date, '07:00', '11:00')
     }
   })
 
@@ -657,8 +657,8 @@ describe('Hours Bank Balance Limits', () => {
     )
 
     companyId = limitsCompanyId
-    await punch(creditor.pis, '2026-10-05', '07:00', '14:00')
-    await punch(creditor.pis, '2026-10-12', '07:00', '11:00')
+    await punch(creditor.id, '2026-10-05', '07:00', '14:00')
+    await punch(creditor.id, '2026-10-12', '07:00', '11:00')
   })
 
   test('Pays the hours over the ceiling and discounts the ones under the floor, and the closing keeps them', async () => {
@@ -761,7 +761,7 @@ describe('Hours Bank Payments and Salary Absences', () => {
     )
 
     companyId = paymentCompanyId
-    await punch(employee.pis, '2026-10-05', '07:00', '14:00')
+    await punch(employee.id, '2026-10-05', '07:00', '14:00')
   })
 
   test('Pays the oldest balance hours at the amount before the ratio, and edits and removes the payment', async () => {
@@ -946,8 +946,8 @@ describe('Hours Bank Worked Holiday', () => {
     )
 
     companyId = holidayCompanyId
-    await punch(employee.pis, HOLIDAY, '07:00', '11:00')
-    await punch(employee.pis, '2026-11-03', '07:00', '11:00', '13:00', '17:00')
+    await punch(employee.id, HOLIDAY, '07:00', '11:00')
+    await punch(employee.id, '2026-11-03', '07:00', '11:00', '13:00', '17:00')
   })
 
   test('Credits a day of the schedule for the worked holiday and keeps it in the closing', async () => {
@@ -1003,7 +1003,7 @@ describe('Hours Bank Suppressed Break and Rest', () => {
     await punchRecordModel.createManyNonExistentInAfd(
       [...saturday, ...monday].map((datetime) => ({
         companyId: breakCompanyId,
-        pis: employee.pis,
+        userId: employee.id,
         datetime: new Date(`${datetime}:00.000Z`)
       }))
     )
@@ -1088,8 +1088,8 @@ describe('Hours Bank Night Work', () => {
     )
 
     companyId = nightCompanyId
-    await punch(employee.pis, '2026-11-02', '22:00')
-    await punch(employee.pis, '2026-11-03', '06:00')
+    await punch(employee.id, '2026-11-02', '22:00')
+    await punch(employee.id, '2026-11-03', '06:00')
   })
 
   test('Counts the night hours outside the balance and keeps them in the closing', async () => {
@@ -1143,9 +1143,9 @@ describe('Hours Bank Part-Time', () => {
       days: [workday, workday, workday, [], [], [], []]
     })
     companyId = partTimeCompanyId
-    await punch(employee.pis, '2026-11-02', '08:00', '12:00')
-    await punch(employee.pis, '2026-11-03', '08:00', '12:00')
-    await punch(employee.pis, '2026-11-04', '08:00', '12:00')
+    await punch(employee.id, '2026-11-02', '08:00', '12:00')
+    await punch(employee.id, '2026-11-03', '08:00', '12:00')
+    await punch(employee.id, '2026-11-04', '08:00', '12:00')
 
     const { rows } = await hoursBankModel.generate({
       companyId: partTimeCompanyId,
@@ -1256,8 +1256,8 @@ describe('Hours Bank Termination', () => {
     )
 
     companyId = terminationCompanyId
-    await punch(positive.pis, '2026-10-05', '07:00', '13:00')
-    await punch(reverted.pis, '2026-10-05', '07:00', '11:00')
+    await punch(positive.id, '2026-10-05', '07:00', '13:00')
+    await punch(reverted.id, '2026-10-05', '07:00', '11:00')
   })
 
   test('Requires a dismissal date after the last closing and until today', async () => {
@@ -1611,10 +1611,10 @@ describe('Hours Bank Readmission', () => {
     ])
 
     companyId = readmissionCompanyId
-    await punch(readmitted.pis, '2026-10-05', '07:00', '13:00')
-    await punch(readmitted.pis, '2026-10-19', '07:00', '12:00')
-    await punch(readmitted.pis, '2026-10-26', '07:00', '11:00')
-    await punch(undone.pis, '2026-10-05', '07:00', '11:00')
+    await punch(readmitted.id, '2026-10-05', '07:00', '13:00')
+    await punch(readmitted.id, '2026-10-19', '07:00', '12:00')
+    await punch(readmitted.id, '2026-10-26', '07:00', '11:00')
+    await punch(undone.id, '2026-10-05', '07:00', '11:00')
   })
 
   test('Readmits only a dismissed employee, after the dismissal and until today', async () => {
@@ -1854,8 +1854,8 @@ describe('Hours Bank Start', () => {
       days: [['07:00', '11:00'], [], [], [], [], [], []]
     })
     companyId = startCompanyId
-    await punch(employee.pis, '2026-10-05', '07:00', '13:00')
-    await punch(employee.pis, '2026-10-12', '07:00', '12:00')
+    await punch(employee.id, '2026-10-05', '07:00', '13:00')
+    await punch(employee.id, '2026-10-12', '07:00', '12:00')
   })
 
   test('Starts the bank from zero on the date, leaving the days before it out', async () => {
@@ -2008,11 +2008,11 @@ describe('Hours Bank Statement', () => {
       TEST_ACTOR
     )
     companyId = statementCompanyId
-    await punch(worker.pis, '2026-09-21', '07:00', '11:00')
-    await punch(worker.pis, '2026-09-28', '07:00', '12:00')
-    await punch(worker.pis, '2026-10-05', '07:30', '11:00')
-    await punch(worker.pis, '2026-10-12', '07:00', '11:00')
-    await punch(worker.pis, '2026-10-19', '07:00', '11:00')
+    await punch(worker.id, '2026-09-21', '07:00', '11:00')
+    await punch(worker.id, '2026-09-28', '07:00', '12:00')
+    await punch(worker.id, '2026-10-05', '07:30', '11:00')
+    await punch(worker.id, '2026-10-12', '07:00', '11:00')
+    await punch(worker.id, '2026-10-19', '07:00', '11:00')
   })
 
   test('Splits the balance of the period by calendar month and says who has no bank', async () => {
@@ -2040,7 +2040,7 @@ describe('Hours Bank Statement', () => {
       },
       TEST_ACTOR
     )
-    await punch(worker.pis, '2026-10-13', '07:00', '11:00')
+    await punch(worker.id, '2026-10-13', '07:00', '11:00')
 
     const statement = await hoursBankModel.findStatement({
       companyId: statementCompanyId,
@@ -2125,10 +2125,10 @@ describe('Hours Bank Odd Punches', () => {
       days: [...Array.from({ length: 6 }, () => ['07:00', '11:00']), []]
     })
     companyId = oddCompanyId
-    await punch(employee.pis, '2026-10-05', '07:00')
-    await punch(employee.pis, '2026-10-06', '07:00', '11:00')
-    await punch(employee.pis, '2026-10-07', '07:00', '09:00', '09:15')
-    await punch(unscheduledEmployee.pis, '2026-10-05', '07:00')
+    await punch(employee.id, '2026-10-05', '07:00')
+    await punch(employee.id, '2026-10-06', '07:00', '11:00')
+    await punch(employee.id, '2026-10-07', '07:00', '09:00', '09:15')
+    await punch(unscheduledEmployee.id, '2026-10-05', '07:00')
   })
 
   test('Warns of the calculated days with odd punches, without blocking the closing', async () => {

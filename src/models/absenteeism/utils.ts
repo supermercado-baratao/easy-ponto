@@ -180,7 +180,7 @@ export const findHolidayWork = (
   users: {
     userId: string
     name: string
-    pis: string
+    pis: string | null
     days: TJourneyDay[]
   }[]
 ): THolidayWork[] => {

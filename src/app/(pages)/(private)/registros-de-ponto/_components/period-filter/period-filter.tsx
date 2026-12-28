@@ -6,10 +6,10 @@ import { Label } from '@/app/components/ui/shadcn/label'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 export const PeriodFilter = ({
-  pis,
+  userId,
   period
 }: {
-  pis: string
+  userId: string
   period: TPunchRecordPeriod
 }) => (
   // The key resets the uncontrolled inputs when the period changes through a link or the history
@@ -20,7 +20,7 @@ export const PeriodFilter = ({
     aria-label="Período"
     className="flex flex-wrap items-end gap-4"
   >
-    <input type="hidden" name="pis" value={pis} />
+    <input type="hidden" name="funcionario" value={userId} />
     <div className="grid gap-2">
       <Label htmlFor="inicio">Início</Label>
       <Input

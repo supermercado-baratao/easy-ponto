@@ -91,7 +91,7 @@ beforeAll(async () => {
     for (const time of ['07:00', '09:00', '09:30', '11:00', '13:00', '17:00']) {
       await punchRecordModel.createNonExistentInAfd({
         companyId,
-        pis: employee.pis,
+        userId: employee.id,
         datetime: new Date(`${date}T${time}:00.000Z`)
       })
     }

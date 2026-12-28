@@ -1,8 +1,11 @@
 import type { DeviceCredentials } from '@/infra/database/types'
 
-import type { DEVICE_MODELS } from './utils'
+import type { DEVICE_IDENTIFIERS, DEVICE_MODELS } from './utils'
 
 export type TDeviceModel = (typeof DEVICE_MODELS)[number]
+
+// The document the device identifies the employees by: the CPF on the ones of Portaria 671 (#340)
+export type TDeviceIdentifier = (typeof DEVICE_IDENTIFIERS)[number]
 
 export type TDeviceCompany = {
   name: string
@@ -15,7 +18,7 @@ export type TDeviceCompany = {
 
 export type TDeviceUser = {
   name: string
-  pis: string
+  pis: string | null
   cpf: string | null
   code: string
   registration: string
@@ -30,11 +33,12 @@ export type TAfdQuery = {
   initialNsr?: number
 }
 
-// What Easy Ponto sends to register or change an employee on the device (#231). The PIS identifies them,
-// like the AFD and the users the device returns
-export type TDeviceUserInput = {
+// What Easy Ponto sends to register or change an employee on the device (#231). Both documents go,
+// since only the device knows which one it identifies them by (#340)
+export type TDeviceUserDocuments = Pick<TDeviceUser, 'pis' | 'cpf'>
+
+export type TDeviceUserInput = TDeviceUserDocuments & {
   name: string
-  pis: string
   registration: string
 }
 
@@ -56,8 +60,9 @@ export type TDeviceAdapter = {
   loadUsers: () => Promise<TDeviceUser[]>
   loadAfd: (query: TAfdQuery) => Promise<string>
   loadSerialNumber: () => Promise<string>
+  loadIdentifier: () => Promise<TDeviceIdentifier>
   saveUser: (user: TDeviceUserInput) => Promise<void>
-  removeUser: (pis: string) => Promise<void>
+  removeUser: (user: TDeviceUserDocuments) => Promise<void>
   saveCompany: (company: TDeviceCompany) => Promise<void>
   setDatetime: (datetime: TDeviceDatetime) => Promise<void>
 }

@@ -135,7 +135,7 @@ export const toSpreadsheetSheets = (report: TAbsenteeism): TSheet[] => {
         ],
         ...report.rows.map((row) => [
           row.name,
-          row.pis,
+          row.pis ?? '',
           ...ABSENTEEISM_COLUMNS.map(({ getValue }) => getValue(row))
         ]),
         [
@@ -170,7 +170,7 @@ export const toSpreadsheetSheets = (report: TAbsenteeism): TSheet[] => {
         ],
         ...report.justificationRows.map((row) => [
           row.name,
-          row.pis,
+          row.pis ?? '',
           ...justificationColumns.map(({ getValue }) => getValue(row.types))
         ])
       ]
@@ -191,7 +191,7 @@ export const toSpreadsheetSheets = (report: TAbsenteeism): TSheet[] => {
             formatDate(date),
             name,
             user.name,
-            user.pis,
+            user.pis ?? '',
             formatMinutes(user.minutes),
             getHolidayWorkNote(user.compensated)
           ])

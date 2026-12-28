@@ -363,7 +363,10 @@ export const HoursReportTable = ({
               <TableCell className={STICKY_COLUMN_CLASS_NAME}>
                 <div className="flex items-center gap-2">
                   <Link
-                    href={getPunchRecordsHref({ pis: row.pis, ...period })}
+                    href={getPunchRecordsHref({
+                      userId: row.userId,
+                      ...period
+                    })}
                     className="underline-offset-4 hover:underline"
                   >
                     {row.name}

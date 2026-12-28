@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   findInvalidAfdLine,
   getAfdRecordLines,
+  hasPisPunch,
   isAfdRecordLine
 } from './afd-file'
 
@@ -11,6 +12,10 @@ const createPunchLine = (nsr = 344): string =>
 
 const createEmployeeLine = (nsr = 125): string =>
   `${nsr.toString().padStart(9, '0')}5130220231555I012345678901${'Maria da Silva'.padEnd(52)}1abc12345678901c3d4`
+
+const CPF_PUNCH_LINE = '00000034432026-12-21T16:57:00-0300052998224725687a'
+
+const CPF_EMPLOYEE_LINE = `00000012552026-12-21T16:57:00-0300I052998224725${'Maria da Silva'.padEnd(52)}1abc12345678901c3d4`
 
 const HEADER = `${'0'.repeat(9)}1${'1'.repeat(100)}`
 
@@ -22,7 +27,14 @@ describe('isAfdRecordLine', () => {
     expect(isAfdRecordLine(createEmployeeLine())).toBe(true)
   })
 
+  test('Accepts the punch and employee records of Portaria 671', () => {
+    expect(isAfdRecordLine(CPF_PUNCH_LINE)).toBe(true)
+    expect(isAfdRecordLine(CPF_EMPLOYEE_LINE)).toBe(true)
+  })
+
   test('Refuses a punch or employee record cut short', () => {
+    expect(isAfdRecordLine(CPF_PUNCH_LINE.slice(0, -1))).toBe(false)
+    expect(isAfdRecordLine(CPF_EMPLOYEE_LINE.slice(0, -1))).toBe(false)
     expect(isAfdRecordLine(createPunchLine().slice(0, -1))).toBe(false)
     expect(isAfdRecordLine(createEmployeeLine().slice(0, -1))).toBe(false)
   })
@@ -65,6 +77,13 @@ describe('findInvalidAfdLine', () => {
     const afd = [createPunchLine(1), 'assinatura'].join('\n')
 
     expect(findInvalidAfdLine(afd)).toBe(2)
+  })
+})
+
+describe('hasPisPunch', () => {
+  test('Tells the old layout from the one of Portaria 671', () => {
+    expect(hasPisPunch(`${createPunchLine()}\r\n`)).toBe(true)
+    expect(hasPisPunch(`${CPF_PUNCH_LINE}\r\n`)).toBe(false)
   })
 })
 

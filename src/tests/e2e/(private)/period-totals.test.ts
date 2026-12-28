@@ -28,7 +28,7 @@ test.beforeAll(async () => {
   await punchRecordModel.createManyNonExistentInAfd(
     ['07:10', '11:00', '13:00', '16:50'].map((time) => ({
       companyId,
-      pis: user.pis,
+      userId: user.id,
       datetime: new Date(`${PERIOD.inicio}T${time}:00.000Z`),
       reason: 'Esqueceu de bater o ponto'
     }))
@@ -67,7 +67,7 @@ test.describe('Period totals', () => {
       row.getByRole('link', { name: `Registros de ponto de ${user.name}` })
     ).toHaveAttribute(
       'href',
-      `/registros-de-ponto?${new URLSearchParams({ pis: user.pis, inicio: PERIOD.inicio, fim: PERIOD.fim })}`
+      `/registros-de-ponto?${new URLSearchParams({ funcionario: user.id, inicio: PERIOD.inicio, fim: PERIOD.fim })}`
     )
   })
 })

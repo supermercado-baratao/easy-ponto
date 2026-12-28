@@ -67,4 +67,48 @@ describe('Control iD API', () => {
       ])
     })
   })
+
+  describe('the user commands', () => {
+    test.each([
+      { identifier: 'pis', field: 'users_pis', hasMode: false },
+      { identifier: 'cpf', field: 'users_cpf', hasMode: true }
+    ] as const)(
+      'Uses the mode of Portaria 671 only to identify by the CPF ($identifier)',
+      async ({ identifier, field, hasMode }) => {
+        const post = vi.fn<(url: string, body: unknown) => Promise<object>>(
+          async () => ({ data: {} })
+        )
+        const api = { post } as unknown as AxiosInstance
+
+        await controlIdApi.loadUsersByDocument(api, 'session', identifier, [1])
+        await controlIdApi.removeUsers(api, 'session', identifier, [1])
+
+        expect(
+          post.mock.calls.map(([url]) => url.includes('mode=671'))
+        ).toEqual([hasMode, hasMode])
+        expect(post.mock.calls.map(([, body]) => body)).toEqual([
+          { [field]: [1] },
+          { users: [1] }
+        ])
+      }
+    )
+  })
+
+  describe('loadIdentifier', () => {
+    test.each([
+      { status: 200, identifier: 'cpf' },
+      { status: 400, identifier: 'pis' }
+    ])(
+      'Answers $identifier when the device answers $status',
+      async ({ status, identifier }) => {
+        const api = {
+          post: vi.fn(async () => ({ status, data: {} }))
+        } as unknown as AxiosInstance
+
+        expect(await controlIdApi.loadIdentifier(api, 'session')).toBe(
+          identifier
+        )
+      }
+    )
+  })
 })

@@ -42,3 +42,29 @@ export const mapDeviceUserToUser = (
     status: DEFAULT_USER_STATUS,
     onDevice: true
   }))
+
+export const matchDeviceUsers = <T extends Pick<User, 'pis' | 'cpf'>>(
+  deviceUsers: TDeviceUser[],
+  users: T[]
+): {
+  matched: { user: T; deviceUser: TDeviceUser }[]
+  unmatched: TDeviceUser[]
+} => {
+  const matched: { user: T; deviceUser: TDeviceUser }[] = []
+  const unmatched: TDeviceUser[] = []
+  for (const deviceUser of deviceUsers) {
+    const { pis, cpf } = deviceUser
+    const user =
+      users.find((user) => pis !== null && user.pis === pis) ??
+      // Two PIS are two registrations, even with the same CPF
+      users.find(
+        (user) =>
+          cpf !== null &&
+          user.cpf === cpf &&
+          (pis === null || user.pis === null)
+      )
+    if (user) matched.push({ user, deviceUser })
+    else unmatched.push(deviceUser)
+  }
+  return { matched, unmatched }
+}

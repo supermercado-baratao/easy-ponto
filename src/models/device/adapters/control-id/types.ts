@@ -19,7 +19,8 @@ export type TControlIdAfdParams = {
 
 export type TControlIdUser = {
   name: string
-  pis: number
+  // Only one of them on a device of Portaria 671
+  pis?: number
   cpf?: number
   code: number
   templates_count: number
@@ -31,7 +32,8 @@ export type TControlIdUser = {
 }
 
 export type TControlIdUserInput = {
-  pis: number
+  pis?: number
+  cpf?: number
   name: string
   registration: number
 }

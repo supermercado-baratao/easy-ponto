@@ -177,11 +177,13 @@ describe('Punch record volume', () => {
     test('Saves nothing when a batch fails', async () => {
       const data = await populate()
       await synchronize('', data)
-      const pis = EMPLOYEES[0].pis
+      const [{ id: userId }] = await userModel.findManyByCompanyId(
+        data.companyId
+      )
       const datetime = new Date('2026-01-01T08:00:00.000Z')
-      const createRecord = (nsr: number, record = pis) => ({
+      const createRecord = (nsr: number, employeeId = userId) => ({
         companyId: data.companyId,
-        pis: record,
+        userId: employeeId,
         datetime,
         afdDatetime: datetime,
         nsr,
@@ -192,11 +194,10 @@ describe('Punch record volume', () => {
         createRecord(index + 1)
       )
 
+      const orphan = createRecord(5001, faker.string.uuid())
+
       await expect(
-        punchRecordModel.createManyExistentsInAfd([
-          ...records,
-          createRecord(5001, '000000000000')
-        ] as never)
+        punchRecordModel.createManyExistentsInAfd([...records, orphan] as never)
       ).rejects.toThrow()
 
       expect(await countRecords()).toBe(0)
@@ -207,9 +208,10 @@ describe('Punch record volume', () => {
     test('Inserts above the parameter limit and ignores saved records', async () => {
       const data = await populate()
       await synchronize('', data)
+      const users = await userModel.findManyByCompanyId(data.companyId)
       const records = Array.from({ length: 20_000 }, (_, index) => ({
         companyId: data.companyId,
-        pis: EMPLOYEES[index % EMPLOYEES.length].pis,
+        userId: users[index % users.length].id,
         datetime: new Date(Date.UTC(2026, 0, 1, 8, index))
       }))
 

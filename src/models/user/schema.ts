@@ -62,12 +62,12 @@ const nameSchema = z
     `Use até ${DEVICE_USER_NAME_MAX_LENGTH} caracteres`
   )
 
+// Optional, since a clock of Portaria 671 identifies the employee by the CPF (#340)
 const pisSchema = z
-  .string({ error: 'Digite o PIS' })
+  .string()
   .transform(toDigits)
-  .refine((pis) => pis.length > 0, 'Digite o PIS')
   .refine((pis) => pis.length <= PIS_LENGTH, 'O PIS tem 11 dígitos')
-  .transform((pis) => pis.padStart(PIS_LENGTH, '0'))
+  .transform((pis) => (pis === '' ? null : pis.padStart(PIS_LENGTH, '0')))
 
 const cpfSchema = z
   .string()
@@ -219,7 +219,7 @@ export const findManyByCompanyIdSchema = z.uuidv4()
 export const createSchema = z.object({
   companyId: z.uuidv4(),
   name: nameSchema,
-  pis: pisSchema,
+  pis: pisSchema.default(null),
   cpf: cpfSchema.default(null),
   registration: registrationSchema.default('0'),
   payrollNumber: optionalText,

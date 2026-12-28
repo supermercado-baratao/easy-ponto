@@ -7,9 +7,9 @@ export const detectUnnamedUsers: TPendingItemDetector<
 > = ({ allUsers, lastPunchDates }) =>
   allUsers
     .filter((user) => hasPlaceholderName(user))
-    .map(({ id, name, pis }) => ({
+    .map(({ id, name }) => ({
       key: `unnamed-user:${id}`,
       type: 'unnamed-user',
-      user: { id, name, pis },
-      lastPunchDate: lastPunchDates.get(pis) ?? null
+      user: { id, name },
+      lastPunchDate: lastPunchDates.get(id) ?? null
     }))

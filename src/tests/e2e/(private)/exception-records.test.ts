@@ -38,7 +38,7 @@ test.describe('Records by exception', () => {
     page
   }) => {
     await page.goto(
-      `/registros-de-ponto?${new URLSearchParams({ pis: user.pis, inicio: DATE, fim: DATE })}`
+      `/registros-de-ponto?${new URLSearchParams({ funcionario: user.id, inicio: DATE, fim: DATE })}`
     )
     const table = page.getByRole('table', { name: 'Registros de ponto' })
     const menu = page.getByRole('button', { name: 'Ações de 02/04/2024' })

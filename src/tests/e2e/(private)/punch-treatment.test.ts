@@ -19,7 +19,7 @@ test.beforeAll(async () => {
     {
       companyId,
       deviceId: await orchestrator.findMockedDeviceId(),
-      pis: user.pis,
+      userId: user.id,
       datetime: new Date(`${DATE}T12:00:00Z`),
       afdDatetime: new Date(`${DATE}T12:00:00Z`),
       nsr: DEVICE_NSR,
@@ -34,7 +34,7 @@ test.describe('Punch treatment', () => {
     page
   }) => {
     await page.goto(
-      `/registros-de-ponto?${new URLSearchParams({ pis: user.pis, inicio: DATE, fim: DATE })}`
+      `/registros-de-ponto?${new URLSearchParams({ funcionario: user.id, inicio: DATE, fim: DATE })}`
     )
     const table = page.getByRole('table', { name: 'Registros de ponto' })
 

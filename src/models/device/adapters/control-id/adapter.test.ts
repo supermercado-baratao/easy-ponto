@@ -26,7 +26,12 @@ const STORE = {
   save: async (): Promise<void> => {}
 }
 
-const INPUT = { name: 'Maria Teste', pis: '012345678901', registration: '42' }
+const INPUT = {
+  name: 'Maria Teste',
+  pis: '012345678901',
+  cpf: '02998224725',
+  registration: '42'
+}
 
 const deviceUser = (fields: Partial<TControlIdUser> = {}): TControlIdUser => ({
   name: 'Maria Teste',
@@ -67,6 +72,7 @@ const createAdapter = (): ReturnType<typeof createControlIdAdapter> =>
 
 describe('Control iD adapter', () => {
   beforeEach(() => {
+    vi.spyOn(controlIdApi, 'loadIdentifier').mockResolvedValue('pis')
     vi.spyOn(controlIdApi, 'addUsers').mockResolvedValue()
     vi.spyOn(controlIdApi, 'updateUsers').mockResolvedValue()
     vi.spyOn(controlIdApi, 'removeUsers').mockResolvedValue()
@@ -79,7 +85,7 @@ describe('Control iD adapter', () => {
 
   describe('saveUser', () => {
     test('Adds an employee the device does not have yet', async () => {
-      vi.spyOn(controlIdApi, 'loadUsersByPis')
+      vi.spyOn(controlIdApi, 'loadUsersByDocument')
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([deviceUser()])
 
@@ -88,13 +94,14 @@ describe('Control iD adapter', () => {
       expect(controlIdApi.addUsers).toHaveBeenCalledWith(
         expect.anything(),
         'session',
+        'pis',
         [{ name: 'Maria Teste', pis: 12_345_678_901, registration: 42 }]
       )
       expect(controlIdApi.updateUsers).not.toHaveBeenCalled()
     })
 
     test('Updates an employee the device already has', async () => {
-      vi.spyOn(controlIdApi, 'loadUsersByPis')
+      vi.spyOn(controlIdApi, 'loadUsersByDocument')
         .mockResolvedValueOnce([deviceUser({ name: 'Maria' })])
         .mockResolvedValueOnce([deviceUser()])
 
@@ -104,8 +111,26 @@ describe('Control iD adapter', () => {
       expect(controlIdApi.addUsers).not.toHaveBeenCalled()
     })
 
+    test('Registers by the CPF on a device that identifies by it', async () => {
+      vi.spyOn(controlIdApi, 'loadIdentifier').mockResolvedValue('cpf')
+      vi.spyOn(controlIdApi, 'loadUsersByDocument')
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          deviceUser({ pis: undefined, cpf: 2_998_224_725 })
+        ])
+
+      await createAdapter().saveUser(INPUT)
+
+      expect(controlIdApi.addUsers).toHaveBeenCalledWith(
+        expect.anything(),
+        'session',
+        'cpf',
+        [{ name: 'Maria Teste', cpf: 2_998_224_725, registration: 42 }]
+      )
+    })
+
     test('Fails when the device does not keep what was sent', async () => {
-      vi.spyOn(controlIdApi, 'loadUsersByPis')
+      vi.spyOn(controlIdApi, 'loadUsersByDocument')
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([deviceUser({ registration: 0 })])
 
@@ -115,7 +140,7 @@ describe('Control iD adapter', () => {
     })
 
     test('Fails when the device does not list the employee after saving', async () => {
-      vi.spyOn(controlIdApi, 'loadUsersByPis').mockResolvedValue([])
+      vi.spyOn(controlIdApi, 'loadUsersByDocument').mockResolvedValue([])
 
       await expect(createAdapter().saveUser(INPUT)).rejects.toThrow(
         DeviceUserNotSavedError
@@ -125,21 +150,38 @@ describe('Control iD adapter', () => {
 
   describe('removeUser', () => {
     test('Removes the employee by the PIS', async () => {
-      vi.spyOn(controlIdApi, 'loadUsersByPis').mockResolvedValue([])
+      vi.spyOn(controlIdApi, 'loadUsersByDocument').mockResolvedValue([])
 
-      await createAdapter().removeUser('012345678901')
+      await createAdapter().removeUser(INPUT)
 
       expect(controlIdApi.removeUsers).toHaveBeenCalledWith(
         expect.anything(),
         'session',
+        'pis',
         [12_345_678_901]
       )
     })
 
-    test('Fails when the device still lists the employee', async () => {
-      vi.spyOn(controlIdApi, 'loadUsersByPis').mockResolvedValue([deviceUser()])
+    test('Removes the employee by the CPF on a device that identifies by it', async () => {
+      vi.spyOn(controlIdApi, 'loadIdentifier').mockResolvedValue('cpf')
+      vi.spyOn(controlIdApi, 'loadUsersByDocument').mockResolvedValue([])
 
-      await expect(createAdapter().removeUser('012345678901')).rejects.toThrow(
+      await createAdapter().removeUser(INPUT)
+
+      expect(controlIdApi.removeUsers).toHaveBeenCalledWith(
+        expect.anything(),
+        'session',
+        'cpf',
+        [2_998_224_725]
+      )
+    })
+
+    test('Fails when the device still lists the employee', async () => {
+      vi.spyOn(controlIdApi, 'loadUsersByDocument').mockResolvedValue([
+        deviceUser()
+      ])
+
+      await expect(createAdapter().removeUser(INPUT)).rejects.toThrow(
         DeviceUserNotRemovedError
       )
     })

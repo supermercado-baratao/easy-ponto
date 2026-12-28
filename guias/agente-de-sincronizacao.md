@@ -92,8 +92,8 @@ O agente avisa no log quando se conecta para receber os pedidos e quando perde a
 
 O Easy Ponto envia ao relógio os funcionários e a hora, sem precisar mexer no próprio relógio:
 
-- Admissão: em `Funcionários`, clique em `Cadastrar funcionário`, preencha o nome, o PIS, o CPF e a matrícula e clique em `Cadastrar`. Depois, no botão `Relógio de ponto` do funcionário, clique em `Enviar para o relógio`. A biometria (digital ou face) continua sendo cadastrada no próprio relógio.
-- Alteração: corrija o nome, o PIS ou a matrícula no cadastro do funcionário e envie-o para o relógio de novo. Até o envio, cada sincronização traz de volta os dados do relógio. O PIS identifica o funcionário no relógio e nas batidas, então só muda antes da primeira batida e com o funcionário fora do relógio.
+- Admissão: em `Funcionários`, clique em `Cadastrar funcionário`, preencha o nome, o CPF, o PIS e a matrícula e clique em `Cadastrar`. Depois, no botão `Relógio de ponto` do funcionário, clique em `Enviar para o relógio`. A biometria (digital ou face) continua sendo cadastrada no próprio relógio.
+- Alteração: corrija o nome, o PIS, o CPF ou a matrícula no cadastro do funcionário e envie-o para o relógio de novo. Até o envio, cada sincronização traz de volta os dados do relógio. Os relógios da Portaria 671 identificam o funcionário pelo CPF, e os anteriores pelo PIS: o Easy Ponto descobre qual é o seu e só envia o funcionário que tem o documento que o relógio usa. O PIS só muda antes da primeira batida e com o funcionário fora do relógio, e o CPF não muda enquanto o funcionário está em um relógio que o usa.
 - Desligamento: no botão `Relógio de ponto` do funcionário, clique em `Remover do relógio`. A remoção apaga também a biometria dele no relógio, e as batidas continuam no Easy Ponto. Ao salvar um desligamento, o Easy Ponto lembra de remover o funcionário do relógio, e `Pendências` lista os desligados que continuam nele.
 - Data e hora: em `Configurações › Relógio de ponto`, na seção "Agente de sincronização", clique em `Acertar data e hora do relógio`. O agente acerta o relógio com a hora de Brasília no momento em que executa o pedido.
 
@@ -107,16 +107,19 @@ Se o agente não consegue ler o relógio (rede, relógio com defeito) ou uma sin
 2. Escolha o arquivo e digite o número de fabricação do relógio de onde ele veio para confirmar.
 3. Clique em `Importar`.
 
+Se o relógio é da Portaria 671, exporte o AFD nesse formato: no formato antigo ele é recusado.
+
 As batidas que já estão no Easy Ponto não se repetem, e os funcionários que só aparecem no arquivo entram como desligados. A importação aparece no histórico como "Arquivo AFD". Ela não resolve o aviso de sincronização atrasada: confira o agente mesmo assim.
 
 ## 8. Troque o relógio
 
 O número de cada registro (NSR) recomeça no relógio novo, então o Easy Ponto guarda as batidas e o último NSR de cada relógio da empresa. Para trocar o relógio:
 
-1. Se possível, sincronize o relógio antigo uma última vez, ou exporte o AFD dele para importar depois.
-2. Em `Configurações › Relógio de ponto`, na seção "Conexão", salve o IP, o login e a senha do relógio novo.
-3. Na próxima sincronização, o agente encontra um número de fabricação diferente e a sincronização é recusada, sem salvar nada. `Configurações › Relógio de ponto` e `Pendências` avisam do relógio encontrado.
-4. Confira o número de fabricação do relógio novo e clique em `Confirmar a troca`. Se o relógio não foi trocado, confira o IP e clique em `Recusar`.
+1. Se o relógio novo é da Portaria 671, preencha antes o CPF de todos os funcionários ativos: ele não conhece o PIS. Enquanto alguém que está no relógio estiver no Easy Ponto sem o CPF, a sincronização é recusada e diz de quem ele falta, para as batidas não irem para um cadastro repetido.
+2. Se possível, sincronize o relógio antigo uma última vez, ou exporte o AFD dele para importar depois.
+3. Em `Configurações › Relógio de ponto`, na seção "Conexão", salve o IP, o login e a senha do relógio novo.
+4. Na próxima sincronização, o agente encontra um número de fabricação diferente e a sincronização é recusada, sem salvar nada. `Configurações › Relógio de ponto` e `Pendências` avisam do relógio encontrado.
+5. Confira o número de fabricação do relógio novo e clique em `Confirmar a troca`. O aviso também lista os funcionários ativos sem CPF, que um relógio da Portaria 671 não reconhece. Se o relógio não foi trocado, confira o IP e clique em `Recusar`.
 
 Depois da troca, a sincronização seguinte lê as batidas do relógio novo a partir da data de início, e as do relógio anterior continuam salvas. O AFD do relógio anterior ainda pode ser importado pelo passo 7, digitando o número de fabricação dele. Se a empresa voltar a usar um relógio anterior, a troca é confirmada do mesmo jeito, e a sincronização continua do último NSR recebido dele.
 
