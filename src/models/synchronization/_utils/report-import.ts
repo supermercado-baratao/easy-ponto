@@ -14,22 +14,36 @@ import type {
   TShiftPatternWithVersions,
   User
 } from '@/infra/database/types'
+import { wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
 import { accountModel } from '@/models/account/model'
 import { companyModel } from '@/models/company/model'
 import { updateSchema as companyUpdateSchema } from '@/models/company/schema'
 import { holidayModel } from '@/models/holiday/model'
 import { findHolidayOnDate } from '@/models/holiday/utils'
+import { isInClosedPeriod } from '@/models/hours-bank/utils'
+import { journeyRulesModel } from '@/models/journey-rules/model'
 import { buildJustificationEvent } from '@/models/justification/model'
 import { createSchema as justificationCreateSchema } from '@/models/justification/schema'
 import { findOverlappingJustification } from '@/models/justification/utils'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { PunchReasonNotFoundError } from '@/models/punch-reason/errors'
 import { punchReasonModel } from '@/models/punch-reason/model'
-import type { TPunchTreatment } from '@/models/punch-reason/utils'
+import {
+  allowsTreatment,
+  type TPunchTreatment
+} from '@/models/punch-reason/utils'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { createIncludedSchema } from '@/models/punch-record/schema'
-import type { TPunchRecordEventData } from '@/models/punch-record/types'
+import type {
+  TPunchRecordDay,
+  TPunchRecordEventData
+} from '@/models/punch-record/types'
+import {
+  getSurroundingPeriod,
+  groupByDay,
+  isIncluded
+} from '@/models/punch-record/utils'
 import {
   buildAssignmentEvent,
   shiftAssignmentModel
@@ -44,14 +58,17 @@ import {
 } from '@/models/shift-pattern/model'
 import { timeCardReportModel } from '@/models/time-card-report/model'
 import type {
+  TReportPeriod,
   TReportSchedule,
   TTimeCardReportFormat
 } from '@/models/time-card-report/types'
 import { buildUserEvent, userModel } from '@/models/user/model'
 import { formatAdmissionDate } from '@/models/user/utils'
+import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import { justificationCodeMappingRepository } from '@/repositories/justification-code-mapping-repository'
 import { justificationRepository } from '@/repositories/justification-repository'
 import { punchReasonMappingRepository } from '@/repositories/punch-reason-mapping-repository'
+import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
 import { synchronizationRepository } from '@/repositories/synchronization-repository'
 import { userEmploymentRepository } from '@/repositories/user-employment-repository'
@@ -59,17 +76,32 @@ import { userEmploymentRepository } from '@/repositories/user-employment-reposit
 import { ImportReviewOutdatedError } from '../errors'
 import { importFileSchema } from '../schema'
 import type {
+  TCheckedPunch,
   TCodeResolutions,
   TFileReview,
   TFileSynchronizationParams,
   TImportReview,
   TMotiveResolutions,
+  TPunchCheck,
   TReportMotive,
   TReviewJustification,
   TReviewLink,
   TScheduleGroup,
   TUnresolvedImport
 } from '../types'
+import {
+  applyPunchChoices,
+  findClockGaps,
+  findNearbyTimes,
+  getJustificationId,
+  getPunchDate,
+  getPunchId,
+  isEmptyCheck,
+  isOddDay,
+  mergePunches,
+  splitClosedPunches,
+  type TCheckedPlan
+} from './punch-check'
 import {
   collectMotives,
   getDisregardedMotive,
@@ -418,11 +450,300 @@ const toReviewLink = (link: TShiftAssignmentWithPattern): TReviewLink => ({
   endDate: link.endDate
 })
 
+type TPlannedJustification = {
+  id: string
+  userId: string
+  reviewed: TReviewJustification
+}
+
+type TReportPunch = Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'> & {
+  reason: string
+}
+
+const resolveChosenReasons = (
+  choices: Record<string, string>,
+  reasons: PunchReason[]
+): Map<string, string> => {
+  const chosen = new Map<string, string>()
+  const errors: z.core.$ZodIssue[] = []
+  for (const [punchId, reasonId] of Object.entries(choices)) {
+    const reason = reasons.find(({ id }) => id === reasonId)
+    if (reason && allowsTreatment(reason, 'inclusion')) {
+      chosen.set(punchId, reason.name)
+      continue
+    }
+    errors.push({
+      code: 'custom',
+      path: ['punchReasons', punchId],
+      message: 'O motivo não foi encontrado',
+      input: reasonId
+    })
+  }
+  if (errors.length > 0) throw new z.ZodError(errors)
+  return chosen
+}
+
+// The check shows the import without any choice, so it stays the same while the editor makes them (#343)
+const checkPunches = async ({
+  companyId,
+  period,
+  users,
+  reportPlan,
+  included,
+  reportClock,
+  reportDisregarded,
+  savedRecords,
+  legacyReason,
+  reasons,
+  wholeDays,
+  chosenReasons,
+  leftOutIds
+}: {
+  companyId: string
+  period: TReportPeriod
+  users: User[]
+  reportPlan: ReturnType<typeof planPunchRecords>
+  included: TReportPunch[]
+  reportClock: { user: User | undefined; datetime: Date }[]
+  reportDisregarded: Date[]
+  savedRecords: PunchRecord[]
+  legacyReason: string
+  reasons: PunchReason[]
+  wholeDays: TPlannedJustification[]
+  chosenReasons: Record<string, string>
+  leftOutIds: Set<string>
+}): Promise<{
+  punchRecordPlan: TCheckedPlan
+  closed: Pick<PunchRecord, 'pis'>[]
+  check: TPunchCheck | null
+  oddDays: number
+}> => {
+  const chosen = resolveChosenReasons(chosenReasons, reasons)
+  const usersByPis = new Map(users.map((user) => [user.pis, user]))
+  const lastClosing = await hoursBankClosingRepository.findLast(companyId)
+  const [{ journeyRules }, shiftDays] = await Promise.all([
+    journeyRulesModel.findByCompanyId(companyId),
+    shiftAssignmentModel.findCompanyDays({
+      companyId,
+      ...getSurroundingPeriod({
+        initialDate: period.startDate,
+        finalDate: period.endDate
+      })
+    })
+  ])
+  const isClosed = (datetime: Date): boolean =>
+    isInClosedPeriod(getPunchDate(datetime), lastClosing)
+  const { plan, closed } = splitClosedPunches(
+    reportPlan,
+    new Map(savedRecords.map((record) => [record.id, record])),
+    isClosed
+  )
+
+  const userRecords = savedRecords.filter(({ pis }) => usersByPis.has(pis))
+  const savedIncluded = userRecords.filter((record) => {
+    const date = getPunchDate(record.datetime)
+    return (
+      isIncluded(record) &&
+      date >= period.startDate &&
+      date <= period.endDate &&
+      !isClosed(record.datetime)
+    )
+  })
+  const sources = await punchRecordRepository.findLastEventSources(
+    savedIncluded.map(({ id }) => id)
+  )
+  // The punches imported before the history (#197) have no event, only the generic text
+  const changeable = savedIncluded.filter(
+    ({ id, reason }) =>
+      sources.get(id) === 'import' ||
+      (!sources.has(id) && reason === legacyReason)
+  )
+  const getUser = (pis: string): User => usersByPis.get(pis)!
+  const getId = ({ pis, datetime }: { pis: string; datetime: Date }): string =>
+    getPunchId({ userId: getUser(pis).id, datetime })
+  const punchRecordPlan = applyPunchChoices({
+    plan,
+    changeable,
+    getId,
+    reasons: chosen,
+    leftOut: leftOutIds
+  })
+
+  const toRecord = (pis: string, datetime: Date): PunchRecord =>
+    ({
+      id: getId({ pis, datetime }),
+      companyId,
+      pis,
+      datetime,
+      disregardedAt: null
+    }) as PunchRecord
+  const disregardedIds = new Set(plan.disregard.map(({ id }) => id))
+  const clockRecords = reportClock.flatMap(({ user, datetime }) =>
+    user ? toRecord(user.pis, datetime) : []
+  )
+  const listPunches = (create: TReportPunch[]): Map<string, PunchRecord[]> =>
+    Map.groupBy(
+      mergePunches({
+        saved: userRecords,
+        disregardedIds,
+        created: create.map(({ pis, datetime }) => toRecord(pis, datetime)),
+        reportClock: clockRecords
+      }),
+      ({ pis }) => pis
+    )
+  const shiftDaysByUserId = new Map(
+    shiftDays.map(({ userId, days }) => [userId, days])
+  )
+  // A day that isn't over still waits for its punches
+  const yesterday = wallClockNow().subtract(1, 'day').format('YYYY-MM-DD')
+  const listDays = (
+    punches: Map<string, PunchRecord[]>
+  ): { user: User; days: TPunchRecordDay[] }[] =>
+    users.map((user) => ({
+      user,
+      days: groupByDay(
+        punches.get(user.pis) ?? [],
+        { initialDate: period.startDate, finalDate: period.endDate },
+        {
+          shiftDays: shiftDaysByUserId.get(user.id) ?? [],
+          maxContinuousWork: journeyRules.maxContinuousWork
+        }
+      )
+    }))
+  const isIncomplete = (day: TPunchRecordDay): boolean =>
+    isOddDay(day) &&
+    day.date <= yesterday &&
+    !isInClosedPeriod(day.date, lastClosing)
+
+  const punches = listPunches(plan.create)
+  const userDays = listDays(punches)
+  const dayById = new Map(
+    userDays.flatMap(({ days }) =>
+      days.flatMap(({ date, punchRecords }) =>
+        punchRecords.map(({ id }) => [id, date] as const)
+      )
+    )
+  )
+  const createdIds = new Set(plan.create.map((record) => getId(record)))
+  const reportReasons = new Map(
+    plan.updateReasons.map(({ id, reason }) => [id, reason])
+  )
+  const changeableIds = new Set(changeable.map(({ id }) => id))
+  const reportIds = new Set(included.map((record) => getId(record)))
+  const toChecked = (
+    { pis, datetime }: Pick<PunchRecord, 'pis' | 'datetime'>,
+    fields: Pick<TCheckedPunch, 'reason' | 'isSaved' | 'canChange'>
+  ): TCheckedPunch => ({
+    id: getId({ pis, datetime }),
+    userId: getUser(pis).id,
+    name: getUser(pis).name,
+    datetime,
+    ...fields
+  })
+
+  const check: TPunchCheck = {
+    gaps: findClockGaps({
+      clockTimes: [
+        ...savedRecords
+          .filter((record) => !isIncluded(record))
+          .map(({ datetime }) => datetime),
+        ...reportClock.map(({ datetime }) => datetime),
+        ...reportDisregarded
+      ],
+      punches: [
+        ...plan.create.map((record) =>
+          toChecked(record, {
+            reason: record.reason,
+            isSaved: false,
+            canChange: true
+          })
+        ),
+        ...savedIncluded.map((record) =>
+          toChecked(record, {
+            reason: reportReasons.get(record.id) ?? record.reason,
+            isSaved: true,
+            canChange: changeableIds.has(record.id)
+          })
+        )
+      ]
+    }).filter(({ punches }) => punches.some(({ canChange }) => canChange)),
+    nearby: plan.create.flatMap(({ pis, datetime }) => {
+      const others = findNearbyTimes(
+        datetime,
+        (punches.get(pis) ?? []).map((record) => record.datetime)
+      )
+      return others.length > 0
+        ? {
+            id: getId({ pis, datetime }),
+            name: getUser(pis).name,
+            date: getPunchDate(datetime),
+            datetime,
+            others
+          }
+        : []
+    }),
+    oddDays: userDays.flatMap(({ user, days }) =>
+      days
+        .filter((day) => isIncomplete(day))
+        .map(({ date, punchRecords }) => ({
+          userId: user.id,
+          name: user.name,
+          pis: user.pis,
+          date,
+          punches: punchRecords.map(({ id, datetime }) => ({
+            id: createdIds.has(id) ? id : null,
+            datetime
+          }))
+        }))
+    ),
+    justifiedDays: wholeDays.flatMap(({ id, userId, reviewed }) => {
+      const days = userDays
+        .find(({ user }) => user.id === userId)!
+        .days.filter(
+          ({ date, punchRecords }) =>
+            date >= reviewed.startDate &&
+            date <= reviewed.endDate &&
+            punchRecords.length > 0
+        )
+        .map(({ date, punchRecords }) => ({
+          date,
+          times: punchRecords.map(({ datetime }) => datetime)
+        }))
+      return days.length > 0 ? { id, justification: reviewed, days } : []
+    }),
+    missing: changeable
+      .filter((record) => !reportIds.has(getId(record)))
+      .toSorted((a, b) => a.datetime.getTime() - b.datetime.getTime())
+      .map(({ id, pis, datetime, reason }) => ({
+        id,
+        name: getUser(pis).name,
+        pis,
+        date: dayById.get(id) ?? getPunchDate(datetime),
+        datetime,
+        reason
+      }))
+  }
+  const remainingDays =
+    punchRecordPlan.leftOut.length > 0
+      ? listDays(listPunches(punchRecordPlan.create))
+      : userDays
+  return {
+    punchRecordPlan,
+    closed,
+    check: isEmptyCheck(check) ? null : check,
+    oddDays: remainingDays.reduce(
+      (total, { days }) =>
+        total + days.filter((day) => isIncomplete(day)).length,
+      0
+    )
+  }
+}
+
 type TImportPlan = {
   review: TImportReview
   savedRecords: PunchRecord[]
   usersToUpdate: TUserUpdate[]
-  punchRecordPlan: ReturnType<typeof planPunchRecords>
+  punchRecordPlan: TCheckedPlan
   shiftPatterns: TImportedShiftPattern[]
   links: TPlannedLink[]
   justifications: TInputData<Justification>[]
@@ -440,14 +761,18 @@ const planImport = async ({
   company: { id: companyId },
   resolutions,
   motiveResolutions,
-  scheduleChoices
+  scheduleChoices,
+  punchReasons: chosenReasons,
+  leftOut
 }: Omit<TFileSynchronizationParams, 'actor'>): Promise<
   Omit<TFileReview, 'review'> & { plan: TImportPlan | null }
 > => {
   const validInput = importFileSchema.parse({
     resolutions,
     motiveResolutions,
-    scheduleChoices
+    scheduleChoices,
+    punchReasons: chosenReasons,
+    leftOut
   })
   const [report, users, company] = await Promise.all([
     timeCardReportModel.read(format, file),
@@ -530,7 +855,7 @@ const planImport = async ({
     unresolved.unknownMotives.length > 0 ||
     unresolved.unknownHolidays.length > 0
   ) {
-    return { ...summary, unresolved, plan: null }
+    return { ...summary, unresolved, check: null, oddDays: 0, plan: null }
   }
 
   const { shiftPatterns, links } = planSchedules({
@@ -552,9 +877,10 @@ const planImport = async ({
       finalDate: endDate
     }),
     matchedUsers.length > 0
-      ? punchRecordModel.findManyByPisList({
+      ? // Every employee, since the punches of the others tell whether the clock was working (#343)
+        punchRecordModel.findManyByPisList({
           companyId,
-          pisList: matchedUsers.map(({ pis }) => pis)
+          pisList: users.map(({ pis }) => pis)
         })
       : [],
     userEmploymentRepository.findManyByUserIds(userIds)
@@ -564,8 +890,11 @@ const planImport = async ({
   const reviewedJustifications: TImportReview['justifications'] = {
     created: [],
     skipped: [],
+    leftOut: [],
     unchanged: 0
   }
+  const leftOutIds = new Set(validInput.leftOut)
+  const wholeDays: TPlannedJustification[] = []
   for (const { userName, code, ...period } of reportJustifications) {
     const user = matches.get(userName)!
     const { userId, typeId, startDate, endDate, startTime, endTime, note } =
@@ -597,8 +926,15 @@ const planImport = async ({
       savedJustifications.filter(({ userId }) => userId === user.id)
     )
     if (!overlapping) {
-      justifications.push(justification)
-      reviewedJustifications.created.push(reviewed)
+      const id = getJustificationId(justification)
+      const isWholeDay = startTime === null
+      if (isWholeDay) wholeDays.push({ id, userId, reviewed })
+      if (isWholeDay && leftOutIds.has(id)) {
+        reviewedJustifications.leftOut.push(reviewed)
+      } else {
+        justifications.push(justification)
+        reviewedJustifications.created.push(reviewed)
+      }
     } else if (isSameJustification(justification, overlapping)) {
       reviewedJustifications.unchanged++
     } else {
@@ -619,19 +955,20 @@ const planImport = async ({
       `${treatment}|${getMotiveKey(motive)}`
     )!.name
   })
-  const punchRecordPlan = planPunchRecords({
-    included: report.punchRecords
-      .filter(
-        ({ afdDatetime, userName }) => !afdDatetime && matches.has(userName)
+  const included = report.punchRecords
+    .filter(
+      ({ afdDatetime, userName }) => !afdDatetime && matches.has(userName)
+    )
+    .map((record) =>
+      toTreatedPunch(
+        record.userName,
+        record.datetime,
+        'inclusion',
+        getIncludedMotive(record, format)
       )
-      .map((record) =>
-        toTreatedPunch(
-          record.userName,
-          record.datetime,
-          'inclusion',
-          getIncludedMotive(record, format)
-        )
-      ),
+    )
+  const reportPlan = planPunchRecords({
+    included,
     disregarded: report.disregardedRecords
       .filter(({ userName }) => matches.has(userName))
       .map((record) =>
@@ -644,6 +981,33 @@ const planImport = async ({
       ),
     savedRecords,
     legacyReason: getImportedPunchReason(format)
+  })
+  const {
+    punchRecordPlan,
+    closed: closedPunches,
+    check,
+    oddDays
+  } = await checkPunches({
+    companyId,
+    period: report.period,
+    users: matchedUsers,
+    reportPlan,
+    included,
+    reportClock: report.punchRecords
+      .filter(({ afdDatetime }) => afdDatetime)
+      .map(({ userName, datetime }) => ({
+        user: matches.get(userName),
+        datetime
+      })),
+    reportDisregarded: report.disregardedRecords.map(
+      ({ datetime }) => datetime
+    ),
+    savedRecords,
+    legacyReason: getImportedPunchReason(format),
+    reasons: punchReasons.reasons,
+    wholeDays,
+    chosenReasons: validInput.punchReasons,
+    leftOutIds
   })
 
   const previousDismissals = new Map(
@@ -679,12 +1043,17 @@ const planImport = async ({
     unchanged: countByPis(punchRecordPlan.unchanged.map(({ pis }) => pis)),
     notFound: countByPis(
       punchRecordPlan.skippedDisregards.map(({ pis }) => pis)
-    )
+    ),
+    closed: countByPis(closedPunches.map(({ pis }) => pis)),
+    leftOut: countByPis(punchRecordPlan.leftOut.map(({ pis }) => pis))
   }
 
   // A report without the registration keeps the saved one
   const { registration } = report.company
   const review: Omit<TImportReview, 'token'> = {
+    chosenReasons: punchRecordPlan.create.filter(
+      ({ previousReason }) => previousReason !== null
+    ).length,
     companyRegistration:
       registration && registration !== company.registration
         ? { before: company.registration, after: registration }
@@ -702,11 +1071,14 @@ const planImport = async ({
         updated: punchCounts.updated.get(pis) ?? 0,
         disregarded: punchCounts.disregarded.get(pis) ?? 0,
         unchanged: punchCounts.unchanged.get(pis) ?? 0,
-        notFound: punchCounts.notFound.get(pis) ?? 0
+        notFound: punchCounts.notFound.get(pis) ?? 0,
+        closed: punchCounts.closed.get(pis) ?? 0,
+        leftOut: punchCounts.leftOut.get(pis) ?? 0
       }))
-      .filter(
-        ({ created, updated, disregarded, unchanged, notFound }) =>
-          created + updated + disregarded + unchanged + notFound > 0
+      .filter((row) =>
+        Object.values(row).some(
+          (value) => typeof value === 'number' && value > 0
+        )
       ),
     justifications: reviewedJustifications,
     schedules: {
@@ -758,6 +1130,8 @@ const planImport = async ({
   return {
     ...summary,
     unresolved: null,
+    check,
+    oddDays,
     plan: {
       review: { ...review, token },
       savedRecords,
@@ -788,7 +1162,7 @@ export const importFile = async ({
   reviewToken,
   ...params
 }: TFileSynchronizationParams & { reviewToken: string }): Promise<void> => {
-  const { company, format } = params
+  const { company } = params
   const { plan } = await planImport(params)
   if (plan?.review.token !== reviewToken) throw new ImportReviewOutdatedError()
   const {
@@ -836,22 +1210,30 @@ export const importFile = async ({
           datetime,
           reason = null
         } = createIncludedSchema.parse(record)
+        const { previousReason } = record
         return {
           data: { companyId, pis, datetime, reason, origin: 'included' },
-          event: toEvent({ action: 'include', datetime, reason })
+          event: toEvent({
+            action: 'include',
+            datetime,
+            reason,
+            previousReason
+          })
         }
       }),
       treatedPunchRecords: [
-        ...punchRecordPlan.updateReasons.map(({ id, reason }) => ({
-          id,
-          data: { reason },
-          event: toEvent({
-            action: 'update',
-            datetime: savedById.get(id)!.datetime,
-            reason,
-            previousReason: getImportedPunchReason(format)
+        ...punchRecordPlan.updateReasons.map(
+          ({ id, reason, previousReason }) => ({
+            id,
+            data: { reason },
+            event: toEvent({
+              action: 'update',
+              datetime: savedById.get(id)!.datetime,
+              reason,
+              previousReason
+            })
           })
-        })),
+        ),
         ...punchRecordPlan.disregard.map(({ id, reason }) => ({
           id,
           data: { disregardedAt, disregardReason: reason },

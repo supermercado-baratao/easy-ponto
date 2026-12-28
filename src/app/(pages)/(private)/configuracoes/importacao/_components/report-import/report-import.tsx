@@ -6,13 +6,19 @@ import { toast } from 'sonner'
 import { showActionError } from '@/app/utils/action-error'
 import {
   getHolidayErrorKey,
+  hasPunchReasonError,
   hasScheduleError,
+  LEFT_OUT_FIELD,
   MOTIVE_RESOLUTIONS_FIELD,
+  PUNCH_REASONS_FIELD,
   RESOLUTIONS_FIELD,
   REVIEW_TOKEN_FIELD,
   SCHEDULE_CHOICES_FIELD
 } from '@/entry/import-resolutions'
-import type { TShiftPatternWithVersions } from '@/infra/database/types'
+import type {
+  PunchReason,
+  TShiftPatternWithVersions
+} from '@/infra/database/types'
 import type {
   TFileReview,
   TUnresolvedImport
@@ -20,6 +26,14 @@ import type {
 
 import { importFile, reviewFile } from './actions'
 import { FileStep } from './file-step'
+import {
+  EMPTY_PICKS,
+  isSameChoices,
+  listCheckItems,
+  toPunchChoices,
+  type TPunchPicks
+} from './punch-choices'
+import { PunchesStep } from './punches-step'
 import { RegistrationsStep } from './registrations-step'
 import { ReviewStep } from './review-step'
 import { SchedulesStep } from './schedules-step'
@@ -27,21 +41,26 @@ import { StepsNav, type TImportStep } from './steps-nav'
 import type {
   TImportErrors,
   TImportResolutions,
+  TPunchChoices,
   TScheduleChoices
 } from './types'
 
-type TRequest = TImportResolutions & {
+type TFileRequest = TImportResolutions & {
   file: File
   format: string
   scheduleChoices: TScheduleChoices
 }
+
+type TRequest = TFileRequest & TPunchChoices
 
 const toFormData = ({
   file,
   format,
   resolutions,
   motiveResolutions,
-  scheduleChoices
+  scheduleChoices,
+  punchReasons,
+  leftOut
 }: TRequest): FormData => {
   const formData = new FormData()
   formData.set('file', file)
@@ -49,14 +68,18 @@ const toFormData = ({
   formData.set(RESOLUTIONS_FIELD, JSON.stringify(resolutions))
   formData.set(MOTIVE_RESOLUTIONS_FIELD, JSON.stringify(motiveResolutions))
   formData.set(SCHEDULE_CHOICES_FIELD, JSON.stringify(scheduleChoices))
+  formData.set(PUNCH_REASONS_FIELD, JSON.stringify(punchReasons))
+  formData.set(LEFT_OUT_FIELD, JSON.stringify(leftOut))
   return formData
 }
 
 // The file goes again in each step, so the server keeps nothing of it before the confirmation (#342)
 export const ReportImport = ({
-  shiftPatterns
+  shiftPatterns,
+  punchReasons
 }: {
   shiftPatterns: TShiftPatternWithVersions[]
+  punchReasons: Pick<PunchReason, 'id' | 'name'>[]
 }) => {
   const [step, setStep] = useState<TImportStep>('file')
   const [hasMoved, setHasMoved] = useState(false)
@@ -67,6 +90,10 @@ export const ReportImport = ({
   const [result, setResult] = useState<TFileReview | null>(null)
   // What was missing at first: the choices already made stay on the step after the server resolves them
   const [unresolved, setUnresolved] = useState<TUnresolvedImport | null>(null)
+  // Kept here, since the step is gone while a registration is missing and comes back after it
+  const [punchPicks, setPunchPicks] = useState<TPunchPicks>(EMPTY_PICKS)
+  // The items the editor already had on the screen, so a new one never reaches the review unseen
+  const [seenItems, setSeenItems] = useState<string[]>([])
   const [errors, setErrors] = useState<TImportErrors>({})
   // Mounts the review again, so the focus goes to its title even when it replaces another one
   const [reviewKey, setReviewKey] = useState(0)
@@ -91,23 +118,40 @@ export const ReportImport = ({
     setStep(next)
   }
 
+  // The punch choices go only for what the last check lists. When the new one lists something else, the file is
+  // reviewed again with the choices that still have an item
   const review = (
-    next: TRequest,
-    onReviewed: (data: TFileReview) => void
+    next: TFileRequest,
+    onReviewed: (data: TFileReview) => void,
+    picks = punchPicks,
+    check = result?.check ?? null
   ): void =>
     startTransition(async () => {
-      const state = await reviewFile(toFormData(next))
+      let choices = toPunchChoices(check, picks)
+      let state = await reviewFile(toFormData({ ...next, ...choices }))
+      let { data } = state
+      if (data?.review) {
+        const fitted = toPunchChoices(data.check, picks)
+        if (!isSameChoices(choices, fitted)) {
+          choices = fitted
+          state = await reviewFile(toFormData({ ...next, ...choices }))
+          data = state.data ?? data
+        }
+      }
       startTransition(() => {
+        if (data) {
+          setRequest({ ...next, ...choices })
+          setResult(data)
+        }
         const nextErrors = state.errors ?? {}
-        // The choices of the schedules go in every request, so another step may bring their errors
+        // Every choice goes in every request, so another step may bring its errors
         if (hasScheduleError(nextErrors)) goTo('schedules')
+        else if (hasPunchReasonError(nextErrors)) goTo('punches')
         setErrors(nextErrors)
         if (!state.data) {
           showActionError(state)
           return
         }
-        setRequest(next)
-        setResult(state.data)
         onReviewed(state.data)
       })
     })
@@ -131,7 +175,11 @@ export const ReportImport = ({
         setFileKey((key) => key + 1)
         setUnresolved(data.unresolved)
         setIsOutdated(false)
-      }
+        setPunchPicks(EMPTY_PICKS)
+        setSeenItems([])
+      },
+      EMPTY_PICKS,
+      null
     )
 
   const submitRegistrations = ({
@@ -177,14 +225,31 @@ export const ReportImport = ({
     })
   }
 
-  const showReview = (next: TRequest): void =>
+  // The punches come before the review when there is something to check the editor hasn't seen
+  const showReview = (next: TFileRequest, seen: string[]): void =>
     review(next, (data) => {
       setIsOutdated(false)
       setReviewKey((key) => key + 1)
       // Something registered in the first steps may have been removed since then
-      if (data.unresolved) askRegistrations(data.unresolved)
-      else goTo('review')
+      if (data.unresolved) {
+        askRegistrations(data.unresolved)
+        return
+      }
+      const isSeen = listCheckItems(data.check).every((item) =>
+        seen.includes(item)
+      )
+      if (!isSeen && step !== 'schedules') {
+        toast.info('Os dados mudaram. Há novos itens a conferir nas batidas.')
+      }
+      goTo(isSeen ? 'review' : 'punches')
     })
+
+  const submitPunches = (): void => {
+    if (!request) return
+    const seen = listCheckItems(result?.check ?? null)
+    setSeenItems(seen)
+    showReview(request, seen)
+  }
 
   const confirm = (): void => {
     if (!request || !result?.review) return
@@ -221,7 +286,10 @@ export const ReportImport = ({
     <div ref={containerReference} className="flex flex-col gap-8">
       <StepsNav
         current={step}
-        skipped={unresolved ? [] : ['registrations']}
+        skipped={[
+          ...(unresolved ? [] : (['registrations'] as const)),
+          ...(result?.check ? [] : (['punches'] as const))
+        ]}
         disabled={pending}
         onSelect={goTo}
       />
@@ -254,9 +322,23 @@ export const ReportImport = ({
           errors={errors}
           pending={pending}
           onSubmit={(scheduleChoices) =>
-            showReview({ ...request, scheduleChoices })
+            showReview({ ...request, scheduleChoices }, [])
           }
           onBack={() => goTo(unresolved ? 'registrations' : 'file')}
+        />
+      )}
+      {result?.check && request && (
+        <PunchesStep
+          key={`punches-${fileKey}`}
+          {...isActive('punches')}
+          check={result.check}
+          reasons={punchReasons}
+          picks={punchPicks}
+          onPicksChange={setPunchPicks}
+          errors={errors}
+          pending={pending}
+          onSubmit={submitPunches}
+          onBack={() => goTo('schedules')}
         />
       )}
       {result?.review && request && (
@@ -264,12 +346,13 @@ export const ReportImport = ({
           key={`review-${reviewKey}`}
           {...isActive('review')}
           review={result.review}
+          oddDays={result.oddDays}
           ignoredEmployees={result.ignoredEmployees}
           isOutdated={isOutdated}
           pending={pending}
           onImport={confirm}
-          onReview={() => showReview(request)}
-          onBack={() => goTo('schedules')}
+          onReview={() => showReview(request, seenItems)}
+          onBack={() => goTo(result.check ? 'punches' : 'schedules')}
         />
       )}
     </div>

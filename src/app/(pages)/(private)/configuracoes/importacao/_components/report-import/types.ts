@@ -13,6 +13,11 @@ export type TImportResolutions = {
 
 export type TScheduleChoices = Record<string, TScheduleChoice>
 
+export type TPunchChoices = {
+  punchReasons: Record<string, string>
+  leftOut: string[]
+}
+
 export type TImportErrors = Record<string, string>
 
 export type TReviewFileState = TActionError & {

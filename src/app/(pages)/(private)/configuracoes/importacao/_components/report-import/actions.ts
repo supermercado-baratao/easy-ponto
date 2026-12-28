@@ -6,11 +6,15 @@ import { pt } from 'zod/locales'
 
 import { toActionError } from '@/entry/action'
 import {
+  LEFT_OUT_FIELD,
   MOTIVE_RESOLUTIONS_FIELD,
   parseCodeResolutions,
   parseImportResolutionErrors,
+  parseLeftOut,
   parseMotiveResolutions,
+  parsePunchReasons,
   parseScheduleChoices,
+  PUNCH_REASONS_FIELD,
   RESOLUTIONS_FIELD,
   REVIEW_TOKEN_FIELD,
   SCHEDULE_CHOICES_FIELD
@@ -37,7 +41,9 @@ const toParams = (
   motiveResolutions: parseMotiveResolutions(
     formData.get(MOTIVE_RESOLUTIONS_FIELD)
   ),
-  scheduleChoices: parseScheduleChoices(formData.get(SCHEDULE_CHOICES_FIELD))
+  scheduleChoices: parseScheduleChoices(formData.get(SCHEDULE_CHOICES_FIELD)),
+  punchReasons: parsePunchReasons(formData.get(PUNCH_REASONS_FIELD)),
+  leftOut: parseLeftOut(formData.get(LEFT_OUT_FIELD))
 })
 
 export const reviewFile = async (

@@ -20,11 +20,12 @@ Code: `src/models/punch-record/`, `src/models/punch-reason/`, `/registros-de-pon
 
 - The reason is picked from the company's punch reasons (`/motivos-de-batida`), each with a name (unique per company whatever the case), an optional description and the treatments it allows (`inclusion`, `disregard`, at least one). A company is created with `DEFAULT_PUNCH_REASONS`, editable and removable. No default reason may read as disregarding a true punch to shorten the journey: the disregard ones cover a punch the employee didn't mean as work (a duplicate, a test, a punch on a day off or after the journey, or a punch the device gave to another employee). The defaults added later reach the companies created before them by a data migration that skips a reason of the same name, whatever the case (#290).
 - The punch keeps the reason's text, not a link to it, since the AEJ records the reason given when the punch was treated: editing or removing a reason changes no punch, and the form shows the saved text of a punch treated before the list had it.
-- The punches of a report import are `included`, with the reason resolved for the report's motive (see [report import](./report-import.md)).
+- The punches of a report import are `included`, with the reason resolved for the report's motive (see [report import](./report-import.md)), or with the one the editor chose for a possible clock failure ([punches to check](./report-import.md#punches-to-check-343)).
 
 ## History (#197)
 
 - Each treatment saves an event in the same transaction (`punch_record_events`): the action, the source (`manual`, `import` or `request`, for the punch an approved employee request includes), the time and the reason after it and the ones it replaced, the member (`actor_id`, set to null when the account is removed, and `actor_name`, a copy, since the member may leave the company) and the time of the event.
+- An import that gives a punch another reason than the report's keeps the report's as the one replaced, even in the event that includes the punch (#343).
 - The member comes from the session, never from the client.
 - `punch_record_id` has no foreign key, so a removed punch keeps its events; the discard of the employee (#170) removes them through the PIS.
 - Each event belongs to the day of its punch (a removed one, the date of its time when removed), and `/registros-de-ponto` shows them, only to an editor, in the "Histórico" of "Tratar batidas", without the actor's account.

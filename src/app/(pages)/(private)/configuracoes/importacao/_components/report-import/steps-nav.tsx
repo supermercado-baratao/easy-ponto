@@ -6,10 +6,16 @@ export const IMPORT_STEPS = [
   { key: 'file', label: 'Arquivo' },
   { key: 'registrations', label: 'Cadastros' },
   { key: 'schedules', label: 'Escalas' },
+  { key: 'punches', label: 'Batidas' },
   { key: 'review', label: 'Revisão' }
 ] as const
 
 export type TImportStep = (typeof IMPORT_STEPS)[number]['key']
+
+const SKIPPED_TEXTS: Partial<Record<TImportStep, string>> = {
+  registrations: 'nada a cadastrar',
+  punches: 'nada a conferir'
+}
 
 export const StepsNav = ({
   current,
@@ -50,7 +56,7 @@ export const StepsNav = ({
                   {text}
                   {skipped.includes(key) &&
                     index < currentIndex &&
-                    ' (nada a cadastrar)'}
+                    ` (${SKIPPED_TEXTS[key]})`}
                 </span>
               )}
             </li>

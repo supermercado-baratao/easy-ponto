@@ -19,7 +19,6 @@ import {
   TableRow
 } from '@/app/components/ui/shadcn/table'
 import { dayjs } from '@/infra/dayjs'
-import { formatCycleTime } from '@/models/shift-pattern/utils'
 import type {
   TImportReview,
   TReviewJustification
@@ -27,7 +26,7 @@ import type {
 
 import { ReplacedLinks } from './replaced-links'
 import { StepSection } from './step-section'
-import { formatCount, formatDate } from './utils'
+import { formatCount, formatDate, formatJustification } from './utils'
 
 const FIELD_LABELS: Record<string, string> = {
   cpf: 'CPF',
@@ -43,29 +42,13 @@ const PUNCH_COLUMNS = [
   { key: 'updated', label: 'Motivo alterado' },
   { key: 'disregarded', label: 'Desconsideradas' },
   { key: 'unchanged', label: 'Já importadas' },
-  { key: 'notFound', label: 'Não encontradas' }
+  { key: 'notFound', label: 'Não encontradas' },
+  { key: 'leftOut', label: 'Deixadas de fora' },
+  { key: 'closed', label: 'Em período fechado' }
 ] as const
 
 const formatValue = (field: string, value: string): string =>
   field === 'admissionDate' ? dayjs(value).format('DD/MM/YYYY') : value
-
-const formatJustification = ({
-  typeName,
-  startDate,
-  endDate,
-  startTime,
-  endTime
-}: TReviewJustification): string => {
-  const days =
-    startDate === endDate
-      ? formatDate(startDate)
-      : `${formatDate(startDate)} a ${formatDate(endDate)}`
-  const times =
-    startTime === null
-      ? ''
-      : `, ${formatCycleTime(startTime)} às ${formatCycleTime(endTime)}`
-  return `${typeName}, ${days}${times}`
-}
 
 const ReviewSection = ({
   title,
@@ -128,6 +111,7 @@ export const ReviewStep = ({
   active,
   focusOnActive,
   review,
+  oddDays,
   ignoredEmployees,
   isOutdated,
   pending,
@@ -138,6 +122,7 @@ export const ReviewStep = ({
   active: boolean
   focusOnActive: boolean
   review: TImportReview
+  oddDays: number
   ignoredEmployees: string[]
   isOutdated: boolean
   pending: boolean
@@ -161,8 +146,17 @@ export const ReviewStep = ({
     schedules.changes.length === 0
 
   const hasLeftOut =
-    totals.notFound + justifications.skipped.length + ignoredEmployees.length >
+    totals.notFound +
+      totals.leftOut +
+      totals.closed +
+      justifications.skipped.length +
+      justifications.leftOut.length +
+      ignoredEmployees.length >
     0
+  // A column of what stays out only takes room when there is something in it
+  const columns = PUNCH_COLUMNS.filter(
+    ({ key }) => !['leftOut', 'closed'].includes(key) || totals[key] > 0
+  )
 
   return (
     <StepSection
@@ -261,7 +255,11 @@ export const ReviewStep = ({
       <ReviewSection
         title="Batidas"
         summary={[
-          formatCount(totals.created, 'batida incluída', 'batidas incluídas'),
+          `${formatCount(totals.created, 'batida incluída', 'batidas incluídas')}${
+            review.chosenReasons > 0
+              ? `, ${review.chosenReasons} com o motivo que você escolheu`
+              : ''
+          }`,
           formatCount(
             totals.updated,
             'batida com o motivo alterado',
@@ -272,7 +270,16 @@ export const ReviewStep = ({
             'batida desconsiderada',
             'batidas desconsideradas'
           ),
-          `${formatCount(totals.unchanged, 'batida já importada', 'batidas já importadas')}, sem mudança`
+          `${formatCount(totals.unchanged, 'batida já importada', 'batidas já importadas')}, sem mudança`,
+          ...(totals.leftOut > 0
+            ? [
+                formatCount(
+                  totals.leftOut,
+                  'batida deixada de fora',
+                  'batidas deixadas de fora'
+                )
+              ]
+            : [])
         ]}
         details={punches.length > 0 ? 'Ver as batidas por funcionário' : null}
       >
@@ -280,7 +287,7 @@ export const ReviewStep = ({
           <TableHeader>
             <TableRow>
               <TableHead>Funcionário</TableHead>
-              {PUNCH_COLUMNS.map(({ key, label }) => (
+              {columns.map(({ key, label }) => (
                 <TableHead key={key} className="text-right">
                   {label}
                 </TableHead>
@@ -291,7 +298,7 @@ export const ReviewStep = ({
             {punches.map((row) => (
               <TableRow key={row.userId}>
                 <TableCell>{row.name}</TableCell>
-                {PUNCH_COLUMNS.map(({ key }) => (
+                {columns.map(({ key }) => (
                   <TableCell key={key} className="text-right tabular-nums">
                     {row[key]}
                   </TableCell>
@@ -317,6 +324,34 @@ export const ReviewStep = ({
           </AlertDescription>
         </Alert>
       )}
+      {totals.closed > 0 && (
+        <Alert variant="warning">
+          <TriangleAlert aria-hidden="true" />
+          <AlertTitle>
+            {formatCount(
+              totals.closed,
+              'batida está em um período fechado do banco de horas',
+              'batidas estão em um período fechado do banco de horas'
+            )}
+          </AlertTitle>
+          <AlertDescription>
+            Elas ficam de fora. Para importá-las, reabra o período no Relatório
+            de horas antes de importar.
+          </AlertDescription>
+        </Alert>
+      )}
+      {oddDays > 0 && (
+        <Alert variant="warning">
+          <TriangleAlert aria-hidden="true" />
+          <AlertTitle>
+            {formatCount(oddDays, 'dia fica', 'dias ficam')} com um número ímpar
+            de batidas
+          </AlertTitle>
+          <AlertDescription>
+            Depois de importar, complete esses dias em Registros de ponto.
+          </AlertDescription>
+        </Alert>
+      )}
       <ReviewSection
         title="Justificativas"
         summary={[
@@ -326,10 +361,22 @@ export const ReviewStep = ({
             'justificativas criadas'
           ),
           `${formatCount(justifications.unchanged, 'justificativa já importada', 'justificativas já importadas')}, sem mudança`,
-          `${formatCount(justifications.skipped.length, 'justificativa ignorada', 'justificativas ignoradas')}, por já existir outra no período`
+          `${formatCount(justifications.skipped.length, 'justificativa ignorada', 'justificativas ignoradas')}, por já existir outra no período`,
+          ...(justifications.leftOut.length > 0
+            ? [
+                formatCount(
+                  justifications.leftOut.length,
+                  'justificativa deixada de fora',
+                  'justificativas deixadas de fora'
+                )
+              ]
+            : [])
         ]}
         details={
-          justifications.created.length + justifications.skipped.length > 0
+          justifications.created.length +
+            justifications.skipped.length +
+            justifications.leftOut.length >
+          0
             ? 'Ver as justificativas'
             : null
         }
@@ -342,6 +389,10 @@ export const ReviewStep = ({
           <JustificationList
             title="Ignoradas"
             justifications={justifications.skipped}
+          />
+          <JustificationList
+            title="Deixadas de fora"
+            justifications={justifications.leftOut}
           />
         </div>
       </ReviewSection>
