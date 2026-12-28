@@ -132,6 +132,21 @@ export const ReviewStep = ({
 }) => {
   const { companyRegistration, users, punches, justifications, schedules } =
     review
+  // The justification of a correction left out stays saved, with its times
+  const leftOut = justifications.leftOut.filter(
+    ({ previousTimes }) => !previousTimes
+  )
+  const leftOutCorrections = justifications.leftOut.filter(
+    ({ previousTimes }) => previousTimes
+  )
+  const justificationLists = [
+    { title: 'Criadas', items: justifications.created },
+    { title: 'Corrigidas', items: justifications.corrected },
+    { title: 'Ignoradas', items: justifications.skipped },
+    { title: 'Deixadas de fora', items: leftOut },
+    { title: 'Correções deixadas de fora', items: leftOutCorrections },
+    { title: 'Correções em período fechado', items: justifications.closed }
+  ]
   const totals = Object.fromEntries(
     PUNCH_COLUMNS.map(({ key }) => [
       key,
@@ -142,7 +157,7 @@ export const ReviewStep = ({
     !companyRegistration &&
     users.length === 0 &&
     totals.created + totals.updated + totals.disregarded === 0 &&
-    justifications.created.length === 0 &&
+    justifications.created.length + justifications.corrected.length === 0 &&
     schedules.changes.length === 0
 
   const hasLeftOut =
@@ -151,6 +166,7 @@ export const ReviewStep = ({
       totals.closed +
       justifications.skipped.length +
       justifications.leftOut.length +
+      justifications.closed.length +
       ignoredEmployees.length >
     0
   // A column of what stays out only takes room when there is something in it
@@ -193,7 +209,7 @@ export const ReviewStep = ({
           <AlertTitle>Este relatório não muda nada</AlertTitle>
           <AlertDescription>
             {hasLeftOut
-              ? 'Os dados que faltam ficaram de fora, como mostra a lista abaixo.'
+              ? 'O que ficou de fora aparece abaixo.'
               : 'Os dados dele já estão no Easy Ponto.'}
           </AlertDescription>
         </Alert>
@@ -360,42 +376,86 @@ export const ReviewStep = ({
             'justificativa criada',
             'justificativas criadas'
           ),
+          ...(justifications.corrected.length > 0
+            ? [
+                `${formatCount(justifications.corrected.length, 'justificativa corrigida', 'justificativas corrigidas')}, com o horário da escala do dia`
+              ]
+            : []),
           `${formatCount(justifications.unchanged, 'justificativa já importada', 'justificativas já importadas')}, sem mudança`,
           `${formatCount(justifications.skipped.length, 'justificativa ignorada', 'justificativas ignoradas')}, por já existir outra no período`,
-          ...(justifications.leftOut.length > 0
+          ...(leftOut.length > 0
             ? [
                 formatCount(
-                  justifications.leftOut.length,
+                  leftOut.length,
                   'justificativa deixada de fora',
                   'justificativas deixadas de fora'
                 )
               ]
+            : []),
+          ...(leftOutCorrections.length > 0
+            ? [
+                `${formatCount(leftOutCorrections.length, 'correção deixada de fora', 'correções deixadas de fora')}, com o horário atual mantido`
+              ]
             : [])
         ]}
         details={
-          justifications.created.length +
-            justifications.skipped.length +
-            justifications.leftOut.length >
-          0
+          justificationLists.some(({ items }) => items.length > 0)
             ? 'Ver as justificativas'
             : null
         }
       >
         <div className="flex flex-col gap-4">
-          <JustificationList
-            title="Criadas"
-            justifications={justifications.created}
-          />
-          <JustificationList
-            title="Ignoradas"
-            justifications={justifications.skipped}
-          />
-          <JustificationList
-            title="Deixadas de fora"
-            justifications={justifications.leftOut}
-          />
+          {justificationLists.map(({ title, items }) => (
+            <JustificationList
+              key={title}
+              title={title}
+              justifications={items}
+            />
+          ))}
         </div>
       </ReviewSection>
+      {justifications.withoutShift.length > 0 && (
+        <Alert variant="warning">
+          <TriangleAlert aria-hidden="true" />
+          <AlertTitle>
+            {formatCount(
+              justifications.withoutShift.length,
+              'justificativa fica com o horário do relatório',
+              'justificativas ficam com o horário do relatório'
+            )}
+          </AlertTitle>
+          <AlertDescription>
+            Na escala do dia, o número de turnos é outro ou o turno passa da
+            meia-noite. Confira os horários em Registros de ponto depois de
+            importar.
+            <details>
+              <summary className="cursor-pointer">Ver quais são</summary>
+              <ul className="mt-2 flex flex-col gap-1">
+                {justifications.withoutShift.map((justification) => {
+                  const text = `${justification.name}: ${formatJustification(justification)}`
+                  return <li key={text}>{text}</li>
+                })}
+              </ul>
+            </details>
+          </AlertDescription>
+        </Alert>
+      )}
+      {justifications.closed.length > 0 && (
+        <Alert variant="warning">
+          <TriangleAlert aria-hidden="true" />
+          <AlertTitle>
+            {formatCount(
+              justifications.closed.length,
+              'justificativa a corrigir está em um período fechado do banco de horas',
+              'justificativas a corrigir estão em um período fechado do banco de horas'
+            )}
+          </AlertTitle>
+          <AlertDescription>
+            Elas ficam como estão. Para corrigi-las, reabra o período no
+            Relatório de horas antes de importar.
+          </AlertDescription>
+        </Alert>
+      )}
       {ignoredEmployees.length > 0 && (
         <ReviewSection
           title="Funcionários que ficam de fora"

@@ -51,7 +51,8 @@ describe('extractDayJustifications', () => {
         startDate: '2025-10-07',
         endDate: '2025-10-07',
         startTime: '',
-        endTime: ''
+        endTime: '',
+        shift: null
       }
     ])
   })
@@ -91,7 +92,7 @@ describe('extractDayJustifications', () => {
     ])
   })
 
-  test('Creates a shift justification with the times of the pair in the schedule', async () => {
+  test('Creates a shift justification with the times and the position of the pair in the schedule', async () => {
     const justifications = await extractDays([
       createDayRow('07/10/25 - ter', {
         'Ent. 1': '7:04',
@@ -112,7 +113,8 @@ describe('extractDayJustifications', () => {
         startDate: '2025-10-07',
         endDate: '2025-10-07',
         startTime: '13:00',
-        endTime: '16:20'
+        endTime: '16:20',
+        shift: { index: 1, count: 2 }
       },
       {
         userName: 'Maria Teste',
@@ -120,7 +122,8 @@ describe('extractDayJustifications', () => {
         startDate: '2025-10-08',
         endDate: '2025-10-08',
         startTime: '07:00',
-        endTime: '11:00'
+        endTime: '11:00',
+        shift: { index: 0, count: 2 }
       }
     ])
   })
@@ -217,7 +220,8 @@ describe('extractDayJustifications', () => {
         startDate: '2025-10-06',
         endDate: '2025-10-06',
         startTime: '',
-        endTime: ''
+        endTime: '',
+        shift: null
       }
     ])
   })

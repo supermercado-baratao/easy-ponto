@@ -150,6 +150,8 @@ export type TPunchCheck = {
     justification: TReviewJustification
     days: { date: string; times: Date[] }[]
   }[]
+  // The justifications of an earlier import whose times change to the ones of the schedule of the date (#344)
+  corrections: { id: string; justification: TReviewJustification }[]
   // Included by an earlier import and gone from this report
   missing: {
     id: string
@@ -192,8 +194,13 @@ export type TImportReview = {
   }[]
   justifications: {
     created: TReviewJustification[]
+    corrected: TReviewJustification[]
     skipped: TReviewJustification[]
     leftOut: TReviewJustification[]
+    // The corrections in a closed hours bank period
+    closed: TReviewJustification[]
+    // Of a shift the schedule of the date doesn't have, saved with the times of the report
+    withoutShift: TReviewJustification[]
     unchanged: number
   }
   schedules: {
@@ -216,6 +223,8 @@ export type TReviewJustification = {
   endDate: string
   startTime: number | null
   endTime: number | null
+  // Only of a correction
+  previousTimes: { startTime: number; endTime: number } | null
 }
 
 // The unresolved data comes alone in the first steps, and the review only once nothing is missing

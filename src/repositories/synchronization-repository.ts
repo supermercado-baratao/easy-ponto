@@ -79,6 +79,7 @@ type TFileImportData = {
   codeMappings: TInputData<JustificationCodeMapping>[]
   reasonMappings: TInputData<PunchReasonMapping>[]
   justifications: TInputData<Justification>[]
+  correctedJustifications: Pick<Justification, 'id' | 'startTime' | 'endTime'>[]
 }
 
 // The import writes as the member who imported, so its changes reach the activity log (#226)
@@ -91,6 +92,7 @@ export type TFileImportAudit = {
   }>
   shiftAssignment: TAuditBuild<ShiftAssignment>
   justifications: TAuditBuild<Justification[]>
+  correctedJustifications: TAuditBuild<Justification[]>
 }
 
 type TRecordsSaveData = {
@@ -312,7 +314,8 @@ export const synchronizationRepository = {
       shiftAssignments,
       codeMappings,
       reasonMappings,
-      justifications
+      justifications,
+      correctedJustifications
     }: TFileImportData,
     audit?: TFileImportAudit
   ): Promise<Company | null> =>
@@ -382,6 +385,22 @@ export const synchronizationRepository = {
         if (audit) {
           await insertAuditEvents(tx, [audit.justifications(created)].flat())
         }
+      }
+      const corrected: Justification[] = []
+      for (const { id, startTime, endTime } of correctedJustifications) {
+        corrected.push(
+          ...(await tx
+            .update(justificationsTable)
+            .set({ startTime, endTime })
+            .where(eq(justificationsTable.id, id))
+            .returning())
+        )
+      }
+      if (audit && corrected.length > 0) {
+        await insertAuditEvents(
+          tx,
+          [audit.correctedJustifications(corrected)].flat()
+        )
       }
       return updatedCompany
     })
