@@ -99,11 +99,31 @@ export type TScheduleLink = TLinkState & {
   adjustedDays: number
 }
 
+// A stretch of the report in which the employee kept the same times (#345)
+export type TScheduleSuggestion = {
+  // The same in every step, since it depends only on the report
+  id: string
+  startDate: string
+  endDate: string | null
+  description: string[]
+  weeks: number
+  matchedDays: number
+  totalDays: number
+  isClear: boolean
+  // The closest pattern of the app
+  similar: { shiftPatternId: string; daysOff: number[] } | null
+  // The times of the punches fit a new pattern
+  canCreate: boolean
+}
+
 export type TScheduleUser = {
   id: string
   name: string
   links: TScheduleLink[]
   followsReport: boolean
+  suggestions: TScheduleSuggestion[]
+  // Null while the punches follow the schedule of the report
+  reportMismatch: { matchedDays: number; totalDays: number } | null
 }
 
 // The employees with the same schedule in the report and the same patterns, so one choice serves them all
@@ -213,8 +233,12 @@ export type TImportReview = {
     changes: {
       userId: string
       name: string
-      link: TReviewLink
+      links: TReviewLink[]
       ended: TReviewLink[]
+      // What is left of the links a period cuts (#345)
+      changed: (TReviewLink & {
+        pieces: Pick<TReviewLink, 'startDate' | 'endDate'>[]
+      })[]
       removed: (TReviewLink & { adjustedDays: number })[]
     }[]
     kept: number

@@ -41,6 +41,17 @@ import {
 } from './shift-pattern-repository'
 import { userRepository } from './user-repository'
 
+type TImportedAssignment = Pick<
+  ShiftAssignment,
+  | 'userId'
+  | 'startDate'
+  | 'endDate'
+  | 'cycleStartDay'
+  | 'rotationStage'
+  | 'daysOff'
+> &
+  ({ shiftPatternId: string } | { shiftPatternKey: string })
+
 type TFileImportData = {
   company: { id: string; registration: string | null } | null
   users: (Partial<TInputData<User>> & { id: string })[]
@@ -64,16 +75,19 @@ type TFileImportData = {
     name: string
     version: TShiftPatternVersionData
   }[]
-  shiftAssignments: (Pick<
-    ShiftAssignment,
-    | 'userId'
-    | 'startDate'
-    | 'endDate'
-    | 'cycleStartDay'
-    | 'rotationStage'
-    | 'daysOff'
-  > &
-    ({ shiftPatternId: string } | { shiftPatternKey: string }))[]
+  shiftAssignments: TImportedAssignment[]
+  // The employees whose choice is by period (#345)
+  schedulePeriods: {
+    removedIds: string[]
+    changed: {
+      id: string
+      pieces: Pick<
+        ShiftAssignment,
+        'startDate' | 'endDate' | 'cycleStartDay' | 'rotationStage'
+      >[]
+    }[]
+    created: TImportedAssignment[]
+  }[]
   codeMappings: TInputData<JustificationCodeMapping>[]
   reasonMappings: TInputData<PunchReasonMapping>[]
   justifications: TInputData<Justification>[]
@@ -290,6 +304,7 @@ export const synchronizationRepository = {
       treatedPunchRecords,
       shiftPatterns,
       shiftAssignments,
+      schedulePeriods,
       codeMappings,
       reasonMappings,
       justifications,
@@ -318,7 +333,9 @@ export const synchronizationRepository = {
         )
         shiftPatternIds.set(key, id)
       }
-      for (const link of shiftAssignments) {
+      const createAssignment = async (
+        link: TImportedAssignment
+      ): Promise<void> => {
         const {
           userId,
           startDate,
@@ -327,15 +344,6 @@ export const synchronizationRepository = {
           rotationStage,
           daysOff
         } = link
-        await shiftAssignmentRepository.replaceFrom(
-          {
-            userId,
-            startDate,
-            endDate: dayjs(startDate).subtract(1, 'day').format('YYYY-MM-DD')
-          },
-          tx,
-          audit?.replacedAssignments
-        )
         await shiftAssignmentRepository.create(
           {
             userId,
@@ -352,6 +360,30 @@ export const synchronizationRepository = {
           audit?.shiftAssignment,
           tx
         )
+      }
+      for (const link of shiftAssignments) {
+        const { userId, startDate } = link
+        await shiftAssignmentRepository.replaceFrom(
+          {
+            userId,
+            startDate,
+            endDate: dayjs(startDate).subtract(1, 'day').format('YYYY-MM-DD')
+          },
+          tx,
+          audit?.replacedAssignments
+        )
+        await createAssignment(link)
+      }
+      for (const { created, ...replaced } of schedulePeriods) {
+        await shiftAssignmentRepository.applyPeriods(
+          replaced,
+          tx,
+          audit && {
+            replaced: audit.replacedAssignments,
+            created: audit.shiftAssignment
+          }
+        )
+        for (const link of created) await createAssignment(link)
       }
       await justificationCodeMappingRepository.saveMany(codeMappings, tx)
       await punchReasonMappingRepository.saveMany(reasonMappings, tx)

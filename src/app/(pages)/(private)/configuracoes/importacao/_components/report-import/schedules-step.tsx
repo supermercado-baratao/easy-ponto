@@ -15,34 +15,65 @@ import { getScheduleErrorKey } from '@/entry/import-resolutions'
 import type { TShiftPatternWithVersions } from '@/infra/database/types'
 import type {
   TScheduleGroup,
+  TScheduleSuggestion,
   TScheduleUser
 } from '@/models/synchronization/types'
 
 import { LinkDetailsFields } from './link-details-fields'
 import { ReplacedLinks } from './replaced-links'
+import { SchedulePeriods } from './schedule-periods'
 import { SchedulePicker } from './schedule-picker'
 import {
+  createPeriod,
   DEFAULT_DETAILS,
   fitDetails,
   getDefaultPick,
   getReplacedLinks,
   type TLinkDetails,
   toScheduleChoice,
+  toSuggestedPeriod,
+  type TPeriodPick,
   type TSchedulePick
 } from './schedule-state'
+import { ScheduleSuggestions } from './schedule-suggestions'
 import { StepSection } from './step-section'
 import type { TImportErrors, TScheduleChoices } from './types'
 import { formatCount, formatDate } from './utils'
 
-const describeReplaced = (ended: number, removed: number): string =>
-  [
-    ended > 0 &&
-      formatCount(ended, 'vínculo será encerrado', 'vínculos serão encerrados'),
-    removed > 0 &&
-      formatCount(removed, 'vínculo será removido', 'vínculos serão removidos')
-  ]
-    .filter(Boolean)
-    .join(' e ')
+const describeReplaced = ({
+  ended,
+  changed,
+  removed
+}: Record<'ended' | 'changed' | 'removed', number>): string =>
+  new Intl.ListFormat('pt-BR').format([
+    ...(ended > 0
+      ? [
+          formatCount(
+            ended,
+            'vínculo será encerrado',
+            'vínculos serão encerrados'
+          )
+        ]
+      : []),
+    ...(changed > 0
+      ? [
+          formatCount(
+            changed,
+            'vínculo será alterado',
+            'vínculos serão alterados'
+          )
+        ]
+      : []),
+    ...(removed > 0
+      ? [
+          formatCount(
+            removed,
+            'vínculo será removido',
+            'vínculos serão removidos'
+          )
+        ]
+      : [])
+  ])
 
 export const SchedulesStep = ({
   active,
@@ -76,6 +107,12 @@ export const SchedulesStep = ({
   // By employee and pattern, since the week, the day and the stage of a pattern mean nothing in another one
   const [details, setDetails] = useState<Record<string, TLinkDetails>>({})
   const [daysOff, setDaysOff] = useState<Record<string, string[]>>({})
+  const [periods, setPeriods] = useState<Record<string, TPeriodPick[]>>({})
+  const [discarded, setDiscarded] = useState<Record<string, string[]>>({})
+  // The select keeps its own value, so using a suggestion mounts it again with the new one
+  const [suggestionsUsed, setSuggestionsUsed] = useState<
+    Record<string, number>
+  >({})
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
   const [shownErrors, setShownErrors] = useState(errors)
 
@@ -117,6 +154,41 @@ export const SchedulesStep = ({
       pick.startDate
     )
 
+  const getPeriods = (user: TScheduleUser): TPeriodPick[] =>
+    periods[user.id] ?? []
+  const savePeriods = (user: TScheduleUser, next: TPeriodPick[]): void =>
+    setPeriods((current) => ({ ...current, [user.id]: next }))
+  const handleUserPick = (
+    user: TScheduleUser,
+    next: TSchedulePick | null
+  ): void => {
+    setUserPicks((current) => ({ ...current, [user.id]: next }))
+    if (next?.kind === 'periods' && getPeriods(user).length === 0) {
+      savePeriods(user, [createPeriod(periodStart)])
+    }
+  }
+  const handleUse = (
+    user: TScheduleUser,
+    pick: TSchedulePick,
+    suggestion: TScheduleSuggestion
+  ): void => {
+    savePeriods(
+      user,
+      [
+        ...(pick.kind === 'periods' ? getPeriods(user) : []),
+        toSuggestedPeriod(suggestion)
+      ].toSorted((a, b) => a.startDate.localeCompare(b.startDate))
+    )
+    setUserPicks((current) => ({
+      ...current,
+      [user.id]: { ...pick, kind: 'periods' }
+    }))
+    setSuggestionsUsed((current) => ({
+      ...current,
+      [user.id]: (current[user.id] ?? 0) + 1
+    }))
+  }
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
     onSubmit(
@@ -124,7 +196,10 @@ export const SchedulesStep = ({
         groups.flatMap((group) =>
           group.users.map((user) => {
             const pick = getPick(group, user)
-            return [user.id, toScheduleChoice(pick, getDetails(user, pick))]
+            return [
+              user.id,
+              toScheduleChoice(pick, getDetails(user, pick), getPeriods(user))
+            ]
           })
         )
       )
@@ -134,7 +209,7 @@ export const SchedulesStep = ({
   return (
     <StepSection
       title="Escalas"
-      description={`O relatório traz só o horário atual do sistema anterior. Escolha o que fazer com a escala de cada grupo, ou de um funcionário em separado. O horário do relatório vale a partir de ${formatDate(periodStart)}, o primeiro dia do período.`}
+      description={`O relatório traz só o horário atual do sistema anterior. Escolha o que fazer com a escala de cada grupo, ou de um funcionário em separado, que também pode ter mais de um período. O horário do relatório vale a partir de ${formatDate(periodStart)}, o primeiro dia do período.`}
       active={active}
       focusOnActive={focusOnActive}
       footer={
@@ -184,6 +259,7 @@ export const SchedulesStep = ({
                 user,
                 pick,
                 details: getDetails(user, pick),
+                periods: getPeriods(user),
                 shiftPatterns,
                 periodStart
               })
@@ -191,14 +267,18 @@ export const SchedulesStep = ({
           })
           const follower = rows.find(({ user }) => getUserPick(user) === null)
           const hasDetails = rows.some(({ shiftPattern }) => shiftPattern)
-          const ended = rows.reduce(
-            (total, { replaced }) => total + replaced.ended.length,
-            0
-          )
-          const removed = rows.reduce(
-            (total, { replaced }) => total + replaced.removed.length,
-            0
-          )
+          const countReplaced = (
+            kind: 'ended' | 'changed' | 'removed'
+          ): number =>
+            rows.reduce(
+              (total, { replaced }) => total + replaced[kind].length,
+              0
+            )
+          const counts = {
+            ended: countReplaced('ended'),
+            changed: countReplaced('changed'),
+            removed: countReplaced('removed')
+          }
           return (
             <section
               key={group.key}
@@ -244,12 +324,12 @@ export const SchedulesStep = ({
                   }))
                 }
               />
-              {ended + removed > 0 && (
+              {counts.ended + counts.changed + counts.removed > 0 && (
                 <Alert variant="warning">
                   <TriangleAlert aria-hidden="true" />
                   <AlertTitle>
-                    Com esta escolha, {describeReplaced(ended, removed)}. Veja
-                    quais em cada funcionário.
+                    Com esta escolha, {describeReplaced(counts)}. Veja quais em
+                    cada funcionário.
                   </AlertTitle>
                 </Alert>
               )}
@@ -299,13 +379,52 @@ export const SchedulesStep = ({
                                 shiftPatternId: getError('shiftPatternId'),
                                 startDate: getError('startDate')
                               }}
-                              onChange={(next) =>
-                                setUserPicks((current) => ({
+                              kindResetKey={`kind-${suggestionsUsed[user.id] ?? 0}`}
+                              onChange={(next) => handleUserPick(user, next)}
+                            />
+                            <ScheduleSuggestions
+                              id={`${id}-user-${user.id}`}
+                              name={user.name}
+                              suggestions={user.suggestions}
+                              reportMismatch={user.reportMismatch}
+                              usedIds={
+                                pick.kind === 'periods'
+                                  ? getPeriods(user).flatMap(
+                                      ({ usedSuggestionId }) =>
+                                        usedSuggestionId ?? []
+                                    )
+                                  : []
+                              }
+                              discardedIds={discarded[user.id] ?? []}
+                              onUse={(suggestion) =>
+                                handleUse(user, pick, suggestion)
+                              }
+                              onDiscard={(suggestionId) =>
+                                setDiscarded((current) => ({
                                   ...current,
-                                  [user.id]: next
+                                  [user.id]: [
+                                    ...(current[user.id] ?? []),
+                                    suggestionId
+                                  ]
+                                }))
+                              }
+                              onRestore={() =>
+                                setDiscarded((current) => ({
+                                  ...current,
+                                  [user.id]: []
                                 }))
                               }
                             />
+                            {pick.kind === 'periods' && (
+                              <SchedulePeriods
+                                id={`${id}-user-${user.id}`}
+                                user={user}
+                                periods={getPeriods(user)}
+                                shiftPatterns={shiftPatterns}
+                                getError={getError}
+                                onChange={(next) => savePeriods(user, next)}
+                              />
+                            )}
                             {shiftPattern && pick.startDate && (
                               <LinkDetailsFields
                                 id={`${id}-user-${user.id}`}

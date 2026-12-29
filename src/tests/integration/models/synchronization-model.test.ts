@@ -13,7 +13,7 @@ import {
 } from 'vitest'
 
 import { database } from '@/infra/database/client'
-import { wallClockNow } from '@/infra/dayjs'
+import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { ValidationError } from '@/infra/errors'
 import { realtimeService } from '@/infra/realtime'
 import { accountModel } from '@/models/account/model'
@@ -457,6 +457,23 @@ const createScheduleFile = (mondayEntry: string): File =>
       ]
     })
   )
+
+// 10:00 to 15:00 from Monday to Friday, the whole month
+const createPunchedWeeksFile = (): File => {
+  const dates = Array.from({ length: 31 }, (_, index) =>
+    dayjs('2025-10-01').add(index, 'day')
+  ).filter((date) => date.day() !== 0 && date.day() !== 6)
+  const employee = createEmployee({
+    name: deviceUser.name,
+    occurrences: [],
+    days: dates.map((date) => [
+      `${date.format('DD/MM/YY')} - dia`,
+      '10:00',
+      '15:00'
+    ])
+  })
+  return createReportFile(createReportRows({ employees: [employee] }))
+}
 
 const createHolidayFile = (): File =>
   createReportFile(
@@ -2256,7 +2273,7 @@ describe('Synchronization Model', () => {
         created: [{ name: 'Seg 08:00–12:00', users: 1 }],
         changes: [
           {
-            link: { shiftPatternName: 'Seg 08:00–12:00' },
+            links: [{ shiftPatternName: 'Seg 08:00–12:00' }],
             ended: [{ shiftPatternName: 'Atual' }],
             removed: [{ shiftPatternName: 'Planejada', adjustedDays: 1 }]
           }
@@ -2305,6 +2322,181 @@ describe('Synchronization Model', () => {
         choices
       )
       expect(review?.schedules.changes).toEqual([])
+    })
+
+    test('Fills only the days of the periods, leaving in two the link they cross', async () => {
+      const data = await populate()
+      const { user, planned } = await linkByHand(data)
+      const { id: companyId } = data.company
+      const findAll = async () =>
+        await shiftAssignmentModel.findManyByUserId({
+          userId: user.id,
+          companyId
+        })
+      const saved = await findAll()
+      const current = saved.find(
+        ({ shiftPattern }) => shiftPattern.name === 'Atual'
+      )!
+      // Wednesdays, the fixed day off of the link, on both sides of the period
+      for (const date of ['2025-09-10', '2025-11-05']) {
+        await shiftAssignmentModel.saveAdjustment(
+          {
+            companyId,
+            userId: user.id,
+            date,
+            kind: 'work',
+            shiftAssignmentId: current.id
+          },
+          TEST_ACTOR
+        )
+      }
+      const choices = {
+        scheduleChoices: {
+          [user.id]: {
+            kind: 'periods' as const,
+            periods: [
+              {
+                source: 'pattern' as const,
+                shiftPatternId: planned.id,
+                startDate: '2025-10-06',
+                endDate: '2025-10-19',
+                daysOff: ['5']
+              }
+            ]
+          }
+        }
+      }
+
+      const { review } = await reviewReport(
+        createScheduleFile('8:00'),
+        data,
+        choices
+      )
+      await importFile(createScheduleFile('8:00'), data, choices)
+
+      expect(review?.schedules).toMatchObject({
+        created: [],
+        changes: [
+          {
+            links: [{ startDate: '2025-10-06', endDate: '2025-10-19' }],
+            ended: [],
+            changed: [
+              {
+                shiftPatternName: 'Atual',
+                pieces: [
+                  { startDate: '2025-09-01', endDate: '2025-10-05' },
+                  { startDate: '2025-10-20', endDate: '2025-12-31' }
+                ]
+              }
+            ],
+            removed: []
+          }
+        ],
+        kept: 0
+      })
+      expect(await findLinks(data)).toEqual([
+        { ...HAND_LINKS[0], endDate: '2025-10-05' },
+        {
+          name: 'Planejada',
+          startDate: '2025-10-06',
+          endDate: '2025-10-19',
+          daysOff: [5]
+        },
+        { ...HAND_LINKS[0], startDate: '2025-10-20' },
+        HAND_LINKS[1]
+      ])
+      const links = await findAll()
+      const earlier = links.find(({ startDate }) => startDate === '2025-09-01')!
+      const later = links.find(({ startDate }) => startDate === '2025-10-20')!
+      expect(later.id).toBe(current.id)
+      const adjustments = await shiftAssignmentModel.findAdjustmentsByUserId({
+        userId: user.id,
+        companyId
+      })
+      expect(
+        adjustments.map(({ date, shiftAssignmentId }) => [
+          date,
+          shiftAssignmentId
+        ])
+      ).toEqual([
+        ['2025-09-10', earlier.id],
+        ['2025-11-05', later.id]
+      ])
+      const again = await reviewReport(
+        createScheduleFile('8:00'),
+        data,
+        choices
+      )
+      expect(again.review?.schedules.changes).toEqual([])
+    })
+
+    test('Suggests the schedule of the punches and creates it only in the period that uses it', async () => {
+      const data = await populate()
+      const { user } = await linkByHand(data)
+      const file = createPunchedWeeksFile()
+
+      const { scheduleGroups } = await reviewReport(file, data)
+      const [suggestion] = scheduleGroups[0].users[0].suggestions
+
+      expect(suggestion).toMatchObject({
+        startDate: '2025-10-01',
+        // The planned link comes after the report
+        endDate: '2025-10-31',
+        weeks: 5,
+        isClear: true,
+        similar: null,
+        canCreate: true
+      })
+      await importFile(file, data, {
+        scheduleChoices: {
+          [user.id]: {
+            kind: 'periods',
+            periods: [
+              {
+                source: 'punches',
+                suggestionId: suggestion.id,
+                startDate: '2025-10-06',
+                endDate: '2025-10-31'
+              }
+            ]
+          }
+        }
+      })
+      expect(await findLinks(data)).toMatchObject([
+        { name: 'Atual', endDate: '2025-10-05' },
+        {
+          name: 'Seg a Sex 10:00–15:00',
+          startDate: '2025-10-06',
+          endDate: '2025-10-31'
+        },
+        { name: 'Atual', startDate: '2025-11-01' },
+        { name: 'Planejada' }
+      ])
+    })
+
+    test('Refuses a period inside another, on the field of its position', async () => {
+      const data = await populate()
+      const { user, planned } = await linkByHand(data)
+      const period = {
+        source: 'pattern' as const,
+        shiftPatternId: planned.id,
+        startDate: '2025-10-06'
+      }
+
+      await expect(
+        reviewReport(createScheduleFile('8:00'), data, {
+          scheduleChoices: {
+            [user.id]: {
+              kind: 'periods',
+              periods: [period, { ...period, startDate: '2025-10-20' }]
+            }
+          }
+        })
+      ).rejects.toMatchObject({
+        issues: [
+          { path: ['scheduleChoices', user.id, 'periods', 1, 'startDate'] }
+        ]
+      })
     })
 
     test('Reads the shift justifications with the chosen pattern, and with the report when the day has no such shift', async () => {
