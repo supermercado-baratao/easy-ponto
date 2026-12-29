@@ -21,3 +21,9 @@ export const HOLIDAY_SCHEDULE_LABELS: Record<THolidaySchedule, string> = {
 
 export const formatHolidayDates = (dates: string[]): string =>
   dates.map((date) => dayjs(date).format('DD/MM/YYYY')).join(', ')
+
+// /feriados opens the form that schedules the employees for the holiday of this date (#341)
+export const SCHEDULE_HOLIDAY_PARAMETER = 'escalar'
+
+export const getScheduleHolidayHref = (date: string): string =>
+  `/feriados?${new URLSearchParams({ ano: date.slice(0, 4), [SCHEDULE_HOLIDAY_PARAMETER]: date }).toString()}`

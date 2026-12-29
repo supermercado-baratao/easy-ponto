@@ -76,6 +76,8 @@ O regime vale para todos os dias, mas cada caso ainda pode ter outro destino: em
 - **Folga:** ninguém trabalha, só quem for escalado para o feriado. Para escalar, abra **Feriados** e clique no botão **Escalar** do feriado: marque os funcionários, confira o horário e veja a prévia antes de salvar. Também dá para ajustar o dia de cada um no **Calendário**.
 - **Segue a escala:** o feriado é um dia como os outros, e trabalha quem a escala põe naquele dia. Para dar folga, ajuste o dia no **Calendário**.
 
+Se alguém bater o ponto num feriado de folga sem ter sido escalado, o dia mostra o alerta **Trabalho em feriado sem escala** e o caso aparece em **Pendências**. O botão **Resolver** abre o feriado com esses funcionários já marcados para escalar. Se a batida foi um engano, desconsidere-a em **Registros de ponto**. O cálculo do dia não muda ao escalar depois.
+
 Enquanto nada for escolhido, o feriado segue a escala.
 
 Um feriado pode ter uma regra diferente da regra da empresa, no campo **Escala no feriado** do próprio feriado, e um **Horário de funcionamento**, que preenche o horário ao escalar os funcionários.

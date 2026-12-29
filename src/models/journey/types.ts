@@ -61,13 +61,14 @@ export type TLegalAlert =
 
 // The punch alerts that only warn the company, outside the law: an entry or an exit out of the schedule (#234), a
 // break taken far from the one of the schedule (#192), a paid break longer than agreed and the paid breaks not
-// punched (#200)
+// punched (#200), and the work on a holiday off nobody scheduled (#341)
 export type TPunchAlert =
   | TLegalAlert
   | 'off-schedule-punch'
   | 'off-schedule-break'
   | 'long-paid-break'
   | 'missing-paid-break'
+  | 'unscheduled-holiday'
 
 export type TScheduleAcceptance = Pick<ScheduleAcceptance, 'note'>
 
@@ -213,6 +214,8 @@ export type TJourneyDayInput = {
   shiftDay: TResolvedDay | null
   holiday: Holiday | null
   optionalHoliday: Holiday | null
+  // Only who was scheduled for the holiday works on it
+  holidayOff?: boolean
   justifications: TJustificationWithType[]
   rules: TJourneyCalculationRules
   absenceRegime: TAbsenceRegime | null
@@ -267,7 +270,7 @@ export type TJourneyRegimeVersion = TAbsenceRegime &
   TExceptionRegime &
   TPaidBreakRegime &
   TRestLossRegime &
-  Pick<JourneyRegimeVersion, 'startDate'>
+  Pick<JourneyRegimeVersion, 'startDate' | 'holidaySchedule'>
 
 export type TJourneyCalculateDaysParams = {
   days: TPunchRecordDay[]

@@ -5,16 +5,18 @@ import { MainContent as _MainContent } from '@/app/components/ui/custom/main-con
 import { HolidaySheet } from './holiday-sheet/holiday-sheet'
 import { HolidaysTable } from './holidays-table'
 import { NationalHolidaysButton } from './national-holidays-button/national-holidays-button'
-import type { THolidayRow, TTeamOptions } from './types'
+import type { THolidayRow, TScheduleRequest, TTeamOptions } from './types'
 
 export const MainContent = ({
   year,
   holidays,
-  team
+  team,
+  scheduleRequest
 }: {
   year: number
   holidays: THolidayRow[]
   team: TTeamOptions | null
+  scheduleRequest: TScheduleRequest | null
 }) => (
   <>
     <Header title="Feriados">
@@ -31,7 +33,12 @@ export const MainContent = ({
         {team && <NationalHolidaysButton />}
       </div>
       {holidays.length > 0 ? (
-        <HolidaysTable year={year} holidays={holidays} team={team} />
+        <HolidaysTable
+          year={year}
+          holidays={holidays}
+          team={team}
+          scheduleRequest={scheduleRequest}
+        />
       ) : (
         <p className="text-sm text-muted-foreground">
           Nenhum feriado cadastrado em {year}

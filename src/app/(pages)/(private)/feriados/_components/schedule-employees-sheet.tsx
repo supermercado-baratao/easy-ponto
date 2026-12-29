@@ -1,7 +1,6 @@
 'use client'
 
 import { CalendarPlus } from 'lucide-react'
-import { useState } from 'react'
 
 import { BulkAdjustmentForm } from '@/app/components/blocks/bulk-adjustment/bulk-adjustment-form'
 import type { TUsersFilterValues } from '@/app/components/blocks/users-filter'
@@ -14,8 +13,10 @@ import {
   SheetTitle,
   SheetTrigger
 } from '@/app/components/ui/shadcn/sheet'
+import { useCreateSheet } from '@/app/hooks/use-create-sheet'
+import { SCHEDULE_HOLIDAY_PARAMETER } from '@/app/utils/holiday'
 
-import type { THolidayRow, TTeamOptions } from './types'
+import type { THolidayRow, TScheduleRequest, TTeamOptions } from './types'
 import { getHolidayLabel, getScheduleFormValues } from './utils'
 
 const NO_FILTERS: TUsersFilterValues = {
@@ -29,12 +30,15 @@ const NO_FILTERS: TUsersFilterValues = {
 
 export const ScheduleEmployeesSheet = ({
   holiday,
-  team
+  team,
+  request
 }: {
   holiday: THolidayRow
   team: TTeamOptions
+  // The link of a pending item opens the form with the employees to schedule marked
+  request: TScheduleRequest | null
 }) => {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useCreateSheet(!!request, SCHEDULE_HOLIDAY_PARAMETER)
   const label = getHolidayLabel(holiday)
 
   return (
@@ -54,14 +58,18 @@ export const ScheduleEmployeesSheet = ({
         <SheetHeader>
           <SheetTitle>Escalar funcionários</SheetTitle>
           <SheetDescription>
-            {`${label}. Marque quem trabalha no feriado. Quem já tem um ajuste nesse dia fica de fora, e a prévia mostra quem são antes de salvar.`}
+            {`${label}. ${
+              request && request.userIds.length > 0
+                ? 'Quem bateu o ponto sem ter sido escalado já está marcado: desmarque quem não devia trabalhar.'
+                : 'Marque quem trabalha no feriado.'
+            } Quem já tem um ajuste nesse dia fica de fora, e a prévia mostra quem são antes de salvar.`}
           </SheetDescription>
         </SheetHeader>
         <BulkAdjustmentForm
           {...team}
           defaultFilters={NO_FILTERS}
           defaultValues={getScheduleFormValues(holiday)}
-          startsMarked={false}
+          defaultSelected={request?.userIds ?? []}
           onSaved={() => setOpen(false)}
         />
       </SheetContent>

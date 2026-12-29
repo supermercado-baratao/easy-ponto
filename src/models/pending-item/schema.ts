@@ -13,3 +13,8 @@ export const keySchema = z.object({
 export const dismissSchema = keySchema.safeExtend({
   dismissedById: z.string().min(1)
 })
+
+export const unscheduledHolidaySchema = z.object({
+  companyId: z.uuidv4(),
+  date: z.iso.date()
+})

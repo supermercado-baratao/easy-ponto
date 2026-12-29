@@ -5,7 +5,11 @@ import {
   isCountedPartTime
 } from '@/models/contract-limit/utils'
 import { holidayModel } from '@/models/holiday/model'
-import { findHoliday, findOptionalHoliday } from '@/models/holiday/utils'
+import {
+  findHoliday,
+  findOptionalHoliday,
+  getHolidaySchedule
+} from '@/models/holiday/utils'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import { selectRegimeVersionInEffect } from '@/models/journey-regime/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
@@ -96,12 +100,16 @@ const calculateDays = ({
   )
   for (const day of days) {
     const regime = selectRegimeVersionInEffect(regimeVersions, day.date)
+    const holiday = findHoliday(day.date, holidays) ?? null
     calculated.push({
       ...day,
       journey: calculateDay({
         ...day,
         shiftDay: shiftDaysByDate.get(day.date) ?? null,
-        holiday: findHoliday(day.date, holidays) ?? null,
+        holiday,
+        holidayOff:
+          !!holiday &&
+          getHolidaySchedule(holiday, day.date, regimeVersions) === 'off',
         optionalHoliday: findOptionalHoliday(day.date, holidays) ?? null,
         justifications: justifications.filter((justification) =>
           coversDate(justification, day.date)

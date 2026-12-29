@@ -52,7 +52,7 @@ export const BulkAdjustmentForm = ({
   jobFunctions,
   defaultFilters,
   defaultValues = { kind: 'work' },
-  startsMarked = true,
+  defaultSelected,
   onSaved
 }: {
   users: TSheetUser[]
@@ -61,7 +61,7 @@ export const BulkAdjustmentForm = ({
   jobFunctions: JobFunction[]
   defaultFilters: TUsersFilterValues
   defaultValues?: TBulkAdjustmentFormValues
-  startsMarked?: boolean
+  defaultSelected?: string[]
   onSaved: () => void
 }) => {
   const id = useId()
@@ -73,7 +73,7 @@ export const BulkAdjustmentForm = ({
     groups,
     jobFunctions,
     defaultFilters,
-    startsMarked
+    defaultSelected
   })
   const { selected } = picker
   const [kind, setKind] = useState<TShiftAdjustmentKind>(

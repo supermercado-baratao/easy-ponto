@@ -66,6 +66,9 @@ export const getAlertLabel = (
     case 'missing-paid-break': {
       return 'Pausa remunerada não batida'
     }
+    case 'unscheduled-holiday': {
+      return 'Trabalho em feriado sem escala'
+    }
     case 'contract-daily-limit': {
       return 'Acima do limite diário do contrato'
     }

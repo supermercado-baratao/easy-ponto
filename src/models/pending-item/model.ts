@@ -31,10 +31,16 @@ import { holidayRepository } from '@/repositories/holiday-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import { pendingItemRepository } from '@/repositories/pending-item-repository'
 import { punchRecordRepository } from '@/repositories/punch-record-repository'
+import { shiftAssignmentRepository } from '@/repositories/shift-assignment-repository'
 import { userRepository } from '@/repositories/user-repository'
 
 import { PendingItemNotFoundError } from './errors'
-import { dismissSchema, findManyByCompanyIdSchema, keySchema } from './schema'
+import {
+  dismissSchema,
+  findManyByCompanyIdSchema,
+  keySchema,
+  unscheduledHolidaySchema
+} from './schema'
 import type {
   TDismissedPendingItem,
   TPendingItem,
@@ -43,7 +49,8 @@ import type {
   TPendingItemField,
   TPendingItemFindManyParams,
   TPendingItemKey,
-  TPendingItems
+  TPendingItems,
+  TUnscheduledHolidayParams
 } from './types'
 import {
   detectPendingItems,
@@ -103,8 +110,23 @@ const loadPlannedDays = async ({
     .toArray()
 }
 
-// The odd punches reach back to the start of the open hours bank period, so none reaches the closing
-// untreated (#216)
+const findAdjustedDays = async (
+  days: { userId: string; date: string }[]
+): Promise<Set<string>> => {
+  if (days.length === 0) return new Set()
+  const dates = days
+    .map(({ date }) => date)
+    .toSorted((a, b) => a.localeCompare(b))
+  const adjustments = await shiftAssignmentRepository.findAdjustmentsByUserIds({
+    userIds: [...new Set(days.map(({ userId }) => userId))],
+    initialDate: dates[0],
+    finalDate: dates.at(-1)!
+  })
+  return new Set(adjustments.map(({ userId, date }) => `${userId}:${date}`))
+}
+
+// The odd punches and the holidays worked without a schedule reach back to the start of the open hours bank
+// period, so none reaches the closing untreated (#216, #341)
 const loadPunchDays = async ({
   companyId,
   today,
@@ -117,7 +139,12 @@ const loadPunchDays = async ({
   users: User[]
   rules: TCompanyJourneyRules
   regimeVersions: JourneyRegimeVersion[]
-}): Promise<Pick<TPendingItemContext, 'punchAlerts' | 'oddPunchDays'>> => {
+}): Promise<
+  Pick<
+    TPendingItemContext,
+    'punchAlerts' | 'oddPunchDays' | 'unscheduledHolidays'
+  >
+> => {
   const lastClosing = await hoursBankClosingRepository.findLast(companyId)
   const alertStart = dayjs(today)
     .subtract(PUNCH_ALERT_DAYS, 'day')
@@ -135,14 +162,39 @@ const loadPunchDays = async ({
     rules,
     regimeVersions
   })
+  const holidaysWorked = companyDays.flatMap(({ userId, days }) =>
+    days
+      .filter(
+        ({ date, journey }) =>
+          date >= bankStart && journey.alerts.includes('unscheduled-holiday')
+      )
+      .map(({ date, journey, punchRecords }) => ({
+        userId,
+        date,
+        holidayName: journey.holidayName ?? '',
+        punches: punchRecords.length,
+        worked: journey.worked
+      }))
+  )
+  const adjustedDays = await findAdjustedDays(holidaysWorked)
   return {
+    // The holidays worked without a schedule have a type of their own
     punchAlerts: companyDays.flatMap(({ userId, days }) =>
       days
-        .filter(
-          ({ date, journey }) => date >= alertStart && journey.alerts.length > 0
-        )
-        .map(({ date, journey }) => ({ userId, date, alerts: journey.alerts }))
+        .filter(({ date }) => date >= alertStart)
+        .map(({ date, journey }) => ({
+          userId,
+          date,
+          alerts: journey.alerts.filter(
+            (alert) => alert !== 'unscheduled-holiday'
+          )
+        }))
+        .filter(({ alerts }) => alerts.length > 0)
     ),
+    unscheduledHolidays: holidaysWorked.map((day) => ({
+      ...day,
+      adjusted: adjustedDays.has(`${day.userId}:${day.date}`)
+    })),
     oddPunchDays: companyDays.flatMap(({ userId, days }) =>
       days
         .filter(
@@ -332,6 +384,10 @@ const createContextLoaders = (companyId: string): TContextLoaders => {
       const { oddPunchDays } = await loadPunches()
       return oddPunchDays
     },
+    unscheduledHolidays: async () => {
+      const { unscheduledHolidays } = await loadPunches()
+      return unscheduledHolidays
+    },
     employeeRequests: async () => {
       const employeeRequests = await employeeRequestModel.findManyByCompany({
         companyId,
@@ -491,8 +547,31 @@ const restore = async (params: TPendingItemKey): Promise<void> => {
   await pendingItemRepository.restore({ companyId, keys })
 }
 
+// The employees "Escalar funcionários" can still schedule for a holiday already worked. A dismissed one was
+// accepted without a schedule, so it isn't marked
+const findUnscheduledHolidayUserIds = async (
+  params: TUnscheduledHolidayParams
+): Promise<string[]> => {
+  const { companyId, date } = unscheduledHolidaySchema.parse(params)
+  const type = 'unscheduled-holiday'
+  const [context, dismissals] = await Promise.all([
+    loadContext(companyId, getPendingItemFields([type])),
+    pendingItemRepository.findDismissalsByCompanyId(companyId)
+  ])
+  const dismissedKeys = new Set(dismissals.map(({ key }) => key))
+  return detectPendingItems(context, [type]).flatMap((item) =>
+    item.type === type &&
+    item.date === date &&
+    !item.adjusted &&
+    !dismissedKeys.has(item.key)
+      ? [item.user.id]
+      : []
+  )
+}
+
 export const pendingItemModel = {
   findManyByCompanyId,
+  findUnscheduledHolidayUserIds,
   dismiss,
   restore
 }
