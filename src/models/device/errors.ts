@@ -1,5 +1,7 @@
 import { KnownError, ValidationError } from '@/infra/errors'
 
+import type { TDeviceIdentifier } from './types'
+
 const CHECK_DEVICE_ACTION =
   'Confira se o relógio de ponto está ligado e conectado à rede e se o endereço IP em Configurações está correto.'
 
@@ -79,11 +81,23 @@ export class DeviceUserNotSavedError extends KnownError {
     super({
       message: 'O relógio de ponto não gravou o funcionário.',
       action:
-        'Confira o nome, o PIS e a matrícula do funcionário e envie de novo. Se o erro continuar, cadastre-o no próprio relógio.',
+        'Confira o nome, o PIS ou o CPF e a matrícula do funcionário e envie de novo. Se o erro continuar, cadastre-o no próprio relógio.',
       statusCode: 502,
       cause
     })
     this.name = 'DeviceUserNotSavedError'
+  }
+}
+
+export class DeviceUserDocumentMissingError extends KnownError {
+  constructor(identifier: TDeviceIdentifier) {
+    const label = identifier === 'cpf' ? 'CPF' : 'PIS'
+    super({
+      message: `O relógio de ponto identifica os funcionários pelo ${label}, e falta o ${label} deste funcionário.`,
+      action: `Preencha o ${label} em Funcionários e peça de novo.`,
+      statusCode: 400
+    })
+    this.name = 'DeviceUserDocumentMissingError'
   }
 }
 

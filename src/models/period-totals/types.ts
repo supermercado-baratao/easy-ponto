@@ -10,7 +10,7 @@ export type TPeriodTotalsValues = Omit<TJourneyTotals, 'salaryAbsence'> & {
 export type TPeriodTotalsRow = TPeriodTotalsValues & {
   userId: string
   name: string
-  pis: string
+  pis: string | null
 }
 
 export type TPeriodTotals = {

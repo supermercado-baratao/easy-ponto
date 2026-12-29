@@ -228,6 +228,42 @@ export class InvalidAfdRecordError extends ValidationError {
   }
 }
 
+// The marker moves over every record received, so a punch that can't be read would be lost in silence (#340)
+export class UnknownAfdPunchError extends ValidationError {
+  constructor(nsr: number) {
+    super({
+      message: `O relógio enviou uma batida em um formato que o Easy Ponto não conhece (NSR ${nsr}).`,
+      action: RETRY_ACTION
+    })
+    this.name = 'UnknownAfdPunchError'
+  }
+}
+
+export class AfdLayoutError extends ValidationError {
+  constructor() {
+    super({
+      message:
+        'O relógio identifica os funcionários pelo CPF, e o AFD está no formato antigo, com o PIS.',
+      action:
+        'Exporte o AFD do relógio no formato da Portaria 671 e importe de novo. Nenhuma batida foi salva.'
+    })
+    this.name = 'AfdLayoutError'
+  }
+}
+
+const listFormat = new Intl.ListFormat('pt-BR', { type: 'conjunction' })
+
+export class DeviceUserWithoutCpfError extends ValidationError {
+  constructor(names: string[]) {
+    super({
+      message: `O relógio identifica os funcionários pelo CPF, e falta o CPF de ${listFormat.format(names)} no Easy Ponto.`,
+      action:
+        'Preencha o CPF em Funcionários e sincronize de novo. Nenhuma batida foi salva.'
+    })
+    this.name = 'DeviceUserWithoutCpfError'
+  }
+}
+
 export class EmptyAfdFileError extends ValidationError {
   constructor() {
     super({

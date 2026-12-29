@@ -26,6 +26,7 @@ import { JobFunctionNotFoundError } from '@/models/job-function/errors'
 import { findPayrollFunction } from '@/models/job-function/utils'
 import { UserGroupNotFoundError } from '@/models/user-group/errors'
 import type { TAuditEventInsert } from '@/repositories/audit-event-repository'
+import { deviceRepository } from '@/repositories/device-repository'
 import { hoursBankClosingRepository } from '@/repositories/hours-bank-closing-repository'
 import {
   hoursBankTerminationRepository,
@@ -234,8 +235,64 @@ const groupByUserId = <T extends { userId: string }>(
 const isValidPis = (pis: string): boolean =>
   pis.startsWith('0') && isPIS(pis.slice(1))
 
-// Checked only when they change, since the device may hold documents with wrong check digits. The punches
-// and the AFD of the device reference the employee by the PIS, so it only changes before both (#231)
+// Checked only when they change, since the device may hold documents with wrong check digits
+const assertPis = async (
+  pis: string | null,
+  { saved, others }: { saved: User | null; others: User[] }
+): Promise<void> => {
+  if (pis === (saved?.pis ?? null)) return
+  if (pis !== null) {
+    if (!isValidPis(pis)) throwFieldError('pis', 'PIS inválido', pis)
+    if (others.some((other) => other.pis === pis)) {
+      throwFieldError('pis', 'Outro funcionário já tem esse PIS', pis)
+    }
+  }
+  // An employee who had none, like the ones of a clock that uses the CPF, may get one at any time (#340)
+  if (!saved?.pis) return
+  if (saved.onDevice) {
+    throwFieldError(
+      'pis',
+      'Remova o funcionário do relógio antes de mudar o PIS',
+      pis
+    )
+  }
+  // The AFD of the device names the employee by the PIS, so another one would make its punches of nobody (#231)
+  const hasPunches = await punchRecordRepository.hasAnyByUserId({
+    companyId: saved.companyId,
+    userId: saved.id
+  })
+  if (hasPunches) {
+    throwFieldError(
+      'pis',
+      'O PIS de quem já tem batidas não muda, já que elas são desse PIS',
+      pis
+    )
+  }
+}
+
+const assertCpf = async (
+  cpf: string | null,
+  { saved, others }: { saved: User | null; others: User[] }
+): Promise<void> => {
+  if (cpf === (saved?.cpf ?? null)) return
+  if (cpf !== null) {
+    if (!isCPF(cpf)) throwFieldError('cpf', 'CPF inválido', cpf)
+    if (others.some((other) => other.cpf === cpf)) {
+      throwFieldError('cpf', 'Outro funcionário já tem esse CPF', cpf)
+    }
+  }
+  if (!saved?.cpf || !saved.onDevice) return
+  // The next synchronization would read the CPF the device has as another employee (#340)
+  const device = await deviceRepository.findCurrent(saved.companyId)
+  if (device?.identifier === 'cpf') {
+    throwFieldError(
+      'cpf',
+      'Remova o funcionário do relógio antes de mudar o CPF',
+      cpf
+    )
+  }
+}
+
 const assertDeviceFields = async ({
   companyId,
   saved,
@@ -245,39 +302,13 @@ const assertDeviceFields = async ({
   saved: User | null
   data: Pick<User, 'pis' | 'cpf'>
 }): Promise<void> => {
+  if (data.pis === null && data.cpf === null) {
+    throwFieldError('cpf', 'Digite o CPF ou o PIS', null)
+  }
   const users = await userRepository.findManyByCompanyId(companyId)
   const others = users.filter(({ id }) => id !== saved?.id)
-  if (data.pis !== saved?.pis) {
-    if (!isValidPis(data.pis)) throwFieldError('pis', 'PIS inválido', data.pis)
-    if (others.some(({ pis }) => pis === data.pis)) {
-      throwFieldError('pis', 'Outro funcionário já tem esse PIS', data.pis)
-    }
-    if (saved?.onDevice) {
-      throwFieldError(
-        'pis',
-        'Remova o funcionário do relógio antes de mudar o PIS',
-        data.pis
-      )
-    }
-    if (
-      saved &&
-      (await punchRecordRepository.hasAnyByPis({ companyId, pis: saved.pis }))
-    ) {
-      throwFieldError(
-        'pis',
-        'O PIS de quem já tem batidas não muda, já que elas são desse PIS',
-        data.pis
-      )
-    }
-  }
-  if (data.cpf === null || data.cpf === (saved?.cpf ?? null)) {
-    return
-  }
-
-  if (!isCPF(data.cpf)) throwFieldError('cpf', 'CPF inválido', data.cpf)
-  if (others.some(({ cpf }) => cpf === data.cpf)) {
-    throwFieldError('cpf', 'Outro funcionário já tem esse CPF', data.cpf)
-  }
+  await assertPis(data.pis, { saved, others })
+  await assertCpf(data.cpf, { saved, others })
 }
 
 // An employee with a CPF signs in with it, like the ones the synchronization saves
@@ -513,7 +544,7 @@ const update = async (
   }
   const deviceData = {
     name: validData.name ?? saved.name,
-    pis: validData.pis ?? saved.pis,
+    pis: validData.pis === undefined ? saved.pis : validData.pis,
     cpf: validData.cpf === undefined ? saved.cpf : validData.cpf,
     registration: validData.registration ?? saved.registration
   }

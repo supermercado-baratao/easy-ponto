@@ -16,11 +16,11 @@ import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
 export const UserSelect = ({
   options,
-  pis,
+  userId,
   period
 }: {
   options: { value: string; label: string }[]
-  pis: string
+  userId: string
   period: TPunchRecordPeriod
 }) => {
   const router = useRouter()
@@ -29,13 +29,13 @@ export const UserSelect = ({
   const handleValueChange = (value: string | null): void => {
     if (!value) return
     startTransition(() => {
-      router.push(getPunchRecordsHref({ pis: value, ...period }))
+      router.push(getPunchRecordsHref({ userId: value, ...period }))
     })
   }
 
   return (
     <>
-      <Select items={options} value={pis} onValueChange={handleValueChange}>
+      <Select items={options} value={userId} onValueChange={handleValueChange}>
         <SelectTrigger
           aria-label="Funcionário"
           className="w-full min-w-0 font-medium sm:w-80"

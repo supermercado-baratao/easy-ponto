@@ -117,7 +117,7 @@ test.describe('Justifications', () => {
     page
   }) => {
     await page.goto(
-      `/registros-de-ponto?${new URLSearchParams({ pis: user.pis, ...PERIOD })}`
+      `/registros-de-ponto?${new URLSearchParams({ funcionario: user.id, ...PERIOD })}`
     )
     const table = page.getByRole('table', { name: 'Registros de ponto' })
     const getJustificationCell = (date: string) =>
@@ -256,7 +256,7 @@ test.describe('Justifications', () => {
     ).toBeFocused()
 
     await page.goto(
-      `/registros-de-ponto?${new URLSearchParams({ pis: user.pis, inicio: '2030-07-01', fim: '2030-07-31' })}`
+      `/registros-de-ponto?${new URLSearchParams({ funcionario: user.id, inicio: '2030-07-01', fim: '2030-07-31' })}`
     )
     await expect(
       page
@@ -343,7 +343,7 @@ test.describe('Justifications', () => {
     ).toBeVisible()
 
     await page.goto(
-      `/registros-de-ponto?${new URLSearchParams({ pis: user.pis, inicio: '2031-02-17', fim: '2031-02-17' })}`
+      `/registros-de-ponto?${new URLSearchParams({ funcionario: user.id, inicio: '2031-02-17', fim: '2031-02-17' })}`
     )
     await expect(
       page

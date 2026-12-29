@@ -6,9 +6,12 @@ import {
   REP_SERIAL_NUMBER_LENGTH
 } from '@/constants/length'
 import { normalizeLeftZeros } from '@/infra/normalize'
+import { DeviceUserDocumentMissingError } from '@/models/device/errors'
 import type {
   TDeviceCompany,
+  TDeviceIdentifier,
   TDeviceUser,
+  TDeviceUserDocuments,
   TDeviceUserInput
 } from '@/models/device/types'
 
@@ -48,7 +51,7 @@ export const mapToControlIdCompany = (
 
 export const mapControlIdUser = (user: TControlIdUser): TDeviceUser => ({
   name: user.name,
-  pis: normalizeLeftZeros(user.pis, PIS_LENGTH),
+  pis: user.pis ? normalizeLeftZeros(user.pis, PIS_LENGTH) : null,
   cpf: user.cpf ? normalizeLeftZeros(user.cpf, CPF_LENGTH) : null,
   code: user.code.toString(),
   registration: user.registration.toString(),
@@ -63,19 +66,30 @@ export const mapControlIdSerialNumber = ({
 }: TControlIdAboutRep): string =>
   normalizeLeftZeros(nSerie, REP_SERIAL_NUMBER_LENGTH)
 
+export const getDocument = (
+  user: TDeviceUserDocuments,
+  identifier: TDeviceIdentifier
+): number => {
+  const document = user[identifier]
+  if (!document) throw new DeviceUserDocumentMissingError(identifier)
+  return Number(document)
+}
+
 // The device takes the documents and the registration as numbers, and a user without a registration has 0
 export const mapToControlIdUser = (
-  user: TDeviceUserInput
+  user: TDeviceUserInput,
+  identifier: TDeviceIdentifier
 ): TControlIdUserInput => ({
-  pis: Number(user.pis),
+  [identifier]: getDocument(user, identifier),
   name: user.name,
   registration: Number(user.registration || 0)
 })
 
 export const isSameControlIdUser = (
   deviceUser: TControlIdUser,
-  user: TControlIdUserInput
+  user: TControlIdUserInput,
+  identifier: TDeviceIdentifier
 ): boolean =>
-  deviceUser.pis === user.pis &&
+  deviceUser[identifier] === user[identifier] &&
   deviceUser.name === user.name &&
   deviceUser.registration === user.registration

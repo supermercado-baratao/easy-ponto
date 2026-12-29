@@ -22,11 +22,11 @@ let tracked: User
 let untracked: User
 let excuseTypeId: string
 
-const punch = async (pis: string, date: string, ...times: string[]) => {
+const punch = async (userId: string, date: string, ...times: string[]) => {
   for (const time of times) {
     await punchRecordModel.createNonExistentInAfd({
       companyId,
-      pis,
+      userId,
       datetime: new Date(`${date}T${time}:00.000Z`)
     })
   }
@@ -86,10 +86,10 @@ beforeAll(async () => {
     TEST_ACTOR
   )
 
-  await punch(tracked.pis, '2026-11-02', '07:20', '11:00', '13:00', '16:50')
-  await punch(tracked.pis, '2026-11-05', '07:00', '11:00', '13:00', '18:00')
-  await punch(tracked.pis, '2026-11-06', '07:00', '11:00', '13:00', '17:00')
-  await punch(untracked.pis, '2026-11-02', '07:00', '11:00')
+  await punch(tracked.id, '2026-11-02', '07:20', '11:00', '13:00', '16:50')
+  await punch(tracked.id, '2026-11-05', '07:00', '11:00', '13:00', '18:00')
+  await punch(tracked.id, '2026-11-06', '07:00', '11:00', '13:00', '17:00')
+  await punch(untracked.id, '2026-11-02', '07:00', '11:00')
 })
 
 describe('periodTotalsModel', () => {

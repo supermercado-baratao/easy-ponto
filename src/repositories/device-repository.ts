@@ -19,6 +19,15 @@ export const deviceRepository = {
     (await database.query.devices.findFirst({ where: { id, companyId } })) ??
     null,
 
+  findCurrent: async (companyId: string): Promise<Device | null> => {
+    const [row] = await database
+      .select({ device: devices })
+      .from(devicesCredentials)
+      .innerJoin(devices, eq(devices.id, devicesCredentials.deviceId))
+      .where(eq(devices.companyId, companyId))
+    return row?.device ?? null
+  },
+
   // The first device of the company, or the one saved before #208 without the number it now gets
   saveCurrent: async ({
     deviceCredentialsId,

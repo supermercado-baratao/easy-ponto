@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import type { TDeviceUser } from '@/models/device/types'
 
-import { mapDeviceUserToUser } from './user'
+import { mapDeviceUserToUser, matchDeviceUsers } from './user'
 
 const deviceUser: TDeviceUser = {
   name: 'Maria Teste',
@@ -31,5 +31,33 @@ describe('mapDeviceUserToUser', () => {
       status: 'registered',
       onDevice: true
     })
+  })
+})
+
+describe('matchDeviceUsers', () => {
+  const maria = { id: 'maria', pis: '012345678901', cpf: '02998224725' }
+  const byCpf = { ...deviceUser, pis: null }
+
+  test('Matches by the CPF the employee a clock of Portaria 671 returns without the PIS', () => {
+    expect(matchDeviceUsers([byCpf], [maria])).toEqual({
+      matched: [{ user: maria, deviceUser: byCpf }],
+      unmatched: []
+    })
+  })
+
+  test('Matches by the PIS an employee whose CPF differs', () => {
+    const user = { ...maria, cpf: null }
+
+    expect(matchDeviceUsers([deviceUser], [user]).matched).toEqual([
+      { user, deviceUser }
+    ])
+  })
+
+  test('Keeps apart two registrations with the same CPF and another PIS', () => {
+    const user = { ...maria, pis: '098765432109' }
+
+    expect(matchDeviceUsers([deviceUser], [user]).unmatched).toEqual([
+      deviceUser
+    ])
   })
 })

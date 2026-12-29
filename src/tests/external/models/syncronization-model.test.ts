@@ -1,6 +1,5 @@
 // @vitest-environment node
 
-import { isPIS } from 'validation-br'
 import { beforeAll, describe, expect, test } from 'vitest'
 
 import type {
@@ -10,7 +9,6 @@ import type {
   User
 } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
-import { normalizePis } from '@/infra/normalize'
 import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
@@ -108,7 +106,8 @@ describe('Synchronization Model', () => {
     const expectedData: PunchRecord = {
       id: expect.any(String),
       companyId,
-      pis: expect.any(String),
+      userId: expect.any(String),
+      pis: null,
       datetime: expect.any(Date),
       afdDatetime: expect.any(Date),
       nsr: expect.any(Number),
@@ -124,11 +123,8 @@ describe('Synchronization Model', () => {
     }
     expect(data).toEqual(expectedData)
 
-    const pis = normalizePis(data.pis)
-
-    if (pis.length === 11) {
-      expect(isPIS(data.pis)).toBeTruthy()
-    }
+    const user = usersAfterSync.find(({ id }) => id === data.userId)
+    expect(user).toBeDefined()
     expect(data.datetime).toEqual(data.afdDatetime)
     for (const { datetime } of punchRecordsAfterSync) {
       expect(dayjs(datetime).format('YYYY-MM-DD') >= startDate).toBe(true)

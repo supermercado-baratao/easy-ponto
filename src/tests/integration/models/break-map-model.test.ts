@@ -42,7 +42,7 @@ beforeAll(async () => {
     ['07:00', '12:00', '14:00', '17:00'].map((time, index) => ({
       companyId,
       deviceId: device.id,
-      pis: punching.pis,
+      userId: punching.id,
       datetime: new Date(`${DATE}T${time}:00Z`),
       afdDatetime: new Date(`${DATE}T${time}:00Z`),
       nsr: index + 1,

@@ -267,10 +267,11 @@ const createContextLoaders = (companyId: string): TContextLoaders => {
     },
     allUsers: async () => {
       const users = await loadUsers()
-      return users.map(({ id, name, pis, status, onDevice }) => ({
+      return users.map(({ id, name, pis, cpf, status, onDevice }) => ({
         id,
         name,
         pis,
+        cpf,
         status,
         onDevice
       }))
@@ -285,8 +286,10 @@ const createContextLoaders = (companyId: string): TContextLoaders => {
       const lastPunchDatetimes =
         await punchRecordRepository.findLastDatetimesByCompanyId(companyId)
       return new Map(
-        lastPunchDatetimes.flatMap(({ pis, datetime }) =>
-          datetime ? [[pis, dayjs(datetime).format(DATE_FORMAT)] as const] : []
+        lastPunchDatetimes.flatMap(({ userId, datetime }) =>
+          userId && datetime
+            ? [[userId, dayjs(datetime).format(DATE_FORMAT)] as const]
+            : []
         )
       )
     },

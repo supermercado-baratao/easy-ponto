@@ -17,7 +17,12 @@ const CONNECTION = {
   password: 'secret'
 }
 
-const USER = { name: 'Maria Teste', pis: '012345678901', registration: '42' }
+const USER = {
+  name: 'Maria Teste',
+  pis: '012345678901',
+  cpf: '02998224725',
+  registration: '42'
+}
 
 const COMPANY = {
   name: 'Supermercado Teste',
@@ -49,6 +54,7 @@ const createDevice = (
   loadUsers: async () => [],
   loadCompany: vi.fn(),
   loadSerialNumber: async () => '',
+  loadIdentifier: async () => 'pis',
   loadAfd: async () => '',
   saveUser: vi.fn(async (): Promise<void> => {}),
   removeUser: vi.fn(async (): Promise<void> => {}),
@@ -73,14 +79,17 @@ describe('runDeviceCommands', () => {
   test('Runs each command in order and sends its result', async () => {
     const client = createClient([
       { id: 'save', kind: 'save-user', user: USER },
-      { id: 'remove', kind: 'remove-user', pis: '012345678902' },
+      { id: 'remove', kind: 'remove-user', pis: '012345678902', cpf: null },
       { id: 'company', kind: 'save-company', company: COMPANY }
     ])
     const device = createDevice()
 
     expect(await runDeviceCommands(client, () => device)).toBe(3)
     expect(device.saveUser).toHaveBeenCalledWith(USER)
-    expect(device.removeUser).toHaveBeenCalledWith('012345678902')
+    expect(device.removeUser).toHaveBeenCalledWith({
+      pis: '012345678902',
+      cpf: null
+    })
     expect(device.saveCompany).toHaveBeenCalledWith(COMPANY)
     expect(client.results).toEqual([
       ['save', { status: 'succeeded' }],

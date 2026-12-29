@@ -2,6 +2,7 @@ import type { DeviceCommand } from '@/infra/database/types'
 import type {
   TDeviceCompany,
   TDeviceConnection,
+  TDeviceUserDocuments,
   TDeviceUserInput
 } from '@/models/device/types'
 import type { TSynchronizationFailure } from '@/models/synchronization/types'
@@ -16,7 +17,7 @@ export type TDeviceCommandStatus = (typeof DEVICE_COMMAND_STATUSES)[number]
 // when the agent reads it, and the date and time is the store's when the agent runs it, never the one of the request
 export type TAgentDeviceCommand = { id: string } & (
   | { kind: 'save-user'; user: TDeviceUserInput }
-  | { kind: 'remove-user'; pis: string }
+  | ({ kind: 'remove-user' } & TDeviceUserDocuments)
   | { kind: 'save-company'; company: TDeviceCompany }
   | { kind: 'set-datetime' }
 )

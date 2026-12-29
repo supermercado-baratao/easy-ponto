@@ -98,7 +98,7 @@ beforeAll(async () => {
     ['08:00', '12:00', '12:01', '13:00'].map((time, index) => ({
       companyId,
       deviceId,
-      pis: employee.pis,
+      userId: employee.id,
       datetime: new Date(`2026-11-02T${time}:00Z`),
       afdDatetime: new Date(`2026-11-02T${time}:00Z`),
       nsr: index + 1,
@@ -292,7 +292,7 @@ describe('Time sheet model', () => {
       const punch = (deviceId: string, time: string) => ({
         companyId: otherCompanyId,
         deviceId,
-        pis: user.pis,
+        userId: user.id,
         datetime: new Date(`2026-11-03T${time}:00Z`),
         afdDatetime: new Date(`2026-11-03T${time}:00Z`),
         nsr: 1,

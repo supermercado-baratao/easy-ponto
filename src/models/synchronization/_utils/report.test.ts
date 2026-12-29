@@ -48,11 +48,11 @@ const motive = (treatment: TPunchTreatment, text: string): TReportMotive => ({
 const punch = (
   datetime: Date,
   reason: string
-): Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'> & {
+): Pick<PunchRecord, 'companyId' | 'userId' | 'datetime'> & {
   reason: string
 } => ({
   companyId: 'c1',
-  pis: '000000000001',
+  userId: '1',
   datetime,
   reason
 })
@@ -60,7 +60,7 @@ const punch = (
 const saved = (record: Partial<PunchRecord>): PunchRecord =>
   ({
     companyId: 'c1',
-    pis: '000000000001',
+    userId: '1',
     disregardedAt: null,
     reason: null,
     ...record

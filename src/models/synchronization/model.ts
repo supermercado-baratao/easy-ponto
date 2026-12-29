@@ -34,9 +34,11 @@ import { recordRetentionModel } from '@/models/record-retention/model'
 import { synchronizationTokenModel } from '@/models/synchronization-token/model'
 import { userModel } from '@/models/user/model'
 import { deviceRepository } from '@/repositories/device-repository'
+import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { synchronizationRepository } from '@/repositories/synchronization-repository'
 
 import {
+  assertNoMissingCpf,
   filterAfterDate,
   filterBeforeDate,
   filterDiscardedRecords,
@@ -45,7 +47,7 @@ import {
   parseAfd,
   parseAfdEmployeeRecords
 } from './_utils/afd'
-import { isAfdRecordLine } from './_utils/afd-file'
+import { hasPisPunch, isAfdRecordLine } from './_utils/afd-file'
 import {
   checkPeriodSequence,
   checkSequence,
@@ -56,10 +58,15 @@ import {
 } from './_utils/nsr'
 import { importFile, reviewFile } from './_utils/report-import'
 import { runSynchronization } from './_utils/runner'
-import { mapDeviceUserToUser, mapDeviceUserToUserFields } from './_utils/user'
+import {
+  mapDeviceUserToUser,
+  mapDeviceUserToUserFields,
+  matchDeviceUsers
+} from './_utils/user'
 import {
   AfdFileSerialNumberMissingError,
   AfdFileSerialNumberUnknownError,
+  AfdLayoutError,
   DeviceCompanyMissingError,
   DeviceSwapNotPendingError,
   DeviceSwapPendingError,
@@ -177,38 +184,32 @@ const synchronizeCompany = async ({
   }
 }
 
+// A device of Portaria 671 returns no PIS and an older one may return no CPF, so a document it doesn't have
+// keeps the saved one (#340)
 const saveDeviceUsers = async (
   deviceUsers: TDeviceUser[],
   companyId: string
 ): Promise<void> => {
   const foundUsers = await userModel.findManyByCompanyId(companyId)
+  const { matched, unmatched } = matchDeviceUsers(deviceUsers, foundUsers)
+  assertNoMissingCpf(unmatched, foundUsers)
 
-  const deviceUsersToCreate: TDeviceUser[] = []
-  const usersToUpdate: (Partial<TInputData<User>> & { id: string })[] = []
-
-  for (const deviceUser of deviceUsers) {
-    const fields = mapDeviceUserToUserFields(deviceUser, companyId)
-    const foundUser = foundUsers.find((user) => user.pis === fields.pis)
-    if (!foundUser) {
-      deviceUsersToCreate.push(deviceUser)
-      continue
-    }
-    usersToUpdate.push({
-      ...fields,
-      id: foundUser.id,
-      cpf: fields.cpf ?? foundUser.cpf,
+  const usersToUpdate: (Partial<TInputData<User>> & { id: string })[] =
+    matched.map(({ user, deviceUser }) => ({
+      ...mapDeviceUserToUserFields(deviceUser, companyId),
+      id: user.id,
+      pis: deviceUser.pis ?? user.pis,
+      cpf: deviceUser.cpf ?? user.cpf,
       onDevice: true
-    })
-  }
-
-  const devicePisList = new Set(deviceUsers.map(({ pis }) => pis))
-  for (const { id, pis, onDevice } of foundUsers) {
-    if (onDevice && !devicePisList.has(pis)) {
+    }))
+  const matchedIds = new Set(matched.map(({ user }) => user.id))
+  for (const { id, onDevice } of foundUsers) {
+    if (onDevice && !matchedIds.has(id)) {
       usersToUpdate.push({ id, onDevice: false })
     }
   }
 
-  const usersToCreate = mapDeviceUserToUser(deviceUsersToCreate, companyId)
+  const usersToCreate = mapDeviceUserToUser(unmatched, companyId)
 
   await Promise.all([
     usersToCreate.length > 0 && userModel.createMany(usersToCreate),
@@ -410,6 +411,7 @@ const receiveDevice = async (input: {
     await synchronizationRepository.saveDeviceData({
       synchronizationId: id,
       deviceId,
+      identifier: device.identifier,
       deviceCredentialsId: deviceCredentials.id,
       deviceCompany: device.company
     })
@@ -470,17 +472,30 @@ const receiveRecords = async (input: {
     const period = getPeriod(synchronization)
     const isFile = synchronization.origin === 'file'
     if (isFile) assertRecordLines(afd)
+    if (device.identifier === 'cpf' && hasPisPunch(afd)) {
+      throw new AfdLayoutError()
+    }
     const records = parseSequence(afd)
     if (period || isFile) {
       checkPeriodSequence(records, synchronization.lastNsr)
     } else checkSequence(records, device)
     const last = records.at(-1)
     if (!last) return
-    const [users, discards] = await Promise.all([
+    const [users, discards, savedNsrs] = await Promise.all([
       userModel.findManyByCompanyId(companyId),
-      recordRetentionModel.findDiscards({ companyId, deviceId: device.id })
+      recordRetentionModel.findDiscards({ companyId, deviceId: device.id }),
+      punchRecordRepository.findSavedNsrs({
+        deviceId: device.id,
+        firstNsr: records[0].nsr,
+        lastNsr: last.nsr
+      })
     ])
-    const keptRecords = filterDiscardedRecords(parseAfd(afd), discards)
+    // A saved punch already has its employee, whose document may have been corrected since, so reading it
+    // again must not create someone for the old one (#340)
+    const keptRecords = filterDiscardedRecords(
+      parseAfd(afd).filter(({ nsr }) => !savedNsrs.has(nsr)),
+      discards
+    )
     const parsedAfd = filterAfterDate(
       filterBeforeDate(
         keptRecords,
@@ -496,7 +511,8 @@ const receiveRecords = async (input: {
     })
     const punchRecords = mapParsedAfdToPunchRecordCreateMany(parsedAfd, {
       companyId,
-      deviceId: device.id
+      deviceId: device.id,
+      users: [...users, ...formerUsers]
     })
     await synchronizationRepository.saveRecords({
       synchronization: {

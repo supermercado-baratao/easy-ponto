@@ -104,13 +104,17 @@ export const isInactiveUser = ({ status }: Pick<User, 'status'>): boolean =>
   INACTIVE_USER_STATUSES.includes(status as TUserStatus)
 
 // A former employee may have no employee record in the AFD (#30), so the name says so and the pending items point it out
-export const getPlaceholderName = (pis: string): string =>
-  `Sem nome · PIS ${pis}`
+export const getPlaceholderName = ({
+  pis,
+  cpf
+}: Pick<User, 'pis' | 'cpf'>): string =>
+  pis ? `Sem nome · PIS ${pis}` : `Sem nome · CPF ${cpf}`
 
 export const hasPlaceholderName = ({
   name,
-  pis
-}: Pick<User, 'name' | 'pis'>): boolean => name === getPlaceholderName(pis)
+  ...documents
+}: Pick<User, 'name' | 'pis' | 'cpf'>): boolean =>
+  name === getPlaceholderName(documents)
 
 export type TUserFilters = {
   name?: string

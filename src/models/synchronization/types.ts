@@ -18,6 +18,7 @@ import type {
 import type {
   TDeviceCompany,
   TDeviceConnection,
+  TDeviceIdentifier,
   TDeviceUser
 } from '../device/types'
 import type { scheduleChoiceSchema } from './schema'
@@ -29,9 +30,12 @@ export type TCompanySynchronizationParams = {
 export type TParsedAfdRecord = {
   nsr: number
   registrationType: string
+  // YYYY-MM-DD and HH:mm, whatever the layout
   date: string
   time: string
-  pis: string
+  // The old layout has the PIS and the one of Portaria 671 the CPF (#340)
+  pis: string | null
+  cpf: string | null
   hexadecimalCheckDigit: string
 }
 
@@ -39,7 +43,8 @@ export type TParsedAfdRecord = {
 export type TParsedAfdEmployeeRecord = {
   nsr: number
   operation: string
-  pis: string
+  pis: string | null
+  cpf: string | null
   name: string
 }
 
@@ -140,7 +145,6 @@ export type TPunchCheck = {
   oddDays: {
     userId: string
     name: string
-    pis: string
     date: string
     // Only a punch the import would create has an id, since only it can be left out
     punches: { id: string | null; datetime: Date }[]
@@ -155,8 +159,8 @@ export type TPunchCheck = {
   // Included by an earlier import and gone from this report
   missing: {
     id: string
+    userId: string
     name: string
-    pis: string
     // The day of the journey, the one before for a punch after midnight
     date: string
     datetime: Date
@@ -293,6 +297,8 @@ export type TSynchronizationDevice = {
   serialNumber: string
   company: TDeviceCompany
   users: TDeviceUser[]
+  // An agent before #340 doesn't say it
+  identifier?: TDeviceIdentifier
 }
 
 export type TSynchronizationFailure = {

@@ -50,17 +50,17 @@ beforeAll(async () => {
   await punchRecordModel.createManyNonExistentInAfd([
     {
       companyId,
-      pis: employee.pis,
+      userId: employee.id,
       datetime: new Date(`${MONDAY}T08:00:00.000Z`)
     },
     {
       companyId,
-      pis: employee.pis,
+      userId: employee.id,
       datetime: new Date(`${MONDAY}T12:00:00.000Z`)
     },
     {
       companyId,
-      pis: second.pis,
+      userId: second.id,
       datetime: new Date(`${MONDAY}T09:00:00.000Z`)
     }
   ])
@@ -80,7 +80,7 @@ describe('Journey Model', () => {
       expect(days.map(({ date }) => date)).toEqual([MONDAY, TUESDAY])
       expect(days[0].punchRecords).toHaveLength(2)
       expect(
-        days[0].punchRecords.every(({ pis }) => pis === employee.pis)
+        days[0].punchRecords.every(({ userId }) => userId === employee.id)
       ).toBe(true)
       expect(days[0].journey).toMatchObject({
         kind: 'workday',
@@ -114,7 +114,7 @@ describe('Journey Model', () => {
           `${WEDNESDAY}T12:00`
         ].map((datetime) => ({
           companyId,
-          pis: employee.pis,
+          userId: employee.id,
           datetime: new Date(`${datetime}:00.000Z`)
         }))
       )
@@ -178,7 +178,7 @@ describe('Journey Model', () => {
           '2026-03-11T06:00'
         ].map((datetime) => ({
           companyId,
-          pis: nightEmployee.pis,
+          userId: nightEmployee.id,
           datetime: new Date(`${datetime}:00.000Z`)
         }))
       )
@@ -215,7 +215,7 @@ describe('Journey Model', () => {
           '2026-03-17T11:00'
         ].map((datetime) => ({
           companyId,
-          pis: unscheduledEmployee.pis,
+          userId: unscheduledEmployee.id,
           datetime: new Date(`${datetime}:00.000Z`)
         }))
       )
@@ -274,7 +274,7 @@ describe('Journey Model', () => {
           '2026-03-12T12:00'
         ].map((datetime) => ({
           companyId,
-          pis: employee.pis,
+          userId: employee.id,
           datetime: new Date(`${datetime}:00.000Z`)
         }))
       )

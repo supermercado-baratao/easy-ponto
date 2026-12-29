@@ -296,7 +296,7 @@ export type TEmploymentUser = Pick<User, 'admissionDate' | 'dismissalDate'>
 
 export type TPaidBreakUser = Pick<User, 'paidBreakExempt'>
 
-export type TJourneyUser = Pick<User, 'id' | 'pis'> &
+export type TJourneyUser = Pick<User, 'id'> &
   TContractUser &
   TEmploymentUser &
   TPaidBreakUser

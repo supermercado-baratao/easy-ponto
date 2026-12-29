@@ -123,7 +123,7 @@ export const MainContent = ({
                     <TableHead scope="row" className="font-normal">
                       <Link
                         href={getPunchRecordsHref({
-                          pis: row.pis,
+                          userId: row.userId,
                           ...report.period
                         })}
                         className="underline-offset-4 hover:underline"

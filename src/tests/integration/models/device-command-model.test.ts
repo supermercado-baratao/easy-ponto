@@ -15,7 +15,11 @@ import { ValidationError } from '@/infra/errors'
 import { realtimeService } from '@/infra/realtime'
 import { companyModel } from '@/models/company/model'
 import { DeviceNotConfiguredError } from '@/models/device/errors'
-import type { TDeviceCompany, TDeviceUserInput } from '@/models/device/types'
+import type {
+  TDeviceCompany,
+  TDeviceUserDocuments,
+  TDeviceUserInput
+} from '@/models/device/types'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { DeviceCommandNotFoundError } from '@/models/device-command/errors'
 import { deviceCommandModel } from '@/models/device-command/model'
@@ -118,6 +122,7 @@ describe('deviceCommandModel', () => {
           user: {
             name: 'Maria da Silva',
             pis: user.pis,
+            cpf: null,
             registration: '42'
           }
         }
@@ -140,7 +145,12 @@ describe('deviceCommandModel', () => {
       )
 
       expect(saved).toEqual([
-        { name: 'Maria Teste', pis: user.pis, registration: '42' }
+        {
+          name: 'Maria Teste',
+          pis: user.pis,
+          cpf: null,
+          registration: '42'
+        }
       ])
       expect(command).toMatchObject({
         kind: 'save-user',
@@ -249,11 +259,11 @@ describe('deviceCommandModel', () => {
     test('Removes the employee by the PIS of the request and takes them off the device', async () => {
       const companyId = await createCompany()
       const user = await createUser(companyId)
-      const removed: string[] = []
+      const removed: TDeviceUserDocuments[] = []
       mockDeviceAdapter({
         saveUser: async () => {},
-        removeUser: async (pis) => {
-          removed.push(pis)
+        removeUser: async (documents) => {
+          removed.push(documents)
         }
       })
       await deviceCommandModel.requestSaveUser(
@@ -266,7 +276,7 @@ describe('deviceCommandModel', () => {
         TEST_ACTOR
       )
 
-      expect(removed).toEqual([user.pis])
+      expect(removed).toEqual([{ pis: user.pis, cpf: null }])
       expect(command.status).toBe('succeeded')
       expect(await isOnDevice(companyId, user.id)).toBe(false)
     })

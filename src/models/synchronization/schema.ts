@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { DEVICE_COMPANY_FIELDS } from '@/models/company/utils'
+import { DEVICE_IDENTIFIERS } from '@/models/device/utils'
 import { linkStartSchema } from '@/models/shift-assignment/schema'
 
 const motiveResolutionsSchema = z
@@ -35,17 +36,22 @@ export const companySynchronizationSchema = z.object({
   fields: z.array(z.enum(DEVICE_COMPANY_FIELDS)).min(1)
 })
 
-const deviceUserSchema = z.object({
-  name: z.string(),
-  pis: z.string().regex(/^\d{12}$/),
-  cpf: z.string().nullable(),
-  code: z.string(),
-  registration: z.string(),
-  rfid: z.string(),
-  bars: z.string(),
-  password: z.string(),
-  templatesCount: z.number().int().nonnegative()
-})
+const deviceUserSchema = z
+  .object({
+    name: z.string(),
+    pis: z
+      .string()
+      .regex(/^\d{12}$/)
+      .nullable(),
+    cpf: z.string().nullable(),
+    code: z.string(),
+    registration: z.string(),
+    rfid: z.string(),
+    bars: z.string(),
+    password: z.string(),
+    templatesCount: z.number().int().nonnegative()
+  })
+  .refine(({ pis, cpf }) => pis !== null || cpf !== null)
 
 export const companyReferenceSchema = z.object({
   companyId: z.uuidv4()
@@ -73,7 +79,8 @@ const deviceCompanySchema = z.object({
 const deviceSchema = z.object({
   serialNumber: z.string().min(1),
   company: deviceCompanySchema,
-  users: z.array(deviceUserSchema)
+  users: z.array(deviceUserSchema),
+  identifier: z.enum(DEVICE_IDENTIFIERS).optional()
 })
 
 export const receiveDeviceSchema = synchronizationReferenceSchema.extend({

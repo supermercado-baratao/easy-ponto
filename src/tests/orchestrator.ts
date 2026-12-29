@@ -246,10 +246,12 @@ const populateDatabaseWithMockedData = async () => {
     serialNumber: null,
     deviceCredentialsId: deviceCredentials.id
   })
+  const users = await userModel.findManyByCompanyId(company.id)
   await punchRecordModel.createManyExistentsInAfd(
     mapParsedAfdToPunchRecordCreateMany(parsedAfd, {
       companyId: company.id,
-      deviceId: device.id
+      deviceId: device.id,
+      users
     })
   )
 

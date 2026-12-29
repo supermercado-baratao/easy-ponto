@@ -4,7 +4,7 @@ Code: `src/models/punch-record/`, `src/models/punch-reason/`, `/registros-de-pon
 
 ## Identity
 
-- `punch_records` references the employee by `(company_id, pis)`, so the same PIS in two companies never collides, and every punch record query takes the `companyId`. The PIS is stored with 12 digits, the size the AFD reserves for it (`PIS_LENGTH`).
+- `punch_records` references the employee by `user_id`, since a company that swapped clocks has punches read by the PIS and by the CPF (#340). `punch_records.pis` only stays for the previous version during the deploy: new punches don't write it, and a later release fills in `user_id` again, makes it required and drops `pis`. Every punch record query takes the `companyId`.
 - The NSR restarts on each device, so it is unique per device (`punch_records.device_id`, see [synchronization](./synchronization.md#devices-of-a-company-208)).
 
 ## Origins and treatments
@@ -27,7 +27,7 @@ Code: `src/models/punch-record/`, `src/models/punch-reason/`, `/registros-de-pon
 - Each treatment saves an event in the same transaction (`punch_record_events`): the action, the source (`manual`, `import` or `request`, for the punch an approved employee request includes), the time and the reason after it and the ones it replaced, the member (`actor_id`, set to null when the account is removed, and `actor_name`, a copy, since the member may leave the company) and the time of the event.
 - An import that gives a punch another reason than the report's keeps the report's as the one replaced, even in the event that includes the punch (#343).
 - The member comes from the session, never from the client.
-- `punch_record_id` has no foreign key, so a removed punch keeps its events; the discard of the employee (#170) removes them through the PIS.
+- `punch_record_id` has no foreign key, so a removed punch keeps its events; the discard of the employee (#170) removes them through the employee.
 - Each event belongs to the day of its punch (a removed one, the date of its time when removed), and `/registros-de-ponto` shows them, only to an editor, in the "Histórico" of "Tratar batidas", without the actor's account.
 - The punches treated before #197 have no events, and the seeding helpers of the tests save none.
 - The punches have this history of their own, so they stay out of the [activity log](./audit-log.md).

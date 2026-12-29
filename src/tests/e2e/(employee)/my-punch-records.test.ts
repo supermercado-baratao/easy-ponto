@@ -39,12 +39,12 @@ test.beforeAll(async () => {
 
   await punchRecordModel.createManyNonExistentInAfd(
     [
-      { pis: employee.pis, time: '08:00' },
-      { pis: employee.pis, time: '12:00' },
-      { pis: coworker.pis, time: '09:15' }
-    ].map(({ pis, time }) => ({
+      { userId: employee.id, time: '08:00' },
+      { userId: employee.id, time: '12:00' },
+      { userId: coworker.id, time: '09:15' }
+    ].map(({ userId, time }) => ({
       companyId,
-      pis,
+      userId,
       datetime: dayjs(`${firstDay}T${time}`).toDate()
     }))
   )
@@ -82,7 +82,7 @@ test.describe('Employee area', () => {
       0
     )
 
-    await page.goto(`/meu-ponto?pis=${coworker.pis}`)
+    await page.goto(`/meu-ponto?funcionario=${coworker.id}`)
     await expect(firstRow).toContainText('08:00*')
     await expect(firstRow).not.toContainText('09:15')
   })

@@ -86,9 +86,9 @@ export const MainContent = ({
   const justificationColumns = getJustificationColumns(
     report.justificationTypes
   )
-  const getUserLink = (pis: string, name: string) => (
+  const getUserLink = (userId: string, name: string) => (
     <Link
-      href={getPunchRecordsHref({ pis, ...report.period })}
+      href={getPunchRecordsHref({ userId, ...report.period })}
       className="underline-offset-4 hover:underline"
     >
       <span className="sr-only">Registros de ponto de </span>
@@ -204,7 +204,7 @@ export const MainContent = ({
                     {report.rows.map((row) => (
                       <TableRow key={row.userId}>
                         <TableHead scope="row" className="font-normal">
-                          {getUserLink(row.pis, row.name)}
+                          {getUserLink(row.userId, row.name)}
                         </TableHead>
                         <ValueCells values={row} />
                       </TableRow>
@@ -281,7 +281,7 @@ export const MainContent = ({
                       {report.justificationRows.map((row) => (
                         <TableRow key={row.userId}>
                           <TableHead scope="row" className="font-normal">
-                            {getUserLink(row.pis, row.name)}
+                            {getUserLink(row.userId, row.name)}
                           </TableHead>
                           {justificationColumns.map(({ key, getValue }) => (
                             <TableCell key={key} className={NUMBER_CELL}>
@@ -334,7 +334,7 @@ export const MainContent = ({
                               </TableHead>
                             )}
                             <TableCell>
-                              {getUserLink(user.pis, user.name)}
+                              {getUserLink(user.userId, user.name)}
                             </TableCell>
                             <TableCell className={NUMBER_CELL}>
                               {minutesToTime(user.minutes)}

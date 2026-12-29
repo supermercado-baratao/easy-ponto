@@ -67,8 +67,11 @@ const populate = async () => {
 type TData = Awaited<ReturnType<typeof populate>>
 
 // `date` is DDMMYYYY, as in the AFD
-const createPunchLine = (nsr: number, pis: string, date: string): string =>
-  `${nsr.toString().padStart(9, '0')}3${date}0727${pis}687a\r`
+const createPunchLine = (
+  nsr: number,
+  pis: string | null,
+  date: string
+): string => `${nsr.toString().padStart(9, '0')}3${date}0727${pis}687a\r`
 
 const synchronizeAfd = async (
   lines: string[],
@@ -82,7 +85,7 @@ const synchronizeAfd = async (
   })
 }
 
-const findUser = async (companyId: string, pis: string) => {
+const findUser = async (companyId: string, pis: string | null) => {
   const users = await userModel.findManyByCompanyId(companyId)
   return users.find((user) => user.pis === pis)
 }
@@ -181,7 +184,7 @@ describe('recordRetentionModel', () => {
       const former = (await findUser(data.company.id, FORMER_PIS))!
       const [formerRecord] = await punchRecordModel.findMany({
         companyId: data.company.id,
-        pis: FORMER_PIS
+        userId: former.id
       })
       const reasons = await punchReasonModel.findManyByCompanyId(
         data.company.id
@@ -225,7 +228,8 @@ describe('recordRetentionModel', () => {
       const records = await punchRecordModel.findMany({
         companyId: data.company.id
       })
-      expect(records.map(({ pis }) => pis)).toEqual([deviceUser.pis])
+      const employee = await findUser(data.company.id, deviceUser.pis)
+      expect(records.map(({ userId }) => userId)).toEqual([employee?.id])
     })
 
     test('Refuses to discard the records inside the retention', async () => {
@@ -246,7 +250,7 @@ describe('recordRetentionModel', () => {
       expect(await findUser(data.company.id, deviceUser.pis)).toBeDefined()
       const records = await punchRecordModel.findMany({
         companyId: data.company.id,
-        pis: deviceUser.pis
+        userId: employee.id
       })
       expect(records).toHaveLength(1)
     })
@@ -288,7 +292,7 @@ describe('recordRetentionModel', () => {
       expect(readmitted).toBeDefined()
       const records = await punchRecordModel.findMany({
         companyId: data.company.id,
-        pis: FORMER_PIS
+        userId: readmitted!.id
       })
       expect(records.map(({ nsr }) => nsr)).toEqual([4])
     })
@@ -336,9 +340,10 @@ describe('recordRetentionModel', () => {
       })
       await synchronizationModel.finishAfdFile({ id, companyId })
 
+      const saved = await findUser(companyId, FORMER_PIS)
       const records = await punchRecordModel.findMany({
         companyId,
-        pis: FORMER_PIS
+        userId: saved!.id
       })
       expect(records.map(({ nsr }) => nsr)).toEqual([2])
     })

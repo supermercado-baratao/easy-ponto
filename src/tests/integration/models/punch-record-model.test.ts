@@ -9,8 +9,19 @@ import orchestrator from '@/tests/orchestrator'
 
 let companyId: string
 let otherCompanyId: string
-let firstPis: string
-let secondPis: string
+let firstUserId: string
+let secondUserId: string
+let otherUserId: string
+
+const createUsers = async (
+  total: number,
+  companyId: string
+): Promise<string[]> => {
+  const users = deviceUsers.slice(0, total)
+  await userModel.createMany(mapDeviceUserToUser(users, companyId))
+  const saved = await userModel.findManyByCompanyId(companyId)
+  return users.map(({ pis }) => saved.find((user) => user.pis === pis)!.id)
+}
 
 beforeAll(async () => {
   await orchestrator.waitForAllServices()
@@ -20,33 +31,29 @@ beforeAll(async () => {
     companyModel.create(orchestrator.createCompanyData()),
     companyModel.create(orchestrator.createCompanyData())
   ])
-  const users = mapDeviceUserToUser(deviceUsers.slice(0, 2), companyId)
-  await userModel.createMany(users)
-  ;[firstPis, secondPis] = users.map(({ pis }) => pis)
+  ;[firstUserId, secondUserId] = await createUsers(2, companyId)
   // The same employee in another company, read from that company's device
-  await userModel.createMany(
-    mapDeviceUserToUser(deviceUsers.slice(0, 1), otherCompanyId)
-  )
+  ;[otherUserId] = await createUsers(1, otherCompanyId)
 
   await punchRecordModel.createManyNonExistentInAfd([
     {
       companyId,
-      pis: firstPis,
+      userId: firstUserId,
       datetime: new Date('2026-03-01T08:00:00.000Z')
     },
     {
       companyId,
-      pis: firstPis,
+      userId: firstUserId,
       datetime: new Date('2026-03-01T12:00:00.000Z')
     },
     {
       companyId,
-      pis: secondPis,
+      userId: secondUserId,
       datetime: new Date('2026-03-01T08:00:00.000Z')
     },
     {
       companyId: otherCompanyId,
-      pis: firstPis,
+      userId: otherUserId,
       datetime: new Date('2026-03-01T08:00:00.000Z')
     }
   ])
@@ -54,19 +61,19 @@ beforeAll(async () => {
 
 describe('Punch Record Model', () => {
   describe('createManyNonExistentInAfd', () => {
-    test('Saves a record of the same PIS and time in each company', async () => {
+    test('Saves a record of the same employee and time in each company', async () => {
       const otherRecords = await punchRecordModel.findMany({
         companyId: otherCompanyId
       })
 
       expect(
-        otherRecords.map(({ companyId, pis, datetime }) => [
+        otherRecords.map(({ companyId, userId, datetime }) => [
           companyId,
-          pis,
+          userId,
           datetime
         ])
       ).toEqual([
-        [otherCompanyId, firstPis, new Date('2026-03-01T08:00:00.000Z')]
+        [otherCompanyId, otherUserId, new Date('2026-03-01T08:00:00.000Z')]
       ])
     })
   })
@@ -79,7 +86,7 @@ describe('Punch Record Model', () => {
       ])
       const record = {
         companyId,
-        pis: firstPis,
+        userId: firstUserId,
         datetime: new Date('2026-04-01T08:00:00.000Z'),
         afdDatetime: new Date('2026-04-01T08:00:00.000Z'),
         nsr: 1,
@@ -123,11 +130,11 @@ describe('Punch Record Model', () => {
     test('Applies the given filters', async () => {
       const punchRecords = await punchRecordModel.findMany({
         companyId,
-        pis: secondPis
+        userId: secondUserId
       })
 
       expect(punchRecords).toHaveLength(1)
-      expect(punchRecords[0].pis).toBe(secondPis)
+      expect(punchRecords[0].userId).toBe(secondUserId)
     })
   })
 
@@ -136,29 +143,29 @@ describe('Punch Record Model', () => {
       await punchRecordModel.createManyNonExistentInAfd([
         {
           companyId,
-          pis: firstPis,
+          userId: firstUserId,
           datetime: new Date('2026-02-28T23:59:00.000Z')
         },
         {
           companyId,
-          pis: firstPis,
+          userId: firstUserId,
           datetime: new Date('2026-03-03T00:00:00.000Z')
         }
       ])
 
       const days = await punchRecordModel.findManyByDay({
         companyId,
-        pis: firstPis,
+        userId: firstUserId,
         initialDate: '2026-03-01',
         finalDate: '2026-03-02'
       })
 
       expect(days.map(({ date }) => date)).toEqual(['2026-03-01', '2026-03-02'])
       expect(
-        days[0].punchRecords.map(({ pis, datetime }) => [pis, datetime])
+        days[0].punchRecords.map(({ userId, datetime }) => [userId, datetime])
       ).toEqual([
-        [firstPis, new Date('2026-03-01T08:00:00.000Z')],
-        [firstPis, new Date('2026-03-01T12:00:00.000Z')]
+        [firstUserId, new Date('2026-03-01T08:00:00.000Z')],
+        [firstUserId, new Date('2026-03-01T12:00:00.000Z')]
       ])
       expect(days[1].punchRecords).toEqual([])
     })

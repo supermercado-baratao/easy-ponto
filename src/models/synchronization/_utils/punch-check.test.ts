@@ -37,7 +37,7 @@ const record = (fields: Partial<PunchRecord>): PunchRecord =>
   ({
     id: 'saved',
     companyId: 'c1',
-    pis: '1',
+    userId: '1',
     datetime: at('13:00'),
     origin: 'included',
     reason: 'Esquecimento',
@@ -135,9 +135,9 @@ const getTime = ({ datetime }: { datetime: Date }): string =>
 
 const toCreate = (
   datetime: Date
-): { companyId: string; pis: string; datetime: Date; reason: string } => ({
+): { companyId: string; userId: string; datetime: Date; reason: string } => ({
   companyId: 'c1',
-  pis: '1',
+  userId: '1',
   datetime,
   reason: 'Esquecimento'
 })

@@ -3,9 +3,7 @@ import type { TPendingItem, TPendingItemDetector } from '../types'
 export const detectUnjustifiedAbsences: TPendingItemDetector<
   'allUsers' | 'restAbsences'
 > = ({ allUsers, restAbsences }) => {
-  const usersById = new Map(
-    allUsers.map(({ id, name, pis }) => [id, { id, name, pis }])
-  )
+  const usersById = new Map(allUsers.map(({ id, name }) => [id, { id, name }]))
   return restAbsences
     .filter(({ userId }) => usersById.has(userId))
     .toSorted((a, b) => a.date.localeCompare(b.date))

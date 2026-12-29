@@ -259,7 +259,7 @@ test.describe('Report import', () => {
     page
   }) => {
     const team = deviceUsers.slice(0, 6)
-    const { companyId, admin } = await createCompany(team)
+    const { companyId, linkedId, admin } = await createCompany(team)
     await openImport(page, admin)
     await chooseReport(
       page,
@@ -301,7 +301,7 @@ test.describe('Report import', () => {
     expect(
       records.filter((record) => record.reason === 'Falta de energia')
     ).toHaveLength(5)
-    expect(records.find((record) => record.pis === linked.pis)?.reason).toBe(
+    expect(records.find((record) => record.userId === linkedId)?.reason).toBe(
       'Esquecimento'
     )
   })
@@ -310,11 +310,11 @@ test.describe('Report import', () => {
     page
   }) => {
     const team = deviceUsers.slice(0, 6)
-    const { companyId, admin } = await createCompany(team)
+    const { companyId, linkedId, unlinkedId, admin } = await createCompany(team)
     // Alone on the day after the report's punches, so the day is incomplete
     const lone = await punchRecordModel.createNonExistentInAfd({
       companyId,
-      pis: linked.pis,
+      userId: linkedId,
       datetime: new Date('2025-10-03T08:00:00Z'),
       reason: 'Esquecimento'
     })
@@ -341,7 +341,7 @@ test.describe('Report import', () => {
       await punchRecordModel.createManyExistentsInAfd([
         {
           companyId,
-          pis: unlinked.pis,
+          userId: unlinkedId,
           datetime: new Date(`2025-10-${day}:00Z`),
           afdDatetime: new Date(`2025-10-${day}:00Z`),
           nsr: Number(day.slice(0, 2)),

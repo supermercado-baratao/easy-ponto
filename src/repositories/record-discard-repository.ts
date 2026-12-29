@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, like, max } from 'drizzle-orm'
+import { and, eq, isNotNull, like, max, or } from 'drizzle-orm'
 
 import { database } from '@/infra/database/client'
 import {
@@ -31,7 +31,7 @@ export const recordDiscardRepository = {
     user,
     discardedById
   }: {
-    user: Pick<User, 'id' | 'pis' | 'companyId' | 'authUserId'>
+    user: Pick<User, 'id' | 'pis' | 'cpf' | 'companyId' | 'authUserId'>
     discardedById: string
   }): Promise<void> =>
     await database.transaction(async (tx) => {
@@ -48,19 +48,23 @@ export const recordDiscardRepository = {
           )
         )
         .groupBy(punchRecords.deviceId)
-      await tx
-        .delete(recordDiscards)
-        .where(
-          and(
-            eq(recordDiscards.companyId, user.companyId),
-            eq(recordDiscards.pis, user.pis)
+      const isSameDocument = or(
+        user.pis ? eq(recordDiscards.pis, user.pis) : undefined,
+        user.cpf ? eq(recordDiscards.cpf, user.cpf) : undefined
+      )
+      if (isSameDocument) {
+        await tx
+          .delete(recordDiscards)
+          .where(
+            and(eq(recordDiscards.companyId, user.companyId), isSameDocument)
           )
-        )
+      }
       await tx.insert(recordDiscards).values(
         (limits.length > 0 ? limits : [{ deviceId: null, untilNsr: null }]).map(
           ({ deviceId, untilNsr }) => ({
             companyId: user.companyId,
             pis: user.pis,
+            cpf: user.cpf,
             deviceId,
             untilNsr,
             discardedById

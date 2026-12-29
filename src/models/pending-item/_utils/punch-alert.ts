@@ -3,9 +3,7 @@ import type { TPendingItem, TPendingItemDetector } from '../types'
 export const detectPunchAlerts: TPendingItemDetector<
   'allUsers' | 'punchAlerts'
 > = ({ allUsers, punchAlerts }) => {
-  const usersById = new Map(
-    allUsers.map(({ id, name, pis }) => [id, { id, name, pis }])
-  )
+  const usersById = new Map(allUsers.map(({ id, name }) => [id, { id, name }]))
   return punchAlerts
     .filter(({ userId }) => usersById.has(userId))
     .toSorted((a, b) => a.date.localeCompare(b.date))

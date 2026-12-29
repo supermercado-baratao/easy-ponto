@@ -1,4 +1,8 @@
-import type { TDeviceCompany, TDeviceUser } from '@/models/device/types'
+import type {
+  TDeviceCompany,
+  TDeviceIdentifier,
+  TDeviceUser
+} from '@/models/device/types'
 import { synchronizationModel } from '@/models/synchronization/model'
 import type { TSynchronizationRequestMessage } from '@/models/synchronization/types'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
@@ -46,6 +50,7 @@ export const synchronizeDevice = async ({
   afd = '',
   company = DEVICE_COMPANY,
   serialNumber = SERIAL_NUMBER,
+  identifier = 'pis',
   message
 }: {
   companyId: string
@@ -53,12 +58,14 @@ export const synchronizeDevice = async ({
   afd?: string
   company?: TDeviceCompany
   serialNumber?: string
+  identifier?: TDeviceIdentifier
   message?: TSynchronizationRequestMessage
 }): Promise<void> => {
   mockDeviceAdapter({
     loadUsers: async () => users,
     loadCompany: async () => company,
     loadSerialNumber: async () => serialNumber,
+    loadIdentifier: async () => identifier,
     loadAfd: async ({ initialNsr }) => sliceAfd(afd, initialNsr)
   })
   await synchronizationModel.synchronize({

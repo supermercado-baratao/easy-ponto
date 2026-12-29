@@ -24,7 +24,7 @@ import type { TMotiveResolutions, TReportMotive } from '../types'
 
 export type TUserMatches = Map<string, User>
 
-type TPunchKey = Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'>
+type TPunchKey = Pick<PunchRecord, 'companyId' | 'userId' | 'datetime'>
 
 type TTreatedPunch = TPunchKey & { reason: string }
 
@@ -194,8 +194,8 @@ export const resolveMotives = ({
   return { reasonsByMotive, unknownMotives, chosen }
 }
 
-const getPunchKey = ({ companyId, pis, datetime }: TPunchKey): string =>
-  `${companyId}|${pis}|${datetime.getTime()}`
+const getPunchKey = ({ companyId, userId, datetime }: TPunchKey): string =>
+  `${companyId}|${userId}|${datetime.getTime()}`
 
 // A device punch is never changed, so the import only disregards it; an included punch is only created,
 // and the one saved by an earlier import with the generic text takes the reason of the report

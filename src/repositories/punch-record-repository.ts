@@ -25,8 +25,11 @@ import type {
   TInputData
 } from '@/infra/database/types'
 
-type TPunchRecordInsert = Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'> &
-  Partial<TInputData<PunchRecord>>
+type TPunchRecordInsert = Pick<
+  PunchRecord,
+  'companyId' | 'userId' | 'datetime'
+> &
+  Partial<Omit<TInputData<PunchRecord>, 'pis'>>
 
 export type TPunchRecordEventInsert = Pick<
   PunchRecordEvent,
@@ -43,8 +46,8 @@ type TPunchRecordFilters = {
   companyId: string
   initialDate?: Date
   finalDate?: Date
-  pis?: string | null
-  pisList?: string[]
+  userId?: string | null
+  userIds?: string[]
 }
 
 // Keeps each INSERT below the 65,535 parameters accepted by Postgres
@@ -60,7 +63,7 @@ const toBatches = <T>(items: readonly T[]): T[][] =>
 const insertEvents = async (
   tx: TTransaction,
   events: (TPunchRecordEventInsert & {
-    record: Pick<PunchRecord, 'id' | 'companyId' | 'pis'>
+    record: Pick<PunchRecord, 'id' | 'companyId' | 'userId'>
   })[]
 ): Promise<void> => {
   for (const batch of toBatches(events)) {
@@ -69,7 +72,7 @@ const insertEvents = async (
         ...event,
         punchRecordId: record.id,
         companyId: record.companyId,
-        pis: record.pis
+        userId: record.userId
       }))
     )
   }
@@ -175,13 +178,13 @@ export const punchRecordRepository = {
   // A removed punch is in no day of the period, so its events are found by the time it had when removed (#197)
   findEvents: async ({
     companyId,
-    pisList,
+    userIds,
     recordIds,
     initialDate,
     finalDate
   }: {
     companyId: string
-    pisList: string[]
+    userIds: string[]
     recordIds: string[]
     initialDate: Date
     finalDate: Date
@@ -192,7 +195,7 @@ export const punchRecordRepository = {
       .where(
         and(
           eq(punchRecordEvents.companyId, companyId),
-          inArray(punchRecordEvents.pis, pisList),
+          inArray(punchRecordEvents.userId, userIds),
           eq(punchRecordEvents.action, 'remove'),
           gte(punchRecordEvents.previousDatetime, initialDate),
           lte(punchRecordEvents.previousDatetime, finalDate)
@@ -208,7 +211,7 @@ export const punchRecordRepository = {
       .where(
         and(
           eq(punchRecordEvents.companyId, companyId),
-          inArray(punchRecordEvents.pis, pisList),
+          inArray(punchRecordEvents.userId, userIds),
           ofRecords
         )
       )
@@ -269,12 +272,34 @@ export const punchRecordRepository = {
       return created
     }),
 
-  findManyByPisList: async ({
+  findSavedNsrs: async ({
+    deviceId,
+    firstNsr,
+    lastNsr
+  }: {
+    deviceId: string
+    firstNsr: number
+    lastNsr: number
+  }): Promise<Set<number>> => {
+    const rows = await database
+      .select({ nsr: punchRecords.nsr })
+      .from(punchRecords)
+      .where(
+        and(
+          eq(punchRecords.deviceId, deviceId),
+          gte(punchRecords.nsr, firstNsr),
+          lte(punchRecords.nsr, lastNsr)
+        )
+      )
+    return new Set(rows.flatMap(({ nsr }) => nsr ?? []))
+  },
+
+  findManyByUserIds: async ({
     companyIds,
-    pisList
+    userIds
   }: {
     companyIds: string[]
-    pisList: string[]
+    userIds: string[]
   }): Promise<PunchRecord[]> =>
     await database
       .select()
@@ -282,15 +307,18 @@ export const punchRecordRepository = {
       .where(
         and(
           inArray(punchRecords.companyId, companyIds),
-          inArray(punchRecords.pis, pisList)
+          inArray(punchRecords.userId, userIds)
         )
       ),
 
   findLastDatetimesByCompanyId: async (
     companyId: string
-  ): Promise<{ pis: string; datetime: Date | null }[]> =>
+  ): Promise<{ userId: string | null; datetime: Date | null }[]> =>
     await database
-      .select({ pis: punchRecords.pis, datetime: max(punchRecords.datetime) })
+      .select({
+        userId: punchRecords.userId,
+        datetime: max(punchRecords.datetime)
+      })
       .from(punchRecords)
       .where(
         and(
@@ -298,38 +326,39 @@ export const punchRecordRepository = {
           isNull(punchRecords.disregardedAt)
         )
       )
-      .groupBy(punchRecords.pis),
+      .groupBy(punchRecords.userId),
 
   // The disregarded punches are records too, so they count for how long the records are kept (#170)
   findDatetimeRangesByCompanyId: async (
     companyId: string
-  ): Promise<{ pis: string; first: Date | null; last: Date | null }[]> =>
+  ): Promise<
+    { userId: string | null; first: Date | null; last: Date | null }[]
+  > =>
     await database
       .select({
-        pis: punchRecords.pis,
+        userId: punchRecords.userId,
         first: min(punchRecords.datetime),
         last: max(punchRecords.datetime)
       })
       .from(punchRecords)
       .where(eq(punchRecords.companyId, companyId))
-      .groupBy(punchRecords.pis),
+      .groupBy(punchRecords.userId),
 
-  // The punches and their events reference the employee by the PIS
-  hasAnyByPis: async ({
+  hasAnyByUserId: async ({
     companyId,
-    pis
+    userId
   }: {
     companyId: string
-    pis: string
+    userId: string
   }): Promise<boolean> => {
     const [punch, event] = await Promise.all([
       database.query.punchRecords.findFirst({
         columns: { id: true },
-        where: { companyId, pis }
+        where: { companyId, userId }
       }),
       database.query.punchRecordEvents.findFirst({
         columns: { id: true },
-        where: { companyId, pis }
+        where: { companyId, userId }
       })
     ])
     return !!punch || !!event
@@ -337,10 +366,10 @@ export const punchRecordRepository = {
 
   findFirstDatetime: async ({
     companyId,
-    pis
+    userId
   }: {
     companyId: string
-    pis: string
+    userId: string
   }): Promise<Date | null> => {
     const [row] = await database
       .select({ datetime: min(punchRecords.datetime) })
@@ -348,7 +377,7 @@ export const punchRecordRepository = {
       .where(
         and(
           eq(punchRecords.companyId, companyId),
-          eq(punchRecords.pis, pis),
+          eq(punchRecords.userId, userId),
           isNull(punchRecords.disregardedAt)
         )
       )
@@ -369,36 +398,38 @@ export const punchRecordRepository = {
   // A disregarded punch no longer counts, so another one may take its minute
   findActiveAt: async ({
     companyId,
-    pis,
+    userId,
     datetime
-  }: Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'>): Promise<
+  }: Pick<PunchRecord, 'companyId' | 'userId' | 'datetime'>): Promise<
     PunchRecord[]
   > =>
-    await database
-      .select()
-      .from(punchRecords)
-      .where(
-        and(
-          eq(punchRecords.companyId, companyId),
-          eq(punchRecords.pis, pis),
-          eq(punchRecords.datetime, datetime),
-          isNull(punchRecords.disregardedAt)
-        )
-      ),
+    userId === null
+      ? []
+      : await database
+          .select()
+          .from(punchRecords)
+          .where(
+            and(
+              eq(punchRecords.companyId, companyId),
+              eq(punchRecords.userId, userId),
+              eq(punchRecords.datetime, datetime),
+              isNull(punchRecords.disregardedAt)
+            )
+          ),
 
   findMany: async ({
     companyId,
     initialDate,
     finalDate,
-    pis,
-    pisList
+    userId,
+    userIds
   }: TPunchRecordFilters): Promise<PunchRecord[]> => {
     const conditions: SQL[] = [eq(punchRecords.companyId, companyId)]
 
     if (initialDate) conditions.push(gte(punchRecords.datetime, initialDate))
     if (finalDate) conditions.push(lte(punchRecords.datetime, finalDate))
-    if (pis) conditions.push(eq(punchRecords.pis, pis))
-    if (pisList) conditions.push(inArray(punchRecords.pis, pisList))
+    if (userId) conditions.push(eq(punchRecords.userId, userId))
+    if (userIds) conditions.push(inArray(punchRecords.userId, userIds))
 
     return await database
       .select()

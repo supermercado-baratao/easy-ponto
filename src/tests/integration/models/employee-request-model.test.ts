@@ -60,7 +60,7 @@ const requestAbsence = async (startDate: string, endDate = startDate) =>
 const findPunches = async (date: string) =>
   await punchRecordModel.findMany({
     companyId,
-    pis: user.pis,
+    userId: user.id,
     initialDate: date,
     finalDate: date
   })
@@ -210,7 +210,7 @@ describe('Employee request model', () => {
       })
       const history = await punchRecordModel.findHistory({
         companyId,
-        pisList: [user.pis],
+        userIds: [user.id],
         recordIds: [punch.id],
         initialDate: '2026-11-05',
         finalDate: '2026-11-05'

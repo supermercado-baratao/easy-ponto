@@ -31,6 +31,7 @@ const DeviceSettings = async () => {
               <DeviceSwapAlert
                 currentSerialNumber={currentDevice?.serialNumber ?? null}
                 pendingSerialNumber={devices.pendingSerialNumber}
+                usersWithoutCpf={synchronization.usersWithoutCpf}
               />
             )}
             <AgentStatus

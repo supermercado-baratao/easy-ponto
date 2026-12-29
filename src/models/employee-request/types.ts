@@ -64,5 +64,5 @@ export type TEmployeeRequestWithType = EmployeeRequest & {
 }
 
 export type TEmployeeRequestWithUser = TEmployeeRequestWithType & {
-  user: Pick<User, 'id' | 'name' | 'pis'>
+  user: Pick<User, 'id' | 'name'>
 }

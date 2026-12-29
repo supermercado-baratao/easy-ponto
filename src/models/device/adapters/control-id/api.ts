@@ -2,6 +2,8 @@ import https from 'node:https'
 
 import axios, { type AxiosInstance } from 'axios'
 
+import type { TDeviceIdentifier } from '@/models/device/types'
+
 import { LOGIN_PATH, toDeviceError } from './errors'
 import {
   TControlIdAboutRep,
@@ -19,6 +21,8 @@ import {
   TSystemNetworkInformation,
   TUsersInfo
 } from './types'
+
+const UNUSED_CPF = 1
 
 const REQUEST_TIMEOUT = 15_000
 
@@ -48,8 +52,7 @@ const normalizeUrl = ({
   session: string
 }): string => `${path}.fcgi?session=${session}&mode=671`
 
-// Without `mode=671` the user commands take the PIS, which identifies the users of the AFD this device
-// records, while with it they would take the CPF (#231). The employer commands are documented without it (#270)
+// The employer commands are documented without the mode (#270)
 const toUrlWithoutMode = ({
   path,
   session
@@ -121,26 +124,56 @@ const loadUsers = async (
   return users
 }
 
-const loadUsersByPis = async (
+// The user commands take the CPF with `mode=671`, on a device of Portaria 671, and the PIS without it. On that
+// device, without the mode they take the CPF where the PIS was, so the mode follows the identifier (#340)
+const toUserUrl = ({
+  path,
+  session,
+  identifier
+}: {
+  path: string
+  session: string
+  identifier: TDeviceIdentifier
+}): string =>
+  identifier === 'cpf'
+    ? normalizeUrl({ path, session })
+    : toUrlWithoutMode({ path, session })
+
+const loadUsersByDocument = async (
   api: AxiosInstance,
   session: string,
-  pisList: number[]
+  identifier: TDeviceIdentifier,
+  documents: number[]
 ): Promise<TControlIdUser[]> => {
   const {
     data: { users }
   }: { data: { users?: TControlIdUser[] } } = await api.post(
-    toUrlWithoutMode({ path: '/load_users', session }),
-    { users_pis: pisList }
+    toUserUrl({ path: '/load_users', session, identifier }),
+    { [identifier === 'cpf' ? 'users_cpf' : 'users_pis']: documents }
   )
   return users ?? []
+}
+
+// An older device answers 400 to `users_cpf`, even with nobody registered (#340)
+const loadIdentifier = async (
+  api: AxiosInstance,
+  session: string
+): Promise<TDeviceIdentifier> => {
+  const { status } = await api.post(
+    normalizeUrl({ path: '/load_users', session }),
+    { users_cpf: [UNUSED_CPF] },
+    { validateStatus: (status) => status === 200 || status === 400 }
+  )
+  return status === 200 ? 'cpf' : 'pis'
 }
 
 const addUsers = async (
   api: AxiosInstance,
   session: string,
+  identifier: TDeviceIdentifier,
   users: TControlIdUserInput[]
 ): Promise<void> => {
-  await api.post(toUrlWithoutMode({ path: '/add_users', session }), {
+  await api.post(toUserUrl({ path: '/add_users', session, identifier }), {
     do_match: false,
     users
   })
@@ -149,9 +182,10 @@ const addUsers = async (
 const updateUsers = async (
   api: AxiosInstance,
   session: string,
+  identifier: TDeviceIdentifier,
   users: TControlIdUserInput[]
 ): Promise<void> => {
-  await api.post(toUrlWithoutMode({ path: '/update_users', session }), {
+  await api.post(toUserUrl({ path: '/update_users', session, identifier }), {
     do_match: false,
     users
   })
@@ -160,10 +194,11 @@ const updateUsers = async (
 const removeUsers = async (
   api: AxiosInstance,
   session: string,
-  pisList: number[]
+  identifier: TDeviceIdentifier,
+  documents: number[]
 ): Promise<void> => {
-  await api.post(toUrlWithoutMode({ path: '/remove_users', session }), {
-    users: pisList
+  await api.post(toUserUrl({ path: '/remove_users', session, identifier }), {
+    users: documents
   })
 }
 
@@ -337,7 +372,8 @@ export const controlIdApi = {
   sessionIsValid,
   countUsers,
   loadUsers,
-  loadUsersByPis,
+  loadUsersByDocument,
+  loadIdentifier,
   addUsers,
   updateUsers,
   removeUsers,

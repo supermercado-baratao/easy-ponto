@@ -41,7 +41,6 @@ const check: TPunchCheck = {
     {
       userId: '1',
       name: 'Maria Teste',
-      pis: '1',
       date: '2026-03-02',
       punches: [
         { id: 'odd', datetime: new Date('2026-03-02T13:00:00Z') },

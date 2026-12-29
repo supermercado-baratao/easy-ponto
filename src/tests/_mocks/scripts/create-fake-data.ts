@@ -92,7 +92,7 @@ try {
       const fakeCode = faker.string.numeric({ length: 5 })
       return {
         ...user,
-        pis: fakePis(user.pis),
+        pis: user.pis && fakePis(user.pis),
         cpf: user.cpf ? CPF.fake().value : null,
         name: faker.person.fullName(),
         code: fakeCode,

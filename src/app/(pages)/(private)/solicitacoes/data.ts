@@ -47,7 +47,7 @@ export const getEmployeeRequestsPageData = async (
           status: request.status,
           userName: request.user.name,
           recordsPath: `/registros-de-ponto?${new URLSearchParams({
-            pis: request.user.pis,
+            funcionario: request.user.id,
             inicio: month.startOf('month').format('YYYY-MM-DD'),
             fim: month.endOf('month').format('YYYY-MM-DD')
           }).toString()}`,

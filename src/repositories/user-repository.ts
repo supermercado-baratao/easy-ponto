@@ -28,7 +28,7 @@ import { userGroupRepository } from './user-group-repository'
 
 export const userRepository = {
   createMany: async (
-    data: TUserInputData[],
+    data: (TUserInputData & Partial<Pick<User, 'id'>>)[],
     transaction?: TTransaction
   ): Promise<void> => {
     await runInTransaction(transaction, async (tx) => {

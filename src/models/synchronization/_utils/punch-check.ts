@@ -110,8 +110,8 @@ export const mergePunches = ({
   created: PunchRecord[]
   reportClock: PunchRecord[]
 }): PunchRecord[] => {
-  const getKey = ({ pis, datetime }: PunchRecord): string =>
-    `${pis}|${datetime.getTime()}`
+  const getKey = ({ userId, datetime }: PunchRecord): string =>
+    `${userId}|${datetime.getTime()}`
   const savedKeys = new Set(saved.map((record) => getKey(record)))
   return [
     ...saved.filter(
@@ -145,7 +145,7 @@ export const isEmptyCheck = ({
 
 type TPunchRecordPlan = ReturnType<typeof planPunchRecords>
 
-type TPunchKey = Pick<PunchRecord, 'companyId' | 'pis' | 'datetime'>
+type TPunchKey = Pick<PunchRecord, 'companyId' | 'userId' | 'datetime'>
 
 // A closed period keeps its saved balances, so its punches don't change (#343)
 export const splitClosedPunches = (

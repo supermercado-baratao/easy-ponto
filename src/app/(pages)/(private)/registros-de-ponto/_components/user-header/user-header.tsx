@@ -3,6 +3,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 
 import { IconLink } from '@/app/components/ui/custom/icon-button'
 import { buttonVariants } from '@/app/components/ui/shadcn/button'
+import { formatCpf } from '@/app/utils/document'
 import { getPunchRecordsHref } from '@/app/utils/punch-record'
 import { getStatusLabel } from '@/app/utils/user-status'
 import type { User } from '@/infra/database/types'
@@ -42,7 +43,7 @@ const NavigationLink = ({
   return (
     <IconLink
       tooltip={label}
-      href={getPunchRecordsHref({ pis: user.pis, ...period })}
+      href={getPunchRecordsHref({ userId: user.id, ...period })}
       aria-label={`${label}: ${user.name}`}
       className={className}
     >
@@ -60,16 +61,18 @@ export const UserHeader = ({
   user: User
   period: TPunchRecordPeriod
 }) => {
-  const index = users.findIndex(({ pis }) => pis === user.pis)
+  const index = users.findIndex(({ id }) => id === user.id)
   const options = users.map((option) => ({
-    value: option.pis,
+    value: option.id,
     label: isInactiveUser(option)
       ? `${option.name} (${getStatusLabel(option.status)})`
       : option.name
   }))
 
   const details = [
-    { label: 'PIS', value: user.pis },
+    user.pis
+      ? { label: 'PIS', value: user.pis }
+      : { label: 'CPF', value: user.cpf ? formatCpf(user.cpf) : undefined },
     { label: 'Matrícula', value: user.registration || undefined },
     { label: 'Cargo', value: user.position || undefined },
     { label: 'Departamento', value: user.department || undefined },
@@ -94,7 +97,7 @@ export const UserHeader = ({
         >
           <ChevronLeftIcon />
         </NavigationLink>
-        <UserSelect options={options} pis={user.pis} period={period} />
+        <UserSelect options={options} userId={user.id} period={period} />
         <NavigationLink
           user={users[index + 1]}
           period={period}

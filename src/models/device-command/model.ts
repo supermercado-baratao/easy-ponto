@@ -171,8 +171,9 @@ const claim = async (input: {
       commands.push({ id: command.id, kind, company: deviceCompany })
       continue
     }
-    if (kind === 'remove-user' && command.pis) {
-      commands.push({ id: command.id, kind, pis: command.pis })
+    if (kind === 'remove-user' && (command.pis || command.cpf)) {
+      const { pis, cpf } = command
+      commands.push({ id: command.id, kind, pis, cpf })
       continue
     }
     const user = command.userId ? users.get(command.userId) : undefined
@@ -186,6 +187,7 @@ const claim = async (input: {
       user: {
         name: user.name,
         pis: user.pis,
+        cpf: user.cpf,
         registration: user.registration
       }
     })
@@ -281,6 +283,7 @@ const enqueue = async (
       kind,
       userId,
       pis: user?.pis ?? null,
+      cpf: user?.cpf ?? null,
       requestedById: actor.id,
       requestedByName: actor.name
     }))

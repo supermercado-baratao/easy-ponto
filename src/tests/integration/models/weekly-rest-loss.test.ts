@@ -28,7 +28,7 @@ const punch = async (date: string, ...times: string[]): Promise<void> => {
   for (const time of times) {
     await punchRecordModel.createNonExistentInAfd({
       companyId,
-      pis: employee.pis,
+      userId: employee.id,
       datetime: new Date(`${date}T${time}:00.000Z`)
     })
   }

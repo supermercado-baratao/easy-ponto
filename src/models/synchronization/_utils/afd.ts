@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import type {
   RecordDiscard,
   TUserInputData,
@@ -5,132 +7,223 @@ import type {
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { TPunchRecordCreateManyExistentsInAfdData } from '@/models/punch-record/types'
-import { getPlaceholderName } from '@/models/user/utils'
+import { getPlaceholderName, isInactiveUser } from '@/models/user/utils'
 
+import { DeviceUserWithoutCpfError, UnknownAfdPunchError } from '../errors'
 import type { TParsedAfdEmployeeRecord, TParsedAfdRecord } from '../types'
 import {
-  EMPLOYEE_RECORD_LENGTH,
+  CPF_EMPLOYEE_RECORD_LENGTH,
   EMPLOYEE_RECORD_TYPE,
-  PUNCH_RECORD_LENGTH
+  PIS_EMPLOYEE_RECORD_LENGTH,
+  PUNCH_RECORD_TYPES
 } from './afd-file'
+import { getRecordDate } from './nsr'
 
-const toDatetime = (date: string, time: string): Date => {
-  const day = date.slice(0, 2)
-  const month = date.slice(2, 4)
-  const year = date.slice(4, 8)
-  const hour = time.slice(0, 2)
-  const minute = time.slice(2, 4)
-  return dayjs(`${year}-${month}-${day} ${hour}:${minute}:00`).toDate()
+type TDocuments = Pick<User, 'pis' | 'cpf'>
+
+const toDatetime = ({ date, time }: TParsedAfdRecord): Date =>
+  dayjs(`${date} ${time}:00`).toDate()
+
+// A readmitted or corrected employee may have only one of the documents, so each one is looked up apart
+const findByDocuments = <T extends TDocuments>(
+  items: T[]
+): ((documents: TDocuments) => T | undefined) => {
+  const byPis = new Map(items.map((item) => [item.pis, item]))
+  const byCpf = new Map(items.map((item) => [item.cpf, item]))
+  return ({ pis, cpf }) =>
+    (pis === null ? undefined : byPis.get(pis)) ??
+    (cpf === null ? undefined : byCpf.get(cpf))
 }
 
 export const mapParsedAfdToPunchRecordCreateMany = (
   parsedAfd: TParsedAfdRecord[],
-  { companyId, deviceId }: { companyId: string; deviceId: string }
-): TPunchRecordCreateManyExistentsInAfdData =>
-  parsedAfd.map((record) => ({
+  {
     companyId,
     deviceId,
-    pis: record.pis,
-    datetime: toDatetime(record.date, record.time),
-    afdDatetime: toDatetime(record.date, record.time),
-    nsr: record.nsr,
-    registrationType: record.registrationType,
-    hexadecimalCheckDigit: record.hexadecimalCheckDigit
-  }))
+    users
+  }: {
+    companyId: string
+    deviceId: string
+    users: Pick<User, 'id' | 'pis' | 'cpf'>[]
+  }
+): TPunchRecordCreateManyExistentsInAfdData => {
+  const findUser = findByDocuments(users)
+  return parsedAfd.map((record) => {
+    const user = findUser(record)
+    if (!user) throw new Error(`NSR ${record.nsr} belongs to no employee`)
+    return {
+      companyId,
+      deviceId,
+      userId: user.id,
+      datetime: toDatetime(record),
+      afdDatetime: toDatetime(record),
+      nsr: record.nsr,
+      registrationType: record.registrationType,
+      hexadecimalCheckDigit: record.hexadecimalCheckDigit
+    }
+  })
+}
 
 // The device answers a date with the day before it too, and the company reads nothing before its start (#196)
 export const filterBeforeDate = <T extends Pick<TParsedAfdRecord, 'date'>>(
   records: T[],
   startDate: string | null
-): T[] => {
-  if (!startDate) return records
-  const start = startDate.replaceAll('-', '')
-  return records.filter(
-    ({ date }) =>
-      `${date.slice(4, 8)}${date.slice(2, 4)}${date.slice(0, 2)}` >= start
-  )
-}
+): T[] =>
+  startDate ? records.filter(({ date }) => date >= startDate) : records
 
 export const filterAfterDate = <T extends Pick<TParsedAfdRecord, 'date'>>(
   records: T[],
   endDate: string | null
-): T[] => {
-  if (!endDate) return records
-  const end = endDate.replaceAll('-', '')
-  return records.filter(
-    ({ date }) =>
-      `${date.slice(4, 8)}${date.slice(2, 4)}${date.slice(0, 2)}` <= end
-  )
-}
+): T[] => (endDate ? records.filter(({ date }) => date <= endDate) : records)
 
 // The AFD of the device keeps the punches of a discarded employee, so they would come back as a former
-// employee. A punch after the discard belongs to a readmission with the same PIS, so it is saved (#170)
+// employee. A punch after the discard belongs to a readmission with the same document, so it is saved (#170)
 export const filterDiscardedRecords = <
-  T extends Pick<TParsedAfdRecord, 'pis' | 'nsr'>
+  T extends Pick<TParsedAfdRecord, 'pis' | 'cpf' | 'nsr'>
 >(
   records: T[],
-  discards: Pick<RecordDiscard, 'pis' | 'untilNsr'>[]
+  discards: Pick<RecordDiscard, 'pis' | 'cpf' | 'untilNsr'>[]
 ): T[] => {
-  const untilNsrByPis = new Map<string, number>()
-  for (const { pis, untilNsr } of discards) {
-    if (untilNsr !== null) untilNsrByPis.set(pis, untilNsr)
-  }
-  return records.filter(
-    ({ pis, nsr }) => !untilNsrByPis.has(pis) || nsr > untilNsrByPis.get(pis)!
+  const findDiscard = findByDocuments(
+    discards.filter(({ untilNsr }) => untilNsr !== null)
   )
+  return records.filter((record) => {
+    const discard = findDiscard(record)
+    return !discard || record.nsr > discard.untilNsr!
+  })
 }
 
 const removeCarriageReturn = (line: string): string =>
   line.endsWith('\r') ? line.slice(0, -1) : line
 
-export const parseAfd = (afd: string): TParsedAfdRecord[] => {
-  const lines = afd.split('\n').map((line) => removeCarriageReturn(line))
-  const records: TParsedAfdRecord[] = lines
-    .map((line) => {
-      if (line.length !== PUNCH_RECORD_LENGTH) {
-        return
-      }
-      return {
-        nsr: Number(line.slice(0, 9)),
-        registrationType: line.slice(9, 10),
-        date: line.slice(10, 18),
-        time: line.slice(18, 22),
-        pis: line.slice(22, 34),
-        hexadecimalCheckDigit: line.slice(34, 38)
-      }
-    })
-    .filter((line) => line !== undefined)
-  return records
+const DAY = String.raw`(?:0[1-9]|[12]\d|3[01])`
+const MONTH = '(?:0[1-9]|1[0-2])'
+const HOUR = String.raw`(?:[01]\d|2[0-3])`
+const MINUTE = String.raw`[0-5]\d`
+
+const PIS_PUNCH = new RegExp(
+  String.raw`^\d{9}3${DAY}${MONTH}\d{4}${HOUR}${MINUTE}\d{12}.{4}$`
+)
+
+// The field of the CPF has 12 digits, and the CPF takes the last 11
+const CPF_PUNCH = new RegExp(
+  String.raw`^\d{9}3\d{4}-${MONTH}-${DAY}T${HOUR}:${MINUTE}:\d{2}[+-]\d{4}0\d{11}.{4}$`
+)
+
+const parsePunch = (line: string): TParsedAfdRecord | null => {
+  const record = {
+    nsr: Number(line.slice(0, 9)),
+    registrationType: line.slice(9, 10),
+    date: getRecordDate(line),
+    hexadecimalCheckDigit: line.slice(-4)
+  }
+  if (PIS_PUNCH.test(line)) {
+    return {
+      ...record,
+      time: `${line.slice(18, 20)}:${line.slice(20, 22)}`,
+      pis: line.slice(22, 34),
+      cpf: null
+    }
+  }
+  // The time comes with its offset, and the wall clock is the one the employee saw
+  if (CPF_PUNCH.test(line)) {
+    return {
+      ...record,
+      time: line.slice(21, 26),
+      pis: null,
+      cpf: line.slice(35, 46)
+    }
+  }
+  return null
 }
+
+const isPunchLine = (line: string): boolean =>
+  /^(?!000000000|999999999)\d{9}/.test(line) &&
+  PUNCH_RECORD_TYPES.includes(line[9])
+
+const toLines = (afd: string): string[] =>
+  afd.split('\n').map((line) => removeCarriageReturn(line))
+
+// A punch left out would never be read again, since the marker moves over it, so one in a layout Easy Ponto
+// doesn't know refuses the batch (#340)
+export const parseAfd = (afd: string): TParsedAfdRecord[] =>
+  toLines(afd)
+    .filter((line) => isPunchLine(line))
+    .map((line) => {
+      const record = parsePunch(line)
+      if (!record) throw new UnknownAfdPunchError(Number(line.slice(0, 9)))
+      return record
+    })
 
 export const parseAfdEmployeeRecords = (
   afd: string
 ): TParsedAfdEmployeeRecord[] =>
-  afd
-    .split('\n')
-    .map((line) => removeCarriageReturn(line))
-    .filter(
-      (line) =>
-        line.length === EMPLOYEE_RECORD_LENGTH &&
-        line[9] === EMPLOYEE_RECORD_TYPE
-    )
-    .map((line) => ({
-      nsr: Number(line.slice(0, 9)),
-      operation: line.slice(22, 23),
-      pis: line.slice(23, 35),
-      name: line.slice(35, 87).trim()
-    }))
+  toLines(afd)
+    .filter((line) => line[9] === EMPLOYEE_RECORD_TYPE)
+    .flatMap((line) => {
+      const nsr = Number(line.slice(0, 9))
+      if (line.length === PIS_EMPLOYEE_RECORD_LENGTH) {
+        return {
+          nsr,
+          operation: line.slice(22, 23),
+          pis: line.slice(23, 35),
+          cpf: null,
+          name: line.slice(35, 87).trim()
+        }
+      }
+      if (line.length === CPF_EMPLOYEE_RECORD_LENGTH) {
+        return {
+          nsr,
+          operation: line.slice(34, 35),
+          pis: null,
+          // The field has 12 digits, and the CPF takes the last 11
+          cpf: line.slice(36, 47),
+          name: line.slice(47, 99).trim()
+        }
+      }
+      return []
+    })
 
 const findLastName = (
-  pis: string,
+  { pis, cpf }: TDocuments,
   employeeRecords: TParsedAfdEmployeeRecord[]
 ): string | undefined =>
   employeeRecords
-    .filter((record) => record.pis === pis && record.name)
+    .filter((record) => record.pis === pis && record.cpf === cpf && record.name)
     .toSorted((a, b) => a.nsr - b.nsr)
     .at(-1)?.name
 
-// The device lists only the people registered on it, so a PIS of the AFD that no saved user has
+const normalizeName = (name: string): string =>
+  name
+    .normalize('NFD')
+    .replaceAll(/\p{Diacritic}/gu, '')
+    .replaceAll(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+// Someone a device identifies by the CPF may be a saved employee whose CPF is missing, and saving them again
+// would split their punches, so the editor fills in the CPF first (#340)
+export const assertNoMissingCpf = (
+  unmatched: { name: string; pis: string | null }[],
+  users: Pick<User, 'name' | 'cpf' | 'status'>[]
+): void => {
+  const names = new Set(
+    unmatched
+      .filter(({ pis }) => pis === null)
+      .map(({ name }) => normalizeName(name))
+  )
+  const missing = users.filter(
+    (user) =>
+      user.cpf === null &&
+      !isInactiveUser(user) &&
+      names.has(normalizeName(user.name))
+  )
+  if (missing.length > 0) {
+    throw new DeviceUserWithoutCpfError(missing.map(({ name }) => name))
+  }
+}
+
+// The device lists only the people registered on it, so a document of the AFD that no saved user has
 // belongs to someone removed before the first synchronization. Their punches are kept, since the
 // employer must keep the time records of former employees (#30)
 export const getFormerUsersToCreate = ({
@@ -141,18 +234,29 @@ export const getFormerUsersToCreate = ({
 }: {
   records: TParsedAfdRecord[]
   employeeRecords: TParsedAfdEmployeeRecord[]
-  users: Pick<User, 'pis'>[]
+  users: Pick<User, 'name' | 'pis' | 'cpf' | 'status'>[]
   companyId: string
-}): TUserInputData[] => {
-  const savedPis = new Set(users.map(({ pis }) => pis))
-  const formerPis = new Set(
-    records.map(({ pis }) => pis).filter((pis) => !savedPis.has(pis))
+}): (TUserInputData & Pick<User, 'id'>)[] => {
+  const findUser = findByDocuments(users)
+  const formerDocuments = new Map(
+    records
+      .filter((record) => !findUser(record))
+      .map(({ pis, cpf }) => [`${pis}|${cpf}`, { pis, cpf }])
   )
-  return [...formerPis].map((pis) => ({
+  const formerUsers = formerDocuments
+    .values()
+    .map((documents) => ({
+      ...documents,
+      name:
+        findLastName(documents, employeeRecords) ??
+        getPlaceholderName(documents)
+    }))
+    .toArray()
+  assertNoMissingCpf(formerUsers, users)
+  return formerUsers.map((user) => ({
+    ...user,
+    id: randomUUID(),
     companyId,
-    pis,
-    name: findLastName(pis, employeeRecords) ?? getPlaceholderName(pis),
-    cpf: null,
     code: '',
     registration: '',
     rfid: '',

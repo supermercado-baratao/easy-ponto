@@ -59,12 +59,18 @@ export const runSynchronization = async (
   const { id, connection, from } = await client.start(message)
   try {
     const device = connect(connection)
-    const [users, company, serialNumber] = await Promise.all([
+    const [users, company, serialNumber, identifier] = await Promise.all([
       device.loadUsers(),
       device.loadCompany(),
-      device.loadSerialNumber()
+      device.loadSerialNumber(),
+      device.loadIdentifier()
     ])
-    await client.sendDevice(id, { users, company, serialNumber })
+    await client.sendDevice(id, {
+      users,
+      company,
+      serialNumber,
+      identifier
+    })
     const afd = await device.loadAfd(
       'nsr' in from
         ? { initialNsr: from.nsr }

@@ -167,7 +167,7 @@ export const AttendanceTable = ({
           <TableHead scope="row" className="font-normal">
             <Link
               href={getPunchRecordsHref({
-                pis: row.user.pis,
+                userId: row.user.id,
                 initialDate: row.day.date,
                 finalDate: row.day.date
               })}

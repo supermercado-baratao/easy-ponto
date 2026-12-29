@@ -20,6 +20,7 @@ export const deviceCommandRepository = {
       | 'kind'
       | 'userId'
       | 'pis'
+      | 'cpf'
       | 'requestedById'
       | 'requestedByName'
     >

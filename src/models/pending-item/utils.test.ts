@@ -101,6 +101,7 @@ const createContext = ({
   allUsers: allUsers.map((user) => ({
     status: 'registered',
     onDevice: false,
+    cpf: null,
     ...user
   }))
 })
@@ -496,14 +497,14 @@ describe('detectUnnamedUsers', () => {
   test('Lists the employees named after their PIS', () => {
     const unnamed = {
       id: 'unnamed',
-      name: getPlaceholderName('000000000003'),
+      name: getPlaceholderName({ pis: '000000000003', cpf: null }),
       pis: '000000000003'
     }
 
     const items = detectPendingItems(
       createContext({
         allUsers: [{ ...ana, pis: '000000000001' }, unnamed],
-        lastPunchDates: new Map([['000000000003', '2026-10-31']])
+        lastPunchDates: new Map([['unnamed', '2026-10-31']])
       })
     ).filter(({ type }) => type === 'unnamed-user')
 
@@ -511,7 +512,7 @@ describe('detectUnnamedUsers', () => {
       {
         key: 'unnamed-user:unnamed',
         type: 'unnamed-user',
-        user: unnamed,
+        user: { id: unnamed.id, name: unnamed.name },
         lastPunchDate: '2026-10-31'
       }
     ])
@@ -556,14 +557,14 @@ describe('detectUnjustifiedAbsences', () => {
       {
         key: 'unjustified-absence:ana:2026-11-02',
         type: 'unjustified-absence',
-        user: { ...ana, pis: '000000000001' },
+        user: ana,
         date: '2026-11-02',
         availableRests: 1
       },
       {
         key: 'unjustified-absence:bruno:2026-11-03',
         type: 'unjustified-absence',
-        user: { ...bruno, pis: '000000000002' },
+        user: bruno,
         date: '2026-11-03',
         availableRests: 2
       }
@@ -816,7 +817,7 @@ describe('detectPunchAlerts', () => {
     expect(items[0]).toEqual({
       key: 'punch-alert:short-rest-between-journeys:ana:2026-11-18',
       type: 'punch-alert',
-      user: { ...ana, pis: '000000000001' },
+      user: ana,
       date: '2026-11-18',
       alert: 'short-rest-between-journeys'
     })
@@ -840,14 +841,14 @@ describe('detectOddPunches', () => {
       {
         key: 'odd-punches:ana:2026-11-18',
         type: 'odd-punches',
-        user: { ...ana, pis: '000000000001' },
+        user: ana,
         date: '2026-11-18',
         punches: 1
       },
       {
         key: 'odd-punches:ana:2026-11-20',
         type: 'odd-punches',
-        user: { ...ana, pis: '000000000001' },
+        user: ana,
         date: '2026-11-20',
         punches: 3
       }

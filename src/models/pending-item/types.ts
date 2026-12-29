@@ -56,7 +56,7 @@ export type TPendingItem = { key: string } & (
   | { type: 'user-without-schedule'; user: TPendingItemUser }
   | {
       type: 'unnamed-user'
-      user: TPendingItemUser & Pick<User, 'pis'>
+      user: TPendingItemUser
       lastPunchDate: string | null
     }
   | { type: 'dismissed-on-device'; user: TPendingItemUser }
@@ -78,13 +78,13 @@ export type TPendingItem = { key: string } & (
     }
   | {
       type: 'punch-alert'
-      user: TPendingItemUser & Pick<User, 'pis'>
+      user: TPendingItemUser
       date: string
       alert: TPunchAlert
     }
   | {
       type: 'odd-punches'
-      user: TPendingItemUser & Pick<User, 'pis'>
+      user: TPendingItemUser
       date: string
       punches: number
     }
@@ -110,7 +110,7 @@ export type TPendingItem = { key: string } & (
     }
   | {
       type: 'unjustified-absence'
-      user: TPendingItemUser & Pick<User, 'pis'>
+      user: TPendingItemUser
       date: string
       availableRests: number
     }
@@ -193,8 +193,9 @@ export type TPendingItemContext = {
   contracts: ReadonlyMap<string, TContractUser>
   // Every employee, the inactive ones included, since a former employee may lack a name and a dismissed one
   // may still be on the device
-  allUsers: (TPendingItemUser & Pick<User, 'pis' | 'status' | 'onDevice'>)[]
-  // The date (YYYY-MM-DD) of the last punch of each PIS
+  allUsers: (TPendingItemUser &
+    Pick<User, 'pis' | 'cpf' | 'status' | 'onDevice'>)[]
+  // The date (YYYY-MM-DD) of the last punch of each employee
   lastPunchDates: Map<string, string>
   shiftDays: TUserShiftDays[]
   limits: TAlertLimits

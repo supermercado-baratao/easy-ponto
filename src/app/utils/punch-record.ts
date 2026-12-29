@@ -7,11 +7,11 @@ import type {
 import { isDisregarded, isIncluded } from '@/models/punch-record/utils'
 
 export const getPunchRecordsHref = ({
-  pis,
+  userId,
   initialDate,
   finalDate
-}: TPunchRecordPeriod & { pis: string }): string =>
-  `/registros-de-ponto?${new URLSearchParams({ pis, inicio: initialDate, fim: finalDate })}`
+}: TPunchRecordPeriod & { userId: string }): string =>
+  `/registros-de-ponto?${new URLSearchParams({ funcionario: userId, inicio: initialDate, fim: finalDate })}`
 
 export const getPunchRecordTime = ({
   datetime
