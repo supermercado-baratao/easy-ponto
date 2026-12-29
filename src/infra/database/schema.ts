@@ -95,44 +95,6 @@ export const devices = pgTable(
   ]
 )
 
-// No longer used: the connection moved to `devices` (#346). The previous version still reads this table, the
-// sessions, `companies.device_credentials_id` and `users.on_device` during a deploy, so the next release drops them
-export const devicesCredentials = pgTable(
-  'devices_credentials',
-  {
-    id: id(),
-    // Every device saved before the adapters is a Control iD iDClass (#96)
-    model: text('model').notNull().default('control-id-idclass'),
-    ip: text('ip').notNull(),
-    login: text('login').notNull(),
-    password: text('password').notNull(),
-    // The first synchronization of each device reads the AFD from this date (#196)
-    syncStartDate: dateOnly('sync_start_date'),
-    // The device the credentials reach, and the serial number of another one the agent found there, which
-    // waits for the editor to confirm the swap (#208)
-    deviceId: text('device_id'),
-    pendingSerialNumber: text('pending_serial_number'),
-    // The server doesn't reach the device, so the company data comes with each synchronization (#196)
-    deviceCompany: jsonb('device_company').$type<{
-      name: string
-      address: string
-      cpf: string
-      tipoDoc: number
-      cpfCnpj: string
-      cei: string
-    }>(),
-    ...timestamps()
-  },
-  (table) => [
-    unique('devices_credentials_device_id_key').on(table.deviceId),
-    foreignKey({
-      name: 'devices_credentials_device_id_fkey',
-      columns: [table.deviceId],
-      foreignColumns: [devices.id]
-    }).onDelete('set null')
-  ]
-)
-
 // better-auth's organization table: the fields read from the device stay empty until the first
 // synchronization, since the company is created before the device is set up
 export const companies = pgTable(
@@ -149,18 +111,11 @@ export const companies = pgTable(
     cpfCnpj: text('cpf_cnpj'),
     cei: text('cei'),
     registration: text('registration'),
-    deviceCredentialsId: text('device_credentials_id'),
     ...timestamps()
   },
   (table) => [
     unique('companies_slug_key').on(table.slug),
-    unique('companies_cpf_cnpj_key').on(table.cpfCnpj),
-    unique('companies_device_credentials_id_key').on(table.deviceCredentialsId),
-    foreignKey({
-      name: 'companies_device_credentials_id_fkey',
-      columns: [table.deviceCredentialsId],
-      foreignColumns: [devicesCredentials.id]
-    }).onDelete('set null')
+    unique('companies_cpf_cnpj_key').on(table.cpfCnpj)
   ]
 )
 
@@ -172,9 +127,6 @@ export const journeyRules = pgTable(
     punchTolerance: integer('punch_tolerance').notNull(),
     dailyTolerance: integer('daily_tolerance').notNull(),
     maxLunch: integer('max_lunch').notNull(),
-    // Unused since the daily limit of the regime replaced it (#334). The version before still reads it while
-    // the migration runs, so only a later release drops the column
-    maxDailyJourney: integer('max_daily_journey').notNull().default(480),
     maxContinuousWork: integer('max_continuous_work').notNull(),
     minBreak: integer('min_break').notNull().default(60),
     minRestBetweenJourneys: integer('min_rest_between_journeys')
@@ -293,26 +245,6 @@ export const overtimeBands = pgTable(
       columns: [table.companyId],
       foreignColumns: [companies.id]
     }).onDelete('cascade')
-  ]
-)
-
-export const devicesSessions = pgTable(
-  'devices_sessions',
-  {
-    id: id(),
-    token: text('token').notNull(),
-    deviceCredentialsId: text('deviceCredentialsId').notNull(),
-    ...timestamps()
-  },
-  (table) => [
-    unique('devices_sessions_deviceCredentialsId_key').on(
-      table.deviceCredentialsId
-    ),
-    foreignKey({
-      name: 'devices_sessions_deviceCredentialsId_fkey',
-      columns: [table.deviceCredentialsId],
-      foreignColumns: [devicesCredentials.id]
-    })
   ]
 )
 
@@ -493,10 +425,6 @@ export const users = pgTable(
     // The exemption only leaves the employee out of the alert of the paid breaks not punched, since an exempt
     // employee usually doesn't punch them (#200)
     paidBreakExempt: boolean('paid_break_exempt').notNull().default(false),
-    // No longer used: `device_users` says on which devices the employee is (#346)
-    // Whether the device listed the employee in the last synchronization, or a command since registered or
-    // removed them, so a dismissed employee still on it is a pending item (#231)
-    onDevice: boolean('on_device').notNull().default(false),
     companyId: text('companyId').notNull(),
     authUserId: text('auth_user_id'),
     ...timestamps()

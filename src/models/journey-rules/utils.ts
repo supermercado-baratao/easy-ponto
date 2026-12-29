@@ -25,7 +25,7 @@ export const DEFAULT_JOURNEY_RULES = {
   maxPaidBreak: 20
 } as const satisfies Omit<
   JourneyRules,
-  'id' | 'companyId' | 'maxDailyJourney' | 'createdAt' | 'updatedAt'
+  'id' | 'companyId' | 'createdAt' | 'updatedAt'
 >
 
 export const MAX_TOLERANCE = 60

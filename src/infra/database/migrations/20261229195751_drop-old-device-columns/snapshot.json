@@ -1,0 +1,280 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "4e3d8b6e-2e84-4dd0-853e-024d006262b4",
+  "prevIds": [
+    "87363a27-5246-41dc-9831-48702cc93999"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "devices_sessions"
+      ],
+      "writes": [
+        "s|fk|public.devices_sessions.devices_sessions_deviceCredentialsId_fkey",
+        "n|fk|public.devices_sessions.devices_sessions_deviceCredentialsId_fkey",
+        "e|fk|public.devices_sessions.devices_sessions_deviceCredentialsId_fkey",
+        "n|con|public.devices_sessions.devices_sessions_deviceCredentialsId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.devices_sessions",
+        "n|sch|public",
+        "e|col|public.devices_sessions.deviceCredentialsId"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "companies"
+      ],
+      "writes": [
+        "s|fk|public.companies.companies_device_credentials_id_fkey",
+        "n|fk|public.companies.companies_device_credentials_id_fkey",
+        "e|fk|public.companies.companies_device_credentials_id_fkey",
+        "n|con|public.companies.companies_device_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.companies",
+        "n|sch|public",
+        "e|col|public.companies.device_credentials_id"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "devices_credentials"
+      ],
+      "writes": [
+        "s|tbl|public.devices_credentials",
+        "n|tbl|public.devices_credentials",
+        "e|tbl|public.devices_credentials",
+        "n|rel|public.devices_credentials",
+        "n|type|public.devices_credentials"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "devices_sessions"
+      ],
+      "writes": [
+        "s|tbl|public.devices_sessions",
+        "n|tbl|public.devices_sessions",
+        "e|tbl|public.devices_sessions",
+        "n|rel|public.devices_sessions",
+        "n|type|public.devices_sessions"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "companies"
+      ],
+      "writes": [
+        "s|uq|public.companies.companies_device_credentials_id_key",
+        "n|uq|public.companies.companies_device_credentials_id_key",
+        "e|uq|public.companies.companies_device_credentials_id_key",
+        "n|con|public.companies.companies_device_credentials_id_key",
+        "n|rel|public.companies_device_credentials_id_key"
+      ],
+      "reads": [
+        "n|tbl|public.companies",
+        "n|sch|public",
+        "e|col|public.companies.device_credentials_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.companies.device_credentials_id"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "companies",
+        "device_credentials_id"
+      ],
+      "writes": [
+        "s|col|public.companies.device_credentials_id",
+        "n|col|public.companies.device_credentials_id",
+        "e|col|public.companies.device_credentials_id"
+      ],
+      "reads": [
+        "n|tbl|public.companies",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_rules",
+        "max_daily_journey"
+      ],
+      "writes": [
+        "s|col|public.journey_rules.max_daily_journey",
+        "n|col|public.journey_rules.max_daily_journey",
+        "e|col|public.journey_rules.max_daily_journey"
+      ],
+      "reads": [
+        "n|tbl|public.journey_rules",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "on_device"
+      ],
+      "writes": [
+        "s|col|public.users.on_device",
+        "n|col|public.users.on_device",
+        "e|col|public.users.on_device"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"devices_credentials\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"devices_sessions\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"ip\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"login\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"password\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_sessions\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_sessions\",\"token\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_sessions\",\"deviceCredentialsId\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_sessions\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_sessions\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"companies\",\"device_credentials_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"model\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"journey_rules\",\"max_daily_journey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"sync_start_date\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"device_company\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"device_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"devices_credentials\",\"pending_serial_number\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"users\",\"on_device\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"devices_sessions\",\"devices_sessions_deviceCredentialsId_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"companies\",\"companies_device_credentials_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"devices_credentials\",\"devices_credentials_device_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"devices_credentials\",\"devices_credentials_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"devices_sessions\",\"devices_sessions_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"devices_sessions\",\"devices_sessions_deviceCredentialsId_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"companies\",\"companies_device_credentials_id_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"devices_credentials\",\"devices_credentials_device_id_key\"]"
+    }
+  ]
+}
