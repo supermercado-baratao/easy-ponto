@@ -320,6 +320,7 @@ const FIELDS: Record<string, TField> = {
   role: { label: 'Papel' },
   model: { label: 'Modelo', values: DEVICE_MODEL_LABELS },
   ip: { label: 'IP' },
+  active: { label: 'Ativo' },
   login: { label: 'Login' },
   syncStartDate: { label: 'Início da sincronização' }
 }

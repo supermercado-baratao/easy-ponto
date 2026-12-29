@@ -8,8 +8,6 @@ import {
   buildAuditEvent
 } from '@/models/audit-event/utils'
 import { companyModel } from '@/models/company/model'
-import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
-import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { holidayModel } from '@/models/holiday/model'
 import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
@@ -209,16 +207,12 @@ describe('Audit Event Model', () => {
 
   test('Never saves the password of the device', async () => {
     const password = faker.internet.password()
-    await deviceCredentialsModel.upsert(
-      {
-        model: DEFAULT_DEVICE_MODEL,
-        companyId,
-        ip: '10.0.0.1',
-        login: 'admin',
-        password
-      },
-      TEST_ACTOR
-    )
+    await orchestrator.registerDevice({
+      companyId,
+      ip: '10.0.0.1',
+      login: 'admin',
+      password
+    })
 
     const [event] = await findEvents(companyId, {
       entityType: 'device-credentials'

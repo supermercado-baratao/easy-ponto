@@ -1,4 +1,4 @@
-import { KnownError, ValidationError } from '@/infra/errors'
+import { KnownError, NotFoundError, ValidationError } from '@/infra/errors'
 
 import type { TDeviceIdentifier } from './types'
 
@@ -12,6 +12,50 @@ export class DeviceNotConfiguredError extends ValidationError {
       action: 'Cadastre o relógio de ponto em Configurações.'
     })
     this.name = 'DeviceNotConfiguredError'
+  }
+}
+
+export class DeviceNotFoundError extends NotFoundError {
+  constructor(cause: string) {
+    super({
+      message: 'O relógio de ponto não foi encontrado.',
+      action:
+        'Atualize a página: ele pode ter sido desativado em Configurações.',
+      cause
+    })
+    this.name = 'DeviceNotFoundError'
+  }
+}
+
+export class DeviceConnectionMissingError extends ValidationError {
+  constructor(name: string) {
+    super({
+      message: `Faltam os dados de conexão do relógio ${name}.`,
+      action:
+        'Edite o relógio, preencha o endereço IP, o login e a senha e reative-o.'
+    })
+    this.name = 'DeviceConnectionMissingError'
+  }
+}
+
+export class DeviceNameTakenError extends ValidationError {
+  constructor(name: string) {
+    super({
+      message: `Outro relógio ativo já se chama ${name}.`,
+      action: 'Mude o nome de um deles e tente novamente.'
+    })
+    this.name = 'DeviceNameTakenError'
+  }
+}
+
+// Two devices at the same address would be the same one, so its punches would come twice (#346)
+export class DeviceAddressTakenError extends ValidationError {
+  constructor(name: string) {
+    super({
+      message: `O relógio ${name} já usa este endereço IP.`,
+      action: 'Corrija o endereço ou desative o outro relógio antes.'
+    })
+    this.name = 'DeviceAddressTakenError'
   }
 }
 

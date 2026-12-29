@@ -1,6 +1,6 @@
 import { DOCUMENT_TYPES } from '@/constants/document-type'
 import { CNPJ_LENGTH, CPF_LENGTH } from '@/constants/length'
-import type { TCompanyWithDeviceCredentials } from '@/infra/database/types'
+import type { Company } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { normalizeLeftZeros } from '@/infra/normalize'
 import { minutesToTime } from '@/infra/time'
@@ -15,9 +15,7 @@ import type {
   TTimeSheetDay
 } from './types'
 
-export const toTimeSheetCompany = (
-  company: TCompanyWithDeviceCredentials
-): TTimeSheetCompany => {
+export const toTimeSheetCompany = (company: Company): TTimeSheetCompany => {
   const isCnpj = company.tipoDoc !== DOCUMENT_TYPES.cpf
   return {
     name: company.name,

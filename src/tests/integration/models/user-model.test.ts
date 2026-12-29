@@ -14,6 +14,7 @@ import { punchRecordModel } from '@/models/punch-record/model'
 import { userModel } from '@/models/user/model'
 import { UserGroupNotFoundError } from '@/models/user-group/errors'
 import { userGroupModel } from '@/models/user-group/model'
+import { deviceRepository } from '@/repositories/device-repository'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
@@ -569,8 +570,7 @@ describe('User Model', () => {
         cpf,
         registration: '0',
         payrollNumber: '77',
-        status: 'registered',
-        onDevice: false
+        status: 'registered'
       })
       expect(user.admissionDate?.toISOString()).toBe('2026-12-01T00:00:00.000Z')
       const users = await userModel.findManyByCompanyId(companyId)
@@ -650,9 +650,10 @@ describe('User Model', () => {
 
     test('Refuses a new PIS for an employee on the device', async () => {
       const id = await createUser(companyId, null, {
-        pis: `0${PIS.fake().value}`,
-        onDevice: true
+        pis: `0${PIS.fake().value}`
       })
+      const device = await orchestrator.createDevice({ companyId })
+      await deviceRepository.addUser({ deviceId: device.id, userId: id })
 
       await expect(
         userModel.update(

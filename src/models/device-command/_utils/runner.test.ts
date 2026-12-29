@@ -41,7 +41,15 @@ const createClient = (
   const results: [string, TDeviceCommandResult][] = []
   return {
     results,
-    claim: vi.fn(async () => ({ connection: CONNECTION, commands })),
+    // The queue is empty after the first claim
+    claim: vi
+      .fn()
+      .mockResolvedValueOnce({
+        connection: CONNECTION,
+        deviceId: 'entrance',
+        commands
+      })
+      .mockResolvedValue({ connection: null, commands: [] }),
     finish: vi.fn(async (id: string, result: TDeviceCommandResult) => {
       results.push([id, result])
     })

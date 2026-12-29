@@ -2,6 +2,8 @@
 
 import { useActionState, useId } from 'react'
 
+import { DeviceSelect } from '@/app/components/blocks/device-command/device-select'
+import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
 import { FormField } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
@@ -17,13 +19,18 @@ import {
 import { showActionError } from '@/app/utils/action-error'
 
 import { requestSynchronization } from './actions'
-import type { TSynchronizationRequestState } from './types'
+import type {
+  TSynchronizationRequested,
+  TSynchronizationRequestState
+} from './types'
 
 // Rendered inside the popup, which unmounts on close, so each opening starts without errors
 const PeriodContent = ({
+  devices,
   onRequested
 }: {
-  onRequested: (requestId: string) => void
+  devices: TDeviceOption[]
+  onRequested: (requested: TSynchronizationRequested) => void
 }) => {
   const id = useId()
   const formId = `${id}-form`
@@ -33,7 +40,7 @@ const PeriodContent = ({
       formData: FormData
     ): Promise<TSynchronizationRequestState> => {
       const result = await requestSynchronization(previousState, formData)
-      if (result.success && result.data) onRequested(result.data.requestId)
+      if (result.success && result.data) onRequested(result.data)
       else if (!result.errors) showActionError(result)
       return result
     },
@@ -72,6 +79,7 @@ const PeriodContent = ({
           defaultValue={state.values?.end}
           error={state.errors?.end}
         />
+        <DeviceSelect id={`${id}-device`} devices={devices} />
       </form>
       <DialogFooter>
         <DialogClose render={<Button variant="outline" />}>
@@ -93,15 +101,17 @@ const PeriodContent = ({
 export const PeriodDialog = ({
   open,
   onOpenChange,
+  devices,
   onRequested
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onRequested: (requestId: string) => void
+  devices: TDeviceOption[]
+  onRequested: (requested: TSynchronizationRequested) => void
 }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent>
-      <PeriodContent onRequested={onRequested} />
+      <PeriodContent devices={devices} onRequested={onRequested} />
     </DialogContent>
   </Dialog>
 )

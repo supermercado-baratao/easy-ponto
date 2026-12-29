@@ -6,7 +6,7 @@ import type {
   TDeviceSessionStore
 } from '@/models/device/types'
 import { runDeviceCommands } from '@/models/device-command/_utils/runner'
-import { runSynchronization } from '@/models/synchronization/_utils/runner'
+import { runSynchronizations } from '@/models/synchronization/_utils/runner'
 import type { TSynchronizationRequestMessage } from '@/models/synchronization/types'
 import { SYNCHRONIZATION_INTERVAL_HOURS } from '@/models/synchronization/utils'
 
@@ -55,28 +55,28 @@ const checkAddresses = async (): Promise<void> => {
   }
 }
 
-// The device session lives as long as the agent, since the agent has no database (#196)
 const state: {
-  session: string | null
   isSynchronizing: boolean
   areCommandsQueued: boolean
   isListening: boolean
 } = {
-  session: null,
   isSynchronizing: false,
   areCommandsQueued: false,
   isListening: false
 }
 
-const sessionStore: TDeviceSessionStore = {
-  load: async () => state.session,
-  save: async (session) => {
-    state.session = session
+// The session of each device lives as long as the agent, since the agent has no database (#196)
+const sessions = new Map<string, string>()
+
+const getSessionStore = ({ ip }: TDeviceConnection): TDeviceSessionStore => ({
+  load: async () => sessions.get(ip) ?? null,
+  save: async (session): Promise<void> => {
+    sessions.set(ip, session)
   }
-}
+})
 
 const connect = (connection: TDeviceConnection): TDeviceAdapter =>
-  createDeviceAdapter(connection, sessionStore)
+  createDeviceAdapter(connection, getSessionStore(connection))
 
 // The synchronization and the commands take turns on the device, so they never share its session at once
 const device: { turn: Promise<void> } = { turn: Promise.resolve() }
@@ -110,18 +110,24 @@ const synchronize = async (
     return
   }
   state.isSynchronizing = true
+  const failed = new Set<unknown>()
   try {
     await withDevice(async () => {
       log(
         message
-          ? 'Sincronizando com o relógio de ponto a pedido do Easy Ponto...'
-          : 'Sincronizando com o relógio de ponto...'
+          ? 'Sincronizando com os relógios de ponto a pedido do Easy Ponto...'
+          : 'Sincronizando com os relógios de ponto...'
       )
-      await runSynchronization(client, connect, message)
-      log('Sincronização concluída.')
+      await runSynchronizations(client, connect, message, (device, error) => {
+        if (error) {
+          failed.add(error)
+          logError(`A sincronização de ${device.name} falhou`, error)
+        } else log(`Sincronização de ${device.name} concluída.`)
+      })
     })
   } catch (error) {
-    logError('A sincronização falhou', error)
+    // The failure of a device is already in the log
+    if (!failed.has(error)) logError('A sincronização falhou', error)
   } finally {
     state.isSynchronizing = false
   }

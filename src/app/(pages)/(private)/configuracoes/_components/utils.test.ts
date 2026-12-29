@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'vitest'
 
 import type { Synchronization } from '@/infra/database/types'
+import type { TDeviceSummary } from '@/models/device/types'
 
 import {
   getAgentState,
   getNextAutomaticRun,
-  getSectionSummaries
+  getSectionSummaries,
+  type TAgentState,
+  type TDeviceState
 } from './utils'
 
 const now = new Date('2026-12-14T12:00:00Z')
@@ -114,12 +117,20 @@ const findItems = (
   title: string
 ): unknown => summaries.find((summary) => summary.title === title)?.items
 
+const createDeviceState = (name: string, state: TAgentState): TDeviceState => ({
+  state,
+  status: {
+    device: { name } as TDeviceSummary,
+    last: null,
+    lastSucceededAt: null
+  }
+})
+
 describe('getSectionSummaries', () => {
   const base = {
-    company: { cpfCnpj: '12345678000190', deviceCredentialsId: 'device' },
+    company: { cpfCnpj: '12345678000190' },
     certificate: null,
-    agentState: 'ok' as const,
-    status: { last: null, lastSucceededAt: null },
+    devices: [createDeviceState('Entrada', 'ok')],
     journeyRules: { punchTolerance: 5, dailyTolerance: 10, minBreak: 60 },
     overtimeBands: [],
     regimeVersions: [
@@ -133,9 +144,8 @@ describe('getSectionSummaries', () => {
   test('Warns of what is missing from each section', () => {
     const summaries = getSectionSummaries({
       ...base,
-      company: { cpfCnpj: null, deviceCredentialsId: null },
-      agentState: null,
-      status: null
+      company: { cpfCnpj: null },
+      devices: []
     })
 
     expect(findItems(summaries, 'Empresa')).toEqual([
@@ -151,12 +161,29 @@ describe('getSectionSummaries', () => {
   })
 
   test('Shows only the waiting warning before the first run', () => {
-    expect(
-      findItems(
-        getSectionSummaries({ ...base, agentState: 'waiting' }),
-        'Relógio de ponto'
-      )
-    ).toEqual([{ text: 'Aguardando a primeira sincronização', warning: true }])
+    const summaries = getSectionSummaries({
+      ...base,
+      devices: [createDeviceState('Entrada', 'waiting')]
+    })
+
+    expect(findItems(summaries, 'Relógio de ponto')).toEqual([
+      { text: 'Aguardando a primeira sincronização', warning: true }
+    ])
+  })
+
+  test('Shows the state of each device of a company with several', () => {
+    const summaries = getSectionSummaries({
+      ...base,
+      devices: [
+        createDeviceState('Entrada', 'ok'),
+        createDeviceState('Depósito', 'failed')
+      ]
+    })
+
+    expect(findItems(summaries, 'Relógio de ponto')).toEqual([
+      { text: 'Entrada: funcionando', warning: false },
+      { text: 'Depósito: falhou', warning: true }
+    ])
   })
 
   test('Warns of an expired certificate', () => {

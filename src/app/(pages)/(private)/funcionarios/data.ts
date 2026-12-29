@@ -1,3 +1,4 @@
+import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
 import type { TUsersFilterValues } from '@/app/components/blocks/users-filter'
 import {
   CONTRACT_TYPE_PARAMS,
@@ -14,6 +15,7 @@ import type {
   UserGroup
 } from '@/infra/database/types'
 import { wallClockNow } from '@/infra/dayjs'
+import { deviceModel } from '@/models/device/model'
 import { deviceCommandModel } from '@/models/device-command/model'
 import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import type { TEmployeeListRow } from '@/models/employee-list/types'
@@ -53,7 +55,9 @@ type TUsersPageData = {
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]
   retentions: Record<string, TRecordRetention>
-  deviceCommands: Record<string, TDeviceCommandSummary>
+  deviceCommands: Record<string, TDeviceCommandSummary[]>
+  devices: TDeviceOption[]
+  deviceIds: Record<string, string[]>
   today: string
   canEdit: boolean
 }
@@ -84,13 +88,17 @@ export const getUsersPageData = async (searchParameters: {
     nursingBreakPeriods,
     employments,
     retentions,
-    deviceCommands
+    deviceCommands,
+    devices,
+    deviceIds
   ] = await Promise.all([
     shiftAssignmentModel.findManyByUserIds(userIds),
     canEdit ? nursingBreakPeriodModel.findManyByUserIds(userIds) : [],
     canEdit ? userModel.findEmployments({ userIds }) : [],
     recordRetentionModel.findRetentions(companyId),
-    canEdit ? deviceCommandModel.findLatestByUser(companyId) : {}
+    canEdit ? deviceCommandModel.findLatestByUser(companyId) : {},
+    deviceModel.findActive(companyId),
+    deviceModel.findDeviceIdsByUser(companyId)
   ])
   const name = searchParameters.name?.trim() ?? ''
   const position = searchParameters.position?.trim() || null
@@ -177,6 +185,8 @@ export const getUsersPageData = async (searchParameters: {
     employments,
     retentions,
     deviceCommands,
+    devices: devices.map(({ id, name }) => ({ id, name })),
+    deviceIds,
     today,
     canEdit
   }

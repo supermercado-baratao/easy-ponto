@@ -1,6 +1,6 @@
 import { useTransition } from 'react'
 
-import { showDeviceCommandResult } from '@/app/components/blocks/device-command/utils'
+import { showDeviceCommandResults } from '@/app/components/blocks/device-command/utils'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { showActionError } from '@/app/utils/action-error'
@@ -10,19 +10,21 @@ import { isOpenCommand } from '@/models/device-command/utils'
 import { sendToDevice } from './actions'
 
 export const SendButton = ({
-  command,
+  commands,
+  deviceId,
   isFormPending
 }: {
-  command: TDeviceCommandSummary | null
+  commands: TDeviceCommandSummary[]
+  deviceId: string
   isFormPending: boolean
 }) => {
   const [isSending, startSending] = useTransition()
 
   const send = (): void => {
     startSending(async () => {
-      const result = await sendToDevice()
+      const result = await sendToDevice(deviceId)
       if (result.success && result.data) {
-        showDeviceCommandResult(result.data)
+        showDeviceCommandResults(result.data)
         return
       }
       showActionError(result)
@@ -36,7 +38,7 @@ export const SendButton = ({
       disabled={
         isSending ||
         isFormPending ||
-        (command !== null && isOpenCommand(command))
+        commands.some((command) => isOpenCommand(command))
       }
       focusableWhenDisabled
       onClick={send}

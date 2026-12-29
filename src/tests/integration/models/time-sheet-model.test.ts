@@ -1,4 +1,3 @@
-import { faker } from '@faker-js/faker'
 import { CPF } from 'validation-br/cpf'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { ZodError } from 'zod'
@@ -6,8 +5,6 @@ import { ZodError } from 'zod'
 import type { User } from '@/infra/database/types'
 import { accountingReportModel } from '@/models/accounting-report/model'
 import { companyModel } from '@/models/company/model'
-import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
-import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { SigningCertificateNotFoundError } from '@/models/signing-certificate/errors'
@@ -20,7 +17,6 @@ import {
 import { timeSheetModel } from '@/models/time-sheet/model'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
-import { TEST_ACTOR } from '@/tests/_utils/audit'
 import {
   createTestPfx,
   verifyDetachedSignature
@@ -50,20 +46,9 @@ const createCompany = async (
   serialNumber: string | null = SERIAL_NUMBER
 ): Promise<{ companyId: string; deviceId: string }> => {
   const company = await companyModel.create(orchestrator.createCompanyData())
-  const credentials = await deviceCredentialsModel.upsert(
-    {
-      model: DEFAULT_DEVICE_MODEL,
-      companyId: company.id,
-      ip: faker.internet.ipv4(),
-      login: faker.internet.username(),
-      password: faker.internet.password()
-    },
-    TEST_ACTOR
-  )
   const device = await orchestrator.createDevice({
     companyId: company.id,
-    serialNumber,
-    deviceCredentialsId: credentials.id
+    serialNumber
   })
   return { companyId: company.id, deviceId: device.id }
 }

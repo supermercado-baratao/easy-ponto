@@ -7,7 +7,7 @@ import type {
   TSynchronizationStart
 } from '@/models/synchronization/types'
 
-import { getRecordLines, runSynchronization, splitIntoBatches } from './runner'
+import { getRecordLines, runSynchronizations, splitIntoBatches } from './runner'
 
 const createLine = (nsr: number): string =>
   `${nsr.toString().padStart(9, '0')}301102025072701234567890168a`
@@ -20,11 +20,13 @@ const CONNECTION = {
 }
 
 const createClient = (
-  from: TSynchronizationStart['from']
+  from: TSynchronizationStart['from'],
+  devices = [{ id: 'entrance', name: 'Entrada' }]
 ): TSynchronizationClient & { batches: string[] } => {
   const batches: string[] = []
   return {
     batches,
+    findDevices: vi.fn(async () => devices),
     start: vi.fn(async () => ({ id: 'run', connection: CONNECTION, from })),
     sendDevice: vi.fn(async () => {}),
     sendRecords: vi.fn(async (_id: string, afd: string) => {
@@ -81,12 +83,12 @@ describe('splitIntoBatches', () => {
   })
 })
 
-describe('runSynchronization', () => {
+describe('runSynchronizations', () => {
   test('Reads the AFD from the marker and sends the device data before the records', async () => {
     const client = createClient({ nsr: 41 })
     const device = createDevice([createLine(41), createLine(42)].join('\r\n'))
 
-    await runSynchronization(client, () => device)
+    await runSynchronizations(client, () => device)
 
     expect(device.loadAfd).toHaveBeenCalledWith({ initialNsr: 41 })
     expect(client.sendDevice).toHaveBeenCalledBefore(
@@ -100,7 +102,7 @@ describe('runSynchronization', () => {
     const client = createClient({ date: '2026-04-30' })
     const device = createDevice('')
 
-    await runSynchronization(client, () => device)
+    await runSynchronizations(client, () => device)
 
     expect(device.loadAfd).toHaveBeenCalledWith({
       initialDate: { day: 30, month: 4, year: 2026 }
@@ -116,9 +118,12 @@ describe('runSynchronization', () => {
       request: { kind: 'period', start: '2025-10-01', end: '2025-10-05' }
     } as const
 
-    await runSynchronization(client, () => device, message)
+    await runSynchronizations(client, () => device, message)
 
-    expect(client.start).toHaveBeenCalledWith(message)
+    expect(client.start).toHaveBeenCalledWith({
+      ...message,
+      deviceId: 'entrance'
+    })
     expect(device.loadAfd).toHaveBeenCalledWith({
       initialDate: { day: 1, month: 10, year: 2025 }
     })
@@ -128,7 +133,7 @@ describe('runSynchronization', () => {
   test('Sends an empty batch when the device returns nothing after a marker, so the app refuses it', async () => {
     const client = createClient({ nsr: 41 })
 
-    await runSynchronization(client, () => createDevice(''))
+    await runSynchronizations(client, () => createDevice(''))
 
     expect(client.batches).toEqual([''])
   })
@@ -141,11 +146,56 @@ describe('runSynchronization', () => {
       throw error
     }
 
-    await expect(runSynchronization(client, () => device)).rejects.toBe(error)
+    await expect(runSynchronizations(client, () => device)).rejects.toBe(error)
     expect(client.fail).toHaveBeenCalledWith('run', {
       message: 'Falhou',
       action: 'Tente'
     })
     expect(client.finish).not.toHaveBeenCalled()
+  })
+
+  describe('with several devices', () => {
+    const DEVICES = [
+      { id: 'entrance', name: 'Entrada' },
+      { id: 'warehouse', name: 'Depósito' }
+    ]
+
+    test('Reads the next device after one fails and throws the failure at the end', async () => {
+      const client = createClient({ nsr: 41 }, DEVICES)
+      const error = new ValidationError({ message: 'Falhou', action: 'Tente' })
+      const onResult = vi.fn()
+
+      await expect(
+        runSynchronizations(
+          client,
+          (_connection, deviceId) => {
+            if (deviceId === 'entrance') throw error
+            return createDevice(createLine(41))
+          },
+          undefined,
+          onResult
+        )
+      ).rejects.toBe(error)
+
+      expect(client.fail).toHaveBeenCalledTimes(1)
+      expect(client.finish).toHaveBeenCalledTimes(1)
+      expect(client.batches).toEqual([createLine(41)])
+      expect(onResult.mock.calls).toEqual([[DEVICES[0], error], [DEVICES[1]]])
+    })
+
+    test('Reads only the devices of the request', async () => {
+      const client = createClient({ nsr: 41 }, DEVICES)
+
+      await runSynchronizations(client, () => createDevice(createLine(41)), {
+        requestId: '7f7c5a9e-4a1f-4b0a-9c55-0d3b8f6d2a10',
+        request: { kind: 'new' },
+        deviceIds: ['warehouse']
+      })
+
+      expect(client.start).toHaveBeenCalledTimes(1)
+      expect(client.start).toHaveBeenCalledWith(
+        expect.objectContaining({ deviceId: 'warehouse' })
+      )
+    })
   })
 })

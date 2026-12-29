@@ -1,15 +1,17 @@
 import type { TPendingItemDetector } from '../types'
 
-// The synchronizations stay refused until the editor confirms or rejects the device the agent found (#208)
-export const detectDeviceSwap: TPendingItemDetector<'synchronization'> = ({
-  synchronization
+// The synchronizations of the device stay refused until the editor confirms or rejects the one the agent found
+// (#208)
+export const detectDeviceSwap: TPendingItemDetector<'synchronizations'> = ({
+  synchronizations
 }) =>
-  synchronization?.pendingSerialNumber
-    ? [
-        {
-          key: 'device-swap',
-          type: 'device-swap',
-          serialNumber: synchronization.pendingSerialNumber
+  synchronizations.flatMap(({ device: { id, name, pendingSerialNumber } }) =>
+    pendingSerialNumber
+      ? {
+          key: `device-swap:${id}`,
+          type: 'device-swap' as const,
+          deviceName: name,
+          serialNumber: pendingSerialNumber
         }
-      ]
-    : []
+      : []
+  )

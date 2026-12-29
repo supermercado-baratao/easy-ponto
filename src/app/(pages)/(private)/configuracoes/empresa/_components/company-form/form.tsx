@@ -1,13 +1,15 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useActionState, useEffect, useRef } from 'react'
+import { useActionState, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { DeviceCommandStatus } from '@/app/components/blocks/device-command/device-command-status'
+import { DeviceCommandList } from '@/app/components/blocks/device-command/device-command-list'
+import { DeviceSelect } from '@/app/components/blocks/device-command/device-select'
+import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { SettingsSection } from '@/app/components/ui/custom/settings'
-import { useDeviceCommand } from '@/app/hooks/use-device-command'
+import { useDeviceCommands } from '@/app/hooks/use-device-commands'
 import { showActionError } from '@/app/utils/action-error'
 import { DOCUMENT_TYPES } from '@/constants/document-type'
 import type { Company } from '@/infra/database/types'
@@ -21,9 +23,8 @@ import type { TCompanyFormValues, TCompanyState } from './types'
 
 type TCompanyFormProps = {
   company: Company
-  hasDevice: boolean
-  hasDeviceCompany: boolean
-  command: TDeviceCommandSummary | null
+  devices: (TDeviceOption & { hasCompany: boolean })[]
+  commands: TDeviceCommandSummary[]
 }
 
 const toFormValues = (company: Company): TCompanyFormValues => ({
@@ -38,13 +39,20 @@ const toFormValues = (company: Company): TCompanyFormValues => ({
 
 export const CompanyForm = ({
   company,
-  hasDevice,
-  hasDeviceCompany,
-  command: latestCommand
+  devices,
+  commands: latestCommands
 }: TCompanyFormProps) => {
   const router = useRouter()
-  const command = useDeviceCommand(latestCommand)
-  const isCommandSucceeded = command?.status === 'succeeded'
+  const commands = useDeviceCommands(latestCommands)
+  const [deviceId, setDeviceId] = useState('')
+  const hasDevice = devices.length > 0
+  const hasDeviceCompany = devices.some(
+    ({ id, hasCompany }) => hasCompany && (!deviceId || id === deviceId)
+  )
+  const isCommandSucceeded = commands.some(
+    ({ status, deviceId: id }) =>
+      status === 'succeeded' && (!deviceId || id === deviceId)
+  )
 
   // A sent company becomes the device's copy, so the note of "Trazer do relógio" goes away before the first synchronization (#274)
   useEffect(() => {
@@ -91,9 +99,14 @@ export const CompanyForm = ({
             <>
               <SyncButton
                 hasDeviceCompany={hasDeviceCompany}
+                deviceId={deviceId}
                 isFormPending={pending}
               />
-              <SendButton command={command} isFormPending={pending} />
+              <SendButton
+                commands={commands}
+                deviceId={deviceId}
+                isFormPending={pending}
+              />
             </>
           )}
           <SubmitButton pending={pending} />
@@ -172,9 +185,16 @@ export const CompanyForm = ({
           error={errors?.registration}
         />
       </form>
-      {command && (
+      <DeviceSelect
+        id="company-device"
+        label="Relógio para enviar ou trazer os dados"
+        layout="row"
+        devices={devices}
+        onValueChange={setDeviceId}
+      />
+      {commands.length > 0 && (
         <div className="border-t py-5">
-          <DeviceCommandStatus command={command} />
+          <DeviceCommandList commands={commands} />
         </div>
       )}
     </SettingsSection>

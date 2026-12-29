@@ -15,7 +15,11 @@ export const sendToDevice = async (
   const result = await handleAction(
     async () =>
       await deviceCommandModel.requestSaveUser(
-        { companyId: company.id, userId: formData.get('id') as string },
+        {
+          companyId: company.id,
+          userId: formData.get('id') as string,
+          deviceId: formData.get('deviceId')?.toString()
+        },
         actor
       )
   )
@@ -31,7 +35,11 @@ export const removeFromDevice = async (
   const result = await handleAction(
     async () =>
       await deviceCommandModel.requestRemoveUser(
-        { companyId: company.id, userId: formData.get('id') as string },
+        {
+          companyId: company.id,
+          userId: formData.get('id') as string,
+          deviceId: formData.get('deviceId')?.toString()
+        },
         actor
       )
   )

@@ -36,16 +36,28 @@ const timestamps = () => ({
     .$onUpdate(() => new Date())
 })
 
-// The REPs the company has used. The NSR restarts on each one, so the punches and the marker of the
-// synchronization belong to the device, and a replaced one keeps them for its AFD file (#208)
+// The time clocks (REPs) of the company, each with its own connection (#346). The NSR restarts on each one, so
+// the punches and the marker of the synchronization belong to the device, and a deactivated one keeps them for
+// its AFD file (#208)
 export const devices = pgTable(
   'devices',
   {
     id: id(),
+    name: text('name').notNull().default('Relógio de ponto'),
     model: text('model').notNull(),
-    // The manufacturing number of the REP, which the AEJ names (Portaria 671, Anexo VI, record 02). A device
-    // saved before #208 that was never synchronized has none until the agent reads it
+    // Empty only in a device replaced before #346, whose connection was overwritten by the one of the next
+    ip: text('ip'),
+    login: text('login'),
+    password: text('password'),
+    sessionToken: text('session_token'),
+    // The first synchronization of the device reads the AFD from this date (#196)
+    syncStartDate: dateOnly('sync_start_date'),
+    // The manufacturing number of the REP, which the AEJ names (Portaria 671, Anexo VI, record 02), empty
+    // until the agent reads it
     serialNumber: text('serial_number'),
+    // The number of another device the agent found at this address, which waits for the editor to confirm the
+    // swap (#208)
+    pendingSerialNumber: text('pending_serial_number'),
     // The next synchronization reads the AFD from the last NSR received, of any record type, whose line is
     // kept as a hash to check the device didn't change (#196)
     lastNsr: integer('last_nsr'),
@@ -53,11 +65,23 @@ export const devices = pgTable(
     // Which document the device identifies the employees by, which it says on each synchronization. A clock of
     // Portaria 671 may export the old layout too, with the CPF where the PIS was (#340)
     identifier: text('identifier').$type<'pis' | 'cpf'>(),
-    replacedAt: datetime('replaced_at'),
+    // The server doesn't reach the device, so the company data comes with each synchronization (#196)
+    deviceCompany: jsonb('device_company').$type<{
+      name: string
+      address: string
+      cpf: string
+      tipoDoc: number
+      cpfCnpj: string
+      cei: string
+    }>(),
+    // The overdue warning counts from it, so a reactivated device doesn't start late (#346)
+    activatedAt: datetime('activated_at').notNull().defaultNow(),
+    // The column keeps the name of when a device only left by being replaced (#208)
+    deactivatedAt: datetime('replaced_at'),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },
-  // Typed, since `companies` reaches this table through the credentials
+  // Typed, since `companies` still reaches this table through the old credentials
   (table): PgTableExtraConfigValue[] => [
     unique('devices_company_id_serial_number_key').on(
       table.companyId,
@@ -71,6 +95,8 @@ export const devices = pgTable(
   ]
 )
 
+// No longer used: the connection moved to `devices` (#346). The previous version still reads this table, the
+// sessions, `companies.device_credentials_id` and `users.on_device` during a deploy, so the next release drops them
 export const devicesCredentials = pgTable(
   'devices_credentials',
   {
@@ -467,6 +493,7 @@ export const users = pgTable(
     // The exemption only leaves the employee out of the alert of the paid breaks not punched, since an exempt
     // employee usually doesn't punch them (#200)
     paidBreakExempt: boolean('paid_break_exempt').notNull().default(false),
+    // No longer used: `device_users` says on which devices the employee is (#346)
     // Whether the device listed the employee in the last synchronization, or a command since registered or
     // removed them, so a dismissed employee still on it is a pending item (#231)
     onDevice: boolean('on_device').notNull().default(false),
@@ -491,6 +518,35 @@ export const users = pgTable(
       columns: [table.authUserId],
       foreignColumns: [authUsers.id]
     }).onDelete('set null')
+  ]
+)
+
+// The devices each employee is registered on: the ones that listed them in their last synchronization, or a
+// command since registered them on (#346)
+export const deviceUsers = pgTable(
+  'device_users',
+  {
+    id: id(),
+    deviceId: text('device_id').notNull(),
+    userId: text('user_id').notNull(),
+    ...timestamps()
+  },
+  (table) => [
+    unique('device_users_device_id_user_id_key').on(
+      table.deviceId,
+      table.userId
+    ),
+    index('device_users_user_id_idx').on(table.userId),
+    foreignKey({
+      name: 'device_users_device_id_fkey',
+      columns: [table.deviceId],
+      foreignColumns: [devices.id]
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'device_users_user_id_fkey',
+      columns: [table.userId],
+      foreignColumns: [users.id]
+    }).onDelete('cascade')
   ]
 )
 
@@ -2205,8 +2261,8 @@ export const synchronizations = pgTable(
     requestId: text('request_id'),
     periodStart: dateOnly('period_start'),
     periodEnd: dateOnly('period_end'),
-    // The device the run read, known once the agent sends its serial number, or the one the editor
-    // confirmed for an AFD file (#208)
+    // The device the run reads, or the one the editor confirmed for an AFD file (#208). A run before #346 that
+    // failed before reaching the device has none
     deviceId: text('device_id'),
     companyId: text('company_id').notNull(),
     ...timestamps()
@@ -2220,9 +2276,11 @@ export const synchronizations = pgTable(
     uniqueIndex('synchronizations_company_id_running_key')
       .on(table.companyId)
       .where(sql`${table.status} = 'running'`),
-    uniqueIndex('synchronizations_company_id_request_id_key').on(
+    // A request for several devices has a run for each (#346)
+    uniqueIndex('synchronizations_company_id_request_id_device_id_key').on(
       table.companyId,
-      table.requestId
+      table.requestId,
+      table.deviceId
     ),
     index('synchronizations_company_id_created_at_idx').on(
       table.companyId,
@@ -2249,6 +2307,8 @@ export const deviceCommands = pgTable(
     userId: text('user_id'),
     pis: text('pis'),
     cpf: text('cpf'),
+    // A request for several devices is a command for each (#346)
+    deviceId: text('device_id'),
     // What a `save-company` sent, read when the agent took it, which becomes the device's copy once it
     // succeeds (#270)
     company: jsonb('company').$type<{
@@ -2280,6 +2340,11 @@ export const deviceCommands = pgTable(
       table.userId,
       table.createdAt
     ),
+    foreignKey({
+      name: 'device_commands_device_id_fkey',
+      columns: [table.deviceId],
+      foreignColumns: [devices.id]
+    }).onDelete('cascade'),
     foreignKey({
       name: 'device_commands_user_id_fkey',
       columns: [table.userId],

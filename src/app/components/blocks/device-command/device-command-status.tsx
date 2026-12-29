@@ -19,6 +19,7 @@ export const DeviceCommandStatus = ({
     <p className="flex flex-wrap items-center gap-2">
       <span className="font-medium">
         {getDeviceCommandKindLabel(command.kind)}
+        {command.deviceName && ` · ${command.deviceName}`}
       </span>
       <Badge
         variant={

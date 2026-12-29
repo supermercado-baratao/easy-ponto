@@ -15,45 +15,44 @@ import {
 
 type TSettingsOverviewData = {
   company: Company
+  hasDevice: boolean
   overtimeBands: OvertimeBand[]
   summaries: TSectionSummary[]
 }
 
 export const getSettingsOverviewData =
   async (): Promise<TSettingsOverviewData> => {
-    const {
-      company: { deviceCredentials, ...company }
-    } = await requireEditor()
+    const { company } = await requireEditor()
     const [
       { journeyRules, overtimeBands },
       regimeVersions,
       certificate,
       token,
-      status
+      statuses
     ] = await Promise.all([
       journeyRulesModel.findByCompanyId(company.id),
       journeyRegimeModel.findManyByCompanyId(company.id),
       signingCertificateModel.findSummary({ companyId: company.id }),
       synchronizationTokenModel.findSummary(company.id),
-      deviceCredentials ? synchronizationModel.findStatus(company.id) : null
+      synchronizationModel.findStatuses(company.id)
     ])
     const now = new Date()
     return {
       company,
+      hasDevice: statuses.length > 0,
       overtimeBands,
       summaries: getSectionSummaries({
         company,
         certificate,
-        agentState:
-          deviceCredentials && status
-            ? getAgentState({
-                hasToken: !!token,
-                status,
-                since: deviceCredentials.createdAt,
-                now
-              })
-            : null,
-        status,
+        devices: statuses.map((status) => ({
+          status,
+          state: getAgentState({
+            hasToken: !!token,
+            status,
+            since: status.device.activatedAt,
+            now
+          })
+        })),
         journeyRules,
         overtimeBands,
         regimeVersions,

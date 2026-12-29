@@ -5,11 +5,7 @@ import { cache } from 'react'
 import { z } from 'zod'
 
 import { auth, type TAuthSession } from '@/infra/auth'
-import type {
-  TCompanyWithDeviceCredentials,
-  TMemberWithCompany,
-  User
-} from '@/infra/database/types'
+import type { Company, TMemberWithCompany, User } from '@/infra/database/types'
 import { InvalidSetupTokenError } from '@/models/account/errors'
 import { accountModel } from '@/models/account/model'
 import type {
@@ -36,7 +32,7 @@ export type TCompanySession = {
   role: string
   canEdit: boolean
   isPlatformAdmin: boolean
-  company: TCompanyWithDeviceCredentials
+  company: Company
   companies: { id: string; name: string; role: string }[]
 }
 

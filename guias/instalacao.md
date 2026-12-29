@@ -19,11 +19,11 @@ O administrador da plataforma cadastra as próximas empresas pelo menu de empres
 
 ## 2. Configure o relógio de ponto
 
-Em `Configurações › Relógio de ponto`, cadastre o modelo, o IP, o login e a senha do relógio de ponto e clique em `Salvar conexão`. A `Visão geral` de `Configurações` mostra os passos do primeiro acesso, com o próximo em destaque. O app não alcança a rede da loja: quem usa esses dados é o agente de sincronização, que os busca no app a cada sincronização. Para o endereço do relógio não mudar, reserve um IP fixo para ele no roteador.
+Em `Configurações › Relógio de ponto`, clique em `Adicionar relógio` e preencha o nome, o modelo, o IP, o login, a senha e a data de início de cada relógio de ponto da empresa. A `Visão geral` de `Configurações` mostra os passos do primeiro acesso, com o próximo em destaque. O app não alcança a rede da loja: quem usa esses dados é o agente de sincronização, que os busca no app a cada sincronização. Para o endereço do relógio não mudar, reserve um IP fixo para ele no roteador.
 
 ## 3. Instale o agente de sincronização
 
-As batidas chegam pelo agente, que lê o relógio a cada 2 horas: siga o guia do [agente de sincronização](./agente-de-sincronizacao.md) para escolher a data de início, gerar o token e instalar o agente. Depois, em `Configurações › Empresa`, informe os dados do empregador. Se o relógio já tem o empregador cadastrado, clique em `Trazer do relógio` depois da primeira sincronização. Se o relógio é novo, preencha os dados, clique em `Salvar` e depois em `Enviar para o relógio`: o agente grava o empregador no relógio. Por fim, em `Configurações › Adicionais de hora extra`, clique em `Definir adicionais` e informe o adicional de cada tipo de dia.
+As batidas chegam pelo agente, que lê o relógio a cada 2 horas: siga o guia do [agente de sincronização](./agente-de-sincronizacao.md) para gerar o token e instalar o agente. Depois, em `Configurações › Empresa`, informe os dados do empregador. Se o relógio já tem o empregador cadastrado, clique em `Trazer do relógio` depois da primeira sincronização. Se o relógio é novo, preencha os dados, clique em `Salvar` e depois em `Enviar para o relógio`: o agente grava o empregador no relógio. Por fim, em `Configurações › Adicionais de hora extra`, clique em `Definir adicionais` e informe o adicional de cada tipo de dia.
 
 Ao sincronizar os registros de ponto, cada funcionário com um CPF válido cadastrado no relógio ganha uma conta. Ele entra pela aba CPF da página de entrada com a senha padrão: os cinco primeiros dígitos do CPF seguidos do último nome, em minúsculas e sem acentos. No primeiro acesso, o app pede uma senha nova. Se ele esquecer a senha, redefina-a em `Funcionários`.
 

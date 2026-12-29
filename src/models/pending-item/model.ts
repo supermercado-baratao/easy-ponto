@@ -3,6 +3,7 @@ import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { absenceModel } from '@/models/absence/model'
 import { collectiveVacationModel } from '@/models/collective-vacation/model'
 import { companyModel } from '@/models/company/model'
+import { deviceModel } from '@/models/device/model'
 import { employeeRequestModel } from '@/models/employee-request/model'
 import type { TEmployeeRequestType } from '@/models/employee-request/utils'
 import { findHoliday } from '@/models/holiday/utils'
@@ -227,6 +228,7 @@ const createContextLoaders = (companyId: string): TContextLoaders => {
     .add(SCHEDULE_AGENDA_DAYS - 1, 'day')
     .format(DATE_FORMAT)
 
+  const loadDevices = once(() => deviceModel.findActive(companyId))
   const loadCompany = once(() => companyModel.findUniqueById(companyId))
   const loadUsers = once(() => userRepository.findManyByCompanyId(companyId))
   const loadRules = once(() => journeyRulesModel.findByCompanyId(companyId))
@@ -273,18 +275,32 @@ const createContextLoaders = (companyId: string): TContextLoaders => {
   const loaders: TContextLoaders = {
     today: async () => today,
     plannedFinalDate: async () => plannedFinalDate,
-    company: loadCompany,
-    synchronization: async () => {
-      const { deviceCredentials } = await loadCompany()
-      if (!deviceCredentials) return null
-      const { lastSucceededAt } =
-        await synchronizationModel.findStatus(companyId)
-      return {
+    company: async () => {
+      const [{ cpfCnpj }, devices] = await Promise.all([
+        loadCompany(),
+        loadDevices()
+      ])
+      return { cpfCnpj, hasDevice: devices.length > 0 }
+    },
+    synchronizations: async () => {
+      const statuses = await synchronizationModel.findStatuses(companyId)
+      const now = new Date()
+      return statuses.map(({ device, lastSucceededAt }) => ({
+        device,
         lastSucceededAt,
-        since: deviceCredentials.createdAt,
-        now: new Date(),
-        pendingSerialNumber: deviceCredentials.pendingSerialNumber
-      }
+        since: device.activatedAt,
+        now
+      }))
+    },
+    repeatedPunches: async () => {
+      const lastClosing = await hoursBankClosingRepository.findLast(companyId)
+      const initialDate =
+        getNextStartDate(lastClosing) ??
+        dayjs(today).subtract(PUNCH_ALERT_DAYS, 'day').format(DATE_FORMAT)
+      return await punchRecordRepository.findRepeatedOnDevices({
+        companyId,
+        initialDatetime: dayjs(initialDate).toDate()
+      })
     },
     overtimeBands: async () => {
       const { overtimeBands } = await loadRules()
@@ -318,14 +334,18 @@ const createContextLoaders = (companyId: string): TContextLoaders => {
       )
     },
     allUsers: async () => {
-      const users = await loadUsers()
-      return users.map(({ id, name, pis, cpf, status, onDevice }) => ({
+      const [users, deviceIds] = await Promise.all([
+        loadUsers(),
+        deviceModel.findDeviceIdsByUser(companyId)
+      ])
+      const idsOnDevice = new Set(Object.keys(deviceIds))
+      return users.map(({ id, name, pis, cpf, status }) => ({
         id,
         name,
         pis,
         cpf,
         status,
-        onDevice
+        onDevice: idsOnDevice.has(id)
       }))
     },
     femaleUserIds: async () => {

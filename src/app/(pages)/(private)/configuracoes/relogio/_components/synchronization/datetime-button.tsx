@@ -1,14 +1,18 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 
-import { DeviceCommandStatus } from '@/app/components/blocks/device-command/device-command-status'
-import type { TDeviceCommandState } from '@/app/components/blocks/device-command/types'
-import { showDeviceCommandResult } from '@/app/components/blocks/device-command/utils'
+import { DeviceCommandList } from '@/app/components/blocks/device-command/device-command-list'
+import { DeviceSelect } from '@/app/components/blocks/device-command/device-select'
+import type {
+  TDeviceCommandState,
+  TDeviceOption
+} from '@/app/components/blocks/device-command/types'
+import { showDeviceCommandResults } from '@/app/components/blocks/device-command/utils'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { SettingsRow } from '@/app/components/ui/custom/settings'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { useDeviceCommand } from '@/app/hooks/use-device-command'
+import { useDeviceCommands } from '@/app/hooks/use-device-commands'
 import { showActionError } from '@/app/utils/action-error'
 import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import { isOpenCommand } from '@/models/device-command/utils'
@@ -19,16 +23,19 @@ const LABEL = 'Acertar data e hora do relógio'
 const DESCRIPTION_ID = 'device-datetime-description'
 
 export const DatetimeButton = ({
-  command: latest
+  devices,
+  commands: latest
 }: {
-  command: TDeviceCommandSummary | null
+  devices: TDeviceOption[]
+  commands: TDeviceCommandSummary[]
 }) => {
-  const command = useDeviceCommand(latest)
+  const commands = useDeviceCommands(latest)
+  const [deviceId, setDeviceId] = useState('')
   const [, formAction, pending] = useActionState(
     async (): Promise<TDeviceCommandState> => {
-      const result = await setDeviceDatetime()
+      const result = await setDeviceDatetime(deviceId)
       if (result.success && result.data) {
-        showDeviceCommandResult(result.data)
+        showDeviceCommandResults(result.data)
       } else {
         showActionError(result)
       }
@@ -43,18 +50,25 @@ export const DatetimeButton = ({
       description="O agente acerta o relógio com a hora de Brasília."
       descriptionId={DESCRIPTION_ID}
     >
+      <DeviceSelect
+        id="datetime-device"
+        devices={devices}
+        onValueChange={setDeviceId}
+      />
       <form action={formAction}>
         <Button
           type="submit"
           variant="outline"
-          disabled={pending || (command !== null && isOpenCommand(command))}
+          disabled={
+            pending || commands.some((command) => isOpenCommand(command))
+          }
           focusableWhenDisabled
           aria-describedby={DESCRIPTION_ID}
         >
           <PendingContent pending={pending}>{LABEL}</PendingContent>
         </Button>
       </form>
-      {command && <DeviceCommandStatus command={command} />}
+      <DeviceCommandList commands={commands} />
     </SettingsRow>
   )
 }

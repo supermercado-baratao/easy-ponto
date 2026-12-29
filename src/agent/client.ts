@@ -158,6 +158,7 @@ export const createAppClient = ({
   ): Promise<TOutputData> => await request(`/api/synchronizations${path}`, body)
 
   return {
+    findDevices: async () => await post('/devices'),
     start: async (message) => await post('', message),
     sendDevice: async (id, device): Promise<void> => {
       await post(`/${id}/device`, { device })

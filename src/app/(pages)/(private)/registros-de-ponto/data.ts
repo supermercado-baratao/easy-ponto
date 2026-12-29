@@ -28,9 +28,11 @@ import type {
 } from '@/models/punch-record/types'
 import { groupEventsByDay } from '@/models/punch-record/utils'
 import { synchronizationModel } from '@/models/synchronization/model'
-import type { TSynchronizationSummary } from '@/models/synchronization/types'
+import { isSynchronizationOverdue } from '@/models/synchronization/utils'
 import { userModel } from '@/models/user/model'
 import { getPositions, isInactiveUser } from '@/models/user/utils'
+
+import type { TDeviceSynchronization } from './_components/synchronization-status'
 
 // Only an editor justifies several employees, so only their page reads the groups and the functions
 type TBulkJustificationData = {
@@ -41,8 +43,7 @@ type TBulkJustificationData = {
 }
 
 type TPunchRecordsPageData = {
-  hasDevice: boolean
-  synchronization: TSynchronizationSummary | null
+  synchronizations: TDeviceSynchronization[]
   users: User[]
   user: User | null
   period: TPunchRecordPeriod
@@ -93,16 +94,12 @@ export const getPunchRecordsPageData = async ({
         overtimePercentages: [],
         alertLimits: null
       }
-  const [justificationTypes, punchReasons, synchronization] = await Promise.all(
-    [
-      justificationTypeModel.findManyByCompanyId(company.id),
-      // Only an editor treats punches
-      canEdit ? punchReasonModel.findManyByCompanyId(company.id) : [],
-      company.deviceCredentials
-        ? synchronizationModel.findStatus(company.id)
-        : null
-    ]
-  )
+  const [justificationTypes, punchReasons, statuses] = await Promise.all([
+    justificationTypeModel.findManyByCompanyId(company.id),
+    // Only an editor treats punches
+    canEdit ? punchReasonModel.findManyByCompanyId(company.id) : [],
+    synchronizationModel.findStatuses(company.id)
+  ])
   // Only an editor can use a day off, so the viewer's page doesn't read the months
   const restBalances =
     canEdit && user
@@ -139,8 +136,14 @@ export const getPunchRecordsPageData = async ({
         )
       : {}
   return {
-    hasDevice: !!company.deviceCredentials,
-    synchronization,
+    synchronizations: statuses.map((status) => ({
+      ...status,
+      isOverdue: isSynchronizationOverdue({
+        lastSucceededAt: status.lastSucceededAt,
+        since: status.device.activatedAt,
+        now: new Date()
+      })
+    })),
     users,
     user,
     period,

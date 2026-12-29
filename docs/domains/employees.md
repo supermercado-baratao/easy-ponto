@@ -5,9 +5,10 @@ Code: `src/models/user/`, `src/models/contract-limit/`, `src/models/user-group/`
 ## Registration
 
 - The employees come from the device (see [synchronization](./synchronization.md#users-from-the-device)) and are also registered in Easy Ponto ("Cadastrar funcionário": the name, the PIS, the CPF, the device's registration, the admission and the payroll number), to be sent to the device (see [device](./device.md#device-commands-231)).
-- The edit form changes the name, the PIS, the CPF and the registration too (left out of `userModel.update`, they keep the saved values). The synchronization still overwrites them with the device's until the employee is sent.
+- The edit form changes the name, the PIS, the CPF and the registration too (left out of `userModel.update`, they keep the saved values). The synchronization still overwrites them with the device's until the employee is sent, except for someone on several devices (see [synchronization](./synchronization.md#users-from-the-device)).
 - An employee needs the PIS or the CPF, whichever their clocks identify by (#340). Each one is unique per company. Both are checked (`isPIS`, `isCPF`) only when they change, since the device may hold wrong ones.
-- A saved PIS only changes while the employee is off the device and has no punch or punch event, since the AFD records it. The CPF doesn't change while the employee is on a clock that identifies by it.
+- A saved PIS only changes while the employee is off every active device and has no punch or punch event, since the AFD records it. The CPF doesn't change while the employee is on an active clock that identifies by it.
+- `/funcionarios` shows on which clocks each employee is and sends or removes them on one clock or on all of them (see [device](./device.md#device-commands-231)).
 - The name keeps the 52 characters of the AFD's employee record (`DEVICE_USER_NAME_MAX_LENGTH`), and the registration up to 15 digits, `0` without one, as the device keeps it.
 - An employee with a valid CPF gets their account when saved (see [access](./access.md#employee-accounts)).
 - `status`, `sex`, `contract_type` and the fields of the contract are edited only in `/funcionarios`; the synchronization never overwrites them.

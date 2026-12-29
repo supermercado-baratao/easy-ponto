@@ -3,16 +3,9 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { ADMIN_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
-import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
-import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { synchronizationModel } from '@/models/synchronization/model'
-import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { SIGNED_OUT_STORAGE_STATE } from '@/tests/_utils/e2e-auth'
-import {
-  DEVICE_COMPANY,
-  SERIAL_NUMBER,
-  startSynchronization
-} from '@/tests/_utils/synchronization'
+import { DEVICE_COMPANY, SERIAL_NUMBER } from '@/tests/_utils/synchronization'
 import orchestrator from '@/tests/orchestrator'
 
 const createPunchLine = (nsr: number): string =>
@@ -69,17 +62,7 @@ test.describe('AFD import', () => {
       const company = await companyModel.create(
         orchestrator.createCompanyData()
       )
-      await deviceCredentialsModel.upsert(
-        {
-          model: DEFAULT_DEVICE_MODEL,
-          companyId: company.id,
-          ip: faker.internet.ipv4(),
-          login: faker.internet.username(),
-          password: faker.internet.password()
-        },
-        TEST_ACTOR
-      )
-      await startSynchronization(company.id)
+      await orchestrator.registerDevice({ companyId: company.id })
       const { id } = await synchronizationModel.start({
         companyId: company.id,
         origin: 'automatic'

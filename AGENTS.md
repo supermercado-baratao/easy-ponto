@@ -25,7 +25,7 @@ Each domain's business rules, legal bases and the reasons behind its decisions a
 | File                                                          | Code and pages                                                                                                                       |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | [`access.md`](./docs/domains/access.md)                       | `infra/auth.ts`, `entry/session.ts`, `account`, `member`, `company`, `platform`; `(auth)`, `(platform)`, `/membros`, `/meu-ponto`    |
-| [`device.md`](./docs/domains/device.md)                       | `device`, `device-credentials`, `device-session`, `device-command`; `blocks/device-command/`                                         |
+| [`device.md`](./docs/domains/device.md)                       | `device`, `device-command`; `blocks/device-command/`                                                                                 |
 | [`synchronization.md`](./docs/domains/synchronization.md)     | `src/agent/`, `synchronization`, `synchronization-token`, `app/api/synchronizations/`, `infra/realtime.ts`                           |
 | [`report-import.md`](./docs/domains/report-import.md)         | `time-card-report`, `synchronization/_utils/report.ts` and `shift-pattern.ts`; `/configuracoes/importacao`                           |
 | [`punch-records.md`](./docs/domains/punch-records.md)         | `punch-record`, `punch-reason`; `/registros-de-ponto`, `/motivos-de-batida`, `blocks/punch-records-table.tsx`, `blocks/day-actions/` |
@@ -91,7 +91,7 @@ The bare names are folders of `src/models/`. A domain without a file (`status`, 
 
 #### Session and permissions
 
-- Server Actions take the company, the employee, the actor and the device credentials from the session (`requireCompany`, `requireEditor`, `requireEmployee`, `requirePlatformAdmin`), never from the client. The device password and the certificate never reach a client component (#54).
+- Server Actions take the company, the employee and the actor from the session (`requireCompany`, `requireEditor`, `requireEmployee`, `requirePlatformAdmin`), never from the client. The device password and the certificate never reach a client component (#54).
 - `requireCompany` redirects by throwing, so an action calls it before its `try`, and an action that redirects after a successful `handleFormAction` does it outside of it.
 - Every Server Action of a private page and every page that only edits calls `requireEditor`. A page's `data.ts` returns `canEdit` and the page passes it down, so the editing controls aren't rendered for the viewer; client components reached without props use `useCanEdit()`, and a sidebar item (or sub-item) that only edits takes `editOnly`, which also keeps it out of the search (Ctrl K).
 

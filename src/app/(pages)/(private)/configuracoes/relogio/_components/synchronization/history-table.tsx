@@ -14,6 +14,7 @@ import {
   SYNCHRONIZATION_STATUS_LABELS
 } from '@/app/utils/synchronization'
 import type { Synchronization } from '@/infra/database/types'
+import type { TDeviceSummary } from '@/models/device/types'
 import type {
   TSynchronizationOrigin,
   TSynchronizationStatus
@@ -36,14 +37,26 @@ const formatNsrRange = ({
   return firstNsr === lastNsr ? String(firstNsr) : `${firstNsr} a ${lastNsr}`
 }
 
+const DeviceCell = ({ device }: { device: TDeviceSummary | undefined }) =>
+  device ? (
+    <>
+      <p>{device.name}</p>
+      {device.serialNumber && (
+        <p className="font-mono text-muted-foreground">{device.serialNumber}</p>
+      )}
+    </>
+  ) : (
+    '—'
+  )
+
 export const HistoryTable = ({
   label,
   history,
-  serialNumbers
+  devices
 }: {
   label: string
   history: Synchronization[]
-  serialNumbers: Map<string, string | null>
+  devices: Map<string, TDeviceSummary>
 }) => (
   <div className="@container">
     <Table aria-label={label}>
@@ -96,10 +109,10 @@ export const HistoryTable = ({
                 }
               </Badge>
             </TableCell>
-            <TableCell className="font-mono">
-              {(synchronization.deviceId &&
-                serialNumbers.get(synchronization.deviceId)) ??
-                '—'}
+            <TableCell>
+              <DeviceCell
+                device={devices.get(synchronization.deviceId ?? '')}
+              />
             </TableCell>
             <TableCell>{formatNsrRange(synchronization)}</TableCell>
             <TableCell className="text-right">

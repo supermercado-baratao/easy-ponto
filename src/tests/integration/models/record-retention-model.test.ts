@@ -13,8 +13,7 @@ import {
 import { database } from '@/infra/database/client'
 import { buildAuditEvent } from '@/models/audit-event/utils'
 import { companyModel } from '@/models/company/model'
-import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
-import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { deviceModel } from '@/models/device/model'
 import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import {
@@ -31,7 +30,6 @@ import { deviceUsers } from '@/tests/_mocks/device-users'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
 import {
   SERIAL_NUMBER,
-  startSynchronization,
   synchronizeDevice
 } from '@/tests/_utils/synchronization'
 import orchestrator from '@/tests/orchestrator'
@@ -43,16 +41,7 @@ const NEW_SERIAL_NUMBER = '00000000000000043'
 
 const populate = async () => {
   const company = await companyModel.create(orchestrator.createCompanyData())
-  await deviceCredentialsModel.upsert(
-    {
-      model: DEFAULT_DEVICE_MODEL,
-      companyId: company.id,
-      ip: faker.internet.ipv4(),
-      login: faker.internet.username(),
-      password: faker.internet.password()
-    },
-    TEST_ACTOR
-  )
+  await orchestrator.registerDevice({ companyId: company.id })
   const editorId = await orchestrator.createMember({
     companyId: company.id,
     role: 'admin',
@@ -60,7 +49,6 @@ const populate = async () => {
     email: faker.internet.email(),
     password: faker.internet.password()
   })
-  await startSynchronization(company.id)
   return { company, editorId }
 }
 
@@ -308,7 +296,11 @@ describe('recordRetentionModel', () => {
           serialNumber: NEW_SERIAL_NUMBER
         })
       ).rejects.toBeInstanceOf(DeviceSwapPendingError)
-      await synchronizationModel.confirmDeviceSwap({ companyId })
+      const [device] = await deviceModel.findActive(companyId)
+      await synchronizationModel.confirmDeviceSwap({
+        id: device.id,
+        companyId
+      })
       const newAfd = [createPunchLine(1, FORMER_PIS, '01022020')]
       await synchronizeDevice({
         companyId,

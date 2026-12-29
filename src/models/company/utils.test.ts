@@ -7,20 +7,17 @@ import {
 } from './utils'
 
 describe('getMissingSetupSteps', () => {
-  const device = { deviceCredentialsId: 'device', cpfCnpj: '12345678000190' }
+  const device = { hasDevice: true, cpfCnpj: '12345678000190' }
   const overtimeBands = [
     { dayKind: 'workday' },
     { dayKind: 'day-off' },
     { dayKind: 'holiday' }
   ]
 
-  test('Requires the device credentials and the data imported from the device', () => {
+  test('Requires a device and the data imported from the device', () => {
     expect(getMissingSetupSteps(device, overtimeBands)).toEqual([])
     expect(
-      getMissingSetupSteps(
-        { ...device, deviceCredentialsId: null },
-        overtimeBands
-      )
+      getMissingSetupSteps({ ...device, hasDevice: false }, overtimeBands)
     ).toEqual(['device'])
     expect(
       getMissingSetupSteps({ ...device, cpfCnpj: null }, overtimeBands)
@@ -36,7 +33,7 @@ describe('getMissingSetupSteps', () => {
 
   test('Lists every missing step of a new company in order', () => {
     expect(
-      getMissingSetupSteps({ deviceCredentialsId: null, cpfCnpj: null }, [])
+      getMissingSetupSteps({ hasDevice: false, cpfCnpj: null }, [])
     ).toEqual(['device', 'company', 'overtime-bands'])
   })
 })

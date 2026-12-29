@@ -153,13 +153,13 @@ export const accountRepository = {
   }): Promise<TMemberWithCompany | null> =>
     (await database.query.members.findFirst({
       where: { userId: authUserId, organizationId: companyId },
-      with: { company: { with: { deviceCredentials: true } } }
+      with: { company: true }
     })) ?? null,
 
   findMemberships: async (authUserId: string): Promise<TMemberWithCompany[]> =>
     await database.query.members.findMany({
       where: { userId: authUserId },
-      with: { company: { with: { deviceCredentials: true } } },
+      with: { company: true },
       orderBy: { createdAt: 'asc' }
     })
 }

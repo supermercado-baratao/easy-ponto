@@ -4,7 +4,7 @@ import { UserPlus } from 'lucide-react'
 import { useActionState, useEffect, useId, useRef } from 'react'
 import { toast } from 'sonner'
 
-import { showDeviceCommandResult } from '@/app/components/blocks/device-command/utils'
+import { showDeviceCommandResults } from '@/app/components/blocks/device-command/utils'
 import { FormField } from '@/app/components/ui/custom/form'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
@@ -31,7 +31,7 @@ const sendCreatedToDevice = async (id: string): Promise<void> => {
   formData.set('id', id)
   const result = await sendToDevice({}, formData)
   if (result.success && result.data) {
-    showDeviceCommandResult(result.data)
+    showDeviceCommandResults(result.data)
   } else {
     showActionError(result)
   }

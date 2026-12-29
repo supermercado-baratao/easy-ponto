@@ -47,19 +47,18 @@ export const COMPANY_SETUP_STEPS = [
 
 export type TCompanySetupStep = (typeof COMPANY_SETUP_STEPS)[number]
 
+export type TCompanySetup = Pick<Company, 'cpfCnpj'> & { hasDevice: boolean }
+
 // A company starts without the device and with only its name (#94): the rest is read from the device or
 // typed in, except the overtime percentages of its agreement (#105)
 export const getMissingSetupSteps = (
-  {
-    deviceCredentialsId,
-    cpfCnpj
-  }: Pick<Company, 'deviceCredentialsId' | 'cpfCnpj'>,
+  { hasDevice, cpfCnpj }: TCompanySetup,
   overtimeBands: Pick<OvertimeBand, 'dayKind'>[]
 ): TCompanySetupStep[] =>
   COMPANY_SETUP_STEPS.filter((step) => {
     switch (step) {
       case 'device': {
-        return !deviceCredentialsId
+        return !hasDevice
       }
       case 'company': {
         return !cpfCnpj
@@ -71,7 +70,7 @@ export const getMissingSetupSteps = (
   })
 
 export const isCompanyConfigured = (
-  company: Pick<Company, 'deviceCredentialsId' | 'cpfCnpj'>,
+  company: TCompanySetup,
   overtimeBands: Pick<OvertimeBand, 'dayKind'>[]
 ): boolean => getMissingSetupSteps(company, overtimeBands).length === 0
 

@@ -4,8 +4,8 @@ import { refresh } from 'next/cache'
 
 import type { TDeviceCommandState } from '@/app/components/blocks/device-command/types'
 import { handleAction } from '@/entry/action'
-import { handleFormAction, withActor } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
+import { deviceModel } from '@/models/device/model'
 import { deviceCommandModel } from '@/models/device-command/model'
 import { synchronizationModel } from '@/models/synchronization/model'
 import { synchronizationTokenModel } from '@/models/synchronization-token/model'
@@ -17,33 +17,8 @@ import type {
   TDeviceSwapState,
   TFinishAfdImportState,
   TGenerateTokenState,
-  TStartAfdImportState,
-  TStartDateFormState
+  TStartAfdImportState
 } from './types'
-
-export const saveStartDate = async (
-  state: TStartDateFormState,
-  formData: FormData
-): Promise<TStartDateFormState> => {
-  const { company, actor } = await requireEditor()
-  const syncStartDate = formData.get('syncStartDate')?.toString()
-  formData.set('companyId', company.id)
-  const { success, errors, fatalError, message, action } =
-    await handleFormAction(
-      withActor(synchronizationModel.saveStartDate, actor),
-      state,
-      formData
-    )
-  if (success) refresh()
-  return {
-    success,
-    errors,
-    fatalError,
-    message,
-    action,
-    values: success ? undefined : { syncStartDate }
-  }
-}
 
 // The token is returned once, to be copied to the agent: only its hash is saved (#196)
 export const generateToken = async (): Promise<TGenerateTokenState> => {
@@ -75,24 +50,28 @@ export const testAgentConnection =
 export const findDevices = async (): Promise<TDevicesState> => {
   const { company } = await requireEditor()
   return await handleAction(
-    async () => await synchronizationModel.findDevices(company.id)
+    async () => await deviceModel.findSummaries(company.id)
   )
 }
 
-export const confirmDeviceSwap = async (): Promise<TDeviceSwapState> => {
+export const confirmDeviceSwap = async (
+  id: string
+): Promise<TDeviceSwapState> => {
   const { company } = await requireEditor()
   const result = await handleAction(async () => {
-    await synchronizationModel.confirmDeviceSwap({ companyId: company.id })
+    await synchronizationModel.confirmDeviceSwap({ id, companyId: company.id })
     return null
   })
   if (result.success) refresh()
   return result
 }
 
-export const rejectDeviceSwap = async (): Promise<TDeviceSwapState> => {
+export const rejectDeviceSwap = async (
+  id: string
+): Promise<TDeviceSwapState> => {
   const { company } = await requireEditor()
   const result = await handleAction(async () => {
-    await synchronizationModel.rejectDeviceSwap({ companyId: company.id })
+    await synchronizationModel.rejectDeviceSwap({ id, companyId: company.id })
     return null
   })
   if (result.success) refresh()
@@ -163,12 +142,14 @@ export const failAfdImport = async (
 }
 
 // The agent sets the time of the store when it runs the command, not the one of the request (#231)
-export const setDeviceDatetime = async (): Promise<TDeviceCommandState> => {
+export const setDeviceDatetime = async (
+  deviceId?: string
+): Promise<TDeviceCommandState> => {
   const { company, actor } = await requireEditor()
   const result = await handleAction(
     async () =>
       await deviceCommandModel.requestSetDatetime(
-        { companyId: company.id },
+        { companyId: company.id, deviceId },
         actor
       )
   )

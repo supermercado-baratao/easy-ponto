@@ -5,14 +5,10 @@ import type {
 } from '@/models/device/types'
 import { synchronizationModel } from '@/models/synchronization/model'
 import type { TSynchronizationRequestMessage } from '@/models/synchronization/types'
-import { TEST_ACTOR } from '@/tests/_utils/audit'
 
 import { mockDeviceAdapter } from './device-adapter'
 
 export const SERIAL_NUMBER = '00000000000000042'
-
-// Before any punch of the tests, so the start date never leaves one out
-export const SYNC_START_DATE = '2000-01-01'
 
 export const DEVICE_COMPANY: TDeviceCompany = {
   name: 'MERCADO DO RELOGIO',
@@ -32,16 +28,6 @@ const sliceAfd = (afd: string, initialNsr?: number): string =>
         .split('\n')
         .filter((line) => Number(line.slice(0, 9)) >= initialNsr)
         .join('\n')
-
-export const startSynchronization = async (
-  companyId: string,
-  syncStartDate = SYNC_START_DATE
-): Promise<void> => {
-  await synchronizationModel.saveStartDate(
-    { companyId, syncStartDate },
-    TEST_ACTOR
-  )
-}
 
 // The button's synchronization, which runs the steps of the agent against a mocked device
 export const synchronizeDevice = async ({

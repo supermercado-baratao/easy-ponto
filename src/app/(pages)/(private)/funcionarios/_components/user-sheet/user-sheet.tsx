@@ -3,6 +3,7 @@
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 
+import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
 import { IconButton } from '@/app/components/ui/custom/icon-button'
 import {
   Sheet,
@@ -22,13 +23,15 @@ export const UserSheet = ({
   name,
   groups,
   jobFunctions,
-  onDevice,
+  devices,
+  deviceIds,
   defaultValues
 }: {
   name: string
   groups: UserGroup[]
   jobFunctions: JobFunction[]
-  onDevice: boolean
+  devices: TDeviceOption[]
+  deviceIds: string[]
   defaultValues: TUserFormValues
 }) => {
   const [open, setOpen] = useState(false)
@@ -56,7 +59,7 @@ export const UserSheet = ({
           <UserForm
             groups={groups}
             jobFunctions={jobFunctions}
-            onDevice={onDevice}
+            onDevice={deviceIds.length > 0}
             defaultValues={defaultValues}
             onSaved={() => setOpen(false)}
             onRemoveFromDevice={() => setConfirmingRemoval(true)}
@@ -66,6 +69,8 @@ export const UserSheet = ({
       <RemoveFromDeviceDialog
         id={defaultValues.id ?? ''}
         name={name}
+        devices={devices}
+        deviceIds={deviceIds}
         open={confirmingRemoval}
         onOpenChange={setConfirmingRemoval}
       />
