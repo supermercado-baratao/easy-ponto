@@ -19,8 +19,7 @@ Code: `src/models/device/`, `src/models/device-command/`, `blocks/device-command
 - Two active devices never share a name (they would look the same in the lists) or an address (the same clock would be read twice). A deactivated one keeps both, so they are checked again when it comes back.
 - The serial number is read by the agent, never typed. A number of another active device is refused (`DeviceSerialNumberTakenError`): only a wrong address leads to it. Any other number that differs waits for the editor to confirm the swap (see [synchronization](./synchronization.md#devices-of-a-company-208)).
 - A device replaced before #346 has no address or password, which were overwritten by those of the next one, so reactivating it asks for them.
-- `device_users` holds on which devices each employee is. It replaces `users.on_device`.
-- `devices_credentials`, `devices_sessions`, `companies.device_credentials_id` and `users.on_device` stay only for the previous version during the deploy: nothing reads or writes them, and the next release drops them.
+- `device_users` holds on which devices each employee is.
 
 ## Control iD iDClass
 
