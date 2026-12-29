@@ -44,6 +44,7 @@ import {
   DeviceSwapNotPendingError,
   DeviceSwapPendingError,
   EmptyAfdFileError,
+  ImportReviewOutdatedError,
   InvalidAfdRecordError,
   RealtimeNotConfiguredError,
   SynchronizationAgentOfflineError,
@@ -197,15 +198,57 @@ const importAfd = async (
   return await synchronizationModel.finishAfdFile({ id, companyId })
 }
 
-// The report matches the users of the last synchronization, so the device user is synchronized first
-const importFile = async (file: File, data: TData) => {
-  await synchronize([deviceUser], data)
-  return await synchronizationModel.importFile({
+type TImportChoices = Pick<
+  Parameters<typeof synchronizationModel.reviewFile>[0],
+  'resolutions' | 'motiveResolutions' | 'scheduleChoices'
+>
+
+const reviewReport = async (
+  file: File,
+  { company }: TData,
+  choices: TImportChoices = {}
+) =>
+  await synchronizationModel.reviewFile({
+    file,
+    format: 'secullum',
+    company,
+    ...choices
+  })
+
+// The steps of the page: the review, then the import of what it showed
+const importReviewed = async (
+  file: File,
+  data: TData,
+  choices: TImportChoices = {}
+) => {
+  const { unresolved, review } = await reviewReport(file, data, choices)
+  if (!review) return { status: 'unresolved', ...unresolved }
+  await synchronizationModel.importFile({
     file,
     format: 'secullum',
     company: data.company,
-    actor: data.actor
+    actor: data.actor,
+    reviewToken: review.token,
+    ...choices
   })
+  return {
+    status: 'imported',
+    skippedJustifications: review.justifications.skipped.length,
+    skippedDisregards: review.punches.reduce(
+      (total, { notFound }) => total + notFound,
+      0
+    )
+  }
+}
+
+// The report matches the users of the last synchronization, so the device user is synchronized first
+const importFile = async (
+  file: File,
+  data: TData,
+  choices?: TImportChoices
+) => {
+  await synchronize([deviceUser], data)
+  return await importReviewed(file, data, choices)
 }
 
 const importFileWithResolutions = async (
@@ -213,17 +256,82 @@ const importFileWithResolutions = async (
   data: TData,
   resolutions?: TCodeResolutions,
   motiveResolutions?: TMotiveResolutions
-) => {
-  await synchronize([deviceUser], data)
-  return await synchronizationModel.importFile({
-    file,
-    format: 'secullum',
-    company: data.company,
-    actor: data.actor,
-    resolutions,
-    motiveResolutions
-  })
+) => await importFile(file, data, { resolutions, motiveResolutions })
+
+const findImportedUser = async ({ company }: TData) => {
+  const [user] = await userModel.findManyByCompanyId(company.id)
+  return user
 }
+
+const findLinks = async (data: TData) => {
+  const { id: userId } = await findImportedUser(data)
+  const links = await shiftAssignmentModel.findManyByUserId({
+    userId,
+    companyId: data.company.id
+  })
+  return links
+    .map(({ shiftPattern, startDate, endDate, daysOff }) => ({
+      name: shiftPattern.name,
+      startDate,
+      endDate,
+      daysOff
+    }))
+    .toSorted((a, b) => a.startDate.localeCompare(b.startDate))
+}
+
+// A 5x2 registered by hand, in effect in the period, and another one planned after it
+const linkByHand = async (data: TData) => {
+  const [user] = await synchronize([deviceUser], data)
+  const companyId = data.company.id
+  const create = async (name: string, entry: string) =>
+    await shiftPatternModel.create(
+      {
+        companyId,
+        name,
+        kind: 'weekly',
+        startDate: '2025-01-01',
+        cycleLength: 7,
+        ...Object.fromEntries(
+          [1, 2, 3, 4, 5, 6].flatMap((day) => [
+            [`day${day}Entry1`, entry],
+            [`day${day}Exit1`, '14:00']
+          ])
+        )
+      },
+      TEST_ACTOR
+    )
+  const current = await create('Atual', '08:00')
+  const planned = await create('Planejada', '09:00')
+  const link = {
+    companyId,
+    userId: user.id,
+    daysOff: ['3']
+  }
+  await shiftAssignmentModel.create(
+    {
+      ...link,
+      shiftPatternId: current.id,
+      startDate: '2025-09-01',
+      endDate: '2025-12-31'
+    },
+    TEST_ACTOR
+  )
+  const plannedLink = await shiftAssignmentModel.create(
+    { ...link, shiftPatternId: planned.id, startDate: '2026-01-01' },
+    TEST_ACTOR
+  )
+  return { user, planned, plannedLink }
+}
+
+const HAND_LINKS = [
+  {
+    name: 'Atual',
+    startDate: '2025-09-01',
+    endDate: '2025-12-31',
+    daysOff: [3]
+  },
+  { name: 'Planejada', startDate: '2026-01-01', endDate: null, daysOff: [3] }
+]
 
 const findNsrs = async (companyId: string): Promise<number[]> => {
   const records = await punchRecordModel.findMany({ companyId })
@@ -1495,12 +1603,7 @@ describe('Synchronization Model', () => {
       const rows = createReportRows({
         employees: [createEmployee({ name: 'Maria do relatório' })]
       })
-      await synchronizationModel.importFile({
-        file: createReportFile(rows),
-        format: 'secullum',
-        company: data.company,
-        actor: data.actor
-      })
+      await importReviewed(createReportFile(rows), data)
 
       const [user] = await userModel.findManyByCompanyId(data.company.id)
       expect(user).toMatchObject({
@@ -1611,9 +1714,11 @@ describe('Synchronization Model', () => {
       const data = await populate()
       await importFile(createScheduleFile('8:00'), data)
 
-      await importFile(createScheduleFile('9:00'), data)
+      const user = await findImportedUser(data)
+      await importFile(createScheduleFile('9:00'), data, {
+        scheduleChoices: { [user.id]: { kind: 'report' } }
+      })
 
-      const [user] = await userModel.findManyByCompanyId(data.company.id)
       const shiftPatterns = await shiftPatternModel.findManyByCompanyId(
         data.company.id
       )
@@ -1629,6 +1734,222 @@ describe('Synchronization Model', () => {
       ).toMatchObject([
         { shiftPatternId: shiftPatterns[1].id, startDate: '2025-10-01' }
       ])
+    })
+  })
+
+  describe('importFile with the choice of the schedules', () => {
+    test('Keeps the links registered by hand, the planned ones included, without a choice', async () => {
+      const data = await populate()
+      await linkByHand(data)
+
+      const { review } = await reviewReport(createScheduleFile('8:00'), data)
+      await importFile(createScheduleFile('8:00'), data)
+
+      expect(review?.schedules).toEqual({ created: [], changes: [], kept: 1 })
+      expect(await findLinks(data)).toEqual(HAND_LINKS)
+    })
+
+    test('Ends the link in effect and removes the planned one when the schedule of the report is chosen', async () => {
+      const data = await populate()
+      const { user, plannedLink } = await linkByHand(data)
+      await shiftAssignmentModel.saveAdjustment(
+        {
+          companyId: data.company.id,
+          userId: user.id,
+          // A Wednesday, the fixed day off of the planned link
+          date: '2026-01-07',
+          kind: 'work',
+          shiftAssignmentId: plannedLink.id
+        },
+        TEST_ACTOR
+      )
+      const choices = {
+        scheduleChoices: { [user.id]: { kind: 'report' as const } }
+      }
+
+      const { review } = await reviewReport(
+        createScheduleFile('8:00'),
+        data,
+        choices
+      )
+      await importFile(createScheduleFile('8:00'), data, choices)
+
+      expect(review?.schedules).toMatchObject({
+        created: [{ name: 'Seg 08:00–12:00', users: 1 }],
+        changes: [
+          {
+            link: { shiftPatternName: 'Seg 08:00–12:00' },
+            ended: [{ shiftPatternName: 'Atual' }],
+            removed: [{ shiftPatternName: 'Planejada', adjustedDays: 1 }]
+          }
+        ],
+        kept: 0
+      })
+      expect(await findLinks(data)).toEqual([
+        { ...HAND_LINKS[0], endDate: '2025-09-30' },
+        {
+          name: 'Seg 08:00–12:00',
+          startDate: '2025-10-01',
+          endDate: null,
+          daysOff: []
+        }
+      ])
+    })
+
+    test('Links the chosen pattern from its date with the fixed days off, and changes nothing when imported again', async () => {
+      const data = await populate()
+      const { user, planned } = await linkByHand(data)
+      const choices = {
+        scheduleChoices: {
+          [user.id]: {
+            kind: 'pattern' as const,
+            shiftPatternId: planned.id,
+            startDate: '2025-10-20',
+            daysOff: ['5']
+          }
+        }
+      }
+
+      await importFile(createScheduleFile('8:00'), data, choices)
+
+      expect(await findLinks(data)).toEqual([
+        { ...HAND_LINKS[0], endDate: '2025-10-19' },
+        {
+          name: 'Planejada',
+          startDate: '2025-10-20',
+          endDate: null,
+          daysOff: [5]
+        }
+      ])
+      const { review } = await reviewReport(
+        createScheduleFile('8:00'),
+        data,
+        choices
+      )
+      expect(review?.schedules.changes).toEqual([])
+    })
+
+    test('Reads the shift justifications with the schedule of the report when another pattern is chosen', async () => {
+      const data = await populate()
+      const { user, planned } = await linkByHand(data)
+      const inss = await createInssType(data.company.id)
+
+      await importFile(createJustificationsFile(), data, {
+        resolutions: { INSS: inss.id, FOLGA: inss.id },
+        scheduleChoices: {
+          [user.id]: {
+            kind: 'pattern',
+            shiftPatternId: planned.id,
+            startDate: '2025-10-01'
+          }
+        }
+      })
+
+      expect(await findJustifications(data.company.id)).toMatchObject([
+        { startTime: null, endTime: null },
+        { startDate: '2025-10-08', startTime: 780, endTime: 980 }
+      ])
+    })
+
+    test('Names the employee and the field of an invalid choice', async () => {
+      const data = await populate()
+      const { user } = await linkByHand(data)
+      const other = await populate()
+      const { planned } = await linkByHand(other)
+
+      await expect(
+        reviewReport(createScheduleFile('8:00'), data, {
+          scheduleChoices: {
+            [user.id]: {
+              kind: 'pattern',
+              shiftPatternId: planned.id,
+              startDate: '2025-10-01'
+            }
+          }
+        })
+      ).rejects.toMatchObject({
+        issues: [{ path: ['scheduleChoices', user.id, 'shiftPatternId'] }]
+      })
+    })
+  })
+
+  describe('importFile with the review', () => {
+    test('Saves nothing in the review', async () => {
+      const data = await populate()
+      await synchronize([deviceUser], data)
+      const file = createReportFile(
+        createReportRows({
+          employees: [
+            createEmployee({ name: deviceUser.name }),
+            createEmployee({ name: 'Not on the device' })
+          ]
+        })
+      )
+
+      const { employees, ignoredEmployees, review } = await reviewReport(
+        file,
+        data
+      )
+
+      expect(employees).toEqual([deviceUser.name])
+      expect(ignoredEmployees).toEqual(['Not on the device'])
+      expect(review).toMatchObject({
+        punches: [{ name: deviceUser.name, created: 1 }],
+        users: [
+          {
+            changes: expect.arrayContaining([
+              { field: 'position', before: null, after: 'Caixa' }
+            ])
+          }
+        ]
+      })
+      const user = await findImportedUser(data)
+      expect(user.position).toBeNull()
+      expect(
+        await shiftPatternModel.findManyByCompanyId(data.company.id)
+      ).toEqual([])
+      expect(
+        await punchRecordModel.findMany({ companyId: data.company.id })
+      ).toEqual([])
+    })
+
+    test('Refuses the import when the data changed since the review, saving nothing', async () => {
+      const data = await populate()
+      await synchronize([deviceUser], data)
+      const file = createReportFile(
+        createReportRows({
+          employees: [createEmployee({ name: deviceUser.name })]
+        })
+      )
+      const { review } = await reviewReport(file, data)
+      await linkByHand(data)
+
+      await expect(
+        synchronizationModel.importFile({
+          file,
+          format: 'secullum',
+          company: data.company,
+          actor: data.actor,
+          reviewToken: review!.token
+        })
+      ).rejects.toThrow(ImportReviewOutdatedError)
+
+      expect(
+        await punchRecordModel.findMany({ companyId: data.company.id })
+      ).toEqual([])
+      expect(await findLinks(data)).toEqual(HAND_LINKS)
+    })
+
+    test('Keeps the registration of the company when the report has none', async () => {
+      const data = await populate()
+      const rows = createReportRows({
+        employees: [createEmployee({ name: deviceUser.name })]
+      }).map((row) => (row[0] === 'Inscrição' ? ['Inscrição'] : row))
+
+      await importFile(createReportFile(rows), data)
+
+      const company = await companyModel.findUniqueById(data.company.id)
+      expect(company.registration).toBe(data.company.registration)
     })
   })
 
@@ -1740,12 +2061,7 @@ describe('Synchronization Model', () => {
       )
 
       // The synchronization of the AFD already saved the employee of the report
-      const result = await synchronizationModel.importFile({
-        file,
-        format: 'secullum',
-        company: data.company,
-        actor: data.actor
-      })
+      const result = await importReviewed(file, data)
 
       expect(result).toMatchObject({ status: 'imported', skippedDisregards: 1 })
       const records = await punchRecordModel.findMany({
@@ -1787,12 +2103,7 @@ describe('Synchronization Model', () => {
         })
       )
 
-      await synchronizationModel.importFile({
-        file,
-        format: 'secullum',
-        company: data.company,
-        actor: data.actor
-      })
+      await importReviewed(file, data)
 
       const records = await punchRecordModel.findMany({
         companyId: data.company.id

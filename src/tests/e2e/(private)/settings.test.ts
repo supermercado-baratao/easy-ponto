@@ -108,7 +108,7 @@ test.describe('Settings', () => {
     await page.goto('/configuracoes/importacao')
     const fileChooser = page.waitForEvent('filechooser')
 
-    await page.getByRole('button', { name: 'Importar relatório' }).focus()
+    await page.getByRole('button', { name: 'Escolher relatório' }).focus()
     await page.keyboard.press('Enter')
 
     await fileChooser

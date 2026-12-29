@@ -7,7 +7,8 @@ import type {
 } from '@/infra/database/types'
 import type { TReportSchedule } from '@/models/time-card-report/types'
 
-import { getShiftPatternsToImport } from './shift-pattern'
+import type { TScheduleGroup } from '../types'
+import { getShiftPatternsToImport, groupSchedules } from './shift-pattern'
 
 const COMPANY_ID = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed'
 
@@ -228,5 +229,103 @@ describe('getShiftPatternsToImport', () => {
 
     expect(shiftPatterns).toEqual([])
     expect(shiftAssignments).toEqual([])
+  })
+})
+
+describe('groupSchedules', () => {
+  const [imported] = importPatterns([schedule('Ana', SIX_BY_ONE)]).shiftPatterns
+  const savedPattern = toSavedPattern(imported)
+
+  const link = (
+    data: Partial<TShiftAssignmentWithPattern> &
+      Pick<TShiftAssignmentWithPattern, 'id' | 'userId'>
+  ): TShiftAssignmentWithPattern => ({
+    shiftPatternId: SAVED_ID,
+    startDate: START_DATE,
+    endDate: null,
+    // 2026-11-01 is a Sunday
+    cycleStartDay: 7,
+    rotationStage: null,
+    stages: [],
+    daysOff: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    shiftPattern: savedPattern,
+    ...data
+  })
+
+  const group = (
+    reportSchedules: TReportSchedule[],
+    savedAssignments: TShiftAssignmentWithPattern[] = []
+  ): (Omit<TScheduleGroup, 'users'> & { users: string[] })[] =>
+    groupSchedules({
+      companyId: COMPANY_ID,
+      startDate: START_DATE,
+      reportSchedules,
+      matches: new Map(USERS.map((user) => [user.name, user])),
+      savedPatterns: [savedPattern],
+      savedAssignments,
+      adjustedDays: new Map([['later', 2]])
+    }).map(({ users, ...rest }) => ({
+      ...rest,
+      users: users.map(({ name }) => name)
+    }))
+
+  test('Groups the employees by the schedule of the report and the current patterns', () => {
+    const groups = group(
+      [
+        schedule('Ana', SIX_BY_ONE),
+        schedule('Bruno', SIX_BY_ONE),
+        schedule('Carla', SIX_BY_ONE)
+      ],
+      [link({ id: 'current', userId: 'user-2' })]
+    )
+
+    expect(groups).toMatchObject([
+      {
+        reportSchedule: ['Seg a Sáb: 08:00 às 12:00, 13:00 às 16:20'],
+        currentPatterns: [],
+        defaultChoice: 'report',
+        users: ['Ana', 'Carla']
+      },
+      {
+        currentPatterns: [savedPattern.name],
+        defaultChoice: 'keep',
+        users: ['Bruno']
+      }
+    ])
+  })
+
+  test('Keeps by default a link that only starts after the period, and not one that ended before it', () => {
+    const groups = group(
+      [schedule('Ana', SIX_BY_ONE), schedule('Bruno', SIX_BY_ONE)],
+      [
+        link({ id: 'later', userId: 'user-1', startDate: '2027-01-01' }),
+        link({
+          id: 'ended',
+          userId: 'user-2',
+          startDate: '2026-01-01',
+          endDate: '2026-10-31'
+        })
+      ]
+    )
+
+    expect(
+      groups.map(({ users, defaultChoice }) => [users, defaultChoice])
+    ).toEqual([
+      [['Ana'], 'keep'],
+      [['Bruno'], 'report'],
+      [['Carla'], 'keep']
+    ])
+  })
+
+  test('Has nothing to create for an employee without a schedule in the report', () => {
+    expect(group([schedule('Ana', {})])).toMatchObject([
+      {
+        reportSchedule: null,
+        defaultChoice: 'keep',
+        users: ['Ana', 'Bruno', 'Carla']
+      }
+    ])
   })
 })

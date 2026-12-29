@@ -4,9 +4,9 @@ import type {
   TShiftPatternWithVersions
 } from '@/infra/database/types'
 import {
-  getCycleDay,
   getUsualWorkday,
-  isInEffect
+  planLinkReplacement,
+  toPairs
 } from '@/models/shift-assignment/utils'
 import { createSchema as shiftPatternCreateSchema } from '@/models/shift-pattern/schema'
 import {
@@ -14,6 +14,7 @@ import {
   getDayTimeFieldName,
   getDayTimes,
   getWeeklyCycleDay,
+  groupWorkdays,
   isDayOff,
   isSameShiftPatternName,
   selectVersionInEffect,
@@ -23,6 +24,7 @@ import type { TReportSchedule } from '@/models/time-card-report/types'
 import { getWeekdayTimeFieldName } from '@/models/time-card-report/utils'
 import type { TShiftPatternVersionData } from '@/repositories/shift-pattern-repository'
 
+import type { TScheduleGroup } from '../types'
 import type { TUserMatches } from './report'
 
 const WEEKDAY_LABELS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
@@ -74,10 +76,7 @@ const toVersion = (
   return version
 }
 
-const getWeekdaysLabel = (days: TCycleDay[]): string => {
-  const workdays = days
-    .filter((day) => !isDayOff(day))
-    .map((day) => day.cycleDay)
+const formatWeekdays = (workdays: number[]): string => {
   const groups: number[][] = []
   for (const cycleDay of workdays) {
     const group = groups.at(-1)
@@ -92,6 +91,11 @@ const getWeekdaysLabel = (days: TCycleDay[]): string => {
     )
     .join(', ')
 }
+
+const getWeekdaysLabel = (days: TCycleDay[]): string =>
+  formatWeekdays(
+    days.filter((day) => !isDayOff(day)).map((day) => day.cycleDay)
+  )
 
 const getName = (days: TCycleDay[], takenNames: string[]): string => {
   const times = getDayTimes(getUsualWorkday({ days })!)
@@ -116,29 +120,29 @@ const findSavedPattern = (
     // The imported links have no end, so a pattern with one can't take them (#293)
     if (shiftPattern.endDate !== null) return false
     const version = selectVersionInEffect(shiftPattern.versions, startDate)
+    // The base times aren't the whole schedule of a version with month periods or a monthly rotation (#300)
     return (
-      version?.cycleLength === WEEK_LENGTH && getDaysKey(version.days) === key
+      version?.cycleLength === WEEK_LENGTH &&
+      version.periods.length === 0 &&
+      version.rotationStages < 2 &&
+      getDaysKey(version.days) === key
     )
   })
 
-const isAlreadyAssigned = (
-  assignments: TShiftAssignmentWithPattern[],
-  shiftPatternId: string,
+const NO_VARIATION = { endDate: null, rotationStage: null, daysOff: [] }
+
+// The link the week of the report would give, compared with the saved ones
+const planReportLink = (
+  userLinks: TShiftAssignmentWithPattern[],
+  shiftPattern: TShiftPatternWithVersions,
   startDate: string
-): boolean => {
-  const inEffect = assignments.filter((assignment) =>
-    isInEffect(assignment, startDate)
-  )
-  const [assignment] = inEffect
-  return (
-    inEffect.length === 1 &&
-    assignment.shiftPatternId === shiftPatternId &&
-    assignment.endDate === null &&
-    getCycleDay(assignment, WEEK_LENGTH, startDate) ===
-      getWeeklyCycleDay(1, startDate) &&
-    assignments.every((other) => other.startDate <= startDate)
-  )
-}
+): ReturnType<typeof planLinkReplacement<TShiftAssignmentWithPattern>> =>
+  planLinkReplacement(userLinks, {
+    shiftPattern,
+    startDate,
+    cycleStartDay: getWeeklyCycleDay(1, startDate),
+    ...NO_VARIATION
+  })
 
 // Employees with the same weekly schedule share one pattern, which the company may rename
 export const getShiftPatternsToImport = ({
@@ -175,7 +179,9 @@ export const getShiftPatternsToImport = ({
       const userAssignments = savedAssignments.filter(
         ({ userId }) => userId === user.id
       )
-      if (!isAlreadyAssigned(userAssignments, savedPattern.id, startDate)) {
+      if (
+        !planReportLink(userAssignments, savedPattern, startDate).isUnchanged
+      ) {
         shiftAssignments.push({
           userId: user.id,
           startDate,
@@ -200,4 +206,104 @@ export const getShiftPatternsToImport = ({
   }
 
   return { shiftPatterns, shiftAssignments }
+}
+
+const describeWeek = (days: TCycleDay[]): string[] =>
+  groupWorkdays(days).map(({ times, cycleDays }) => {
+    const pairs = toPairs(times).map(
+      ({ entry, exit }) =>
+        `${formatCycleTime(entry)} às ${formatCycleTime(exit)}`
+    )
+    return `${formatWeekdays(cycleDays)}: ${pairs.join(', ')}`
+  })
+
+// The employee who already has a schedule in the period or after it keeps it, since the report only knows the
+// current one of the source system (#342)
+export const getDefaultScheduleChoice = ({
+  hasReportSchedule,
+  hasLinks
+}: {
+  hasReportSchedule: boolean
+  hasLinks: boolean
+}): TScheduleGroup['defaultChoice'] =>
+  hasReportSchedule && !hasLinks ? 'report' : 'keep'
+
+export const groupSchedules = ({
+  companyId,
+  startDate,
+  reportSchedules,
+  matches,
+  savedPatterns,
+  savedAssignments,
+  adjustedDays
+}: {
+  companyId: string
+  startDate: string
+  reportSchedules: TReportSchedule[]
+  matches: TUserMatches
+  savedPatterns: TShiftPatternWithVersions[]
+  savedAssignments: TShiftAssignmentWithPattern[]
+  adjustedDays: Map<string, number>
+}): TScheduleGroup[] => {
+  const groups = new Map<string, TScheduleGroup>()
+  for (const [employeeName, user] of matches) {
+    const schedule = reportSchedules.find(
+      ({ userName }) => userName === employeeName
+    )
+    const version = schedule ? toVersion(companyId, schedule) : null
+    const reportKey = version ? getDaysKey(version.days) : ''
+    const links = savedAssignments
+      .filter(
+        ({ userId, endDate }) =>
+          userId === user.id && (endDate === null || endDate >= startDate)
+      )
+      .toSorted((a, b) => a.startDate.localeCompare(b.startDate))
+    const patterns = new Map(
+      links.map(({ shiftPattern }) => [shiftPattern.id, shiftPattern.name])
+    )
+    const savedPattern = version
+      ? findSavedPattern(savedPatterns, reportKey, startDate)
+      : undefined
+    const key = [
+      reportKey,
+      ...patterns
+        .keys()
+        .toArray()
+        .toSorted((a, b) => a.localeCompare(b))
+    ].join('|')
+    const group = groups.get(key) ?? {
+      key,
+      reportSchedule: version ? describeWeek(version.days) : null,
+      currentPatterns: patterns
+        .values()
+        .toArray()
+        .toSorted((a, b) => a.localeCompare(b)),
+      defaultChoice: getDefaultScheduleChoice({
+        hasReportSchedule: version !== null,
+        hasLinks: links.length > 0
+      }),
+      users: []
+    }
+    group.users.push({
+      id: user.id,
+      name: user.name,
+      links: links.map((link) => ({
+        id: link.id,
+        shiftPatternId: link.shiftPatternId,
+        shiftPatternName: link.shiftPattern.name,
+        startDate: link.startDate,
+        endDate: link.endDate,
+        cycleStartDay: link.cycleStartDay,
+        rotationStage: link.rotationStage,
+        daysOff: link.daysOff,
+        stages: link.stages.map(({ month, stage }) => ({ month, stage })),
+        adjustedDays: adjustedDays.get(link.id) ?? 0
+      })),
+      followsReport:
+        savedPattern !== undefined &&
+        planReportLink(links, savedPattern, startDate).isUnchanged
+    })
+    groups.set(key, group)
+  }
+  return groups.values().toArray()
 }

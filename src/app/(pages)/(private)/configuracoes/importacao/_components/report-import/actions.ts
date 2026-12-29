@@ -10,63 +10,76 @@ import {
   parseCodeResolutions,
   parseImportResolutionErrors,
   parseMotiveResolutions,
-  RESOLUTIONS_FIELD
+  parseScheduleChoices,
+  RESOLUTIONS_FIELD,
+  REVIEW_TOKEN_FIELD,
+  SCHEDULE_CHOICES_FIELD
 } from '@/entry/import-resolutions'
 import { requireEditor } from '@/entry/session'
+import type { Company } from '@/infra/database/types'
+import { ImportReviewOutdatedError } from '@/models/synchronization/errors'
 import { synchronizationModel } from '@/models/synchronization/model'
+import type { TFileSynchronizationParams } from '@/models/synchronization/types'
 import type { TTimeCardReportFormat } from '@/models/time-card-report/types'
 
-import type { TImportFileState } from './types'
+import type { TImportFileState, TReviewFileState } from './types'
 
 z.config(pt())
 
+const toParams = (
+  formData: FormData,
+  company: Company
+): Omit<TFileSynchronizationParams, 'actor'> => ({
+  file: formData.get('file') as File,
+  format: formData.get('format') as TTimeCardReportFormat,
+  company,
+  resolutions: parseCodeResolutions(formData.get(RESOLUTIONS_FIELD)),
+  motiveResolutions: parseMotiveResolutions(
+    formData.get(MOTIVE_RESOLUTIONS_FIELD)
+  ),
+  scheduleChoices: parseScheduleChoices(formData.get(SCHEDULE_CHOICES_FIELD))
+})
+
+export const reviewFile = async (
+  formData: FormData
+): Promise<TReviewFileState> => {
+  const { company } = await requireEditor()
+  try {
+    const data = await synchronizationModel.reviewFile(
+      toParams(formData, company)
+    )
+    return { data, success: true }
+  } catch (error) {
+    const errors =
+      error instanceof z.ZodError ? parseImportResolutionErrors(error) : null
+    if (errors) {
+      console.error(error)
+      return { errors, success: false }
+    }
+    return toActionError(error)
+  }
+}
+
 export const importFile = async (
-  state: TImportFileState,
   formData: FormData
 ): Promise<TImportFileState> => {
   const { company, user } = await requireEditor()
   try {
-    const result = await synchronizationModel.importFile({
-      file: formData.get('file') as File,
-      format: formData.get('format') as TTimeCardReportFormat,
-      company,
+    await synchronizationModel.importFile({
+      ...toParams(formData, company),
       actor: { id: user.id, name: user.name },
-      resolutions: parseCodeResolutions(formData.get(RESOLUTIONS_FIELD)),
-      motiveResolutions: parseMotiveResolutions(
-        formData.get(MOTIVE_RESOLUTIONS_FIELD)
-      )
+      reviewToken: String(formData.get(REVIEW_TOKEN_FIELD))
     })
-    if (result.status === 'unresolved') {
-      const { unknownCodes, types, unknownMotives, reasons, unknownHolidays } =
-        result
-      return {
-        unresolved: {
-          unknownCodes,
-          types,
-          unknownMotives,
-          reasons,
-          unknownHolidays
-        },
-        success: false,
-        fatalError: false
-      }
-    }
-    refresh()
-    return {
-      data: result.company,
-      skippedJustifications: result.skippedJustifications,
-      skippedDisregards: result.skippedDisregards,
-      success: true,
-      fatalError: false
-    }
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      const errors = parseImportResolutionErrors(error)
-      if (errors) {
-        console.error(error)
-        return { ...state, errors, success: false, fatalError: false }
-      }
+    return {
+      ...toActionError(error),
+      // A choice that was valid in the review and isn't anymore, such as a removed pattern, is a change too
+      isOutdated:
+        error instanceof ImportReviewOutdatedError ||
+        (error instanceof z.ZodError &&
+          parseImportResolutionErrors(error) !== null)
     }
-    return toActionError(error)
   }
+  refresh()
+  return { success: true }
 }

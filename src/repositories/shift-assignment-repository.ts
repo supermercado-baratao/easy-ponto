@@ -433,6 +433,23 @@ export const shiftAssignmentRepository = {
       orderBy: { date: 'asc' }
     }),
 
+  // Removing a link removes the days adjusted on it (the foreign key cascades)
+  countAdjustmentsByAssignmentIds: async (
+    assignmentIds: string[]
+  ): Promise<Map<string, number>> => {
+    if (assignmentIds.length === 0) return new Map()
+    const adjustments = await database.query.shiftAdjustments.findMany({
+      columns: { shiftAssignmentId: true },
+      where: { shiftAssignmentId: { in: assignmentIds } }
+    })
+    const counts = new Map<string, number>()
+    for (const { shiftAssignmentId } of adjustments) {
+      if (!shiftAssignmentId) continue
+      counts.set(shiftAssignmentId, (counts.get(shiftAssignmentId) ?? 0) + 1)
+    }
+    return counts
+  },
+
   findAdjustmentsByUserIds: async ({
     userIds,
     initialDate,

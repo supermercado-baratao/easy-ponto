@@ -1,4 +1,5 @@
 import type { TokenRequest } from 'ably'
+import type { z } from 'zod'
 
 import type {
   Company,
@@ -8,13 +9,18 @@ import type {
   Synchronization
 } from '@/infra/database/types'
 import type { TPunchTreatment } from '@/models/punch-reason/utils'
-import type { TTimeCardReportFormat } from '@/models/time-card-report/types'
+import type { TLinkState } from '@/models/shift-assignment/utils'
+import type {
+  TReportPeriod,
+  TTimeCardReportFormat
+} from '@/models/time-card-report/types'
 
 import type {
   TDeviceCompany,
   TDeviceConnection,
   TDeviceUser
 } from '../device/types'
+import type { scheduleChoiceSchema } from './schema'
 
 export type TCompanySynchronizationParams = {
   companyId: string
@@ -58,12 +64,13 @@ export type TFileSynchronizationParams = {
   actor: { id: string; name: string }
   resolutions?: TCodeResolutions
   motiveResolutions?: TMotiveResolutions
+  // The employees left out follow the default choice
+  scheduleChoices?: Record<string, TScheduleChoice>
 }
 
 // The import saves nothing until every code and motive has a saved type or reason and every holiday
 // of the report is registered
 export type TUnresolvedImport = {
-  status: 'unresolved'
   unknownCodes: string[]
   types: Pick<JustificationType, 'id' | 'name'>[]
   unknownMotives: TReportMotive[]
@@ -71,14 +78,94 @@ export type TUnresolvedImport = {
   unknownHolidays: string[]
 }
 
-export type TFileImportResult =
-  | TUnresolvedImport
-  | {
-      status: 'imported'
-      company: Company
-      skippedJustifications: number
-      skippedDisregards: number
-    }
+export type TScheduleChoiceKind = z.input<typeof scheduleChoiceSchema>['kind']
+
+export type TScheduleChoice = z.input<typeof scheduleChoiceSchema>
+
+export type TScheduleLink = TLinkState & {
+  id: string
+  shiftPatternName: string
+  // The days adjusted on the link, which go with it when it is removed
+  adjustedDays: number
+}
+
+export type TScheduleUser = {
+  id: string
+  name: string
+  links: TScheduleLink[]
+  followsReport: boolean
+}
+
+// The employees with the same schedule in the report and the same patterns, so one choice serves them all
+export type TScheduleGroup = {
+  key: string
+  // One line for each group of weekdays with the same times, null without a schedule in the report
+  reportSchedule: string[] | null
+  currentPatterns: string[]
+  defaultChoice: 'keep' | 'report'
+  users: TScheduleUser[]
+}
+
+export type TReviewLink = {
+  shiftPatternName: string
+  startDate: string
+  endDate: string | null
+}
+
+export type TImportReview = {
+  // Tells the plan apart, so the import refuses to save one the editor didn't review
+  token: string
+  companyRegistration: { before: string | null; after: string } | null
+  users: {
+    id: string
+    name: string
+    changes: { field: string; before: string | null; after: string }[]
+  }[]
+  punches: {
+    userId: string
+    name: string
+    created: number
+    updated: number
+    disregarded: number
+    unchanged: number
+    notFound: number
+  }[]
+  justifications: {
+    created: TReviewJustification[]
+    skipped: TReviewJustification[]
+    unchanged: number
+  }
+  schedules: {
+    created: { name: string; users: number }[]
+    changes: {
+      userId: string
+      name: string
+      link: TReviewLink
+      ended: TReviewLink[]
+      removed: (TReviewLink & { adjustedDays: number })[]
+    }[]
+    kept: number
+  }
+}
+
+export type TReviewJustification = {
+  name: string
+  typeName: string
+  startDate: string
+  endDate: string
+  startTime: number | null
+  endTime: number | null
+}
+
+// The unresolved data comes alone in the first steps, and the review only once nothing is missing
+export type TFileReview = {
+  period: TReportPeriod
+  employees: string[]
+  ignoredEmployees: string[]
+  unresolved: TUnresolvedImport | null
+  scheduleGroups: TScheduleGroup[]
+  review: TImportReview | null
+}
 
 export type TAfdSequenceRecord = {
   nsr: number

@@ -364,6 +364,39 @@ const resolveRotationStages = (
   return stages
 }
 
+// The errors name the fields of the link, and the caller tells them apart by employee (#342)
+const resolveLinkStart = (
+  shiftPattern: TShiftPatternWithVersions,
+  {
+    startDate,
+    endDate,
+    cycleStartDay,
+    startWeek,
+    rotationStage
+  }: Pick<ShiftAssignment, 'startDate' | 'endDate' | 'rotationStage'> &
+    TCycleStart
+): Pick<ShiftAssignment, 'cycleStartDay' | 'rotationStage'> => {
+  const [resolvedCycleStartDay] = resolveCycleStartDays(
+    shiftPattern,
+    { startDate, endDate, starts: [{ cycleStartDay, startWeek }] },
+    {
+      cycleStartDay: 'cycleStartDay',
+      startWeek: 'startWeek',
+      missing: 'Selecione o dia do ciclo'
+    }
+  )
+  const [resolvedRotationStage] = resolveRotationStages(
+    shiftPattern,
+    [rotationStage],
+    'rotationStage',
+    'Selecione a etapa do revezamento'
+  )
+  return {
+    cycleStartDay: resolvedCycleStartDay,
+    rotationStage: resolvedRotationStage
+  }
+}
+
 const validateAssignment = async ({
   id,
   companyId,
@@ -394,22 +427,13 @@ const validateAssignment = async ({
 }> => {
   await assertUserInCompany({ userId, companyId })
   const shiftPattern = await findShiftPattern(shiftPatternId, companyId)
-  const [resolvedCycleStartDay] = resolveCycleStartDays(
-    shiftPattern,
-    { startDate, endDate, starts: [{ cycleStartDay, startWeek }] },
-    {
-      cycleStartDay: 'cycleStartDay',
-      startWeek: 'startWeek',
-      missing: 'Selecione o dia do ciclo'
-    }
-  )
-
-  const [resolvedRotationStage] = resolveRotationStages(
-    shiftPattern,
-    [rotationStage],
-    'rotationStage',
-    'Selecione a etapa do revezamento'
-  )
+  const resolved = resolveLinkStart(shiftPattern, {
+    startDate,
+    endDate,
+    cycleStartDay,
+    startWeek,
+    rotationStage
+  })
 
   const saved = await shiftAssignmentRepository.findManyByUserIds([userId])
   const others = saved.filter((assignment) => assignment.id !== id)
@@ -424,8 +448,7 @@ const validateAssignment = async ({
       id: id ?? '',
       startDate,
       endDate,
-      cycleStartDay: resolvedCycleStartDay,
-      rotationStage: resolvedRotationStage,
+      ...resolved,
       stages,
       daysOff,
       shiftPattern
@@ -433,11 +456,7 @@ const validateAssignment = async ({
     others
   )
   if (conflict) throw new ShiftConflictError(conflict)
-  return {
-    shiftPattern,
-    cycleStartDay: resolvedCycleStartDay,
-    rotationStage: resolvedRotationStage
-  }
+  return { shiftPattern, ...resolved }
 }
 
 const findManyByUserId = async (
@@ -1247,6 +1266,7 @@ export const shiftAssignmentModel = {
   findManyByUserId,
   findManyByUserIds,
   countUsersInEffectByShiftPattern,
+  resolveLinkStart,
   create,
   createMany,
   update,

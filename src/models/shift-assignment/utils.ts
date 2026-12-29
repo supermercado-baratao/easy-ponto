@@ -849,3 +849,67 @@ export const groupStageMembers = (
       .map(({ id }) => id)
   }))
 }
+
+export type TLinkState = Pick<
+  ShiftAssignment,
+  | 'shiftPatternId'
+  | 'startDate'
+  | 'endDate'
+  | 'cycleStartDay'
+  | 'rotationStage'
+  | 'daysOff'
+> & { stages?: TStageMark[] }
+
+export type TNewLink = Omit<TLinkState, 'shiftPatternId' | 'stages'> & {
+  shiftPattern: Pick<TShiftPatternWithVersions, 'id' | 'versions'>
+}
+
+const followsFrom = (link: TLinkState, next: TNewLink): boolean => {
+  const { shiftPattern, startDate, endDate, cycleStartDay, daysOff } = next
+  const cycleLength = selectVersionInEffect(
+    shiftPattern.versions,
+    startDate
+  )?.cycleLength
+  const stageCount = getRotationStageCount(shiftPattern)
+  return (
+    link.shiftPatternId === shiftPattern.id &&
+    link.startDate <= startDate &&
+    link.endDate === endDate &&
+    cycleLength !== undefined &&
+    getCycleDay(link, cycleLength, startDate) === cycleStartDay &&
+    getRotationStage(link, stageCount, toMonthKey(startDate)) ===
+      getRotationStage(next, stageCount, toMonthKey(startDate)) &&
+    link.daysOff.length === daysOff.length &&
+    link.daysOff.every((weekday) => daysOff.includes(weekday))
+  )
+}
+
+// What a schedule that takes the place of the others from a date does to them: the ones in effect end the day
+// before and the later ones are removed, like the repository's replaceFrom
+export const splitReplacedLinks = <
+  T extends Pick<ShiftAssignment, 'startDate' | 'endDate'>
+>(
+  links: T[],
+  startDate: string
+): { ended: T[]; removed: T[] } => {
+  const affected = links.filter(
+    (link) => link.endDate === null || link.endDate >= startDate
+  )
+  return {
+    ended: affected.filter((link) => link.startDate < startDate),
+    removed: affected.filter((link) => link.startDate >= startDate)
+  }
+}
+
+// A new link that takes the place of the others from its start. A link that already gives the same days
+// stays, with its stage marks and adjustments (#342)
+export const planLinkReplacement = <T extends TLinkState>(
+  links: T[],
+  next: TNewLink
+): { isUnchanged: boolean; ended: T[]; removed: T[] } => {
+  const replaced = splitReplacedLinks(links, next.startDate)
+  const [link, ...others] = [...replaced.ended, ...replaced.removed]
+  return link && others.length === 0 && followsFrom(link, next)
+    ? { isUnchanged: true, ended: [], removed: [] }
+    : { isUnchanged: false, ...replaced }
+}

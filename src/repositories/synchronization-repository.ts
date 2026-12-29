@@ -66,11 +66,16 @@ type TFileImportData = {
     name: string
     version: TShiftPatternVersionData
   }[]
-  shiftAssignments: ({
-    userId: string
-    startDate: string
-    cycleStartDay: number
-  } & ({ shiftPatternId: string } | { shiftPatternKey: string }))[]
+  shiftAssignments: (Pick<
+    ShiftAssignment,
+    | 'userId'
+    | 'startDate'
+    | 'endDate'
+    | 'cycleStartDay'
+    | 'rotationStage'
+    | 'daysOff'
+  > &
+    ({ shiftPatternId: string } | { shiftPatternKey: string }))[]
   codeMappings: TInputData<JustificationCodeMapping>[]
   reasonMappings: TInputData<PunchReasonMapping>[]
   justifications: TInputData<Justification>[]
@@ -332,12 +337,15 @@ export const synchronizationRepository = {
         )
         shiftPatternIds.set(key, id)
       }
-      for (const {
-        userId,
-        startDate,
-        cycleStartDay,
-        ...link
-      } of shiftAssignments) {
+      for (const link of shiftAssignments) {
+        const {
+          userId,
+          startDate,
+          endDate,
+          cycleStartDay,
+          rotationStage,
+          daysOff
+        } = link
         await shiftAssignmentRepository.replaceFrom(
           {
             userId,
@@ -351,10 +359,10 @@ export const synchronizationRepository = {
           {
             userId,
             startDate,
-            endDate: null,
+            endDate,
             cycleStartDay,
-            daysOff: [],
-            rotationStage: null,
+            daysOff,
+            rotationStage,
             shiftPatternId:
               'shiftPatternId' in link
                 ? link.shiftPatternId

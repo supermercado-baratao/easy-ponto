@@ -213,7 +213,8 @@ export const planPunchRecords = ({
   create: TTreatedPunch[]
   updateReasons: { id: string; reason: string }[]
   disregard: { id: string; reason: string }[]
-  skippedDisregards: number
+  unchanged: TPunchKey[]
+  skippedDisregards: TPunchKey[]
 } => {
   const savedByKey = new Map<string, PunchRecord[]>()
   for (const record of savedRecords) {
@@ -224,7 +225,8 @@ export const planPunchRecords = ({
     create: [] as TTreatedPunch[],
     updateReasons: [] as { id: string; reason: string }[],
     disregard: [] as { id: string; reason: string }[],
-    skippedDisregards: 0
+    unchanged: [] as TPunchKey[],
+    skippedDisregards: [] as TPunchKey[]
   }
   const planned = new Set<string>()
 
@@ -242,7 +244,7 @@ export const planPunchRecords = ({
     )
     if (legacy && legacy.reason !== record.reason) {
       plan.updateReasons.push({ id: legacy.id, reason: record.reason })
-    }
+    } else plan.unchanged.push(record)
   }
 
   for (const record of disregarded) {
@@ -250,10 +252,13 @@ export const planPunchRecords = ({
     if (planned.has(`disregard|${key}`)) continue
     planned.add(`disregard|${key}`)
     const saved = savedByKey.get(key) ?? []
-    if (saved.some(({ disregardedAt }) => disregardedAt)) continue
+    if (saved.some(({ disregardedAt }) => disregardedAt)) {
+      plan.unchanged.push(record)
+      continue
+    }
     const device = saved.find(({ origin }) => origin === 'device')
     if (!device) {
-      plan.skippedDisregards++
+      plan.skippedDisregards.push(record)
       continue
     }
     plan.disregard.push({ id: device.id, reason: record.reason })
