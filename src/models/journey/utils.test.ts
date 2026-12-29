@@ -1145,6 +1145,40 @@ const journeyDay = (input: Partial<TJourneyDayInput>): TJourneyDay => ({
   journey: calculate(input)
 })
 
+describe('calculateDay on a holiday off', () => {
+  const holiday = { name: 'Finados' } as Holiday
+  const dayOff: TResolvedDay = { ...WORKDAY, kind: 'off', pairs: [] }
+  const worked = {
+    holiday,
+    holidayOff: true,
+    shiftDay: dayOff,
+    punchRecords: punches(MONDAY, '07:00', '11:00')
+  }
+
+  test('Alerts the punches of who was not scheduled, even a single one', () => {
+    expect(calculate(worked).alerts).toContain('unscheduled-holiday')
+    expect(
+      calculate({ ...worked, punchRecords: punches(MONDAY, '07:00') }).alerts
+    ).toContain('unscheduled-holiday')
+  })
+
+  test.each([
+    ['who was scheduled', { shiftDay: WORKDAY }],
+    ['an employee without a schedule', { shiftDay: null }],
+    ['a holiday that follows the schedule', { holidayOff: false }],
+    ['a day without punches', { punchRecords: [] }],
+    ['the day in progress', { today: MONDAY }],
+    [
+      'a holiday a 12x36 covers',
+      { shiftDay: { ...dayOff, compensatedHolidays: true } }
+    ]
+  ])('Does not alert %s', (_, input) => {
+    expect(calculate({ ...worked, ...input }).alerts).not.toContain(
+      'unscheduled-holiday'
+    )
+  })
+})
+
 describe('getPreviousRest', () => {
   const SATURDAY = '2026-11-07'
   const workday = (date: string, ...times: string[]): TJourneyDay =>

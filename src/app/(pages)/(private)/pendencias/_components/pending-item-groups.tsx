@@ -88,7 +88,7 @@ const PendingItemList = ({
             </div>
             <div className="flex items-center gap-1">
               <Link
-                href={getResolvePath(item)}
+                href={getResolvePath(item, canEdit)}
                 className={buttonVariants({
                   variant: 'outline',
                   size: 'sm'

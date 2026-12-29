@@ -13,3 +13,8 @@ export type TTeamOptions = {
   groups: UserGroup[]
   jobFunctions: JobFunction[]
 }
+
+export type TScheduleRequest = {
+  holidayId: string
+  userIds: string[]
+}

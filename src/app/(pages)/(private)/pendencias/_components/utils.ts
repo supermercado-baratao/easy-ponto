@@ -4,6 +4,7 @@ import {
   EMPLOYEE_REQUESTS_PATH,
   getEmployeeRequestSubject
 } from '@/app/utils/employee-request'
+import { getScheduleHolidayHref } from '@/app/utils/holiday'
 import { getAlertLabel } from '@/app/utils/journey-alert'
 import { getRestRestrictionLabel } from '@/app/utils/rest-restriction'
 import {
@@ -123,6 +124,11 @@ export const PENDING_ITEM_GROUPS: Record<
     slug: 'batidas-impares',
     title: 'Batidas ímpares',
     description: `Dias até ontem com um número ímpar de batidas, em geral uma batida esquecida, desde o início do período aberto do banco de horas (sem banco de horas, nos últimos ${PUNCH_ALERT_DAYS} dias): o par sem a saída não conta como horas trabalhadas. Inclua a batida que falta ou desconsidere a que sobra, ou dispense a pendência se o dia estiver certo.`
+  },
+  'unscheduled-holiday': {
+    slug: 'feriados-sem-escala',
+    title: 'Trabalho em feriado sem escala',
+    description: `Feriados de folga, até ontem, em que o funcionário bateu o ponto sem ter sido escalado, desde o início do período aberto do banco de horas (sem banco de horas, nos últimos ${PUNCH_ALERT_DAYS} dias). Escale quem devia trabalhar ou desconsidere as batidas feitas por engano, ou dispense a pendência se o dia estiver certo.`
   },
   'unmoved-rest': {
     slug: 'folgas-nao-movidas',
@@ -283,6 +289,12 @@ export const getPendingItemLabel = (
         description: `${dayjs(item.date).format('ddd, DD/MM')} · ${item.punches === 1 ? '1 batida' : `${item.punches} batidas`}`
       }
     }
+    case 'unscheduled-holiday': {
+      return {
+        title: item.user.name,
+        description: `${dayjs(item.date).format('ddd, DD/MM')} · ${item.holidayName} · ${item.punches === 1 ? '1 batida' : `${item.punches} batidas`} · ${minutesToTime(item.worked)} trabalhadas`
+      }
+    }
     case 'unmoved-rest': {
       return {
         title: item.user.name,
@@ -383,8 +395,27 @@ const getContractLimitLabel = (
 const withName = (path: string, name: string): string =>
   `${path}?${new URLSearchParams({ nome: name }).toString()}`
 
-export const getResolvePath = (item: TPendingItem): string => {
+const getMonthRecordsPath = (userId: string, date: string): string => {
+  const month = dayjs(date)
+  return `/registros-de-ponto?${new URLSearchParams({
+    funcionario: userId,
+    inicio: month.startOf('month').format('YYYY-MM-DD'),
+    fim: month.endOf('month').format('YYYY-MM-DD')
+  }).toString()}`
+}
+
+export const getResolvePath = (
+  item: TPendingItem,
+  canEdit: boolean
+): string => {
   switch (item.type) {
+    case 'unscheduled-holiday': {
+      // The viewer can't open the form that schedules the employees
+      if (!canEdit) return getMonthRecordsPath(item.user.id, item.date)
+      return item.adjusted
+        ? `/calendario?${new URLSearchParams({ mes: item.date.slice(0, 7), funcionario: item.user.id }).toString()}`
+        : getScheduleHolidayHref(item.date)
+    }
     case 'company-setup': {
       return COMPANY_SETUP_STEP_PATHS[item.step]
     }
@@ -434,12 +465,7 @@ export const getResolvePath = (item: TPendingItem): string => {
     case 'punch-alert':
     case 'odd-punches':
     case 'unjustified-absence': {
-      const month = dayjs(item.date)
-      return `/registros-de-ponto?${new URLSearchParams({
-        funcionario: item.user.id,
-        inicio: month.startOf('month').format('YYYY-MM-DD'),
-        fim: month.endOf('month').format('YYYY-MM-DD')
-      }).toString()}`
+      return getMonthRecordsPath(item.user.id, item.date)
     }
     case 'vacation-deadline':
     case 'collective-vacation-start': {

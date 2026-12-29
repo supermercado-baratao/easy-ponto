@@ -16,7 +16,7 @@ import { COMPANY_SCHEDULE } from '@/models/holiday/utils'
 import { HolidaySheet } from './holiday-sheet/holiday-sheet'
 import { RemoveHolidayButton } from './remove-holiday-button/remove-holiday-button'
 import { ScheduleEmployeesSheet } from './schedule-employees-sheet'
-import type { THolidayRow, TTeamOptions } from './types'
+import type { THolidayRow, TScheduleRequest, TTeamOptions } from './types'
 import { getOpeningHours, getRecurrenceLabel, getScopeLabel } from './utils'
 
 const getFormValues = (holiday: THolidayRow): THolidayFormValues => ({
@@ -44,11 +44,13 @@ const getFormValues = (holiday: THolidayRow): THolidayFormValues => ({
 export const HolidaysTable = ({
   year,
   holidays,
-  team
+  team,
+  scheduleRequest
 }: {
   year: number
   holidays: THolidayRow[]
   team: TTeamOptions | null
+  scheduleRequest: TScheduleRequest | null
 }) => (
   <Table aria-label={`Feriados de ${year}`}>
     <TableHeader>
@@ -100,7 +102,15 @@ export const HolidaysTable = ({
               <TableCell>
                 <div className="flex justify-end gap-1">
                   {!holiday.optional && (
-                    <ScheduleEmployeesSheet holiday={holiday} team={team} />
+                    <ScheduleEmployeesSheet
+                      holiday={holiday}
+                      team={team}
+                      request={
+                        scheduleRequest?.holidayId === holiday.id
+                          ? scheduleRequest
+                          : null
+                      }
+                    />
                   )}
                   <HolidaySheet
                     year={year}

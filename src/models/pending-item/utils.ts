@@ -22,6 +22,7 @@ import {
 import { detectUnjustifiedAbsences } from './_utils/unjustified-absence'
 import { detectUnmovedRests } from './_utils/unmoved-rest'
 import { detectUnnamedUsers } from './_utils/unnamed-user'
+import { detectUnscheduledHolidays } from './_utils/unscheduled-holiday'
 import { detectUsersWithoutSchedule } from './_utils/user-without-schedule'
 import { detectVacationDeadlines } from './_utils/vacation-deadline'
 import { detectWeeklyRests } from './_utils/weekly-rest'
@@ -87,6 +88,10 @@ const PENDING_ITEM_DETECTORS: Record<
   ),
   'punch-alert': register(['allUsers', 'punchAlerts'], detectPunchAlerts),
   'odd-punches': register(['allUsers', 'oddPunchDays'], detectOddPunches),
+  'unscheduled-holiday': register(
+    ['allUsers', 'unscheduledHolidays'],
+    detectUnscheduledHolidays
+  ),
   'unmoved-rest': register(
     ['users', 'restRules', 'restDays', 'isHoliday'],
     detectUnmovedRests

@@ -94,6 +94,7 @@ const createContext = ({
   timeSheetSignatures: [],
   punchAlerts: [],
   oddPunchDays: [],
+  unscheduledHolidays: [],
   isHoliday: () => false,
   getHolidayName: () => null,
   ...context,
@@ -851,6 +852,46 @@ describe('detectOddPunches', () => {
         user: ana,
         date: '2026-11-20',
         punches: 3
+      }
+    ])
+    expect(items.every((item) => isDismissible(item))).toBe(true)
+  })
+})
+
+describe('detectUnscheduledHolidays', () => {
+  test('Lists each holiday worked without a schedule in the order of the dates', () => {
+    const day = {
+      holidayName: 'Natal',
+      punches: 4,
+      worked: 480,
+      adjusted: false
+    }
+    const items = detectPendingItems(
+      createContext({
+        allUsers: [{ ...ana, pis: '000000000001' }],
+        unscheduledHolidays: [
+          { ...day, userId: 'ana', date: '2026-11-20', adjusted: true },
+          { ...day, userId: 'ana', date: '2026-11-02' },
+          { ...day, userId: 'removed', date: '2026-11-02' }
+        ]
+      })
+    ).filter(({ type }) => type === 'unscheduled-holiday')
+
+    expect(items).toEqual([
+      {
+        ...day,
+        key: 'unscheduled-holiday:ana:2026-11-02',
+        type: 'unscheduled-holiday',
+        user: ana,
+        date: '2026-11-02'
+      },
+      {
+        ...day,
+        key: 'unscheduled-holiday:ana:2026-11-20',
+        type: 'unscheduled-holiday',
+        user: ana,
+        date: '2026-11-20',
+        adjusted: true
       }
     ])
     expect(items.every((item) => isDismissible(item))).toBe(true)

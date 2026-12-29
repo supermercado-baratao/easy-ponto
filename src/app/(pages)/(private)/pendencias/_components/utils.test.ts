@@ -5,6 +5,7 @@ import type { TPendingItem } from '@/models/pending-item/types'
 import type { TPendingItemGroup } from './types'
 import {
   getPendingItemsHref,
+  getResolvePath,
   getTabFromParameter,
   getTypeFromParameter,
   paginateGroups,
@@ -90,5 +91,33 @@ describe('getPendingItemsHref', () => {
 
   test('Leaves the defaults out', () => {
     expect(getPendingItemsHref({ tab: 'open' })).toBe('/pendencias')
+  })
+})
+
+describe('getResolvePath', () => {
+  const item: TPendingItem = {
+    key: 'unscheduled-holiday:ana:2026-12-25',
+    type: 'unscheduled-holiday',
+    user: { id: 'ana', name: 'Ana' },
+    date: '2026-12-25',
+    holidayName: 'Natal',
+    punches: 2,
+    worked: 240,
+    adjusted: false
+  }
+
+  test('Opens the form of the holiday, or the calendar for a day already adjusted', () => {
+    expect(getResolvePath(item, true)).toBe(
+      '/feriados?ano=2026&escalar=2026-12-25'
+    )
+    expect(getResolvePath({ ...item, adjusted: true }, true)).toBe(
+      '/calendario?mes=2026-12&funcionario=ana'
+    )
+  })
+
+  test('Takes the viewer to the punches of the month', () => {
+    expect(getResolvePath(item, false)).toBe(
+      '/registros-de-ponto?funcionario=ana&inicio=2026-12-01&fim=2026-12-31'
+    )
   })
 })

@@ -24,6 +24,7 @@ The settings the calculation reads (tolerances, bands, regime) are in [journey s
 - The day off of `rest` is the fixed `holiday_rest_minutes`, or the usual minutes of the shift day: the workday of the links on that date without the day's adjustment (the holiday itself is usually adjusted to a shorter shift), or their usual workday when that date is a day off.
 - A holiday covered by the pay of a 12x36 (`compensatedHolidays`, see [shift patterns](./shift-patterns.md)) is calculated as a day of the schedule instead, marked by `journey.compensatedHoliday` (set on a day to come too) and shown as "Feriado compensado".
 - An optional holiday (ponto facultativo) is a day of the schedule (see [holidays](./holidays.md)).
+- The punches of who wasn't scheduled for a holiday off have the `unscheduled-holiday` alert, which changes no total: scheduling the employee afterwards only records who should work (#341).
 
 ## Lateness and early leave (#217)
 

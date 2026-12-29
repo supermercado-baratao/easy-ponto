@@ -34,7 +34,12 @@ import type { TResolvedDay } from '@/models/shift-assignment/utils'
 import type { TSignatureState } from '@/models/time-sheet-signature/types'
 import type { TVacationDeadline } from '@/models/vacation-plan/types'
 
-import { dismissSchema, findManyByCompanyIdSchema, keySchema } from './schema'
+import {
+  dismissSchema,
+  findManyByCompanyIdSchema,
+  keySchema,
+  unscheduledHolidaySchema
+} from './schema'
 
 export type TPendingItemUser = Pick<User, 'id' | 'name'>
 
@@ -87,6 +92,16 @@ export type TPendingItem = { key: string } & (
       user: TPendingItemUser
       date: string
       punches: number
+    }
+  | {
+      type: 'unscheduled-holiday'
+      user: TPendingItemUser
+      date: string
+      holidayName: string
+      punches: number
+      worked: number
+      // The day already has an adjustment, which scheduling the employees leaves out
+      adjusted: boolean
     }
   | {
       type: 'unmoved-rest'
@@ -229,6 +244,15 @@ export type TPendingItemContext = {
   // The calculated days of the active employees with odd punches, from the start of the open hours bank
   // period (or the days of PUNCH_ALERT_DAYS without a closing) to the day before today
   oddPunchDays: { userId: string; date: string; punches: number }[]
+  // The holidays off the active employees worked on without being scheduled, in the same days
+  unscheduledHolidays: {
+    userId: string
+    date: string
+    holidayName: string
+    punches: number
+    worked: number
+    adjusted: boolean
+  }[]
   // The requests of the employees still waiting for an editor (#227)
   employeeRequests: TPendingEmployeeRequest[]
   // The months sent for signature still waiting for the employees and the disagreements (#229)
@@ -250,6 +274,8 @@ export type TPendingItemDetector<T extends TPendingItemField> = (
 export type TPendingItemDismissData = z.infer<typeof dismissSchema>
 
 export type TPendingItemKey = z.infer<typeof keySchema>
+
+export type TUnscheduledHolidayParams = z.infer<typeof unscheduledHolidaySchema>
 
 export type TPendingItemFindManyParams = z.infer<
   typeof findManyByCompanyIdSchema

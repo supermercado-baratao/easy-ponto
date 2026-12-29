@@ -1099,8 +1099,14 @@ export const calculateDay = (input: TJourneyDayInput): TJourney => {
       scheduledBreaks: getBreaks(input.shiftDay.pairs),
       maxBreakShift: input.rules.journeyRules.maxBreakShift
     })
+  // An employee without a schedule can't be scheduled for the holiday either, so only the missing schedule shows
+  const unscheduledHoliday =
+    !!input.holidayOff &&
+    journey.kind === 'holiday' &&
+    input.shiftDay?.kind === 'off'
   const alerts: TPunchAlert[] = [
     ...journey.alerts,
+    ...(unscheduledHoliday ? ['unscheduled-holiday' as const] : []),
     ...legal.alerts,
     ...(offScheduleBreak ? ['off-schedule-break' as const] : []),
     ...(journey.hasOddPunches
