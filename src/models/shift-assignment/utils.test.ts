@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import type { TCycleDayTimes } from '@/models/shift-pattern/utils'
 
 import {
+  findOverlappingPeriods,
   findShiftConflict,
   getCycleDay,
   getRotationStage,
@@ -10,8 +11,10 @@ import {
   listFirstWeekDaysOff,
   planEveClosings,
   planLinkReplacement,
+  planPeriods,
   resolveDay,
   resolveDays,
+  type TNewLink,
   type TShiftAdjustmentInput,
   type TShiftAssignmentInput
 } from './utils'
@@ -1109,6 +1112,168 @@ describe('planLinkReplacement', () => {
       isUnchanged: false,
       ended: [{ ...link, endDate: '2026-05-31' }],
       removed: [later]
+    })
+  })
+})
+
+describe('findOverlappingPeriods', () => {
+  test('Points at the periods that start inside an earlier one', () => {
+    expect(
+      findOverlappingPeriods([
+        { startDate: '2026-03-10', endDate: '2026-03-20' },
+        { startDate: '2026-03-01', endDate: '2026-03-10' },
+        { startDate: '2026-03-21', endDate: null },
+        { startDate: '2026-05-01', endDate: '2026-05-02' }
+      ])
+    ).toEqual([0, 3])
+  })
+
+  test('Points at only one of two periods that start on the same day', () => {
+    const period = { startDate: '2026-03-10', endDate: null }
+
+    expect(findOverlappingPeriods([period, period])).toEqual([1])
+  })
+})
+
+// A cycle of 3 days with 2 stages, on day 1 on 2026-03-02 and in the first stage in March
+const ROTATION = {
+  id: 'pattern',
+  versions: [
+    {
+      ...version('2026-01-01', [MORNING, MORNING, AFTERNOON]),
+      rotationStages: 2
+    }
+  ]
+}
+
+const createCut = (
+  startDate: string,
+  endDate: string | null
+): { startDate: string; endDate: string | null; link: null } => ({
+  startDate,
+  endDate,
+  link: null
+})
+
+const createFollowed = (
+  change: Partial<TNewLink> = {}
+): { startDate: string; endDate: string | null; link: TNewLink } => ({
+  startDate: '2026-04-01',
+  endDate: '2026-04-30',
+  link: {
+    shiftPattern: ROTATION as unknown as TNewLink['shiftPattern'],
+    startDate: '2026-04-01',
+    endDate: '2026-04-30',
+    cycleStartDay: 1,
+    rotationStage: 2,
+    daysOff: [3],
+    ...change
+  }
+})
+
+describe('planPeriods', () => {
+  const link = {
+    shiftPatternId: 'pattern',
+    shiftPattern: createFollowed().link.shiftPattern,
+    startDate: '2026-03-02',
+    endDate: null as string | null,
+    cycleStartDay: 1,
+    rotationStage: 1,
+    daysOff: [3]
+  }
+
+  test('Leaves a link that crosses the period in two, the later part on the same days', () => {
+    const cut = createCut('2026-03-10', '2026-04-01')
+
+    expect(planPeriods([link], [cut])).toEqual({
+      created: [cut],
+      removed: [],
+      changed: [
+        {
+          link,
+          pieces: [
+            {
+              startDate: '2026-03-02',
+              endDate: '2026-03-09',
+              cycleStartDay: 1,
+              rotationStage: 1
+            },
+            // 31 days after the start, in the next month
+            {
+              startDate: '2026-04-02',
+              endDate: null,
+              cycleStartDay: 2,
+              rotationStage: 2
+            }
+          ]
+        }
+      ]
+    })
+  })
+
+  test('Ends, moves and removes the links by what each one has in the period', () => {
+    const before = { ...link, startDate: '2026-01-05', endDate: '2026-03-01' }
+    const inside = { ...link, endDate: '2026-03-31' }
+    const after = { ...link, startDate: '2026-04-01', endDate: '2026-04-30' }
+    const untouched = { ...link, startDate: '2026-05-01' }
+
+    const { removed, changed } = planPeriods(
+      [untouched, after, inside, before],
+      [createCut('2026-02-10', '2026-04-10')]
+    )
+
+    expect(removed).toEqual([inside])
+    expect(
+      changed.map(({ link, pieces }) => [
+        link,
+        pieces.map(({ startDate, endDate }) => [startDate, endDate])
+      ])
+    ).toEqual([
+      [before, [['2026-01-05', '2026-02-09']]],
+      [after, [['2026-04-11', '2026-04-30']]]
+    ])
+  })
+
+  test('Keeps the days between two periods with the link they cut', () => {
+    const { changed } = planPeriods(
+      [link],
+      [createCut('2026-05-01', null), createCut('2026-03-02', '2026-03-31')]
+    )
+
+    expect(changed).toMatchObject([
+      { pieces: [{ startDate: '2026-04-01', endDate: '2026-04-30' }] }
+    ])
+  })
+
+  test('Changes nothing when a link already gives the period the same days', () => {
+    expect(planPeriods([link], [createFollowed()])).toEqual({
+      created: [],
+      removed: [],
+      changed: []
+    })
+    for (const change of [
+      { cycleStartDay: 2 },
+      { rotationStage: 1 },
+      { daysOff: [5] }
+    ]) {
+      expect(
+        planPeriods([link], [createFollowed(change)]).created
+      ).toHaveLength(1)
+    }
+  })
+
+  test('Creates an open period over a link that ends', () => {
+    const ending = { ...link, endDate: '2026-12-31' }
+    const dates = { startDate: '2026-03-02', endDate: null }
+    const open = {
+      ...dates,
+      link: createFollowed({ ...dates, rotationStage: 1 }).link
+    }
+
+    expect(planPeriods([ending], [open])).toEqual({
+      created: [open],
+      removed: [ending],
+      changed: []
     })
   })
 })

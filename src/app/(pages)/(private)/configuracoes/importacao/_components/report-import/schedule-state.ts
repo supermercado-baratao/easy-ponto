@@ -2,6 +2,7 @@ import type { TShiftPatternWithVersions } from '@/infra/database/types'
 import {
   getRotationStageCount,
   planLinkReplacement,
+  planPeriods,
   splitReplacedLinks
 } from '@/models/shift-assignment/utils'
 import {
@@ -15,6 +16,7 @@ import type {
   TScheduleChoiceKind,
   TScheduleGroup,
   TScheduleLink,
+  TScheduleSuggestion,
   TScheduleUser
 } from '@/models/synchronization/types'
 
@@ -32,11 +34,50 @@ export type TLinkDetails = {
   daysOff: string[]
 }
 
+// One of the periods of an employee, with the pattern of the app or a new one with the times of a suggestion (#345)
+export type TPeriodPick = {
+  id: string
+  shiftPatternId: string
+  suggestionId: string | null
+  // The suggestion that filled the period, whatever pattern it has now
+  usedSuggestionId?: string
+  startDate: string
+  endDate: string
+  details: TLinkDetails
+}
+
 export const DEFAULT_DETAILS: TLinkDetails = {
   cycleStartDay: '',
   startWeek: '1',
   rotationStage: '1',
   daysOff: []
+}
+
+export const createPeriod = (startDate: string): TPeriodPick => ({
+  id: crypto.randomUUID(),
+  shiftPatternId: '',
+  suggestionId: null,
+  startDate,
+  endDate: '',
+  details: DEFAULT_DETAILS
+})
+
+export const toSuggestedPeriod = (
+  suggestion: TScheduleSuggestion
+): TPeriodPick => {
+  const { id, startDate, similar, canCreate } = suggestion
+  return {
+    id: crypto.randomUUID(),
+    shiftPatternId: similar?.shiftPatternId ?? '',
+    suggestionId: !similar && canCreate ? id : null,
+    usedSuggestionId: id,
+    startDate,
+    endDate: suggestion.endDate ?? '',
+    details: {
+      ...DEFAULT_DETAILS,
+      daysOff: similar ? similar.daysOff.map(String) : []
+    }
+  }
 }
 
 export const getDefaultPick = (
@@ -98,11 +139,29 @@ export const getCycleStartDay = (
   return cycleStartDay ? Number(cycleStartDay) : null
 }
 
+const toPeriodChoice = ({
+  shiftPatternId,
+  suggestionId,
+  startDate,
+  endDate,
+  details
+}: TPeriodPick): Extract<
+  TScheduleChoice,
+  { kind: 'periods' }
+>['periods'][number] =>
+  suggestionId === null
+    ? { source: 'pattern', shiftPatternId, startDate, endDate, ...details }
+    : { source: 'punches', suggestionId, startDate, endDate }
+
 export const toScheduleChoice = (
   { kind, shiftPatternId, startDate }: TSchedulePick,
-  { cycleStartDay, startWeek, rotationStage, daysOff }: TLinkDetails
-): TScheduleChoice =>
-  kind === 'pattern'
+  { cycleStartDay, startWeek, rotationStage, daysOff }: TLinkDetails,
+  periods: TPeriodPick[]
+): TScheduleChoice => {
+  if (kind === 'periods') {
+    return { kind, periods: periods.map((period) => toPeriodChoice(period)) }
+  }
+  return kind === 'pattern'
     ? {
         kind,
         shiftPatternId,
@@ -113,29 +172,90 @@ export const toScheduleChoice = (
         daysOff
       }
     : { kind }
+}
 
-type TReplacedLinks = { ended: TScheduleLink[]; removed: TScheduleLink[] }
+type TReplacedLinks = {
+  ended: TScheduleLink[]
+  // What is left of the links the periods cut
+  changed: (TScheduleLink & {
+    pieces: { startDate: string; endDate: string | null }[]
+  })[]
+  removed: TScheduleLink[]
+}
 
-const NOTHING_REPLACED: TReplacedLinks = { ended: [], removed: [] }
+const NOTHING_REPLACED: TReplacedLinks = { ended: [], changed: [], removed: [] }
+
+const getPeriodLinks = (
+  user: TScheduleUser,
+  periods: TPeriodPick[],
+  shiftPatterns: TShiftPatternWithVersions[]
+): TReplacedLinks => {
+  const findPattern = (id: string): TShiftPatternWithVersions | undefined =>
+    shiftPatterns.find((shiftPattern) => shiftPattern.id === id)
+  const { changed, removed } = planPeriods(
+    user.links.flatMap((link) => {
+      const shiftPattern = findPattern(link.shiftPatternId)
+      return shiftPattern ? { ...link, shiftPattern } : []
+    }),
+    periods
+      .filter(({ startDate }) => startDate !== '')
+      .map((period) => {
+        const { startDate, details, suggestionId } = period
+        const shiftPattern =
+          suggestionId === null ? findPattern(period.shiftPatternId) : undefined
+        const endDate = period.endDate || (shiftPattern?.endDate ?? null)
+        const cycleStartDay =
+          shiftPattern && getCycleStartDay(shiftPattern, startDate, details)
+        return {
+          startDate,
+          endDate,
+          link:
+            shiftPattern && cycleStartDay
+              ? {
+                  shiftPattern,
+                  startDate,
+                  endDate,
+                  cycleStartDay,
+                  rotationStage: Number(details.rotationStage),
+                  daysOff: details.daysOff.map(Number)
+                }
+              : null
+        }
+      })
+  )
+  return {
+    ended: [],
+    changed: changed.map(({ link, pieces }) => ({ ...link, pieces })),
+    removed
+  }
+}
 
 export const getReplacedLinks = ({
   user,
   pick,
   details,
+  periods,
   shiftPatterns,
   periodStart
 }: {
   user: TScheduleUser
   pick: TSchedulePick
   details: TLinkDetails
+  periods: TPeriodPick[]
   shiftPatterns: TShiftPatternWithVersions[]
   periodStart: string
 }): TReplacedLinks => {
   if (pick.kind === 'keep') return NOTHING_REPLACED
+  if (pick.kind === 'periods') {
+    return getPeriodLinks(user, periods, shiftPatterns)
+  }
   if (pick.kind === 'report') {
     return user.followsReport
       ? NOTHING_REPLACED
-      : splitReplacedLinks(user.links, periodStart)
+      : {
+          ...NOTHING_REPLACED,
+          ...splitReplacedLinks(user.links, periodStart)
+        }
   }
   const { startDate } = pick
   const shiftPattern = shiftPatterns.find(
@@ -143,8 +263,13 @@ export const getReplacedLinks = ({
   )
   if (!shiftPattern || !startDate) return NOTHING_REPLACED
   const cycleStartDay = getCycleStartDay(shiftPattern, startDate, details)
-  if (cycleStartDay === null) return splitReplacedLinks(user.links, startDate)
-  return planLinkReplacement(user.links, {
+  if (cycleStartDay === null) {
+    return {
+      ...NOTHING_REPLACED,
+      ...splitReplacedLinks(user.links, startDate)
+    }
+  }
+  const { ended, removed } = planLinkReplacement(user.links, {
     shiftPattern,
     startDate,
     endDate: shiftPattern.endDate,
@@ -152,4 +277,5 @@ export const getReplacedLinks = ({
     rotationStage: Number(details.rotationStage),
     daysOff: details.daysOff.map(Number)
   })
+  return { ended, changed: [], removed }
 }

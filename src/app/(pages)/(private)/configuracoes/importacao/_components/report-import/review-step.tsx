@@ -227,16 +227,24 @@ export const ReviewStep = ({
         details={schedules.changes.length > 0 ? 'Ver as escalas' : null}
       >
         <ul className="flex flex-col gap-3">
-          {schedules.changes.map(({ userId, name, link, ended, removed }) => (
-            <li key={userId} className="flex flex-col gap-1">
-              <span>
-                {name}: {link.shiftPatternName}, a partir de{' '}
-                {formatDate(link.startDate)}
-                {link.endDate && `, até ${formatDate(link.endDate)}`}
-              </span>
-              <ReplacedLinks ended={ended} removed={removed} />
-            </li>
-          ))}
+          {schedules.changes.map(
+            ({ userId, name, links, ended, changed, removed }) => (
+              <li key={userId} className="flex flex-col gap-1">
+                {links.map((link) => (
+                  <span key={link.startDate}>
+                    {name}: {link.shiftPatternName}, a partir de{' '}
+                    {formatDate(link.startDate)}
+                    {link.endDate && `, até ${formatDate(link.endDate)}`}
+                  </span>
+                ))}
+                <ReplacedLinks
+                  ended={ended}
+                  changed={changed}
+                  removed={removed}
+                />
+              </li>
+            )
+          )}
         </ul>
       </ReviewSection>
       <ReviewSection

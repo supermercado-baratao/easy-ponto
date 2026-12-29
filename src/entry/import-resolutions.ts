@@ -62,8 +62,9 @@ const ERROR_KEYS: Record<string, (path: string[]) => string> = {
   [RESOLUTIONS_FIELD]: ([code]) => code,
   [MOTIVE_RESOLUTIONS_FIELD]: ([treatment, key]) =>
     getMotiveErrorKey(treatment, key),
-  [SCHEDULE_CHOICES_FIELD]: ([userId, field]) =>
-    getScheduleErrorKey(userId, field),
+  // The field of a period comes with its position, as in `periods.0.startDate`
+  [SCHEDULE_CHOICES_FIELD]: ([userId, ...fields]) =>
+    getScheduleErrorKey(userId, fields.join('.')),
   [PUNCH_REASONS_FIELD]: ([punchId]) => getPunchReasonErrorKey(punchId)
 }
 

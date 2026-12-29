@@ -265,7 +265,9 @@ describe('groupSchedules', () => {
       matches: new Map(USERS.map((user) => [user.name, user])),
       savedPatterns: [savedPattern],
       savedAssignments,
-      adjustedDays: new Map([['later', 2]])
+      adjustedDays: new Map([['later', 2]]),
+      workedDays: new Map(),
+      stretches: new Map()
     }).map(({ users, ...rest }) => ({
       ...rest,
       users: users.map(({ name }) => name)

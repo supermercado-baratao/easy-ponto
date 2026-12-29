@@ -44,7 +44,7 @@ Code: `src/models/shift-pattern/`, `src/models/shift-assignment/`, `src/models/a
 - After the end no day follows the pattern: the link stops being in effect there, so the day is `unassigned` in the journey, the calendar, the agenda, the rest rules, the schedule report and the pending items, and the regime limit stops checking it.
 - Saving the end closes on it, in the same transaction, the links that go past it, each with its event in the activity log, so the history and the employee's links show the right end. It is refused while a link starts after the end, which can't close on it: the editor removes that link first.
 - Moving the end later or clearing it doesn't reopen the closed links: the editor reopens them in the employee's links. A link to a pattern with an end can't start after it or go past it.
-- The report import only reuses a pattern without an end, since its links have none.
+- The report import only reuses a pattern without an end for the schedule of the report and the times of the punches, since their links may have none.
 
 ### 12x36 (#160)
 

@@ -99,6 +99,16 @@ const refinePeriod = (
 
 export const createSchema = z.object(assignmentShape).superRefine(refinePeriod)
 
+// A link with its end, which the report import fills the past with (#345)
+export const linkPeriodSchema = linkStartSchema
+  .extend({ endDate: optionalDateSchema })
+  .superRefine(refinePeriod)
+
+export const periodDatesSchema = z
+  .object(assignmentShape)
+  .pick({ startDate: true, endDate: true, daysOff: true })
+  .superRefine(refinePeriod)
+
 const toDaysOff = (value: string | undefined): string[] =>
   value ? value.split(',').filter(Boolean) : []
 

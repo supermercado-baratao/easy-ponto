@@ -15,6 +15,7 @@ export const SchedulePicker = ({
   label,
   pick,
   followsGroup = false,
+  kindResetKey = 'kind',
   groupPick,
   hasLinks,
   hasReportSchedule,
@@ -27,6 +28,8 @@ export const SchedulePicker = ({
   // Only an employee has a group to follow, whose choice then comes in `groupPick`
   pick: TSchedulePick
   followsGroup?: boolean
+  // Changes when the choice comes from outside the select, as in using a suggestion
+  kindResetKey?: string
   groupPick?: TSchedulePick
   hasLinks: boolean
   hasReportSchedule: boolean
@@ -45,7 +48,9 @@ export const SchedulePicker = ({
     { value: 'pattern', label: 'Escolher uma escala do app' },
     ...(hasReportSchedule
       ? [{ value: 'report', label: 'Criar com o horário do relatório' }]
-      : [])
+      : []),
+    // The periods and their suggestions belong to one employee
+    ...(groupPick ? [{ value: 'periods', label: 'Definir por períodos' }] : [])
   ]
   const isPattern = !followsGroup && pick.kind === 'pattern'
 
@@ -57,7 +62,7 @@ export const SchedulePicker = ({
         placeholder="Selecione o que fazer"
         options={options}
         defaultValue={followsGroup ? FOLLOW_GROUP : pick.kind}
-        resetKey="kind"
+        resetKey={kindResetKey}
         onValueChange={(value) => {
           onChange(
             value === FOLLOW_GROUP || value === null

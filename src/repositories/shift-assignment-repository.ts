@@ -71,6 +71,11 @@ const withShiftPattern = {
   stages: { orderBy: { month: 'asc' } }
 } as const
 
+type TAssignmentPiece = Pick<
+  ShiftAssignment,
+  'startDate' | 'endDate' | 'cycleStartDay' | 'rotationStage'
+>
+
 const isUserInCompany = async ({
   userId,
   companyId
@@ -414,6 +419,91 @@ export const shiftAssignmentRepository = {
         )
       }
     }),
+
+  // The periods of the import take only their own days: a link they cut keeps its last piece, with its later stage
+  // marks, and the pieces before it become links of their own, with their marks and adjusted days (#345)
+  applyPeriods: async (
+    {
+      removedIds,
+      changed
+    }: {
+      removedIds: string[]
+      changed: { id: string; pieces: TAssignmentPiece[] }[]
+    },
+    tx: TTransaction,
+    audit?: {
+      replaced: TAuditBuild<{
+        removed: ShiftAssignment[]
+        ended: { before: ShiftAssignment; after: ShiftAssignment }[]
+      }>
+      created: TAuditBuild<ShiftAssignment>
+    }
+  ): Promise<void> => {
+    const removed =
+      removedIds.length > 0
+        ? await tx
+            .delete(shiftAssignments)
+            .where(inArray(shiftAssignments.id, removedIds))
+            .returning()
+        : []
+    const updated: { before: ShiftAssignment; after: ShiftAssignment }[] = []
+    for (const { id, pieces } of changed) {
+      const [before] = await tx
+        .select()
+        .from(shiftAssignments)
+        .where(eq(shiftAssignments.id, id))
+      const marks = await tx
+        .select()
+        .from(shiftAssignmentStages)
+        .where(eq(shiftAssignmentStages.assignmentId, id))
+      const earlierPieces = pieces.slice(0, -1)
+      for (const piece of earlierPieces) {
+        const { userId, shiftPatternId, daysOff } = before
+        const [copy] = await tx
+          .insert(shiftAssignments)
+          .values({ userId, shiftPatternId, daysOff, ...piece })
+          .returning()
+        const copiedMarks = marks.filter(
+          ({ month }) =>
+            month.slice(0, 7) >= piece.startDate.slice(0, 7) &&
+            month <= piece.endDate!
+        )
+        if (copiedMarks.length > 0) {
+          await tx.insert(shiftAssignmentStages).values(
+            copiedMarks.map(({ month, stage }) => ({
+              month,
+              stage,
+              assignmentId: copy.id
+            }))
+          )
+        }
+        await tx
+          .update(shiftAdjustments)
+          .set({ shiftAssignmentId: copy.id })
+          .where(
+            and(
+              eq(shiftAdjustments.shiftAssignmentId, id),
+              lte(shiftAdjustments.date, piece.endDate!)
+            )
+          )
+        if (audit) {
+          await insertAuditEvents(tx, [audit.created(copy)].flat())
+        }
+      }
+      const [after] = await tx
+        .update(shiftAssignments)
+        .set(pieces.at(-1)!)
+        .where(eq(shiftAssignments.id, id))
+        .returning()
+      updated.push({ before, after })
+    }
+    if (audit) {
+      await insertAuditEvents(
+        tx,
+        [audit.replaced({ removed, ended: updated })].flat()
+      )
+    }
+  },
 
   findAdjustmentsByUserId: async ({
     userId,

@@ -1,6 +1,7 @@
 import { faker } from '@faker-js/faker'
 import { expect, type Page, test } from '@playwright/test'
 
+import { dayjs } from '@/infra/dayjs'
 import { ADMIN_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
 import { deviceModel } from '@/models/device/model'
@@ -238,6 +239,81 @@ test.describe('Report import', () => {
       userId: unlinkedId
     })
     expect(link).toMatchObject({ startDate: '2025-10-13', daysOff: [2] })
+  })
+
+  test('Fills the past with a schedule suggested by the punches and one of the app', async ({
+    page
+  }) => {
+    const { companyId, unlinkedId, admin } = await createCompany()
+    await openImport(page, admin)
+    const dates = Array.from({ length: 31 }, (_, index) =>
+      dayjs('2025-10-01').add(index, 'day')
+    ).filter((date) => date.day() !== 0)
+    await chooseReport(
+      page,
+      'Bateu errado',
+      [unlinked.name],
+      dates.map((date, index) => [
+        `${date.format('DD/MM/YY')} - dia`,
+        '9:00',
+        '12:00',
+        index === 0 ? '13:00*' : '13:00',
+        '17:00'
+      ])
+    )
+    await continueTo(page, 'Cadastros')
+    await page.getByRole('button', { name: 'Continuar' }).click()
+    await page.getByRole('combobox', { name: 'Bateu errado' }).click()
+    await page.getByRole('option', { name: 'Horário corrigido' }).click()
+    await continueTo(page, 'Escalas')
+
+    await page.getByRole('button', { name: 'Funcionários do grupo 1' }).click()
+    const employee = page.getByRole('group', {
+      name: unlinked.name,
+      exact: true
+    })
+    await employee.getByRole('button', { name: /^Descartar/ }).click()
+    await expect(employee.getByRole('button', { name: /^Usar/ })).toHaveCount(0)
+    await employee
+      .getByRole('button', { name: 'Mostrar 1 sugestão descartada' })
+      .click()
+    await employee.getByRole('button', { name: /^Usar/ }).click()
+    await expect(
+      employee.getByRole('combobox', { name: unlinked.name })
+    ).toContainText('Definir por períodos')
+
+    const first = employee.getByRole('group', { name: 'Período 1' })
+    await first.getByLabel('Fim').fill('2025-10-19')
+    await employee.getByRole('button', { name: 'Adicionar período' }).click()
+    const second = employee.getByRole('group', { name: 'Período 2' })
+    await second.getByRole('combobox', { name: 'Escala' }).click()
+    await page.getByRole('option', { name: PATTERN_NAME }).click()
+    await second.getByLabel('Início').fill('2025-10-19')
+    await page.getByRole('button', { name: 'Continuar' }).click()
+    await expect(second.getByLabel('Início')).toBeFocused()
+    await expect(
+      second.getByText('O período começa dentro de outro')
+    ).toBeVisible()
+    await second.getByLabel('Início').fill('2025-10-20')
+
+    await continueTo(page, 'Revisão')
+    await page.getByRole('button', { name: 'Importar', exact: true }).click()
+    await expect(
+      page.getByText('Relatório importado com sucesso!')
+    ).toBeVisible()
+
+    const links = await shiftAssignmentModel.findManyByUserId({
+      companyId,
+      userId: unlinkedId
+    })
+    expect(
+      links
+        .map(({ startDate, endDate }) => ({ startDate, endDate }))
+        .toSorted((a, b) => a.startDate.localeCompare(b.startDate))
+    ).toEqual([
+      { startDate: '2025-10-01', endDate: '2025-10-19' },
+      { startDate: '2025-10-20', endDate: null }
+    ])
   })
 
   test('Applies the reason of a clock failure to the punches chosen in the step to check', async ({

@@ -15,7 +15,7 @@ import type {
   TShiftPatternWithVersions,
   User
 } from '@/infra/database/types'
-import { wallClockNow } from '@/infra/dayjs'
+import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { NotFoundError } from '@/infra/errors'
 import { accountModel } from '@/models/account/model'
 import { companyModel } from '@/models/company/model'
@@ -40,6 +40,7 @@ import type {
   TPunchRecordEventData
 } from '@/models/punch-record/types'
 import {
+  getMinutesFromDate,
   getSurroundingPeriod,
   groupByDay,
   isIncluded
@@ -49,17 +50,25 @@ import {
   shiftAssignmentModel
 } from '@/models/shift-assignment/model'
 import {
+  findOverlappingPeriods,
   planLinkReplacement,
+  planPeriods,
   splitReplacedLinks,
+  type TLinkPiece,
+  type TNewLink,
+  type TPeriodsPlan,
   type TShiftAssignmentInput
 } from '@/models/shift-assignment/utils'
 import {
   buildShiftPatternEvent,
   shiftPatternModel
 } from '@/models/shift-pattern/model'
+import { getWeeklyCycleDay } from '@/models/shift-pattern/utils'
 import { timeCardReportModel } from '@/models/time-card-report/model'
 import type {
+  TReportJustification,
   TReportPeriod,
+  TReportPunchRecord,
   TReportSchedule,
   TTimeCardReportFormat
 } from '@/models/time-card-report/types'
@@ -121,9 +130,17 @@ import {
   type TUserMatches
 } from './report'
 import {
+  findScheduleStretches,
+  type TScheduleStretch,
+  type TWorkedDay
+} from './schedule-suggestion'
+import {
+  addSuggestedPattern,
   getShiftPatternsToImport,
+  getSuggestionId,
   groupSchedules,
-  type TImportedShiftPattern
+  type TImportedShiftPattern,
+  toSuggestedVersion
 } from './shift-pattern'
 
 type TResolvedCodes = {
@@ -256,28 +273,47 @@ const toCompanyUpdate = ({
 
 type TValidChoices = z.infer<typeof importFileSchema>['scheduleChoices']
 
+type TPlannedLinkData = Pick<
+  TShiftAssignmentWithPattern,
+  | 'userId'
+  | 'startDate'
+  | 'endDate'
+  | 'cycleStartDay'
+  | 'rotationStage'
+  | 'daysOff'
+> &
+  ({ shiftPatternId: string } | { shiftPatternKey: string })
+
 type TPlannedLink = {
   user: User
   shiftPatternName: string
-  data: Pick<
-    TShiftAssignmentWithPattern,
-    | 'userId'
-    | 'startDate'
-    | 'endDate'
-    | 'cycleStartDay'
-    | 'rotationStage'
-    | 'daysOff'
-  > &
-    ({ shiftPatternId: string } | { shiftPatternKey: string })
+  data: TPlannedLinkData
   ended: TShiftAssignmentWithPattern[]
   removed: TShiftAssignmentWithPattern[]
+}
+
+type TPlannedPeriod = Pick<
+  TShiftAssignmentWithPattern,
+  'startDate' | 'endDate'
+> & {
+  link: TNewLink | null
+  data: TPlannedLinkData
+  shiftPattern: TShiftPatternWithVersions | TImportedShiftPattern
+}
+
+type TPlannedPeriods = {
+  user: User
+  plan: TPeriodsPlan<TShiftAssignmentWithPattern, TPlannedPeriod>
 }
 
 // Each error keeps the employee it belongs to, since every employee may have a pattern of their own
 const resolveChosenLink = (
   userId: string,
-  choice: Extract<TValidChoices[string], { kind: 'pattern' }>,
-  savedPatterns: TShiftPatternWithVersions[]
+  choice: Omit<Extract<TValidChoices[string], { kind: 'pattern' }>, 'kind'> & {
+    endDate?: string | null
+  },
+  savedPatterns: TShiftPatternWithVersions[],
+  basePath: PropertyKey[] = []
 ): {
   shiftPattern: TShiftPatternWithVersions
   startDate: string
@@ -292,6 +328,7 @@ const resolveChosenLink = (
   const toUserPath = (path: PropertyKey[]): PropertyKey[] => [
     'scheduleChoices',
     userId,
+    ...basePath,
     ...path
   ]
   if (!shiftPattern) {
@@ -306,7 +343,7 @@ const resolveChosenLink = (
   }
   const { startDate, daysOff } = choice
   // A link can't go past the end of its pattern (#293)
-  const { endDate } = shiftPattern
+  const endDate = choice.endDate ?? shiftPattern.endDate
   try {
     return {
       shiftPattern,
@@ -326,6 +363,108 @@ const resolveChosenLink = (
   }
 }
 
+const resolvePeriods = ({
+  companyId,
+  userId,
+  periods,
+  stretches,
+  savedPatterns,
+  shiftPatterns
+}: {
+  companyId: string
+  userId: string
+  periods: Extract<TValidChoices[string], { kind: 'periods' }>['periods']
+  stretches: TScheduleStretch[]
+  savedPatterns: TShiftPatternWithVersions[]
+  // The patterns the import creates, which a period with the times of the punches adds to
+  shiftPatterns: TImportedShiftPattern[]
+}): TPlannedPeriod[] => {
+  // An open period goes up to the end of its pattern, so another one may start after it
+  const issues: z.core.$ZodIssue[] = findOverlappingPeriods(
+    periods.map((period) => {
+      const shiftPattern =
+        period.source === 'pattern'
+          ? savedPatterns.find(({ id }) => id === period.shiftPatternId)
+          : undefined
+      return {
+        startDate: period.startDate,
+        endDate: period.endDate ?? shiftPattern?.endDate ?? null
+      }
+    })
+  ).map((index) => ({
+    code: 'custom',
+    path: ['scheduleChoices', userId, 'periods', index, 'startDate'],
+    message: 'O período começa dentro de outro',
+    input: periods[index].startDate
+  }))
+  const planned: TPlannedPeriod[] = []
+  for (const [index, period] of periods.entries()) {
+    const { startDate, endDate, daysOff } = period
+    const basePath = ['periods', index]
+    if (period.source === 'pattern') {
+      try {
+        const { shiftPattern, ...link } = resolveChosenLink(
+          userId,
+          period,
+          savedPatterns,
+          basePath
+        )
+        planned.push({
+          startDate,
+          endDate: link.endDate,
+          link: { shiftPattern, ...link },
+          data: { userId, shiftPatternId: shiftPattern.id, ...link },
+          shiftPattern
+        })
+      } catch (error) {
+        if (!(error instanceof z.ZodError)) throw error
+        issues.push(...error.issues)
+      }
+      continue
+    }
+    const stretch = stretches.find(
+      (stretch) => getSuggestionId(stretch) === period.suggestionId
+    )
+    const version = stretch && toSuggestedVersion(companyId, stretch, startDate)
+    if (!version) {
+      issues.push({
+        code: 'custom',
+        path: ['scheduleChoices', userId, ...basePath, 'shiftPatternId'],
+        message: 'O horário das batidas mudou. Escolha a escala de novo',
+        input: period.suggestionId
+      })
+      continue
+    }
+    const shiftPattern = addSuggestedPattern({
+      version,
+      savedPatterns,
+      shiftPatterns
+    })
+    const link = {
+      startDate,
+      endDate,
+      cycleStartDay: getWeeklyCycleDay(1, startDate),
+      rotationStage: null,
+      daysOff
+    }
+    planned.push({
+      startDate,
+      endDate,
+      link: 'id' in shiftPattern ? { shiftPattern, ...link } : null,
+      data: {
+        userId,
+        ...link,
+        ...('id' in shiftPattern
+          ? { shiftPatternId: shiftPattern.id }
+          : { shiftPatternKey: shiftPattern.key })
+      },
+      shiftPattern
+    })
+  }
+  if (issues.length > 0) throw new z.ZodError(issues)
+  return planned
+}
+
 const planSchedules = ({
   companyId,
   startDate,
@@ -334,6 +473,7 @@ const planSchedules = ({
   savedPatterns,
   savedAssignments,
   scheduleGroups,
+  stretches,
   choices
 }: {
   companyId: string
@@ -343,8 +483,13 @@ const planSchedules = ({
   savedPatterns: TShiftPatternWithVersions[]
   savedAssignments: TShiftAssignmentWithPattern[]
   scheduleGroups: TScheduleGroup[]
+  stretches: Map<string, TScheduleStretch[]>
   choices: TValidChoices
-}): { shiftPatterns: TImportedShiftPattern[]; links: TPlannedLink[] } => {
+}): {
+  shiftPatterns: TImportedShiftPattern[]
+  links: TPlannedLink[]
+  periods: TPlannedPeriods[]
+} => {
   const defaults = new Map(
     scheduleGroups.flatMap(({ defaultChoice, users }) =>
       users.map(({ id }) => [id, defaultChoice] as const)
@@ -368,6 +513,7 @@ const planSchedules = ({
   ])
 
   const links: TPlannedLink[] = []
+  const plannedPeriods: TPlannedPeriods[] = []
   const errors: z.core.$ZodIssue[] = []
   for (const user of matches.values()) {
     const userLinks = savedAssignments
@@ -399,6 +545,26 @@ const planSchedules = ({
       }
       continue
     }
+    if (choice?.kind === 'periods') {
+      try {
+        const plan = planPeriods(
+          userLinks,
+          resolvePeriods({
+            companyId,
+            userId: user.id,
+            periods: choice.periods,
+            stretches: stretches.get(user.id) ?? [],
+            savedPatterns,
+            shiftPatterns
+          })
+        )
+        if (plan.created.length > 0) plannedPeriods.push({ user, plan })
+      } catch (error) {
+        if (!(error instanceof z.ZodError)) throw error
+        errors.push(...error.issues)
+      }
+      continue
+    }
     const assignment = shiftAssignments.find(({ userId }) => userId === user.id)
     if (!assignment) continue
     links.push({
@@ -413,7 +579,49 @@ const planSchedules = ({
     })
   }
   if (errors.length > 0) throw new z.ZodError(errors)
-  return { shiftPatterns, links }
+  return { shiftPatterns, links, periods: plannedPeriods }
+}
+
+const toPeriodAssignment = ({
+  data,
+  shiftPattern
+}: TPlannedPeriod): TShiftAssignmentInput => ({
+  ...data,
+  id: '',
+  shiftPattern:
+    'id' in shiftPattern
+      ? shiftPattern
+      : {
+          versions: [
+            {
+              periods: [],
+              variantDays: [],
+              rotationStages: 0,
+              ...shiftPattern.version
+            } as unknown as TShiftPatternWithVersions['versions'][number]
+          ],
+          monthlyCompensation: false,
+          compensatedHolidays: false,
+          dailyLimit: null,
+          endDate: null
+        }
+})
+
+// The links the employee has once the periods are saved
+const listPeriodAssignments = (
+  links: TShiftAssignmentWithPattern[],
+  { created, changed, removed }: TPlannedPeriods['plan']
+): TShiftAssignmentInput[] => {
+  const removedIds = new Set(removed.map(({ id }) => id))
+  const pieces = new Map(changed.map(({ link, pieces }) => [link.id, pieces]))
+  return [
+    ...links
+      .filter(({ id }) => !removedIds.has(id))
+      .flatMap((link) =>
+        (pieces.get(link.id) ?? [link]).map((piece) => ({ ...link, ...piece }))
+      ),
+    ...created.map((period) => toPeriodAssignment(period))
+  ]
 }
 
 // Null for a pattern the import creates, which has the times of the report
@@ -430,6 +638,63 @@ const toPlannedAssignment = (
         )!
       }
     : null
+
+const usesPattern = (data: TPlannedLinkData, key: string): boolean =>
+  'shiftPatternKey' in data && data.shiftPatternKey === key
+
+const toPeriodsData = ({
+  created,
+  changed,
+  removed
+}: TPlannedPeriods['plan']): {
+  created: TPlannedLinkData[]
+  changed: { id: string; pieces: TLinkPiece[] }[]
+  removedIds: string[]
+} => ({
+  created: created.map(({ data }) => data),
+  changed: changed.map(({ link: { id }, pieces }) => ({ id, pieces })),
+  removedIds: removed.map(({ id }) => id)
+})
+
+const listDates = ({
+  startDate,
+  endDate
+}: Pick<TReportJustification, 'startDate' | 'endDate'>): string[] =>
+  Array.from(
+    { length: dayjs(endDate).diff(dayjs(startDate), 'day') + 1 },
+    (_, index) => dayjs(startDate).add(index, 'day').format('YYYY-MM-DD')
+  )
+
+const listWorkedDays = ({
+  period: { startDate, endDate },
+  punchRecords,
+  matches,
+  maxContinuousWork
+}: {
+  period: TReportPeriod
+  punchRecords: TReportPunchRecord[]
+  matches: TUserMatches
+  maxContinuousWork: number
+}): Map<string, TWorkedDay[]> => {
+  const recordsByName = Map.groupBy(punchRecords, ({ userName }) => userName)
+  return new Map(
+    matches.entries().map(([employeeName, { id }]) => [
+      id,
+      groupByDay(
+        (recordsByName.get(employeeName) ?? []).map(
+          ({ datetime }) => ({ datetime, disregardedAt: null }) as PunchRecord
+        ),
+        { initialDate: startDate, finalDate: endDate },
+        { maxContinuousWork }
+      ).map(({ date, punchRecords }) => ({
+        date,
+        times: punchRecords.map(({ datetime }) =>
+          getMinutesFromDate(datetime, date)
+        )
+      }))
+    ])
+  )
+}
 
 type TUserUpdate = ReturnType<typeof getUsersToUpdate>[number]
 
@@ -769,6 +1034,7 @@ type TImportPlan = {
   punchRecordPlan: TCheckedPlan
   shiftPatterns: TImportedShiftPattern[]
   links: TPlannedLink[]
+  periods: TPlannedPeriods[]
   justifications: TInputData<Justification>[]
   corrections: TCorrection[]
   codeMappings: TInputData<JustificationCodeMapping>[]
@@ -818,7 +1084,8 @@ const planImport = async ({
     punchReasons,
     unknownHolidays,
     savedPatterns,
-    savedAssignments
+    savedAssignments,
+    { journeyRules }
   ] = await Promise.all([
     resolveCodes({
       codes: reportCodes.values().toArray(),
@@ -839,12 +1106,40 @@ const planImport = async ({
     }),
     findUnknownHolidays(companyId, report.holidays),
     shiftPatternModel.findManyByCompanyId(companyId),
-    shiftAssignmentModel.findManyByUserIds(userIds)
+    shiftAssignmentModel.findManyByUserIds(userIds),
+    journeyRulesModel.findByCompanyId(companyId)
   ])
   const adjustedDays =
     await shiftAssignmentRepository.countAdjustmentsByAssignmentIds(
       savedAssignments.map(({ id }) => id)
     )
+  // Only from the report, so the suggestions stay the same whatever the choices
+  const workedDays = listWorkedDays({
+    period: report.period,
+    punchRecords: report.punchRecords,
+    matches,
+    maxContinuousWork: journeyRules.maxContinuousWork
+  })
+  const stretches = new Map(
+    matches.entries().map(([employeeName, { id }]) => [
+      id,
+      findScheduleStretches({
+        days: workedDays.get(id) ?? [],
+        period: report.period,
+        skippedDates: new Set([
+          ...report.holidays,
+          ...reportJustifications
+            .filter(({ userName }) => userName === employeeName)
+            .flatMap((justification) => listDates(justification))
+        ]),
+        hasLinkAfter: savedAssignments.some(
+          (link) =>
+            link.userId === id &&
+            (link.endDate === null || link.endDate > endDate)
+        )
+      })
+    ])
+  )
   const scheduleGroups = groupSchedules({
     companyId,
     startDate,
@@ -852,7 +1147,9 @@ const planImport = async ({
     matches,
     savedPatterns,
     savedAssignments,
-    adjustedDays
+    adjustedDays,
+    workedDays,
+    stretches
   })
   const summary = {
     period: report.period,
@@ -882,7 +1179,7 @@ const planImport = async ({
     return { ...summary, unresolved, check: null, oddDays: 0, plan: null }
   }
 
-  const { shiftPatterns, links } = planSchedules({
+  const { shiftPatterns, links, periods } = planSchedules({
     companyId,
     startDate,
     reportSchedules: report.schedules,
@@ -890,6 +1187,7 @@ const planImport = async ({
     savedPatterns,
     savedAssignments,
     scheduleGroups,
+    stretches,
     choices: validInput.scheduleChoices
   })
 
@@ -954,12 +1252,31 @@ const planImport = async ({
     ),
     schedules: new Map(
       userIds.map((userId) => {
+        const byPeriod = periods.find(({ user }) => user.id === userId)
+        const userLinks = linksByUserId.get(userId) ?? []
+        const userAdjustments = adjustmentsByUserId.get(userId) ?? []
+        if (byPeriod) {
+          const removedIds = new Set(byPeriod.plan.removed.map(({ id }) => id))
+          return [
+            userId,
+            {
+              followsReport: false,
+              links: listPeriodAssignments(userLinks, byPeriod.plan),
+              // The adjustments of a removed link go with it
+              adjustments: userAdjustments.filter(
+                ({ shiftAssignmentId }) =>
+                  shiftAssignmentId === null ||
+                  !removedIds.has(shiftAssignmentId)
+              )
+            }
+          ]
+        }
         const planned = links.find(({ user }) => user.id === userId)
         return [
           userId,
           getImportedSchedule({
-            links: linksByUserId.get(userId) ?? [],
-            adjustments: adjustmentsByUserId.get(userId) ?? [],
+            links: userLinks,
+            adjustments: userAdjustments,
             planned: planned
               ? {
                   link: toPlannedAssignment(planned, savedPatterns),
@@ -1149,6 +1466,14 @@ const planImport = async ({
     leftOut: countByUserId(punchRecordPlan.leftOut.map(({ userId }) => userId))
   }
 
+  const toRemovedLinks = (
+    removed: TShiftAssignmentWithPattern[]
+  ): TImportReview['schedules']['changes'][number]['removed'] =>
+    removed.map((link) => ({
+      ...toReviewLink(link),
+      adjustedDays: adjustedDays.get(link.id) ?? 0
+    }))
+
   // A report without the registration keeps the saved one
   const { registration } = report.company
   const review: Omit<TImportReview, 'token'> = {
@@ -1185,28 +1510,47 @@ const planImport = async ({
     schedules: {
       created: shiftPatterns.map(({ key, name }) => ({
         name,
-        users: links.filter(
-          ({ data }) =>
-            'shiftPatternKey' in data && data.shiftPatternKey === key
-        ).length
+        users:
+          links.filter(({ data }) => usesPattern(data, key)).length +
+          periods.filter(({ plan }) =>
+            plan.created.some(({ data }) => usesPattern(data, key))
+          ).length
       })),
-      changes: links.map(
-        ({ user, shiftPatternName, data, ended, removed }) => ({
+      changes: [
+        ...links.map(({ user, shiftPatternName, data, ended, removed }) => ({
           userId: user.id,
           name: user.name,
-          link: {
-            shiftPatternName,
-            startDate: data.startDate,
-            endDate: data.endDate
-          },
+          links: [
+            {
+              shiftPatternName,
+              startDate: data.startDate,
+              endDate: data.endDate
+            }
+          ],
           ended: ended.map((link) => toReviewLink(link)),
-          removed: removed.map((link) => ({
+          changed: [],
+          removed: toRemovedLinks(removed)
+        })),
+        ...periods.map(({ user, plan: { created, changed, removed } }) => ({
+          userId: user.id,
+          name: user.name,
+          links: created.map(({ shiftPattern, startDate, endDate }) => ({
+            shiftPatternName: shiftPattern.name,
+            startDate,
+            endDate
+          })),
+          ended: [],
+          changed: changed.map(({ link, pieces }) => ({
             ...toReviewLink(link),
-            adjustedDays: adjustedDays.get(link.id) ?? 0
-          }))
-        })
-      ),
-      kept: matchedUsers.length - links.length
+            pieces: pieces.map(({ startDate, endDate }) => ({
+              startDate,
+              endDate
+            }))
+          })),
+          removed: toRemovedLinks(removed)
+        }))
+      ],
+      kept: matchedUsers.length - links.length - periods.length
     }
   }
   // Everything the import saves or replaces, so any change of it since the review gives another token
@@ -1221,6 +1565,7 @@ const planImport = async ({
           ended: ended.map(({ id }) => id),
           removed: removed.map(({ id }) => id)
         })),
+        periods: periods.map(({ plan }) => toPeriodsData(plan)),
         justifications,
         corrections: corrections.map(({ after }) => after),
         codeMappings: codes.codeMappings,
@@ -1241,6 +1586,7 @@ const planImport = async ({
       punchRecordPlan,
       shiftPatterns,
       links,
+      periods,
       justifications,
       corrections,
       codeMappings: codes.codeMappings,
@@ -1275,6 +1621,7 @@ export const importFile = async ({
     punchRecordPlan,
     shiftPatterns,
     links,
+    periods,
     justifications,
     corrections,
     codeMappings,
@@ -1353,6 +1700,7 @@ export const importFile = async ({
         companyId: company.id
       })),
       shiftAssignments: links.map(({ data }) => data),
+      schedulePeriods: periods.map(({ plan }) => toPeriodsData(plan)),
       codeMappings,
       reasonMappings,
       justifications,

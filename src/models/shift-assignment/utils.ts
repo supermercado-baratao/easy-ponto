@@ -913,3 +913,143 @@ export const planLinkReplacement = <T extends TLinkState>(
     ? { isUnchanged: true, ended: [], removed: [] }
     : { isUnchanged: false, ...replaced }
 }
+
+const comparePeriodStarts = (
+  a: { startDate: string },
+  b: { startDate: string }
+): number => a.startDate.localeCompare(b.startDate)
+
+const isBeforeOrOpen = (date: string, endDate: string | null): boolean =>
+  endDate === null || date <= endDate
+
+const overlaps = (
+  a: Pick<ShiftAssignment, 'startDate' | 'endDate'>,
+  b: Pick<ShiftAssignment, 'startDate' | 'endDate'>
+): boolean =>
+  isBeforeOrOpen(a.startDate, b.endDate) &&
+  isBeforeOrOpen(b.startDate, a.endDate)
+
+// The positions of the periods that start inside an earlier one
+export const findOverlappingPeriods = (
+  periods: Pick<ShiftAssignment, 'startDate' | 'endDate'>[]
+): number[] =>
+  periods.flatMap((period, index) =>
+    periods.some(
+      (other, otherIndex) =>
+        otherIndex !== index &&
+        overlaps(period, other) &&
+        (other.startDate < period.startDate ||
+          (other.startDate === period.startDate && otherIndex < index))
+    )
+      ? [index]
+      : []
+  )
+
+const addDays = (date: string, days: number): string =>
+  dayjs(date).add(days, 'day').format(DATE_FORMAT)
+
+const getGreatestDivisor = (a: number, b: number): number =>
+  b === 0 ? a : getGreatestDivisor(b, a % b)
+
+// A link that starts later follows the same days, so its cycle day and its stage move with the start. Versions
+// with cycles of different lengths only agree on a day of their common cycle
+const moveLinkStart = <
+  T extends Pick<
+    TLinkState,
+    'startDate' | 'cycleStartDay' | 'rotationStage'
+  > & {
+    stages?: TStageMark[]
+    shiftPattern: Pick<TShiftPatternWithVersions, 'versions'>
+  }
+>(
+  link: T,
+  startDate: string
+): Pick<ShiftAssignment, 'startDate' | 'cycleStartDay' | 'rotationStage'> => {
+  if (startDate === link.startDate) {
+    const { cycleStartDay, rotationStage } = link
+    return { startDate, cycleStartDay, rotationStage }
+  }
+  const { versions } = link.shiftPattern
+  const inEffect = selectVersionInEffect(versions, startDate)
+  const commonCycle = versions
+    .filter((version) => version === inEffect || version.startDate > startDate)
+    .reduce(
+      (total, { cycleLength }) =>
+        (total * cycleLength) / getGreatestDivisor(total, cycleLength),
+      1
+    )
+  return {
+    startDate,
+    cycleStartDay: getCycleDay(link, commonCycle, startDate),
+    rotationStage: getRotationStage(
+      link,
+      getRotationStageCount(link.shiftPattern),
+      toMonthKey(startDate)
+    )
+  }
+}
+
+export type TLinkPiece = Pick<
+  ShiftAssignment,
+  'startDate' | 'endDate' | 'cycleStartDay' | 'rotationStage'
+>
+
+export type TPeriodsPlan<TLink, TPeriod> = {
+  // The periods that aren't already followed, in order
+  created: TPeriod[]
+  removed: TLink[]
+  // What is left of each saved link the periods cut, in order: one that crosses a period is left in two
+  changed: { link: TLink; pieces: TLinkPiece[] }[]
+}
+
+// The periods take only their own days: a saved link keeps the ones before and after them (#345)
+export const planPeriods = <
+  TLink extends TLinkState & {
+    shiftPattern: Pick<TShiftPatternWithVersions, 'versions'>
+  },
+  TPeriod extends Pick<ShiftAssignment, 'startDate' | 'endDate'> & {
+    // Null for a pattern not saved yet, which no link follows
+    link: TNewLink | null
+  }
+>(
+  links: TLink[],
+  periods: TPeriod[]
+): TPeriodsPlan<TLink, TPeriod> => {
+  const created = periods.toSorted(comparePeriodStarts).filter((period) => {
+    const [saved, ...others] = links.filter((link) => overlaps(link, period))
+    const covers =
+      saved &&
+      saved.startDate <= period.startDate &&
+      (saved.endDate === null ||
+        (period.endDate !== null && saved.endDate >= period.endDate))
+    return !(
+      covers &&
+      others.length === 0 &&
+      period.link &&
+      followsFrom(saved, { ...period.link, endDate: saved.endDate })
+    )
+  })
+  const removed: TLink[] = []
+  const changed: { link: TLink; pieces: TLinkPiece[] }[] = []
+  for (const link of links.toSorted(comparePeriodStarts)) {
+    const cuts = created.filter((period) => overlaps(link, period))
+    if (cuts.length === 0) continue
+    const pieces: TLinkPiece[] = []
+    let start: string | null = link.startDate
+    for (const { startDate, endDate } of cuts) {
+      if (start !== null && start < startDate) {
+        pieces.push({
+          ...moveLinkStart(link, start),
+          endDate: addDays(startDate, -1)
+        })
+      }
+      start = endDate === null ? null : addDays(endDate, 1)
+    }
+    if (start !== null && isBeforeOrOpen(start, link.endDate)) {
+      pieces.push({ ...moveLinkStart(link, start), endDate: link.endDate })
+    }
+    if (pieces.length === 0) removed.push(link)
+    else changed.push({ link, pieces })
+  }
+  return { created, removed, changed }
+}

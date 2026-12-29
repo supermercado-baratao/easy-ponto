@@ -3,6 +3,7 @@ import type {
   TShiftAssignmentWithPattern,
   TShiftPatternWithVersions
 } from '@/infra/database/types'
+import { minutesToTime } from '@/infra/time'
 import {
   getUsualWorkday,
   planLinkReplacement,
@@ -17,6 +18,7 @@ import {
   groupWorkdays,
   isDayOff,
   isSameShiftPatternName,
+  MINUTES_PER_DAY,
   selectVersionInEffect,
   type TCycleDay
 } from '@/models/shift-pattern/utils'
@@ -24,8 +26,15 @@ import type { TReportSchedule } from '@/models/time-card-report/types'
 import { getWeekdayTimeFieldName } from '@/models/time-card-report/utils'
 import type { TShiftPatternVersionData } from '@/repositories/shift-pattern-repository'
 
-import type { TScheduleGroup } from '../types'
+import type { TScheduleGroup, TScheduleSuggestion } from '../types'
 import type { TUserMatches } from './report'
+import {
+  findReportMismatch,
+  findSimilarPattern,
+  type TScheduleStretch,
+  type TWeekTimes,
+  type TWorkedDay
+} from './schedule-suggestion'
 
 const WEEKDAY_LABELS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 
@@ -74,6 +83,41 @@ const toVersion = (
     ...times
   })
   return version
+}
+
+const toCycleDays = (week: TWeekTimes): TCycleDay[] =>
+  week.map((times, index) => ({
+    cycleDay: index + 1,
+    ...(Object.fromEntries(
+      TIME_FIELDS.map((field, position) => [field, times[position] ?? null])
+    ) as Omit<TCycleDay, 'cycleDay'>)
+  }))
+
+// Null when the times don't make a pattern, such as a night shift that runs into the next day's entry
+export const toSuggestedVersion = (
+  companyId: string,
+  { week }: Pick<TScheduleStretch, 'week'>,
+  startDate: string
+): TShiftPatternVersionData | null => {
+  if (week.every((times) => times.length === 0)) return null
+  const result = shiftPatternCreateSchema.safeParse({
+    companyId,
+    name: 'Horário das batidas',
+    kind: 'weekly',
+    startDate,
+    cycleLength: WEEK_LENGTH,
+    ...Object.fromEntries(
+      week.flatMap((times, index) =>
+        TIME_FIELDS.map((field, position) => [
+          getDayTimeFieldName(index + 1, field),
+          position < times.length
+            ? minutesToTime(times[position] % MINUTES_PER_DAY)
+            : ''
+        ])
+      )
+    )
+  })
+  return result.success ? result.data.version : null
 }
 
 const formatWeekdays = (workdays: number[]): string => {
@@ -228,6 +272,64 @@ export const getDefaultScheduleChoice = ({
 }): TScheduleGroup['defaultChoice'] =>
   hasReportSchedule && !hasLinks ? 'report' : 'keep'
 
+// The id of a stretch is its start, since two of an employee never start on the same day
+export const getSuggestionId = ({
+  startDate
+}: Pick<TScheduleStretch, 'startDate'>): string => startDate
+
+const toSuggestion = (
+  companyId: string,
+  stretch: TScheduleStretch,
+  savedPatterns: TShiftPatternWithVersions[]
+): TScheduleSuggestion => {
+  const { week, startDate, endDate, weeks, matchedDays, totalDays, isClear } =
+    stretch
+  return {
+    id: getSuggestionId(stretch),
+    startDate,
+    endDate,
+    description: describeWeek(toCycleDays(week)),
+    weeks,
+    matchedDays,
+    totalDays,
+    isClear,
+    similar: findSimilarPattern(stretch, savedPatterns),
+    canCreate: toSuggestedVersion(companyId, stretch, startDate) !== null
+  }
+}
+
+// The pattern of a period made of the times of the punches: a saved one with the same week, one the import
+// already creates or a new one, in effect from the first employee who follows it
+export const addSuggestedPattern = ({
+  version,
+  savedPatterns,
+  shiftPatterns
+}: {
+  version: TShiftPatternVersionData
+  savedPatterns: TShiftPatternWithVersions[]
+  shiftPatterns: TImportedShiftPattern[]
+}): TShiftPatternWithVersions | TImportedShiftPattern => {
+  const key = getDaysKey(version.days)
+  const savedPattern = findSavedPattern(savedPatterns, key, version.startDate)
+  if (savedPattern) return savedPattern
+  const planned = shiftPatterns.find((shiftPattern) => shiftPattern.key === key)
+  if (planned) {
+    if (version.startDate < planned.version.startDate) planned.version = version
+    return planned
+  }
+  const created: TImportedShiftPattern = {
+    key,
+    name: getName(
+      version.days,
+      [...savedPatterns, ...shiftPatterns].map(({ name }) => name)
+    ),
+    kind: 'weekly',
+    version
+  }
+  shiftPatterns.push(created)
+  return created
+}
+
 export const groupSchedules = ({
   companyId,
   startDate,
@@ -235,7 +337,9 @@ export const groupSchedules = ({
   matches,
   savedPatterns,
   savedAssignments,
-  adjustedDays
+  adjustedDays,
+  workedDays,
+  stretches
 }: {
   companyId: string
   startDate: string
@@ -244,6 +348,9 @@ export const groupSchedules = ({
   savedPatterns: TShiftPatternWithVersions[]
   savedAssignments: TShiftAssignmentWithPattern[]
   adjustedDays: Map<string, number>
+  // By employee
+  workedDays: Map<string, TWorkedDay[]>
+  stretches: Map<string, TScheduleStretch[]>
 }): TScheduleGroup[] => {
   const groups = new Map<string, TScheduleGroup>()
   for (const [employeeName, user] of matches) {
@@ -301,7 +408,18 @@ export const groupSchedules = ({
       })),
       followsReport:
         savedPattern !== undefined &&
-        planReportLink(links, savedPattern, startDate).isUnchanged
+        planReportLink(links, savedPattern, startDate).isUnchanged,
+      suggestions: (stretches.get(user.id) ?? []).map((stretch) =>
+        toSuggestion(companyId, stretch, savedPatterns)
+      ),
+      reportMismatch: version
+        ? findReportMismatch(
+            workedDays.get(user.id) ?? [],
+            version.days
+              .toSorted((a, b) => a.cycleDay - b.cycleDay)
+              .map((day) => getDayTimes(day))
+          )
+        : null
     })
     groups.set(key, group)
   }

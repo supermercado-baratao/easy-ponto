@@ -2,17 +2,36 @@ import { z } from 'zod'
 
 import { DEVICE_COMPANY_FIELDS } from '@/models/company/utils'
 import { DEVICE_IDENTIFIERS } from '@/models/device/utils'
-import { linkStartSchema } from '@/models/shift-assignment/schema'
+import {
+  linkPeriodSchema,
+  linkStartSchema,
+  periodDatesSchema
+} from '@/models/shift-assignment/schema'
 
 const motiveResolutionsSchema = z
   .record(z.string(), z.uuidv4({ error: 'Selecione o motivo' }))
   .default({})
 
+// A period with a pattern of the app, or with a new one made of the times of a suggestion (#345)
+const schedulePeriodSchema = z.discriminatedUnion('source', [
+  linkPeriodSchema.safeExtend({ source: z.literal('pattern') }),
+  periodDatesSchema.safeExtend({
+    source: z.literal('punches'),
+    suggestionId: z.string().min(1)
+  })
+])
+
 // What the import does with the schedule of an employee (#342)
 export const scheduleChoiceSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('keep') }),
   z.object({ kind: z.literal('report') }),
-  linkStartSchema.extend({ kind: z.literal('pattern') })
+  linkStartSchema.extend({ kind: z.literal('pattern') }),
+  z.object({
+    kind: z.literal('periods'),
+    periods: z
+      .array(schedulePeriodSchema)
+      .min(1, 'Adicione ao menos um período')
+  })
 ])
 
 export const importFileSchema = z.object({
