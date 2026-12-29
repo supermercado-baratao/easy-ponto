@@ -46,6 +46,8 @@ export const journeyRulesRepository = {
               maxDailyOvertime: data.maxDailyOvertime,
               maxBreakShift: data.maxBreakShift,
               maxPaidBreak: data.maxPaidBreak,
+              extraMinutesLimit: data.extraMinutesLimit,
+              extraMinutesMinDays: data.extraMinutesMinDays,
               updatedAt: new Date()
             }
           })

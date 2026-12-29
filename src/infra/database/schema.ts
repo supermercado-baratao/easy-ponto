@@ -135,6 +135,9 @@ export const journeyRules = pgTable(
     maxDailyOvertime: integer('max_daily_overtime').notNull().default(120),
     maxBreakShift: integer('max_break_shift').notNull().default(15),
     maxPaidBreak: integer('max_paid_break').notNull().default(20),
+    // Null turns the alert off (#355)
+    extraMinutesLimit: integer('extra_minutes_limit').default(10),
+    extraMinutesMinDays: integer('extra_minutes_min_days').notNull().default(3),
     companyId: text('company_id').notNull(),
     ...timestamps()
   },

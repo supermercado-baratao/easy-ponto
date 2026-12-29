@@ -299,7 +299,7 @@ const AlertsCell = ({
         {journey.alerts.map((alert) => (
           <li key={alert} className="flex items-center gap-1">
             <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-            {getAlertLabel(alert, limits)}
+            {getAlertLabel(alert, limits, null, journey.extraMinutes)}
           </li>
         ))}
       </ul>

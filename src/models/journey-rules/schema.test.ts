@@ -3,6 +3,8 @@ import { describe, expect, test } from 'vitest'
 import { journeyRulesSchema, overtimeBandsSchema } from './schema'
 import {
   MAX_BREAK_SHIFT,
+  MAX_EXTRA_MINUTES,
+  MAX_EXTRA_MINUTES_DAYS,
   MAX_OVERTIME_PERCENTAGE,
   MAX_PAID_BREAK,
   MAX_TOLERANCE,
@@ -21,7 +23,9 @@ const RULES = {
   minRestBetweenJourneys: '11:00',
   maxDailyOvertime: '02:00',
   maxBreakShift: '15',
-  maxPaidBreak: '20'
+  maxPaidBreak: '20',
+  extraMinutesLimit: '10',
+  extraMinutesMinDays: '3'
 }
 
 const BANDS = {
@@ -55,7 +59,9 @@ describe('journeyRulesSchema', () => {
       minRestBetweenJourneys: 660,
       maxDailyOvertime: 120,
       maxBreakShift: 15,
-      maxPaidBreak: 20
+      maxPaidBreak: 20,
+      extraMinutesLimit: 10,
+      extraMinutesMinDays: 3
     })
   })
 
@@ -63,6 +69,13 @@ describe('journeyRulesSchema', () => {
     expect(
       journeyRulesSchema.parse({ ...RULES, minBreak: '00:30' }).minBreak
     ).toBe(30)
+  })
+
+  test('Turns the alert of the extra minutes off with an empty limit', () => {
+    expect(
+      journeyRulesSchema.parse({ ...RULES, extraMinutesLimit: '' })
+        .extraMinutesLimit
+    ).toBeNull()
   })
 
   test('Accepts no tolerance', () => {
@@ -88,7 +101,11 @@ describe('journeyRulesSchema', () => {
     ['maxBreakShift', '0'],
     ['maxBreakShift', String(MAX_BREAK_SHIFT + 1)],
     ['maxPaidBreak', '0'],
-    ['maxPaidBreak', String(MAX_PAID_BREAK + 1)]
+    ['maxPaidBreak', String(MAX_PAID_BREAK + 1)],
+    ['extraMinutesLimit', '0'],
+    ['extraMinutesLimit', String(MAX_EXTRA_MINUTES + 1)],
+    ['extraMinutesMinDays', '0'],
+    ['extraMinutesMinDays', String(MAX_EXTRA_MINUTES_DAYS + 1)]
   ])('Refuses %s %j', (field, value) => {
     const result = journeyRulesSchema.safeParse({ ...RULES, [field]: value })
     expect(result.error?.issues.map(({ path }) => path.join('.'))).toEqual([

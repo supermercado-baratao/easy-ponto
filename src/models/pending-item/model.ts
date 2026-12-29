@@ -143,7 +143,7 @@ const loadPunchDays = async ({
 }): Promise<
   Pick<
     TPendingItemContext,
-    'punchAlerts' | 'oddPunchDays' | 'unscheduledHolidays'
+    'punchAlerts' | 'extraMinutesDays' | 'oddPunchDays' | 'unscheduledHolidays'
   >
 > => {
   const lastClosing = await hoursBankClosingRepository.findLast(companyId)
@@ -151,6 +151,11 @@ const loadPunchDays = async ({
     .subtract(PUNCH_ALERT_DAYS, 'day')
     .format(DATE_FORMAT)
   const bankStart = getNextStartDate(lastClosing) ?? alertStart
+  // An older month can no longer be talked over with the employee, and a long bank period would keep them all
+  const extraMinutesStart = dayjs(today)
+    .subtract(1, 'month')
+    .startOf('month')
+    .format(DATE_FORMAT)
   const companyDays = await journeyModel.findCompanyDays({
     companyId,
     users: users.filter((user) => !isInactiveUser(user)),
@@ -179,7 +184,7 @@ const loadPunchDays = async ({
   )
   const adjustedDays = await findAdjustedDays(holidaysWorked)
   return {
-    // The holidays worked without a schedule have a type of their own
+    // The holidays worked without a schedule and the extra minutes have types of their own
     punchAlerts: companyDays.flatMap(({ userId, days }) =>
       days
         .filter(({ date }) => date >= alertStart)
@@ -187,10 +192,25 @@ const loadPunchDays = async ({
           userId,
           date,
           alerts: journey.alerts.filter(
-            (alert) => alert !== 'unscheduled-holiday'
+            (alert) =>
+              alert !== 'unscheduled-holiday' && alert !== 'extra-minutes'
           )
         }))
         .filter(({ alerts }) => alerts.length > 0)
+    ),
+    extraMinutesDays: companyDays.flatMap(({ userId, days }) =>
+      days
+        .filter(
+          ({ date, journey }) =>
+            date >= bankStart &&
+            date >= extraMinutesStart &&
+            journey.alerts.includes('extra-minutes')
+        )
+        .map(({ date, journey }) => ({
+          userId,
+          date,
+          minutes: journey.extraMinutes
+        }))
     ),
     unscheduledHolidays: holidaysWorked.map((day) => ({
       ...day,
@@ -399,6 +419,14 @@ const createContextLoaders = (companyId: string): TContextLoaders => {
     punchAlerts: async () => {
       const { punchAlerts } = await loadPunches()
       return punchAlerts
+    },
+    extraMinutesDays: async () => {
+      const { extraMinutesDays } = await loadPunches()
+      return extraMinutesDays
+    },
+    extraMinutesMinDays: async () => {
+      const { journeyRules } = await loadRules()
+      return journeyRules.extraMinutesMinDays
     },
     oddPunchDays: async () => {
       const { oddPunchDays } = await loadPunches()

@@ -13,6 +13,8 @@ export type TJourneyRulesFormData = {
   maxDailyOvertime: string
   maxBreakShift: string
   maxPaidBreak: string
+  extraMinutesLimit: string
+  extraMinutesMinDays: string
 }
 
 export type TOvertimeBandsFormData = { companyId: string } & Record<

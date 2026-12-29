@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "d2dfe573-a00f-4846-a4d6-e8669af98a95",
+  "prevIds": [
+    "4e3d8b6e-2e84-4dd0-853e-024d006262b4"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_rules",
+        "extra_minutes_limit"
+      ],
+      "writes": [
+        "s|col|public.journey_rules.extra_minutes_limit",
+        "n|col|public.journey_rules.extra_minutes_limit",
+        "e|col|public.journey_rules.extra_minutes_limit"
+      ],
+      "reads": [
+        "n|tbl|public.journey_rules",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "journey_rules",
+        "extra_minutes_min_days"
+      ],
+      "writes": [
+        "s|col|public.journey_rules.extra_minutes_min_days",
+        "n|col|public.journey_rules.extra_minutes_min_days",
+        "e|col|public.journey_rules.extra_minutes_min_days"
+      ],
+      "reads": [
+        "n|tbl|public.journey_rules",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_rules",
+        "name": "extra_minutes_limit",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": "10",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "journey_rules",
+        "name": "extra_minutes_min_days",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "3",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

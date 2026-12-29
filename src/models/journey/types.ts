@@ -61,10 +61,12 @@ export type TLegalAlert =
 
 // The punch alerts that only warn the company, outside the law: an entry or an exit out of the schedule (#234), a
 // break taken far from the one of the schedule (#192), a paid break longer than agreed and the paid breaks not
-// punched (#200), and the work on a holiday off nobody scheduled (#341)
+// punched (#200), the work on a holiday off nobody scheduled (#341), and the few minutes of overtime of who punches a
+// little early or late (#355)
 export type TPunchAlert =
   | TLegalAlert
   | 'off-schedule-punch'
+  | 'extra-minutes'
   | 'off-schedule-break'
   | 'long-paid-break'
   | 'missing-paid-break'
@@ -110,6 +112,7 @@ export type TJourneyCalculationRules = {
     | 'maxContinuousWork'
     | 'maxBreakShift'
     | 'maxPaidBreak'
+    | 'extraMinutesLimit'
   > &
     TLegalAlertLimits
   overtimeBands: Pick<OvertimeBand, 'dayKind' | 'upTo' | 'percentage'>[]
@@ -176,6 +179,8 @@ export type TJourney = {
   holidayTreatment: THolidayTreatment | null
   holidayRest: number
   alerts: TPunchAlert[]
+  // The unplanned overtime behind the extra-minutes alert, 0 without it (#355)
+  extraMinutes: number
   // The editor accepted the day's punches out of the schedule, which leave the alerts (#234)
   scheduleAcceptance: TScheduleAcceptance | null
   // CLT art. 71, § 4º: the break not granted is paid for the suppressed time only, with 50% more

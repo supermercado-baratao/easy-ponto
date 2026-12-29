@@ -40,6 +40,8 @@ Os limites que só chamam a atenção, sem mudar o cálculo das horas. Eles fica
 - **Tempo máximo sem pausa:** **Expedientes** avisa quando um turno passa disso. Começa com 6 horas (CLT, art. 71).
 - **Intervalo fora do horário:** **Registros de Ponto** e **Intervalos** avisam quando o intervalo batido começa mais longe que isso do intervalo da escala. Começa com 15 minutos. A CLT pede a duração do intervalo, não o horário, então é só um aviso.
 - **Alerta de pausa remunerada longa:** com as pausas remuneradas ligadas no regime de jornada, **Registros de Ponto** avisa da pausa mais longa que isso. Começa com 20 minutos, e a pausa continua paga inteira.
+- **Alerta de minutos extras:** **Registros de Ponto** avisa do dia com poucos minutos de hora extra não planejada, em geral de quem bate o ponto um pouco antes da entrada ou depois da saída. Começa com 10 minutos: acima disso, é uma hora extra comum. Os minutos continuam contando como hora extra. Deixe em branco para desligar o alerta.
+- **Dias com minutos extras no mês:** a partir de quantos dias com esse alerta no mês o funcionário aparece em **Pendências**, com o total de minutos. Começa com 3 dias.
 
 O limite de horas por dia fica no [regime de jornada](./regime-de-jornada.md), e **Expedientes** usa o mesmo limite.
 

@@ -102,7 +102,9 @@ describe('Journey Model', () => {
           minRestBetweenJourneys: '11:00',
           maxDailyOvertime: '02:00',
           maxBreakShift: '15',
-          maxPaidBreak: '20'
+          maxPaidBreak: '20',
+          extraMinutesLimit: '10',
+          extraMinutesMinDays: '3'
         },
         TEST_ACTOR
       )
