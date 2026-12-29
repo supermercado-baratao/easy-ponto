@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
 import type {
+  HoursBankClosing,
   Justification,
   JustificationCodeMapping,
   JustificationType,
@@ -25,7 +26,6 @@ import { isInClosedPeriod } from '@/models/hours-bank/utils'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { buildJustificationEvent } from '@/models/justification/model'
 import { createSchema as justificationCreateSchema } from '@/models/justification/schema'
-import { findOverlappingJustification } from '@/models/justification/utils'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { PunchReasonNotFoundError } from '@/models/punch-reason/errors'
 import { punchReasonModel } from '@/models/punch-reason/model'
@@ -50,7 +50,8 @@ import {
 } from '@/models/shift-assignment/model'
 import {
   planLinkReplacement,
-  splitReplacedLinks
+  splitReplacedLinks,
+  type TShiftAssignmentInput
 } from '@/models/shift-assignment/utils'
 import {
   buildShiftPatternEvent,
@@ -90,10 +91,15 @@ import type {
   TUnresolvedImport
 } from '../types'
 import {
+  getImportedSchedule,
+  planJustifications,
+  type TCorrection,
+  type TPlannedItem
+} from './justifications'
+import {
   applyPunchChoices,
   findClockGaps,
   findNearbyTimes,
-  getJustificationId,
   getPunchDate,
   getPunchId,
   isEmptyCheck,
@@ -247,16 +253,6 @@ const toCompanyUpdate = ({
   id: string
   registration: string | null
 } => ({ id, registration })
-
-const isSameJustification = (
-  justification: TInputData<Justification>,
-  other: Justification
-): boolean =>
-  justification.typeId === other.typeId &&
-  justification.startDate === other.startDate &&
-  justification.endDate === other.endDate &&
-  justification.startTime === other.startTime &&
-  justification.endTime === other.endTime
 
 type TValidChoices = z.infer<typeof importFileSchema>['scheduleChoices']
 
@@ -420,6 +416,21 @@ const planSchedules = ({
   return { shiftPatterns, links }
 }
 
+// Null for a pattern the import creates, which has the times of the report
+const toPlannedAssignment = (
+  { data }: TPlannedLink,
+  savedPatterns: TShiftPatternWithVersions[]
+): TShiftAssignmentInput | null =>
+  'shiftPatternId' in data
+    ? {
+        ...data,
+        id: '',
+        shiftPattern: savedPatterns.find(
+          ({ id }) => id === data.shiftPatternId
+        )!
+      }
+    : null
+
 type TUserUpdate = ReturnType<typeof getUsersToUpdate>[number]
 
 const toFieldText = (key: string, value: unknown): string | null => {
@@ -496,6 +507,8 @@ const checkPunches = async ({
   legacyReason,
   reasons,
   wholeDays,
+  corrections,
+  lastClosing,
   chosenReasons,
   leftOutIds
 }: {
@@ -510,6 +523,8 @@ const checkPunches = async ({
   legacyReason: string
   reasons: PunchReason[]
   wholeDays: TPlannedJustification[]
+  corrections: TPunchCheck['corrections']
+  lastClosing: HoursBankClosing | null
   chosenReasons: Record<string, string>
   leftOutIds: Set<string>
 }): Promise<{
@@ -520,7 +535,6 @@ const checkPunches = async ({
 }> => {
   const chosen = resolveChosenReasons(chosenReasons, reasons)
   const usersByPis = new Map(users.map((user) => [user.pis, user]))
-  const lastClosing = await hoursBankClosingRepository.findLast(companyId)
   const [{ journeyRules }, shiftDays] = await Promise.all([
     journeyRulesModel.findByCompanyId(companyId),
     shiftAssignmentModel.findCompanyDays({
@@ -711,6 +725,7 @@ const checkPunches = async ({
         }))
       return days.length > 0 ? { id, justification: reviewed, days } : []
     }),
+    corrections,
     missing: changeable
       .filter((record) => !reportIds.has(getId(record)))
       .toSorted((a, b) => a.datetime.getTime() - b.datetime.getTime())
@@ -747,6 +762,7 @@ type TImportPlan = {
   shiftPatterns: TImportedShiftPattern[]
   links: TPlannedLink[]
   justifications: TInputData<Justification>[]
+  corrections: TCorrection[]
   codeMappings: TInputData<JustificationCodeMapping>[]
   reasonMappings: TInputData<PunchReasonMapping>[]
   typeNames: Map<string, string>
@@ -869,78 +885,140 @@ const planImport = async ({
     choices: validInput.scheduleChoices
   })
 
+  const lastClosing = await hoursBankClosingRepository.findLast(companyId)
   const typeNames = new Map(codes.types.map(({ id, name }) => [id, name]))
-  const [savedJustifications, savedRecords, employments] = await Promise.all([
-    justificationRepository.findManyInPeriodByUserIds({
-      userIds,
-      initialDate: startDate,
-      finalDate: endDate
-    }),
-    matchedUsers.length > 0
-      ? // Every employee, since the punches of the others tell whether the clock was working (#343)
-        punchRecordModel.findManyByPisList({
-          companyId,
-          pisList: users.map(({ pis }) => pis)
-        })
-      : [],
-    userEmploymentRepository.findManyByUserIds(userIds)
-  ])
+  const [savedJustifications, savedAdjustments, savedRecords, employments] =
+    await Promise.all([
+      justificationRepository.findManyInPeriodByUserIds({
+        userIds,
+        initialDate: startDate,
+        finalDate: endDate
+      }),
+      shiftAssignmentRepository.findAdjustmentsByUserIds({
+        userIds,
+        initialDate: startDate,
+        finalDate: endDate
+      }),
+      matchedUsers.length > 0
+        ? // Every employee, since the punches of the others tell whether the clock was working (#343)
+          punchRecordModel.findManyByPisList({
+            companyId,
+            pisList: users.map(({ pis }) => pis)
+          })
+        : [],
+      userEmploymentRepository.findManyByUserIds(userIds)
+    ])
 
-  const justifications: TInputData<Justification>[] = []
-  const reviewedJustifications: TImportReview['justifications'] = {
-    created: [],
-    skipped: [],
-    leftOut: [],
-    unchanged: 0
-  }
   const leftOutIds = new Set(validInput.leftOut)
-  const wholeDays: TPlannedJustification[] = []
-  for (const { userName, code, ...period } of reportJustifications) {
-    const user = matches.get(userName)!
-    const { userId, typeId, startDate, endDate, startTime, endTime, note } =
-      justificationCreateSchema.parse({
-        ...period,
-        companyId,
-        userId: user.id,
-        typeId: codes.typesByCode.get(code)?.id
-      })
-    const justification = {
-      userId,
-      typeId,
-      startDate,
-      endDate,
-      startTime,
-      endTime,
-      note
-    }
-    const reviewed: TReviewJustification = {
-      name: user.name,
-      typeName: typeNames.get(typeId) ?? '',
-      startDate,
-      endDate,
-      startTime,
-      endTime
-    }
-    const overlapping = findOverlappingJustification(
-      justification,
-      savedJustifications.filter(({ userId }) => userId === user.id)
-    )
-    if (!overlapping) {
-      const id = getJustificationId(justification)
-      const isWholeDay = startTime === null
-      if (isWholeDay) wholeDays.push({ id, userId, reviewed })
-      if (isWholeDay && leftOutIds.has(id)) {
-        reviewedJustifications.leftOut.push(reviewed)
-      } else {
-        justifications.push(justification)
-        reviewedJustifications.created.push(reviewed)
+  const usersById = new Map(matchedUsers.map((user) => [user.id, user]))
+  const linksByUserId = Map.groupBy(savedAssignments, ({ userId }) => userId)
+  const adjustmentsByUserId = Map.groupBy(
+    savedAdjustments,
+    ({ userId }) => userId
+  )
+  const {
+    items: plannedJustifications,
+    corrections,
+    possibleCorrections
+  } = planJustifications({
+    justifications: reportJustifications.map(
+      ({ userName, code, shift, ...period }) => {
+        const { userId, typeId, startDate, endDate, startTime, endTime, note } =
+          justificationCreateSchema.parse({
+            ...period,
+            companyId,
+            userId: matches.get(userName)!.id,
+            typeId: codes.typesByCode.get(code)?.id
+          })
+        return {
+          reported: {
+            userId,
+            typeId,
+            startDate,
+            endDate,
+            startTime,
+            endTime,
+            note
+          },
+          shift
+        }
       }
-    } else if (isSameJustification(justification, overlapping)) {
-      reviewedJustifications.unchanged++
-    } else {
-      reviewedJustifications.skipped.push(reviewed)
+    ),
+    schedules: new Map(
+      userIds.map((userId) => {
+        const planned = links.find(({ user }) => user.id === userId)
+        return [
+          userId,
+          getImportedSchedule({
+            links: linksByUserId.get(userId) ?? [],
+            adjustments: adjustmentsByUserId.get(userId) ?? [],
+            planned: planned
+              ? {
+                  link: toPlannedAssignment(planned, savedPatterns),
+                  startDate: planned.data.startDate,
+                  ended: planned.ended,
+                  removed: planned.removed
+                }
+              : null
+          })
+        ]
+      })
+    ),
+    saved: savedJustifications,
+    lastClosing,
+    leftOutIds
+  })
+  const toReviewed = (
+    { userId, typeId, ...period }: TInputData<Justification>,
+    before: Justification | null
+  ): TReviewJustification => ({
+    name: usersById.get(userId)!.name,
+    typeName: typeNames.get(typeId) ?? '',
+    startDate: period.startDate,
+    endDate: period.endDate,
+    startTime: period.startTime,
+    endTime: period.endTime,
+    previousTimes: before && {
+      startTime: before.startTime!,
+      endTime: before.endTime!
     }
+  })
+  const listReviewed = (
+    outcome: TPlannedItem['outcome']
+  ): TReviewJustification[] =>
+    plannedJustifications
+      .filter((item) => item.outcome === outcome)
+      .map(({ justification, before }) => toReviewed(justification, before))
+  const justifications = plannedJustifications
+    .filter(({ outcome }) => outcome === 'created')
+    .map(({ justification }) => justification)
+  const reviewedJustifications: TImportReview['justifications'] = {
+    created: listReviewed('created'),
+    corrected: listReviewed('corrected'),
+    skipped: listReviewed('skipped'),
+    leftOut: listReviewed('leftOut'),
+    closed: listReviewed('closed'),
+    withoutShift: plannedJustifications
+      .filter(
+        ({ outcome, isWithoutShift }) =>
+          isWithoutShift && ['created', 'unchanged'].includes(outcome)
+      )
+      .map(({ justification }) => toReviewed(justification, null)),
+    unchanged: plannedJustifications.filter(
+      ({ outcome }) => outcome === 'unchanged'
+    ).length
   }
+  const wholeDays: TPlannedJustification[] = plannedJustifications
+    .filter(
+      ({ justification, outcome }) =>
+        justification.startTime === null &&
+        ['created', 'leftOut'].includes(outcome)
+    )
+    .map(({ id, justification }) => ({
+      id,
+      userId: justification.userId,
+      reviewed: toReviewed(justification, null)
+    }))
 
   const toTreatedPunch = (
     employeeName: string,
@@ -1006,6 +1084,11 @@ const planImport = async ({
     legacyReason: getImportedPunchReason(format),
     reasons: punchReasons.reasons,
     wholeDays,
+    corrections: possibleCorrections.map(({ before, after }) => ({
+      id: before.id,
+      justification: toReviewed(after, before)
+    })),
+    lastClosing,
     chosenReasons: validInput.punchReasons,
     leftOutIds
   })
@@ -1013,7 +1096,6 @@ const planImport = async ({
   const previousDismissals = new Map(
     employments.map(({ userId, dismissalDate }) => [userId, dismissalDate])
   )
-  const usersById = new Map(matchedUsers.map((user) => [user.id, user]))
   const updates = getUsersToUpdate(
     matches,
     report.users,
@@ -1121,6 +1203,7 @@ const planImport = async ({
           removed: removed.map(({ id }) => id)
         })),
         justifications,
+        corrections: corrections.map(({ after }) => after),
         codeMappings: codes.codeMappings,
         reasonMappings: punchReasons.reasonMappings
       })
@@ -1140,6 +1223,7 @@ const planImport = async ({
       shiftPatterns,
       links,
       justifications,
+      corrections,
       codeMappings: codes.codeMappings,
       reasonMappings: punchReasons.reasonMappings,
       typeNames,
@@ -1173,6 +1257,7 @@ export const importFile = async ({
     shiftPatterns,
     links,
     justifications,
+    corrections,
     codeMappings,
     reasonMappings,
     typeNames,
@@ -1251,7 +1336,10 @@ export const importFile = async ({
       shiftAssignments: links.map(({ data }) => data),
       codeMappings,
       reasonMappings,
-      justifications
+      justifications,
+      correctedJustifications: corrections.map(
+        ({ after: { id, startTime, endTime } }) => ({ id, startTime, endTime })
+      )
     },
     {
       users: usersToUpdate.map(({ id, ...fields }) => {
@@ -1317,7 +1405,27 @@ export const importFile = async ({
             after: justification,
             source
           })
+        ),
+      correctedJustifications: (saved) => {
+        const beforeById = new Map(
+          corrections.map(({ before }) => [before.id, before])
         )
+        return saved.map((justification) => {
+          const typeName = typeNames.get(justification.typeId) ?? ''
+          return buildJustificationEvent({
+            actor,
+            companyId: company.id,
+            action: 'update',
+            typeName,
+            before: {
+              justification: beforeById.get(justification.id)!,
+              typeName
+            },
+            after: justification,
+            source
+          })
+        })
+      }
     }
   )
   // The report may fill the CPF of an employee the device saved without one

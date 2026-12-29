@@ -22,12 +22,14 @@ export const NO_CHOICES: TPunchChoices = { punchReasons: {}, leftOut: [] }
 const listLeaveOutIds = ({
   nearby,
   oddDays,
-  justifiedDays
+  justifiedDays,
+  corrections
 }: TPunchCheck): Set<string> =>
   new Set([
     ...nearby.map(({ id }) => id),
     ...oddDays.flatMap(({ punches }) => punches.flatMap(({ id }) => id ?? [])),
-    ...justifiedDays.map(({ id }) => id)
+    ...justifiedDays.map(({ id }) => id),
+    ...corrections.map(({ id }) => id)
   ])
 
 // Only the choices of what the check lists: a synchronization may solve an item, and the choice made for it would
@@ -65,6 +67,7 @@ export const listCheckItems = (check: TPunchCheck | null): string[] =>
         ...check.nearby.map(({ id }) => `nearby|${id}`),
         ...check.oddDays.map(({ userId, date }) => `odd|${userId}|${date}`),
         ...check.justifiedDays.map(({ id }) => `justified|${id}`),
+        ...check.corrections.map(({ id }) => `correction|${id}`),
         ...check.missing.map(({ id }) => `missing|${id}`)
       ]
     : []

@@ -239,7 +239,7 @@ export const ReportImport = ({
         seen.includes(item)
       )
       if (!isSeen && step !== 'schedules') {
-        toast.info('Os dados mudaram. Há novos itens a conferir nas batidas.')
+        toast.info('Os dados mudaram. Há novos itens a conferir.')
       }
       goTo(isSeen ? 'review' : 'punches')
     })

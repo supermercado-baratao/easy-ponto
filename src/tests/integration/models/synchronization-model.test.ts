@@ -328,6 +328,27 @@ const linkByHand = async (data: TData) => {
   return { user, planned, plannedLink }
 }
 
+// 08:00 to 12:00 and 14:00 to 17:20, an hour after the schedule of the report
+const createSplitPattern = async ({ company }: TData) =>
+  await shiftPatternModel.create(
+    {
+      companyId: company.id,
+      name: 'Dois turnos',
+      kind: 'weekly',
+      startDate: '2025-01-01',
+      cycleLength: 7,
+      ...Object.fromEntries(
+        [1, 2, 3, 4, 5, 6].flatMap((day) => [
+          [`day${day}Entry1`, '08:00'],
+          [`day${day}Exit1`, '12:00'],
+          [`day${day}Entry2`, '14:00'],
+          [`day${day}Exit2`, '17:20']
+        ])
+      )
+    },
+    TEST_ACTOR
+  )
+
 const HAND_LINKS = [
   {
     name: 'Atual',
@@ -516,6 +537,65 @@ const chooseForGap = async (
       .filter(({ name }) => !kept.includes(name))
       .map(({ id }) => [id, reasonId])
   )
+}
+
+const SHIFT_CODES = {
+  'Ent. 1': '7:00',
+  'Saí. 1': '11:00',
+  'Ent. 2': 'FOLGA',
+  'Saí. 2': 'FOLGA'
+}
+const createShiftsFile = (): File =>
+  createDaysFile([
+    createDayRow('08/10/25 - qua', SHIFT_CODES),
+    createDayRow('09/10/25 - qui', SHIFT_CODES),
+    createDayRow('10/10/25 - sex', SHIFT_CODES)
+  ])
+
+// The 8th and the 9th as imported, and the 10th with other times
+const populateSaved = async () => {
+  const data = await populate()
+  const companyId = data.company.id
+  const [user] = await synchronize([deviceUser], data)
+  const type = await justificationTypeModel.create({
+    companyId,
+    name: 'FOLGA',
+    effect: 'deduct'
+  })
+  const pattern = await createSplitPattern(data)
+  await shiftAssignmentModel.create(
+    {
+      companyId,
+      userId: user.id,
+      shiftPatternId: pattern.id,
+      startDate: '2025-10-01'
+    },
+    TEST_ACTOR
+  )
+  for (const [day, startTime] of [
+    ['08', '13:00'],
+    ['09', '13:00'],
+    ['10', '15:00']
+  ]) {
+    await justificationModel.create(
+      {
+        companyId,
+        userId: user.id,
+        typeId: type.id,
+        startDate: `2025-10-${day}`,
+        endDate: `2025-10-${day}`,
+        startTime,
+        endTime: '16:20'
+      },
+      TEST_ACTOR
+    )
+  }
+  return data
+}
+
+const findTimes = async ({ company }: TData) => {
+  const saved = await findJustifications(company.id)
+  return saved.map(({ startTime, endTime }) => [startTime, endTime])
 }
 
 describe('Synchronization Model', () => {
@@ -1901,25 +1981,35 @@ describe('Synchronization Model', () => {
       expect(review?.schedules.changes).toEqual([])
     })
 
-    test('Reads the shift justifications with the schedule of the report when another pattern is chosen', async () => {
+    test('Reads the shift justifications with the chosen pattern, and with the report when the day has no such shift', async () => {
       const data = await populate()
       const { user, planned } = await linkByHand(data)
+      const split = await createSplitPattern(data)
       const inss = await createInssType(data.company.id)
-
-      await importFile(createJustificationsFile(), data, {
+      const choose = (shiftPatternId: string) => ({
         resolutions: { INSS: inss.id, FOLGA: inss.id },
         scheduleChoices: {
           [user.id]: {
-            kind: 'pattern',
-            shiftPatternId: planned.id,
+            kind: 'pattern' as const,
+            shiftPatternId,
             startDate: '2025-10-01'
           }
         }
       })
 
+      const single = await reviewReport(
+        createJustificationsFile(),
+        data,
+        choose(planned.id)
+      )
+      await importFile(createJustificationsFile(), data, choose(split.id))
+
+      expect(single.review?.justifications.withoutShift).toMatchObject([
+        { startDate: '2025-10-08', startTime: 780, endTime: 980 }
+      ])
       expect(await findJustifications(data.company.id)).toMatchObject([
         { startTime: null, endTime: null },
-        { startDate: '2025-10-08', startTime: 780, endTime: 980 }
+        { startDate: '2025-10-08', startTime: 840, endTime: 1040 }
       ])
     })
 
@@ -2625,6 +2715,81 @@ describe('Synchronization Model', () => {
         skippedJustifications: 0
       })
       expect(await findJustifications(data.company.id)).toHaveLength(2)
+    })
+
+    describe('with the times of the report saved by an earlier import', () => {
+      test('Corrects them once, except the ones left out or changed by the editor, with an event for each', async () => {
+        const data = await populateSaved()
+        const { check } = await reviewReport(createShiftsFile(), data)
+        expect(check!.corrections).toMatchObject([
+          { justification: { startDate: '2025-10-08' } },
+          {
+            justification: {
+              startDate: '2025-10-09',
+              startTime: 840,
+              endTime: 1040,
+              previousTimes: { startTime: 780, endTime: 980 }
+            }
+          }
+        ])
+        const leftOut = [check!.corrections[1].id]
+
+        const after = await reviewReport(createShiftsFile(), data, { leftOut })
+        expect(after.check).toEqual(check)
+        expect(after.review!.justifications).toMatchObject({
+          created: [],
+          corrected: [{ startDate: '2025-10-08' }],
+          leftOut: [{ startDate: '2025-10-09' }],
+          skipped: [{ startDate: '2025-10-10' }]
+        })
+        await importReviewed(createShiftsFile(), data, { leftOut })
+
+        expect(await findTimes(data)).toEqual([
+          [840, 1040],
+          [780, 980],
+          [900, 980]
+        ])
+        const events = await database.query.auditEvents.findMany({
+          where: {
+            companyId: data.company.id,
+            entityType: 'justification',
+            action: 'update'
+          }
+        })
+        expect(events).toMatchObject([
+          { actorName: data.actor.name, source: 'import' }
+        ])
+        const again = await reviewReport(createShiftsFile(), data)
+        expect(again.review!.justifications).toMatchObject({
+          unchanged: 1,
+          corrected: [{ startDate: '2025-10-09' }]
+        })
+      })
+
+      test('Corrects nothing in a closed period and lists what stays', async () => {
+        const data = await populateSaved()
+        await hoursBankModel.close(
+          {
+            companyId: data.company.id,
+            initialDate: '2025-10-01',
+            finalDate: '2025-10-31'
+          },
+          TEST_ACTOR
+        )
+
+        const { check, review } = await reviewReport(createShiftsFile(), data)
+        expect(check?.corrections ?? []).toEqual([])
+        expect(review!.justifications).toMatchObject({
+          corrected: [],
+          closed: [{ startDate: '2025-10-08' }, { startDate: '2025-10-09' }]
+        })
+        await importReviewed(createShiftsFile(), data)
+        expect(await findTimes(data)).toEqual([
+          [780, 980],
+          [780, 980],
+          [900, 980]
+        ])
+      })
     })
 
     test('Skips and counts the justifications that overlap a different saved one', async () => {

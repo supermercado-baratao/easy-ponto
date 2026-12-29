@@ -5,6 +5,8 @@ import { ADMIN_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { justificationModel } from '@/models/justification/model'
+import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
@@ -14,6 +16,7 @@ import { deviceUsers } from '@/tests/_mocks/device-users'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { SIGNED_OUT_STORAGE_STATE } from '@/tests/_utils/e2e-auth'
 import {
+  createDayRow,
   createEmployee,
   createReportFile,
   createReportRows
@@ -120,13 +123,14 @@ const openImport = async (
 const chooseReport = async (
   page: Page,
   motive: string,
-  names = [linked.name, unlinked.name, IGNORED_NAME]
+  names = [linked.name, unlinked.name, IGNORED_NAME],
+  days = createEmployee().days
 ): Promise<void> => {
   const occurrences = [['01/10/2025', '13:00', 'I', motive]]
   const file = createReportFile(
     createReportRows({
       employees: names.map((name) =>
-        createEmployee({ name, cpf: '', occurrences })
+        createEmployee({ name, cpf: '', occurrences, days })
       )
     })
   )
@@ -263,7 +267,7 @@ test.describe('Report import', () => {
       team.map(({ name }) => name)
     )
     await continueTo(page, 'Escalas')
-    await continueTo(page, 'Batidas a conferir')
+    await continueTo(page, 'Batidas e justificativas a conferir')
 
     const gap = page.getByRole('region', {
       name: '01/10/2025, das 12:00 às 17:02: 6 funcionários'
@@ -321,7 +325,7 @@ test.describe('Report import', () => {
       team.map(({ name }) => name)
     )
     await continueTo(page, 'Escalas')
-    await continueTo(page, 'Batidas a conferir')
+    await continueTo(page, 'Batidas e justificativas a conferir')
     await page.getByRole('combobox', { name: 'Motivo das batidas' }).click()
     await page.getByRole('option', { name: 'Falta de energia' }).click()
     await page.getByRole('button', { name: 'Revisar' }).click()
@@ -352,7 +356,7 @@ test.describe('Report import', () => {
     await page.getByRole('button', { name: 'Revisar de novo' }).click()
 
     await expect(
-      page.getByRole('heading', { name: 'Batidas a conferir' })
+      page.getByRole('heading', { name: 'Batidas e justificativas a conferir' })
     ).toBeFocused()
     await expect(page.getByText('06/10/2025').first()).toBeVisible()
     await expect(
@@ -361,6 +365,103 @@ test.describe('Report import', () => {
     await page.getByRole('button', { name: 'Revisar' }).click()
     await expect(page.getByText('5 batidas incluídas')).toBeVisible()
     await expect(page.getByText('que você escolheu')).toBeHidden()
+  })
+
+  test('Corrects the times an earlier import read from the report, except the ones left out', async ({
+    page
+  }) => {
+    const { companyId, unlinkedId, admin } = await createCompany()
+    const pattern = await shiftPatternModel.create(
+      {
+        companyId,
+        name: 'Two shifts',
+        kind: 'weekly',
+        startDate: '2025-01-01',
+        cycleLength: 7,
+        ...Object.fromEntries(
+          [1, 2, 3, 4, 5].flatMap((day) => [
+            [`day${day}Entry1`, '08:00'],
+            [`day${day}Exit1`, '12:00'],
+            [`day${day}Entry2`, '14:00'],
+            [`day${day}Exit2`, '17:20']
+          ])
+        )
+      },
+      TEST_ACTOR
+    )
+    await shiftAssignmentModel.create(
+      {
+        companyId,
+        userId: unlinkedId,
+        shiftPatternId: pattern.id,
+        startDate: '2025-10-01'
+      },
+      TEST_ACTOR
+    )
+    const type = await justificationTypeModel.create({
+      companyId,
+      name: 'BANCO',
+      effect: 'deduct'
+    })
+    for (const date of ['2025-10-08', '2025-10-09']) {
+      await justificationModel.create(
+        {
+          companyId,
+          userId: unlinkedId,
+          typeId: type.id,
+          startDate: date,
+          endDate: date,
+          startTime: '13:00',
+          endTime: '16:20'
+        },
+        TEST_ACTOR
+      )
+    }
+    const shift = { 'Ent. 2': 'BANCO', 'Saí. 2': 'BANCO' }
+
+    await openImport(page, admin)
+    await chooseReport(
+      page,
+      'Esquecimento',
+      [unlinked.name],
+      [
+        createDayRow('08/10/25 - qua', shift),
+        createDayRow('09/10/25 - qui', shift)
+      ]
+    )
+    await continueTo(page, 'Escalas')
+    await continueTo(page, 'Batidas e justificativas a conferir')
+    const corrections = page.getByRole('region', {
+      name: 'Justificativas com o horário corrigido'
+    })
+    await expect(
+      corrections.getByText('de 13:00 às 16:20 para 14:00 às 17:20')
+    ).not.toHaveCount(0)
+    await corrections.getByRole('checkbox', { name: /09\/10\/2025/ }).click()
+
+    await page.getByRole('button', { name: 'Revisar' }).click()
+    await expect(
+      page.getByText(
+        '1 justificativa corrigida, com o horário da escala do dia'
+      )
+    ).toBeVisible()
+    await expect(page.getByText('1 correção deixada de fora')).toBeVisible()
+    await page.getByRole('button', { name: 'Importar', exact: true }).click()
+    await expect(
+      page.getByText('Relatório importado com sucesso!')
+    ).toBeVisible()
+
+    const saved = await justificationModel.findManyInPeriod({
+      userId: unlinkedId,
+      initialDate: '2025-10-01',
+      finalDate: '2025-10-31'
+    })
+    expect(saved.map(({ startTime, endTime }) => [startTime, endTime])).toEqual(
+      [
+        [840, 1040],
+        [780, 980]
+      ]
+    )
   })
 
   test('Goes back to the schedules when the chosen pattern is removed after the review', async ({

@@ -168,7 +168,7 @@ export const PunchesStep = ({
 }) => {
   const id = useId()
   const formId = `${id}-form`
-  const { gaps, nearby, oddDays, justifiedDays, missing } = check
+  const { gaps, nearby, oddDays, justifiedDays, corrections, missing } = check
   const reasonOptions = toReasonOptions(reasons)
   const { gapReasons, keptPunches, leftOut } = picks
 
@@ -184,7 +184,7 @@ export const PunchesStep = ({
   const renderLeaveOut = (
     list: string,
     itemId: string,
-    label: string
+    label: ReactNode
   ): ReactNode => (
     <CheckOption
       id={`${id}-${list}-${itemId}`}
@@ -202,8 +202,8 @@ export const PunchesStep = ({
 
   return (
     <StepSection
-      title="Batidas a conferir"
-      description="Veja o que chamou a atenção nas batidas do período. Tudo aqui é opcional: sem nenhuma escolha, o relatório é importado como está."
+      title="Batidas e justificativas a conferir"
+      description="Veja o que chamou a atenção nas batidas e nas justificativas do período. Tudo aqui é opcional: a importação segue sem nenhuma escolha."
       active={active}
       focusOnActive={focusOnActive}
       footer={
@@ -412,6 +412,36 @@ export const PunchesStep = ({
                 'justification',
                 itemId,
                 `Deixar de fora a justificativa de ${justification.name}: ${formatJustification(justification)}`
+              )}
+            </li>
+          ))}
+        </CheckSection>
+        <CheckSection
+          title="Justificativas com o horário corrigido"
+          description="Uma importação anterior salvou estas justificativas com o horário do relatório. Elas passam a ter o horário da escala do funcionário no dia."
+          details={formatCount(
+            corrections.length,
+            'justificativa',
+            'justificativas'
+          )}
+          count={corrections.length}
+        >
+          {corrections.map(({ id: itemId, justification }) => (
+            <li key={itemId} className="flex flex-col gap-2 py-3">
+              <span>
+                {justification.name}: {formatJustification(justification)}
+              </span>
+              {renderLeaveOut(
+                'correction',
+                itemId,
+                <>
+                  Deixar de fora a correção
+                  <span className="sr-only">
+                    {' '}
+                    de {justification.name}:{' '}
+                    {formatJustification(justification)}
+                  </span>
+                </>
               )}
             </li>
           ))}

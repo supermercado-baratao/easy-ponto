@@ -74,18 +74,28 @@ export const extractDayJustifications = ({
       code,
       startDate: date,
       startTime: '',
-      endTime: ''
+      endTime: '',
+      shift: null
     }
     const coversWholeDay = scheduledIndexes.every((index) =>
       indexes.includes(index)
     )
-    const shifts = indexes.map((index) => scheduledPairs[index])
-    if (coversWholeDay || shifts.some((shift) => !shift)) {
+    if (
+      coversWholeDay ||
+      indexes.some((index) => !scheduledIndexes.includes(index))
+    ) {
       justifications.push(dayJustification)
       continue
     }
-    for (const shift of shifts as NonNullable<TScheduledPair>[]) {
-      justifications.push({ ...dayJustification, ...shift })
+    for (const index of indexes) {
+      justifications.push({
+        ...dayJustification,
+        ...scheduledPairs[index]!,
+        shift: {
+          index: scheduledIndexes.indexOf(index),
+          count: scheduledIndexes.length
+        }
+      })
     }
   }
 

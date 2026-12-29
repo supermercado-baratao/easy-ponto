@@ -132,12 +132,14 @@ export const isEmptyCheck = ({
   nearby,
   oddDays,
   justifiedDays,
+  corrections,
   missing
 }: TPunchCheck): boolean =>
   gaps.length +
     nearby.length +
     oddDays.length +
     justifiedDays.length +
+    corrections.length +
     missing.length ===
   0
 

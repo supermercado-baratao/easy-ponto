@@ -22,15 +22,17 @@ export const formatJustification = ({
   startDate,
   endDate,
   startTime,
-  endTime
+  endTime,
+  previousTimes
 }: TReviewJustification): string => {
   const days =
     startDate === endDate
       ? formatDate(startDate)
       : `${formatDate(startDate)} a ${formatDate(endDate)}`
-  const times =
-    startTime === null
-      ? ''
-      : `, ${formatCycleTime(startTime)} às ${formatCycleTime(endTime)}`
-  return `${typeName}, ${days}${times}`
+  const day = `${typeName}, ${days}`
+  if (startTime === null) return day
+  const times = `${formatCycleTime(startTime)} às ${formatCycleTime(endTime)}`
+  return previousTimes
+    ? `${day}, de ${formatCycleTime(previousTimes.startTime)} às ${formatCycleTime(previousTimes.endTime)} para ${times}`
+    : `${day}, ${times}`
 }

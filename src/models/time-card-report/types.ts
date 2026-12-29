@@ -45,6 +45,10 @@ export type TReportSchedule = Partial<Record<TWeekdayTimeFieldName, string>> & {
   startDate: string
 }
 
+// A shift of the day by its position among the ones of the report's schedule. The report has no history of the
+// schedules, so its times may not be the ones of the date (#344)
+export type TReportShift = { index: number; count: number }
+
 export type TReportJustification = {
   userName: string
   code: string
@@ -52,6 +56,8 @@ export type TReportJustification = {
   endDate: string
   startTime: string
   endTime: string
+  // Null for the whole day
+  shift: TReportShift | null
 }
 
 // The report has no PIS, the key of the device users, so its employees are named in it and the import matches them by CPF, or by name without one

@@ -9,6 +9,7 @@ const EMPTY_CHECK: TPunchCheck = {
   nearby: [],
   oddDays: [],
   justifiedDays: [],
+  corrections: [],
   missing: []
 }
 

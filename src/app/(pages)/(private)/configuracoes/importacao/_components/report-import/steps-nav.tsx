@@ -6,7 +6,7 @@ export const IMPORT_STEPS = [
   { key: 'file', label: 'Arquivo' },
   { key: 'registrations', label: 'Cadastros' },
   { key: 'schedules', label: 'Escalas' },
-  { key: 'punches', label: 'Batidas' },
+  { key: 'punches', label: 'Conferência' },
   { key: 'review', label: 'Revisão' }
 ] as const
 
