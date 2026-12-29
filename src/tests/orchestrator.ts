@@ -43,6 +43,7 @@ import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
 import { deviceRepository } from '@/repositories/device-repository'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
+import { loadCompanyData } from '@/tests/_utils/company-data'
 
 import { deviceUsers } from './_mocks/device-users'
 import { parsedAfd } from './_mocks/parsed-afd'
@@ -360,6 +361,21 @@ const createMember = async ({
   return user.id
 }
 
+// A whole company, with its schedules, justifications and hours bank, over an empty database
+const populateDatabaseWithCompanyData = async (): Promise<{
+  companyId: string
+}> => {
+  const { companyId } = await loadCompanyData()
+  await createMember({
+    companyId,
+    role: 'owner',
+    name: MOCKED_ADMIN.name,
+    email: MOCKED_ADMIN.email,
+    password: MOCKED_ADMIN.password
+  })
+  return { companyId }
+}
+
 // The punch treatments name the member who made them (#197)
 const createActor = async (
   companyId: string
@@ -403,6 +419,7 @@ const orchestrator = {
   enableHoursBank,
   createRegimeVersion,
   populateDatabaseWithMockedData,
+  populateDatabaseWithCompanyData,
   findMockedCompanyId,
   findMockedDeviceId,
   assignShift,

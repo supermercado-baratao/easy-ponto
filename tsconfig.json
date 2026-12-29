@@ -32,7 +32,9 @@
     ".next/e2e/types/**/*.ts",
     ".next/e2e/dev/types/**/*.ts",
     ".next/remote/types/**/*.ts",
-    ".next/remote/dev/types/**/*.ts"
+    ".next/remote/dev/types/**/*.ts",
+    ".next/review/types/**/*.ts",
+    ".next/review/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

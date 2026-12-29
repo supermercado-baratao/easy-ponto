@@ -12,3 +12,6 @@ playwright-report
 # agent bundle
 /dist
 playwright/.auth
+
+# recordings and reports of the interface review
+/.ux-review
