@@ -1693,6 +1693,65 @@ const isOffSchedule = (
     ...input
   }).alerts.includes('off-schedule-punch')
 
+const getExtraMinutes = (
+  times: string[],
+  input: Partial<TJourneyDayInput> = {}
+): number | null => {
+  const { alerts, extraMinutes } = calculate({
+    punchRecords: punches(MONDAY, ...times),
+    ...input
+  })
+  return alerts.includes('extra-minutes') ? extraMinutes : null
+}
+
+describe('calculateDay with the extra minutes past the tolerance', () => {
+  test('Warns of the few minutes of overtime up to the limit', () => {
+    expect(getExtraMinutes(['06:54', '11:00', '13:00', '17:00'])).toBe(6)
+    expect(getExtraMinutes(['06:54', '11:00', '13:00', '17:04'])).toBe(10)
+  })
+
+  test('Skips a day within the tolerance, past the limit or that ends short', () => {
+    expect(getExtraMinutes(['06:55', '11:00', '13:00', '17:05'])).toBeNull()
+    expect(getExtraMinutes(['06:49', '11:00', '13:00', '17:00'])).toBeNull()
+    expect(getExtraMinutes(['06:54', '11:00', '13:00', '16:50'])).toBeNull()
+  })
+
+  test('Keeps the overtime of the day as it is', () => {
+    expect(
+      calculate({
+        punchRecords: punches(MONDAY, '06:54', '11:00', '13:00', '17:00')
+      }).overtime
+    ).toEqual(overtime(60, 6))
+  })
+
+  test('Leaves the planned overtime out of the minutes', () => {
+    const shiftDay = { ...WORKDAY, normalMinutes: 440 }
+    expect(
+      getExtraMinutes(['07:00', '11:00', '13:00', '17:00'], { shiftDay })
+    ).toBeNull()
+    expect(
+      getExtraMinutes(['06:54', '11:00', '13:00', '17:00'], { shiftDay })
+    ).toBe(6)
+  })
+
+  test('Skips the day in progress, odd punches, a day off and an alert turned off', () => {
+    const times = ['06:54', '11:00', '13:00', '17:00']
+    expect(getExtraMinutes(times, { today: MONDAY })).toBeNull()
+    expect(getExtraMinutes(['06:54', '11:00', '13:00'])).toBeNull()
+    expect(
+      getExtraMinutes(['08:00', '08:06'], { shiftDay: DAY_OFF })
+    ).toBeNull()
+    expect(
+      getExtraMinutes(times, {
+        rules: {
+          ...RULES,
+          journeyRules: { ...RULES.journeyRules, extraMinutesLimit: null }
+        }
+      })
+    ).toBeNull()
+  })
+})
+
 describe('calculateDay with the punches out of the schedule', () => {
   test('Warns of a late entry made up by staying later, whatever the balance', () => {
     const journey = calculate({

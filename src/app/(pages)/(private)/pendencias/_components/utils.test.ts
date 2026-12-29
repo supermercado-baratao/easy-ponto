@@ -115,6 +115,24 @@ describe('getResolvePath', () => {
     )
   })
 
+  test('Takes the extra minutes to the punches of their month', () => {
+    expect(
+      getResolvePath(
+        {
+          key: 'extra-minutes:ana:2026-12',
+          type: 'extra-minutes',
+          user: { id: 'ana', name: 'Ana' },
+          month: '2026-12',
+          days: 3,
+          minutes: 18
+        },
+        true
+      )
+    ).toBe(
+      '/registros-de-ponto?funcionario=ana&inicio=2026-12-01&fim=2026-12-31'
+    )
+  })
+
   test('Takes the viewer to the punches of the month', () => {
     expect(getResolvePath(item, false)).toBe(
       '/registros-de-ponto?funcionario=ana&inicio=2026-12-01&fim=2026-12-31'

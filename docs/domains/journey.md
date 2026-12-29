@@ -38,6 +38,12 @@ The settings the calculation reads (tolerances, bands, regime) are in [journey s
 - The editor accepts the day ("Aceitar horário do dia", `schedule_acceptances`, one per employee and date, with an optional note up to `NOTE_MAX_LENGTH`): the alert leaves `journey.alerts` (and so the pending items), and the day shows "Horário aceito" in the "Alertas" column. It never changes the balance: the lateness is still discounted, and excusing it is a justification.
 - Only a day with the alert can be accepted, an accepted one only changes its note, and a day of a closed hours bank period can't change. A change asked in advance is the day adjustment of `/calendario`, which changes the schedule.
 
+## Extra minutes (#355)
+
+- Past the tolerance the whole time of the day counts (CLT, art. 58, § 1º; TST, Súmula 366), so punching a little before the entry or after the exit makes a few minutes of overtime that go unnoticed and add up over the month. The `extra-minutes` alert shows them on the workdays before today with even punches, from 1 minute up to `extra_minutes_limit`. Above it, it is ordinary overtime.
+- Only the unplanned overtime counts: the planned one (#300) and the schedule past a part-time contract are left out.
+- It never changes the calculation, and it can't be accepted like the off-schedule punches: the minutes were worked. Who repeats it is a [pending item](./pending-items.md).
+
 ## Legal limits (#139)
 
 - `findLegalAlerts` checks the limits of the CLT on the schedule and on the punches:

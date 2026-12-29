@@ -120,6 +120,12 @@ export const PENDING_ITEM_GROUPS: Record<
     title: 'Alertas das batidas',
     description: `Dias até ontem, dentro dos últimos ${PUNCH_ALERT_DAYS}, em que as batidas passam dos limites da CLT das regras da jornada (o intervalo, o descanso entre jornadas e as horas extras do dia) ou dos limites do tipo de contrato e do menor de 18 anos.`
   },
+  'extra-minutes': {
+    slug: 'minutos-extras',
+    title: 'Minutos extras fora da tolerância',
+    description:
+      'Funcionários que repetem, neste mês ou no anterior, dias com poucos minutos de hora extra não planejada, em geral por bater o ponto um pouco antes da entrada ou depois da saída. Conta os dias até ontem, dentro do período aberto do banco de horas, e começa por quem tem mais dias. Os minutos continuam contando como hora extra. O limite de minutos e o mínimo de dias ficam em Regras da jornada.'
+  },
   'odd-punches': {
     slug: 'batidas-impares',
     title: 'Batidas ímpares',
@@ -286,6 +292,12 @@ export const getPendingItemLabel = (
       return {
         title: item.user.name,
         description: `${dayjs(item.date).format('ddd, DD/MM')} · ${getAlertLabel(item.alert, limits)}`
+      }
+    }
+    case 'extra-minutes': {
+      return {
+        title: item.user.name,
+        description: `${formatSignatureMonth(item.month)} · ${item.days === 1 ? '1 dia' : `${item.days} dias`} · ${minutesToTime(item.minutes)} no total`
       }
     }
     case 'odd-punches': {
@@ -479,6 +491,9 @@ export const getResolvePath = (
     case 'unjustified-absence': {
       return getMonthRecordsPath(item.user.id, item.date)
     }
+    case 'extra-minutes': {
+      return getMonthRecordsPath(item.user.id, item.month)
+    }
     case 'vacation-deadline':
     case 'collective-vacation-start': {
       return `/ferias?${new URLSearchParams({ ano: item.date.slice(0, 4) }).toString()}`
@@ -502,11 +517,12 @@ export const getResolvePath = (
   }
 }
 
-// Nothing in the app fixes these (a punch alert is a day already worked), so their link only shows the
+// Nothing in the app fixes these (a punch alert and the extra minutes are days already worked), so their link only shows the
 // case, even to an editor
 const VIEW_ONLY_PENDING_ITEM_TYPES: ReadonlySet<TPendingItemType> = new Set([
   'unnamed-user',
-  'punch-alert'
+  'punch-alert',
+  'extra-minutes'
 ])
 
 export const getLinkText = (

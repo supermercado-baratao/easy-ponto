@@ -4,6 +4,7 @@ import { detectContractLimits } from './_utils/contract-limit'
 import { detectDeviceSwap } from './_utils/device-swap'
 import { detectDismissedOnDevice } from './_utils/dismissed-on-device'
 import { detectEmployeeRequests } from './_utils/employee-request'
+import { detectExtraMinutes } from './_utils/extra-minutes'
 import { detectHolidayLimits } from './_utils/holiday-limit'
 import { detectIncompleteContracts } from './_utils/incomplete-contract'
 import { detectOddPunches } from './_utils/odd-punches'
@@ -88,6 +89,10 @@ const PENDING_ITEM_DETECTORS: Record<
     detectScheduleAlerts
   ),
   'punch-alert': register(['allUsers', 'punchAlerts'], detectPunchAlerts),
+  'extra-minutes': register(
+    ['allUsers', 'extraMinutesDays', 'extraMinutesMinDays'],
+    detectExtraMinutes
+  ),
   'odd-punches': register(['allUsers', 'oddPunchDays'], detectOddPunches),
   'repeated-punch': register(
     ['allUsers', 'repeatedPunches'],

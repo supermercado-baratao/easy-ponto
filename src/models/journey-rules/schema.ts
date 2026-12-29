@@ -6,6 +6,8 @@ import {
   DAY_KINDS,
   getOvertimeBandFieldName,
   MAX_BREAK_SHIFT,
+  MAX_EXTRA_MINUTES,
+  MAX_EXTRA_MINUTES_DAYS,
   MAX_OVERTIME_PERCENTAGE,
   MAX_PAID_BREAK,
   MAX_TOLERANCE,
@@ -49,7 +51,30 @@ export const journeyRulesSchema = z
       .number({ error: 'Informe os minutos' })
       .int('Informe um número inteiro de minutos')
       .min(1, 'Informe pelo menos 1 minuto')
-      .max(MAX_PAID_BREAK, `Informe no máximo ${MAX_PAID_BREAK} minutos`)
+      .max(MAX_PAID_BREAK, `Informe no máximo ${MAX_PAID_BREAK} minutos`),
+    extraMinutesLimit: z
+      .string()
+      .trim()
+      .transform((value) => (value === '' ? null : Number(value)))
+      .pipe(
+        z
+          .number({ error: 'Informe os minutos' })
+          .int('Informe um número inteiro de minutos')
+          .min(1, 'Informe pelo menos 1 minuto ou deixe em branco')
+          .max(
+            MAX_EXTRA_MINUTES,
+            `Informe no máximo ${MAX_EXTRA_MINUTES} minutos`
+          )
+          .nullable()
+      ),
+    extraMinutesMinDays: z.coerce
+      .number({ error: 'Informe os dias' })
+      .int('Informe um número inteiro de dias')
+      .min(1, 'Informe pelo menos 1 dia')
+      .max(
+        MAX_EXTRA_MINUTES_DAYS,
+        `Informe no máximo ${MAX_EXTRA_MINUTES_DAYS} dias`
+      )
   })
   .refine(
     ({ punchTolerance, dailyTolerance }) =>

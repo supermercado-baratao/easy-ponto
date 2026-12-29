@@ -46,7 +46,9 @@ const toRulesSnapshot = (rules: JourneyRules | null): TAuditSnapshot | null =>
     minRestBetweenJourneys: rules.minRestBetweenJourneys,
     maxDailyOvertime: rules.maxDailyOvertime,
     maxBreakShift: rules.maxBreakShift,
-    maxPaidBreak: rules.maxPaidBreak
+    maxPaidBreak: rules.maxPaidBreak,
+    extraMinutesLimit: rules.extraMinutesLimit,
+    extraMinutesMinDays: rules.extraMinutesMinDays
   }
 
 const saveRules = async (

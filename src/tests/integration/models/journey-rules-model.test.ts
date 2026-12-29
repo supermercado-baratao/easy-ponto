@@ -51,7 +51,9 @@ describe('Journey Rules Model', () => {
         minRestBetweenJourneys: '12:00',
         maxDailyOvertime: '01:00',
         maxBreakShift: '30',
-        maxPaidBreak: '25'
+        maxPaidBreak: '25',
+        extraMinutesLimit: '',
+        extraMinutesMinDays: '5'
       },
       TEST_ACTOR
     )
@@ -65,7 +67,9 @@ describe('Journey Rules Model', () => {
       minRestBetweenJourneys: 720,
       maxDailyOvertime: 60,
       maxBreakShift: 30,
-      maxPaidBreak: 25
+      maxPaidBreak: 25,
+      extraMinutesLimit: null,
+      extraMinutesMinDays: 5
     })
     expect(await findRules(otherId)).toMatchObject(DEFAULT_JOURNEY_RULES)
   })

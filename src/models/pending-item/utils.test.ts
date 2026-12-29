@@ -94,6 +94,8 @@ const createContext = ({
   employeeRequests: [],
   timeSheetSignatures: [],
   punchAlerts: [],
+  extraMinutesDays: [],
+  extraMinutesMinDays: 3,
   oddPunchDays: [],
   unscheduledHolidays: [],
   isHoliday: () => false,
@@ -896,6 +898,45 @@ describe('detectOddPunches', () => {
         date: '2026-11-20',
         punches: 3
       }
+    ])
+    expect(items.every((item) => isDismissible(item))).toBe(true)
+  })
+})
+
+const createExtraMinutesDays = (
+  userId: string,
+  month: string,
+  days: number,
+  minutes = 6
+): { userId: string; date: string; minutes: number }[] =>
+  Array.from({ length: days }, (_, index) => ({
+    userId,
+    date: `${month}-0${index + 1}`,
+    minutes
+  }))
+
+describe('detectExtraMinutes', () => {
+  test('Groups the days by employee and month, from the ones who repeat the most', () => {
+    const items = detectPendingItems(
+      createContext({
+        allUsers: [
+          { ...ana, pis: '000000000001' },
+          { id: 'bia', name: 'Bia', pis: '000000000002' }
+        ],
+        extraMinutesDays: [
+          ...createExtraMinutesDays('ana', '2026-11', 3),
+          ...createExtraMinutesDays('ana', '2026-12', 2),
+          ...createExtraMinutesDays('bia', '2026-11', 4),
+          ...createExtraMinutesDays('bia', '2026-12', 3, 9),
+          ...createExtraMinutesDays('removed', '2026-12', 5)
+        ]
+      })
+    ).filter(({ type }) => type === 'extra-minutes')
+
+    expect(items).toMatchObject([
+      { key: 'extra-minutes:bia:2026-11', days: 4, minutes: 24 },
+      { key: 'extra-minutes:bia:2026-12', days: 3, minutes: 27 },
+      { key: 'extra-minutes:ana:2026-11', days: 3, minutes: 18 }
     ])
     expect(items.every((item) => isDismissible(item))).toBe(true)
   })

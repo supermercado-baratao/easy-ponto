@@ -232,6 +232,11 @@ const FIELDS: Record<string, TField> = {
     label: 'Alerta de pausa remunerada longa',
     format: 'minutes'
   },
+  extraMinutesLimit: {
+    label: 'Alerta de minutos extras',
+    format: 'minutes'
+  },
+  extraMinutesMinDays: { label: 'Dias com minutos extras no mês' },
   workday: { label: DAY_KIND_LABELS.workday },
   'day-off': { label: DAY_KIND_LABELS['day-off'] },
   holiday: { label: DAY_KIND_LABELS.holiday },

@@ -617,6 +617,7 @@ const calculateJourney = ({
     holidayTreatment: null,
     holidayRest: 0,
     alerts: [],
+    extraMinutes: 0,
     scheduleAcceptance,
     suppressedBreak: 0,
     suppressedRest: 0,
@@ -784,11 +785,10 @@ const calculateJourney = ({
   const punchTimes = joinGaps(pairs, paidBreaks)
     .flatMap(({ entry, exit }) => [entry, exit])
     .filter((time) => time !== null)
-  const balance =
-    (compensation === 0 &&
+  const withinTolerance =
+    compensation === 0 &&
     isWithinTolerance(punchTimes, scheduled, rules.journeyRules)
-      ? scheduleOvertime
-      : worked - due) + nursing
+  const balance = (withinTolerance ? scheduleOvertime : worked - due) + nursing
   const deficit = Math.max(0, -balance)
   const dueIntervals = subtractIntervals(
     scheduled,
@@ -823,9 +823,21 @@ const calculateJourney = ({
       ],
       rules.journeyRules.punchTolerance
     )
+  // Past the tolerance the whole time counts (CLT, art. 58, § 1º; TST, Súmula 366), so punching a little early
+  // or late every day adds up to hours nobody planned (#355)
+  const unplannedOvertime = withinTolerance ? 0 : balance - scheduleOvertime
+  const hasExtraMinutes =
+    date < today &&
+    !journey.hasOddPunches &&
+    unplannedOvertime > 0 &&
+    unplannedOvertime <= (rules.journeyRules.extraMinutesLimit ?? 0)
   return {
     ...workdayJourney,
-    alerts: offSchedulePunch ? ['off-schedule-punch'] : [],
+    alerts: [
+      ...(offSchedulePunch ? ['off-schedule-punch' as const] : []),
+      ...(hasExtraMinutes ? ['extra-minutes' as const] : [])
+    ],
+    extraMinutes: hasExtraMinutes ? unplannedOvertime : 0,
     expected: expected - nursing,
     nursing,
     ...deducted,

@@ -25,7 +25,8 @@ export const getAlertLabel = (
     punchTolerance
   }: TAlertLimits,
   // Of the day, which follows the regime in effect or the limit of its pattern (#334)
-  dailyLimit: number | null = null
+  dailyLimit: number | null = null,
+  extraMinutes = 0
 ): string => {
   switch (alert) {
     case 'long-lunch': {
@@ -56,6 +57,9 @@ export const getAlertLabel = (
     }
     case 'off-schedule-punch': {
       return `Batida fora do horário da escala (mais de ${formatHours(punchTolerance)})`
+    }
+    case 'extra-minutes': {
+      return `Minutos extras fora da tolerância (${formatHours(extraMinutes)})`
     }
     case 'off-schedule-break': {
       return `Intervalo fora do horário da escala (mais de ${formatHours(maxBreakShift)})`

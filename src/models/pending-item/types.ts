@@ -100,6 +100,14 @@ export type TPendingItem = { key: string } & (
       alert: TPunchAlert
     }
   | {
+      type: 'extra-minutes'
+      user: TPendingItemUser
+      // YYYY-MM
+      month: string
+      days: number
+      minutes: number
+    }
+  | {
       type: 'odd-punches'
       user: TPendingItemUser
       date: string
@@ -256,6 +264,10 @@ export type TPendingItemContext = {
   }[]
   // The alerts of the punches of the active employees, in the days of PUNCH_ALERT_DAYS
   punchAlerts: { userId: string; date: string; alerts: TPunchAlert[] }[]
+  // The days of the active employees with the extra-minutes alert, in the current month and the one before, from
+  // the start of the open hours bank period (#355)
+  extraMinutesDays: { userId: string; date: string; minutes: number }[]
+  extraMinutesMinDays: number
   // The calculated days of the active employees with odd punches, from the start of the open hours bank
   // period (or the days of PUNCH_ALERT_DAYS without a closing) to the day before today
   oddPunchDays: { userId: string; date: string; punches: number }[]

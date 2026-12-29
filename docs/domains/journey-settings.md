@@ -6,7 +6,7 @@ Scales, workloads, overtime and the rules of a collective agreement are the comp
 
 ## Journey rules
 
-- One row per company (`journey_rules`): the tolerances (per punch and per day, in minutes), the alert limits (the longest break, the longest stretch without a break, `max_break_shift` of the break map and `max_paid_break`) and the legal limits of the alerts (`min_break`, `min_rest_between_journeys`, `max_daily_overtime`, see [journey](./journey.md#legal-limits-139)). The daily limit is only the one of the regime (#334): two limits with the same default let a company change one and keep the alerts of the other.
+- One row per company (`journey_rules`): the tolerances (per punch and per day, in minutes), the alert limits (the longest break, the longest stretch without a break, `max_break_shift` of the break map and `max_paid_break`), the alert of the extra minutes (`extra_minutes_limit`, empty to turn it off, and `extra_minutes_min_days`, the days in a month that make a pending item, see [journey](./journey.md#extra-minutes-355)) and the legal limits of the alerts (`min_break`, `min_rest_between_journeys`, `max_daily_overtime`, see [journey](./journey.md#legal-limits-139)). The daily limit is only the one of the regime (#334): two limits with the same default let a company change one and keep the alerts of the other.
 - A company is created with the rules of the CLT (`DEFAULT_JOURNEY_RULES`), which a collective agreement may change.
 - A tolerance past the CLT's (5 minutes per punch and 10 a day, art. 58, § 1º) is accepted up to `MAX_TOLERANCE`, and the form warns that it depends on the collective agreement, since the TST still diverges on it.
 

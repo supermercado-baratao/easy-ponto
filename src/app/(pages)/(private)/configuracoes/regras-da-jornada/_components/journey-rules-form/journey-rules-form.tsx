@@ -28,6 +28,8 @@ import {
   LEGAL_DAILY_TOLERANCE,
   LEGAL_PUNCH_TOLERANCE,
   MAX_BREAK_SHIFT,
+  MAX_EXTRA_MINUTES,
+  MAX_EXTRA_MINUTES_DAYS,
   MAX_PAID_BREAK,
   MAX_TOLERANCE,
   MIN_BREAK_LIMIT
@@ -45,7 +47,9 @@ const toFormValues = (rules: JourneyRules): TJourneyRulesFormValues => ({
   minRestBetweenJourneys: minutesToTime(rules.minRestBetweenJourneys),
   maxDailyOvertime: minutesToTime(rules.maxDailyOvertime),
   maxBreakShift: String(rules.maxBreakShift),
-  maxPaidBreak: String(rules.maxPaidBreak)
+  maxPaidBreak: String(rules.maxPaidBreak),
+  extraMinutesLimit: String(rules.extraMinutesLimit ?? ''),
+  extraMinutesMinDays: String(rules.extraMinutesMinDays)
 })
 
 // Only warned about, never refused, so they start closed
@@ -53,7 +57,9 @@ const WARNING_FIELDS = [
   'maxLunch',
   'maxContinuousWork',
   'maxBreakShift',
-  'maxPaidBreak'
+  'maxPaidBreak',
+  'extraMinutesLimit',
+  'extraMinutesMinDays'
 ] as const
 
 const isAbove = (value: string | undefined, limit: number): boolean =>
@@ -256,6 +262,30 @@ export const JourneyRulesForm = ({
               description="Com as pausas remuneradas ligadas no regime de jornada, Registros de Ponto avisa da pausa mais longa que isso. A pausa continua paga inteira."
               defaultValue={values.maxPaidBreak}
               error={state.errors?.maxPaidBreak}
+            />
+            <FormField
+              layout="row"
+              name="extraMinutesLimit"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_EXTRA_MINUTES}
+              label="Alerta de minutos extras (minutos)"
+              description="Registros de Ponto avisa do dia com hora extra não planejada de até esse tempo, em geral de quem bate o ponto um pouco antes da entrada ou depois da saída. Os minutos continuam contando como hora extra. Deixe em branco para desligar o alerta."
+              defaultValue={values.extraMinutesLimit}
+              error={state.errors?.extraMinutesLimit}
+            />
+            <FormField
+              layout="row"
+              name="extraMinutesMinDays"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_EXTRA_MINUTES_DAYS}
+              label="Dias com minutos extras no mês"
+              description="Pendências lista o funcionário a partir desse número de dias com o alerta de minutos extras no mês."
+              defaultValue={values.extraMinutesMinDays}
+              error={state.errors?.extraMinutesMinDays}
             />
           </CollapsibleContent>
         </Collapsible>
