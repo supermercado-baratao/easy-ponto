@@ -42,20 +42,40 @@ export class SynchronizationNotRunningError extends KnownError {
 // IP, which only the editor can tell apart (#208)
 export class DeviceSwapPendingError extends ValidationError {
   constructor({
+    name,
     current,
     received
   }: {
+    name: string
     current: string | null
     received: string
   }) {
     super({
       message: current
-        ? `O agente encontrou outro relógio de ponto: o número de fabricação do relógio da empresa é ${current}, e o relógio respondeu ${received}.`
-        : `O agente encontrou um relógio de ponto diferente do relógio da empresa, de número de fabricação ${received}.`,
+        ? `O agente encontrou outro relógio de ponto no endereço de ${name}: o número de fabricação cadastrado é ${current}, e o relógio respondeu ${received}.`
+        : `O agente encontrou no endereço de ${name} um relógio que a empresa já usou, de número de fabricação ${received}.`,
       action:
         'Se o relógio foi trocado, confirme a troca em Configurações. Se não, confira o endereço IP do relógio.'
     })
     this.name = 'DeviceSwapPendingError'
+  }
+}
+
+export class DeviceSerialNumberTakenError extends ValidationError {
+  constructor({
+    name,
+    other,
+    serialNumber
+  }: {
+    name: string
+    other: string
+    serialNumber: string
+  }) {
+    super({
+      message: `O endereço de ${name} leva ao relógio ${other}, de número de fabricação ${serialNumber}, que já está cadastrado.`,
+      action: `Corrija o endereço IP de ${name} em Configurações ou desative um dos dois.`
+    })
+    this.name = 'DeviceSerialNumberTakenError'
   }
 }
 

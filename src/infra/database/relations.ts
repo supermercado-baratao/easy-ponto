@@ -4,10 +4,6 @@ import * as schema from './schema'
 
 export const relations = defineRelations(schema, (r) => ({
   companies: {
-    deviceCredentials: r.one.devicesCredentials({
-      from: r.companies.deviceCredentialsId,
-      to: r.devicesCredentials.id
-    }),
     journeyRules: r.one.journeyRules({
       from: r.companies.id,
       to: r.journeyRules.companyId

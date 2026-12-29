@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const companyReferenceSchema = z.object({
+const companyReferenceSchema = z.object({
   companyId: z.uuidv4()
 })
 
@@ -8,14 +8,20 @@ export const claimSchema = companyReferenceSchema.extend({
   executedBy: z.enum(['agent', 'server']).default('agent')
 })
 
-export const userCommandSchema = z.object({
-  companyId: z.uuidv4(),
+// The forms send an empty value for every active device
+export const deviceCommandSchema = companyReferenceSchema.extend({
+  deviceId: z
+    .union([z.literal(''), z.uuidv4()])
+    .optional()
+    .transform((deviceId) => deviceId || undefined)
+})
+
+export const userCommandSchema = deviceCommandSchema.extend({
   userId: z.uuidv4()
 })
 
-export const commandReferenceSchema = z.object({
-  companyId: z.uuidv4(),
-  id: z.uuidv4()
+export const commandReferencesSchema = companyReferenceSchema.extend({
+  ids: z.array(z.uuidv4()).min(1)
 })
 
 const failureSchema = z.object({

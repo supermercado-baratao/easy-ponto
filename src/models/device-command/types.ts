@@ -23,7 +23,9 @@ export type TAgentDeviceCommand = { id: string } & (
 )
 
 export type TDeviceCommandsClaim = {
-  connection: TDeviceConnection
+  // Null without a command to run
+  connection: TDeviceConnection | null
+  deviceId?: string
   commands: TAgentDeviceCommand[]
 }
 
@@ -44,10 +46,14 @@ export type TDeviceCommandSummary = Pick<
   | 'kind'
   | 'status'
   | 'userId'
+  | 'deviceId'
   | 'errorMessage'
   | 'errorAction'
   | 'requestedByName'
   | 'executedBy'
   | 'createdAt'
   | 'finishedAt'
->
+> & {
+  // Only for a company with several devices
+  deviceName: string | null
+}

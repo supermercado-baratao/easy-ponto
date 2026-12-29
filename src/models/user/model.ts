@@ -249,7 +249,8 @@ const assertPis = async (
   }
   // An employee who had none, like the ones of a clock that uses the CPF, may get one at any time (#340)
   if (!saved?.pis) return
-  if (saved.onDevice) {
+  const devices = await deviceRepository.findActiveByUserId(saved.id)
+  if (devices.length > 0) {
     throwFieldError(
       'pis',
       'Remova o funcionário do relógio antes de mudar o PIS',
@@ -281,10 +282,10 @@ const assertCpf = async (
       throwFieldError('cpf', 'Outro funcionário já tem esse CPF', cpf)
     }
   }
-  if (!saved?.cpf || !saved.onDevice) return
+  if (!saved?.cpf) return
   // The next synchronization would read the CPF the device has as another employee (#340)
-  const device = await deviceRepository.findCurrent(saved.companyId)
-  if (device?.identifier === 'cpf') {
+  const devices = await deviceRepository.findActiveByUserId(saved.id)
+  if (devices.some(({ identifier }) => identifier === 'cpf')) {
     throwFieldError(
       'cpf',
       'Remova o funcionário do relógio antes de mudar o CPF',

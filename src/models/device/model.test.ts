@@ -1,20 +1,33 @@
 import { describe, expect, test } from 'vitest'
 
-import type { DeviceCredentials } from '@/infra/database/types'
+import type { Device } from '@/infra/database/types'
 
-import { DeviceNotConfiguredError, UnsupportedDeviceModelError } from './errors'
+import {
+  DeviceConnectionMissingError,
+  UnsupportedDeviceModelError
+} from './errors'
 import { deviceModel } from './model'
+
+const device = {
+  name: 'Entrada',
+  model: 'unknown',
+  ip: '10.0.0.1',
+  login: 'admin',
+  password: 'secret'
+} as Device
 
 describe('Device Model', () => {
   describe('connect', () => {
     test('Refuses a device model without an adapter', () => {
-      expect(() =>
-        deviceModel.connect({ model: 'unknown' } as DeviceCredentials)
-      ).toThrow(UnsupportedDeviceModelError)
+      expect(() => deviceModel.connect(device)).toThrow(
+        UnsupportedDeviceModelError
+      )
     })
 
-    test('Refuses a company without a device', () => {
-      expect(() => deviceModel.connect(null)).toThrow(DeviceNotConfiguredError)
+    test('Refuses a device without an address', () => {
+      expect(() => deviceModel.connect({ ...device, ip: null })).toThrow(
+        DeviceConnectionMissingError
+      )
     })
   })
 })

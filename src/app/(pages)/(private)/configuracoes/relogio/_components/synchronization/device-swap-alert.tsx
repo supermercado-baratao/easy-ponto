@@ -24,6 +24,7 @@ import {
 import { Button } from '@/app/components/ui/shadcn/button'
 import { showActionError } from '@/app/utils/action-error'
 import type { TActionState } from '@/entry/action'
+import type { TDeviceSummary } from '@/models/device/types'
 
 import { confirmDeviceSwap, rejectDeviceSwap } from './actions'
 import { DEVICES_TABLE_ID } from './utils'
@@ -104,35 +105,38 @@ const AnswerButton = ({
 }
 
 export const DeviceSwapAlert = ({
-  currentSerialNumber,
-  pendingSerialNumber,
+  device,
   usersWithoutCpf
 }: {
-  currentSerialNumber: string | null
-  pendingSerialNumber: string
+  device: TDeviceSummary
   usersWithoutCpf: string[]
 }) => {
   const [pending, setPending] = useState(false)
-  const serialNumber = <span className="font-mono">{pendingSerialNumber}</span>
+  const { id, name, serialNumber: currentSerialNumber } = device
+  const serialNumber = (
+    <span className="font-mono">{device.pendingSerialNumber}</span>
+  )
 
   return (
     <Alert variant="warning" role="status">
       <TriangleAlert aria-hidden="true" />
-      <AlertTitle>O agente encontrou outro relógio de ponto</AlertTitle>
+      <AlertTitle>
+        O agente encontrou outro relógio no endereço de {name}
+      </AlertTitle>
       <AlertDescription>
         <p>
           O relógio que respondeu tem o número de fabricação {serialNumber}
           {currentSerialNumber ? (
             <>
-              , e o relógio da empresa é o{' '}
+              , e o cadastrado é o{' '}
               <span className="font-mono">{currentSerialNumber}</span>.
             </>
           ) : (
-            '.'
+            ', que a empresa já usou.'
           )}{' '}
           Se o relógio foi trocado, confirme a troca. Se não, confira o endereço
-          IP do relógio e recuse. As sincronizações ficam recusadas até você
-          confirmar ou recusar a troca.
+          IP do relógio e recuse. As sincronizações deste relógio ficam
+          recusadas até você confirmar ou recusar a troca.
         </p>
         {usersWithoutCpf.length > 0 && (
           <>
@@ -154,14 +158,14 @@ export const DeviceSwapAlert = ({
             title="Confirmar a troca do relógio?"
             description={
               <>
-                O relógio {serialNumber} passa a ser o da empresa. O registro
-                (NSR) recomeça no relógio novo, então a próxima sincronização lê
-                as batidas dele a partir da data de início. As batidas do
-                relógio anterior continuam salvas, e o AFD dele ainda pode ser
-                importado.
+                O relógio {serialNumber} passa a ser {name}, e o anterior fica
+                desativado. Um relógio novo é lido a partir da data de início, e
+                um que a empresa já usou continua do último registro recebido
+                (NSR). As batidas do relógio anterior continuam salvas, e o AFD
+                dele ainda pode ser importado.
               </>
             }
-            answer={confirmDeviceSwap}
+            answer={() => confirmDeviceSwap(id)}
             successMessage="Troca do relógio confirmada!"
             disabled={pending}
             onPendingChange={setPending}
@@ -171,13 +175,13 @@ export const DeviceSwapAlert = ({
             title="Recusar a troca do relógio?"
             description={
               <>
-                O relógio da empresa continua o mesmo. Recuse depois de corrigir
-                o endereço IP na seção Conexão: se o agente ainda encontrar o
-                relógio {serialNumber}, a próxima sincronização pede a
-                confirmação de novo.
+                O relógio {name} continua o mesmo. Recuse depois de corrigir o
+                endereço IP dele: se o agente ainda encontrar o relógio{' '}
+                {serialNumber}, a próxima sincronização pede a confirmação de
+                novo.
               </>
             }
-            answer={rejectDeviceSwap}
+            answer={() => rejectDeviceSwap(id)}
             successMessage="Troca do relógio recusada!"
             variant="outline"
             disabled={pending}

@@ -15,7 +15,6 @@ import {
   authAccounts,
   authUsers,
   devices,
-  devicesCredentials,
   holidays,
   members
 } from '@/infra/database/schema'
@@ -23,8 +22,9 @@ import type { Device } from '@/infra/database/types'
 import { minutesToTime } from '@/infra/time'
 import { accountModel } from '@/models/account/model'
 import { companyModel } from '@/models/company/model'
+import { deviceModel } from '@/models/device/model'
+import type { TDeviceCreateData } from '@/models/device/types'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
-import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { journeyRegimeModel } from '@/models/journey-regime/model'
 import {
   getDiscountedReasons,
@@ -41,6 +41,7 @@ import { mapParsedAfdToPunchRecordCreateMany } from '@/models/synchronization/_u
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
+import { deviceRepository } from '@/repositories/device-repository'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
 
 import { deviceUsers } from './_mocks/device-users'
@@ -76,7 +77,7 @@ const clearDatabase = async () => {
   }
 
   await database.execute(sql`
-    TRUNCATE auth_users, companies, devices_credentials, devices_sessions, punch_records, users CASCADE
+    TRUNCATE auth_users, companies, punch_records, users CASCADE
   `)
 }
 
@@ -90,28 +91,38 @@ const createCompanyData = () => ({
   registration: faker.string.numeric(12)
 })
 
-// The whole AFD of the device, as the company sees it in development
-const REAL_DATA_START_DATE = '2000-01-01'
+// Before any punch, so the start date never leaves one out
+const SYNC_START_DATE = '2000-01-01'
+
+// A device the editor added, which the agent didn't reach yet
+const registerDevice = async ({
+  companyId,
+  ...data
+}: { companyId: string } & Partial<TDeviceCreateData>): Promise<
+  TDeviceCreateData & { id: string }
+> => {
+  const input = {
+    companyId,
+    name: 'Entrada',
+    model: DEFAULT_DEVICE_MODEL,
+    ip: faker.internet.ipv4(),
+    login: faker.internet.username(),
+    password: faker.internet.password(),
+    syncStartDate: SYNC_START_DATE,
+    ...data
+  }
+  const { id } = await deviceModel.create(input, TEST_ACTOR)
+  return { ...input, id }
+}
 
 const populateDatabaseWithRealData = async () => {
   const { company } = await accountModel.setup(MOCKED_SETUP)
-  await deviceCredentialsModel.upsert(
-    {
-      model: DEFAULT_DEVICE_MODEL,
-      companyId: company.id,
-      ip: process.env.DEVICE_IP!,
-      login: process.env.DEVICE_LOGIN!,
-      password: process.env.DEVICE_PASSWORD!
-    },
-    TEST_ACTOR
-  )
-  await synchronizationModel.saveStartDate(
-    {
-      companyId: company.id,
-      syncStartDate: REAL_DATA_START_DATE
-    },
-    TEST_ACTOR
-  )
+  await registerDevice({
+    companyId: company.id,
+    ip: process.env.DEVICE_IP!,
+    login: process.env.DEVICE_LOGIN!,
+    password: process.env.DEVICE_PASSWORD!
+  })
   await synchronizationModel.synchronize({
     companyId: company.id,
     origin: 'manual'
@@ -119,27 +130,20 @@ const populateDatabaseWithRealData = async () => {
   await synchronizationModel.synchronizeCompany({ companyId: company.id })
 }
 
-// A device the agent already reached, so the punches of the AFD have one to belong to. With the credentials,
-// it is the current device of the company
+// A device the agent already reached, so the punches of the AFD have one to belong to
 const createDevice = async ({
   companyId,
-  serialNumber = faker.string.numeric(17),
-  deviceCredentialsId
+  name,
+  serialNumber = faker.string.numeric(17)
 }: {
   companyId: string
+  name?: string
   serialNumber?: string | null
-  deviceCredentialsId?: string
 }): Promise<Device> => {
   const [device] = await database
     .insert(devices)
-    .values({ companyId, model: DEFAULT_DEVICE_MODEL, serialNumber })
+    .values({ companyId, name, model: DEFAULT_DEVICE_MODEL, serialNumber })
     .returning()
-  if (deviceCredentialsId) {
-    await database
-      .update(devicesCredentials)
-      .set({ deviceId: device.id })
-      .where(eq(devicesCredentials.id, deviceCredentialsId))
-  }
   return device
 }
 
@@ -223,16 +227,6 @@ const populateDatabaseWithMockedData = async () => {
   const { company: createdCompany } = await accountModel.setup(MOCKED_SETUP)
   // The E2E tests add the holidays they expect, the national ones from the button
   await removeHolidays(createdCompany.id)
-  const deviceCredentials = await deviceCredentialsModel.upsert(
-    {
-      model: DEFAULT_DEVICE_MODEL,
-      companyId: createdCompany.id,
-      ip: faker.internet.ipv4(),
-      login: faker.internet.username(),
-      password: faker.internet.password()
-    },
-    TEST_ACTOR
-  )
   const company = await companyModel.save({
     ...createCompanyData(),
     name: MOCKED_ADMIN.companyName,
@@ -241,12 +235,12 @@ const populateDatabaseWithMockedData = async () => {
   await createOvertimeBands(company.id)
   await userModel.createMany(mapDeviceUserToUser(deviceUsers, company.id))
   // Without a serial number, like a device the agent never reached, which the E2E tests of the AFD import expect
-  const device = await createDevice({
-    companyId: company.id,
-    serialNumber: null,
-    deviceCredentialsId: deviceCredentials.id
-  })
+  const device = await registerDevice({ companyId: company.id })
   const users = await userModel.findManyByCompanyId(company.id)
+  await deviceRepository.replaceUsers(
+    device.id,
+    users.map(({ id }) => id)
+  )
   await punchRecordModel.createManyExistentsInAfd(
     mapParsedAfdToPunchRecordCreateMany(parsedAfd, {
       companyId: company.id,
@@ -256,7 +250,7 @@ const populateDatabaseWithMockedData = async () => {
   )
 
   return {
-    deviceCredentials,
+    device,
     company
   }
 }
@@ -403,6 +397,7 @@ const orchestrator = {
   createCompanyData,
   populateDatabaseWithRealData,
   createDevice,
+  registerDevice,
   createOvertimeBands,
   removeHolidays,
   enableHoursBank,

@@ -5,6 +5,8 @@ import { SYNCHRONIZATION_INTERVAL_HOURS } from '@/models/synchronization/utils'
 // The swap alert leaves the page after the editor answers it, so the focus moves to the table of the devices
 export const DEVICES_TABLE_ID = 'company-devices'
 
+export const ADD_DEVICE_BUTTON_ID = 'add-device'
+
 export const RECENT_HISTORY_LENGTH = 5
 
 const ENV_CHECK =

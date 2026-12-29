@@ -1,5 +1,12 @@
-import type { DeviceCredentials } from '@/infra/database/types'
+import type { z } from 'zod'
 
+import type { Device } from '@/infra/database/types'
+
+import type {
+  createSchema,
+  deviceReferenceSchema,
+  updateSchema
+} from './schema'
 import type { DEVICE_IDENTIFIERS, DEVICE_MODELS } from './utils'
 
 export type TDeviceModel = (typeof DEVICE_MODELS)[number]
@@ -68,9 +75,38 @@ export type TDeviceAdapter = {
 }
 
 // What an adapter needs to reach the device: the agent at the store gets only this from the app (#196)
-export type TDeviceConnection = Pick<
-  DeviceCredentials,
-  'model' | 'ip' | 'login' | 'password'
+export type TDeviceConnection = Record<
+  'model' | 'ip' | 'login' | 'password',
+  string
+>
+
+export type TDeviceReference = z.infer<typeof deviceReferenceSchema>
+
+export type TDeviceCreateData = z.infer<typeof createSchema>
+
+// The password stays the saved one when it is left empty
+export type TDeviceUpdateData = Omit<
+  z.infer<typeof updateSchema>,
+  'password'
+> & {
+  password?: string
+}
+
+// What the pages show of a device, without its password and session (#54)
+export type TDeviceSummary = Pick<
+  Device,
+  | 'id'
+  | 'name'
+  | 'model'
+  | 'ip'
+  | 'login'
+  | 'serialNumber'
+  | 'pendingSerialNumber'
+  | 'syncStartDate'
+  | 'lastNsr'
+  | 'activatedAt'
+  | 'deactivatedAt'
+  | 'updatedAt'
 >
 
 // The server keeps the session of the device in the database and the agent at the store in memory,

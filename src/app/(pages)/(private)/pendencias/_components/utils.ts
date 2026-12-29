@@ -55,12 +55,12 @@ export const PENDING_ITEM_GROUPS: Record<
     slug: 'troca-do-relogio',
     title: 'Troca do relógio',
     description:
-      'O agente de sincronização encontrou um relógio de ponto diferente do relógio da empresa, e as sincronizações são recusadas até a troca ser confirmada ou recusada.'
+      'O agente de sincronização encontrou um relógio de ponto diferente do cadastrado no endereço, e as sincronizações dele são recusadas até a troca ser confirmada ou recusada.'
   },
   'overdue-synchronization': {
     slug: 'sincronizacao',
     title: 'Sincronização com o relógio',
-    description: `O relógio de ponto não sincroniza com sucesso há mais de ${OVERDUE_SYNCHRONIZATION_HOURS} horas: as batidas desse tempo ainda não chegaram. Confira o erro da última sincronização e se o agente de sincronização está ligado na loja.`
+    description: `Relógios de ponto que não sincronizam com sucesso há mais de ${OVERDUE_SYNCHRONIZATION_HOURS} horas: as batidas desse tempo ainda não chegaram. Confira o erro da última sincronização e se o agente de sincronização está ligado na loja.`
   },
   'employee-request': {
     slug: 'solicitacoes',
@@ -124,6 +124,11 @@ export const PENDING_ITEM_GROUPS: Record<
     slug: 'batidas-impares',
     title: 'Batidas ímpares',
     description: `Dias até ontem com um número ímpar de batidas, em geral uma batida esquecida, desde o início do período aberto do banco de horas (sem banco de horas, nos últimos ${PUNCH_ALERT_DAYS} dias): o par sem a saída não conta como horas trabalhadas. Inclua a batida que falta ou desconsidere a que sobra, ou dispense a pendência se o dia estiver certo.`
+  },
+  'repeated-punch': {
+    slug: 'batidas-repetidas',
+    title: 'Batidas repetidas',
+    description: `Batidas do mesmo funcionário no mesmo minuto em mais de um relógio, desde o início do período aberto do banco de horas (sem banco de horas, nos últimos ${PUNCH_ALERT_DAYS} dias). As duas ficam guardadas e entram no cálculo do dia até você desconsiderar uma delas.`
   },
   'unscheduled-holiday': {
     slug: 'feriados-sem-escala',
@@ -206,12 +211,12 @@ export const getPendingItemLabel = (
     case 'device-swap': {
       return {
         title: 'Outro relógio encontrado',
-        description: `Número de fabricação ${item.serialNumber}`
+        description: `${item.deviceName} · número de fabricação ${item.serialNumber}`
       }
     }
     case 'overdue-synchronization': {
       return {
-        title: 'Batidas desatualizadas',
+        title: `Batidas de ${item.deviceName} desatualizadas`,
         description: item.lastSucceededAt
           ? `Última sincronização com sucesso em ${formatSynchronizationTime(item.lastSucceededAt)}`
           : 'Nenhuma sincronização com sucesso até agora'
@@ -287,6 +292,12 @@ export const getPendingItemLabel = (
       return {
         title: item.user.name,
         description: `${dayjs(item.date).format('ddd, DD/MM')} · ${item.punches === 1 ? '1 batida' : `${item.punches} batidas`}`
+      }
+    }
+    case 'repeated-punch': {
+      return {
+        title: item.user.name,
+        description: `${dayjs(item.date).format('ddd, DD/MM')} às ${minutesToTime(item.time)} · ${item.deviceNames.join(' e ')}`
       }
     }
     case 'unscheduled-holiday': {
@@ -464,6 +475,7 @@ export const getResolvePath = (
     }
     case 'punch-alert':
     case 'odd-punches':
+    case 'repeated-punch':
     case 'unjustified-absence': {
       return getMonthRecordsPath(item.user.id, item.date)
     }

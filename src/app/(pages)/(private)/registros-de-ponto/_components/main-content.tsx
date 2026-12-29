@@ -28,16 +28,17 @@ import type {
   TPunchRecordHistoryEvent,
   TPunchRecordPeriod
 } from '@/models/punch-record/types'
-import type { TSynchronizationSummary } from '@/models/synchronization/types'
 
 import { PeriodFilter } from './period-filter/period-filter'
 import { SynchronizationButton } from './synchronization-button/synchronization-button'
-import { SynchronizationStatus } from './synchronization-status'
+import {
+  SynchronizationStatus,
+  type TDeviceSynchronization
+} from './synchronization-status'
 import { UserHeader } from './user-header/user-header'
 
 export const MainContent = ({
-  hasDevice,
-  synchronization,
+  synchronizations,
   users,
   user,
   period,
@@ -53,8 +54,7 @@ export const MainContent = ({
   bulkJustification,
   canEdit
 }: {
-  hasDevice: boolean
-  synchronization: TSynchronizationSummary | null
+  synchronizations: TDeviceSynchronization[]
   users: User[]
   user: User | null
   period: TPunchRecordPeriod
@@ -84,13 +84,20 @@ export const MainContent = ({
             types={justificationTypes}
           />
         )}
-        {canEdit && hasDevice && <SynchronizationButton />}
+        {canEdit && synchronizations.length > 0 && (
+          <SynchronizationButton
+            devices={synchronizations.map(({ device: { id, name } }) => ({
+              id,
+              name
+            }))}
+          />
+        )}
       </div>
     </Header>
     <_MainContent className="flex flex-col gap-6">
-      {synchronization && (
+      {synchronizations.length > 0 && (
         <SynchronizationStatus
-          synchronization={synchronization}
+          synchronizations={synchronizations}
           canEdit={canEdit}
         />
       )}

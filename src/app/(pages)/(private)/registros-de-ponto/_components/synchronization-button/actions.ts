@@ -39,13 +39,19 @@ export const checkSynchronization = async (
     company: { id: companyId }
   } = await requireEditor()
   return await handleAction(async () => {
-    const synchronization = await synchronizationModel.findRequest({
+    const synchronizations = await synchronizationModel.findRequest({
       companyId,
       requestId
     })
-    if (!synchronization) return null
-    const { status, savedRecords, errorMessage, errorAction } = synchronization
-    if (status !== 'running') refresh()
-    return { status, savedRecords, errorMessage, errorAction }
+    if (synchronizations.some(({ status }) => status !== 'running')) refresh()
+    return synchronizations.map(
+      ({ deviceId, status, savedRecords, errorMessage, errorAction }) => ({
+        deviceId,
+        status,
+        savedRecords,
+        errorMessage,
+        errorAction
+      })
+    )
   })
 }

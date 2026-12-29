@@ -58,8 +58,9 @@ const createContext = ({
     Partial<TContextUser>)[]
 } = {}): TPendingItemContext => ({
   today: TODAY,
-  company: { deviceCredentialsId: 'device', cpfCnpj: '12345678000190' },
-  synchronization: null,
+  company: { hasDevice: true, cpfCnpj: '12345678000190' },
+  synchronizations: [],
+  repeatedPunches: [],
   overtimeBands: [
     { dayKind: 'workday' },
     { dayKind: 'day-off' },
@@ -200,7 +201,7 @@ describe('detectPendingItems', () => {
     expect(
       detectPendingItems(
         createContext({
-          company: { deviceCredentialsId: null, cpfCnpj: null },
+          company: { hasDevice: false, cpfCnpj: null },
           overtimeBands: []
         })
       )
@@ -222,28 +223,41 @@ describe('detectPendingItems', () => {
     expect(
       detectPendingItems(
         createContext({
-          synchronization: {
-            lastSucceededAt,
-            since: lastSucceededAt,
-            now,
-            pendingSerialNumber: null
-          }
+          synchronizations: [
+            {
+              device: {
+                id: 'entrance',
+                name: 'Entrada',
+                pendingSerialNumber: null
+              },
+              lastSucceededAt,
+              since: lastSucceededAt,
+              now
+            }
+          ]
         })
       )
     ).toEqual([
       {
-        key: 'overdue-synchronization',
+        key: 'overdue-synchronization:entrance',
         type: 'overdue-synchronization',
+        deviceName: 'Entrada',
         lastSucceededAt
       }
     ])
     const recent = createContext({
-      synchronization: {
-        lastSucceededAt: new Date('2026-12-01T13:00:00Z'),
-        since: lastSucceededAt,
-        now,
-        pendingSerialNumber: null
-      }
+      synchronizations: [
+        {
+          device: {
+            id: 'entrance',
+            name: 'Entrada',
+            pendingSerialNumber: null
+          },
+          lastSucceededAt: new Date('2026-12-01T13:00:00Z'),
+          since: lastSucceededAt,
+          now
+        }
+      ]
     })
     expect(detectPendingItems(recent)).toEqual([])
   })
@@ -253,23 +267,52 @@ describe('detectPendingItems', () => {
 
     const items = detectPendingItems(
       createContext({
-        synchronization: {
-          lastSucceededAt: now,
-          since: now,
-          now,
-          pendingSerialNumber: '00000000000000007'
-        }
+        synchronizations: [
+          {
+            device: {
+              id: 'entrance',
+              name: 'Entrada',
+              pendingSerialNumber: '00000000000000007'
+            },
+            lastSucceededAt: now,
+            since: now,
+            now
+          }
+        ]
       })
     )
 
     expect(items).toEqual([
       {
-        key: 'device-swap',
+        key: 'device-swap:entrance',
         type: 'device-swap',
+        deviceName: 'Entrada',
         serialNumber: '00000000000000007'
       }
     ])
     expect(items.map((item) => isDismissible(item))).toEqual([false])
+  })
+
+  test('Asks which punch counts when two devices recorded the same one', () => {
+    const context = createContext({
+      allUsers: [{ ...ana, pis: '012345678901' }],
+      repeatedPunches: [
+        {
+          userId: 'ana',
+          datetime: new Date('2026-11-30T07:27:00Z'),
+          deviceNames: ['Entrada', 'Depósito']
+        }
+      ]
+    })
+
+    expect(detectPendingItems(context)).toContainEqual({
+      key: 'repeated-punch:ana:2026-11-30T07-27',
+      type: 'repeated-punch',
+      user: { id: 'ana', name: ana.name },
+      date: '2026-11-30',
+      time: 447,
+      deviceNames: ['Entrada', 'Depósito']
+    })
   })
 
   test('Lists the employees without a schedule in effect today', () => {
@@ -476,7 +519,7 @@ describe('detectPendingItems', () => {
   test('Keeps the setup first, then the employees without a schedule and the schedule alerts', () => {
     const items = detectPendingItems(
       createContext({
-        company: { deviceCredentialsId: null, cpfCnpj: '12345678000190' },
+        company: { hasDevice: false, cpfCnpj: '12345678000190' },
         users: [ana, bruno],
         shiftDays: [
           {

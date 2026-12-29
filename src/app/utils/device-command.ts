@@ -49,6 +49,15 @@ export const getDeviceCommandKindLabel = (kind: string): string =>
 export const getDeviceCommandStatusLabel = (status: string): string =>
   DEVICE_COMMAND_STATUS_LABELS[status as TDeviceCommandStatus] ?? status
 
+export const getDeviceNames = (
+  devices: { id: string; name: string }[],
+  ids: string[]
+): string =>
+  devices
+    .filter(({ id }) => ids.includes(id))
+    .map(({ name }) => name)
+    .join(', ')
+
 const EXECUTOR_LABELS: Record<
   NonNullable<TDeviceCommandSummary['executedBy']>,
   string

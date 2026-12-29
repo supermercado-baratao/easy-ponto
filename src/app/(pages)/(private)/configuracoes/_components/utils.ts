@@ -14,7 +14,10 @@ import { minutesToTime } from '@/infra/time'
 import { selectRegimeVersionInEffect } from '@/models/journey-regime/utils'
 import { DAY_KINDS, hasOvertimeBands } from '@/models/journey-rules/utils'
 import type { TSigningCertificateSummary } from '@/models/signing-certificate/types'
-import type { TSynchronizationSummary } from '@/models/synchronization/types'
+import type {
+  TSynchronizationStatusSummary,
+  TSynchronizationSummary
+} from '@/models/synchronization/types'
 import {
   isSynchronizationOverdue,
   SYNCHRONIZATION_INTERVAL_HOURS
@@ -35,6 +38,15 @@ export const AGENT_STATE_LABELS: Record<TAgentState, string> = {
   failed: 'Última sincronização falhou',
   overdue: 'Agente sem sincronizar',
   ok: 'Agente funcionando'
+}
+
+export const DEVICE_STATE_LABELS: Record<TAgentState, string> = {
+  'no-token': 'Sem token',
+  waiting: 'Aguardando',
+  running: 'Sincronizando',
+  failed: 'Falhou',
+  overdue: 'Sem sincronizar',
+  ok: 'Funcionando'
 }
 
 // A failure comes before the overdue warning, so the editor reads the error the agent reported. Without
@@ -58,6 +70,21 @@ export const getAgentState = ({
     return 'overdue'
   return 'ok'
 }
+
+// What needs the editor comes first: one device that fails isn't hidden by the ones that work (#346)
+const AGENT_STATE_PRIORITY: TAgentState[] = [
+  'no-token',
+  'failed',
+  'overdue',
+  'running',
+  'waiting',
+  'ok'
+]
+
+export const getCompanyAgentState = (
+  states: TAgentState[]
+): TAgentState | null =>
+  AGENT_STATE_PRIORITY.find((state) => states.includes(state)) ?? null
 
 export const isAgentWarning = (state: TAgentState): boolean =>
   state !== 'ok' && state !== 'running'
@@ -105,25 +132,34 @@ const summarizeCertificate = (
     : { text: `Certificado válido até ${validUntil}` }
 }
 
-const summarizeDevice = (
-  agentState: TAgentState | null,
-  status: TSynchronizationSummary | null
-): TSummaryItem[] => {
-  if (!agentState || !status)
-    return [{ text: 'Relógio não cadastrado', warning: true }]
-  const state = {
-    text: AGENT_STATE_LABELS[agentState],
-    warning: isAgentWarning(agentState)
-  }
-  if (agentState === 'waiting') return [state]
-  return [
-    state,
-    {
-      text: status.lastSucceededAt
-        ? `Última sincronização em ${formatSynchronizationTime(status.lastSucceededAt)}`
-        : 'Nenhuma sincronização com sucesso'
+export type TDeviceState = {
+  state: TAgentState
+  status: TSynchronizationStatusSummary
+}
+
+const describeLastSuccess = ({
+  lastSucceededAt
+}: TSynchronizationSummary): string =>
+  lastSucceededAt
+    ? `Última sincronização em ${formatSynchronizationTime(lastSucceededAt)}`
+    : 'Nenhuma sincronização com sucesso'
+
+const summarizeDevices = (devices: TDeviceState[]): TSummaryItem[] => {
+  const agentState = getCompanyAgentState(devices.map(({ state }) => state))
+  if (!agentState) return [{ text: 'Relógio não cadastrado', warning: true }]
+  if (agentState === 'no-token' || devices.length === 1) {
+    const summary = {
+      text: AGENT_STATE_LABELS[agentState],
+      warning: isAgentWarning(agentState)
     }
-  ]
+    return agentState === 'waiting'
+      ? [summary]
+      : [summary, { text: describeLastSuccess(devices[0].status) }]
+  }
+  return devices.map(({ state, status }) => ({
+    text: `${status.device.name}: ${DEVICE_STATE_LABELS[state].toLowerCase()}`,
+    warning: isAgentWarning(state)
+  }))
 }
 
 // The regime is the legal ceiling each shift pattern is checked against, not a schedule, and the version in
@@ -150,18 +186,16 @@ const summarizeRegime = (
 export const getSectionSummaries = ({
   company,
   certificate,
-  agentState,
-  status,
+  devices,
   journeyRules,
   overtimeBands,
   regimeVersions,
   today,
   now
 }: {
-  company: Pick<Company, 'cpfCnpj' | 'deviceCredentialsId'>
+  company: Pick<Company, 'cpfCnpj'>
   certificate: TSigningCertificateSummary | null
-  agentState: TAgentState | null
-  status: TSynchronizationSummary | null
+  devices: TDeviceState[]
   journeyRules: Pick<
     JourneyRules,
     'punchTolerance' | 'dailyTolerance' | 'minBreak'
@@ -184,7 +218,7 @@ export const getSectionSummaries = ({
   {
     title: 'Relógio de ponto',
     path: SETTINGS_PATHS.device,
-    items: summarizeDevice(agentState, status)
+    items: summarizeDevices(devices)
   },
   {
     title: 'Regras da jornada',
@@ -215,9 +249,10 @@ export const getSectionSummaries = ({
     path: SETTINGS_PATHS.import,
     items: [
       {
-        text: company.deviceCredentialsId
-          ? 'Relatório do sistema anterior, para a migração'
-          : 'Disponível depois de cadastrar o relógio'
+        text:
+          devices.length > 0
+            ? 'Relatório do sistema anterior, para a migração'
+            : 'Disponível depois de cadastrar o relógio'
       }
     ]
   }

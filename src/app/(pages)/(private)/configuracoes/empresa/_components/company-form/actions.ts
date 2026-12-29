@@ -34,19 +34,20 @@ export const save = async (
   return { ...result, values }
 }
 
-export const loadDeviceChanges = async (): Promise<
-  TActionState<TCompanyChange[]>
-> => {
+export const loadDeviceChanges = async (
+  deviceId?: string
+): Promise<TActionState<TCompanyChange[]>> => {
   const {
     company: { id: companyId }
   } = await requireEditor()
   return await handleAction(() =>
-    synchronizationModel.loadCompanyChanges({ companyId })
+    synchronizationModel.loadCompanyChanges({ companyId, deviceId })
   )
 }
 
 export const synchronizeFromDevice = async (
-  fields: TDeviceCompanyField[]
+  fields: TDeviceCompanyField[],
+  deviceId?: string
 ): Promise<TActionState<Company>> => {
   const {
     company: { id: companyId }
@@ -54,6 +55,7 @@ export const synchronizeFromDevice = async (
   return await handleAction(async () => {
     const data = await synchronizationModel.synchronizeCompany({
       companyId,
+      deviceId,
       fields
     })
     refresh()
@@ -61,12 +63,14 @@ export const synchronizeFromDevice = async (
   })
 }
 
-export const sendToDevice = async (): Promise<TDeviceCommandState> => {
+export const sendToDevice = async (
+  deviceId?: string
+): Promise<TDeviceCommandState> => {
   const { company, actor } = await requireEditor()
   const result = await handleAction(
     async () =>
       await deviceCommandModel.requestSaveCompany(
-        { companyId: company.id },
+        { companyId: company.id, deviceId },
         actor
       )
   )

@@ -2,10 +2,13 @@ import type * as schema from './schema'
 
 export type AuditEvent = typeof schema.auditEvents.$inferSelect
 export type AuthUser = typeof schema.authUsers.$inferSelect
-export type Company = typeof schema.companies.$inferSelect
+// Without the column the next release drops (#346)
+export type Company = Omit<
+  typeof schema.companies.$inferSelect,
+  'deviceCredentialsId'
+>
 export type Device = typeof schema.devices.$inferSelect
-export type DeviceCredentials = typeof schema.devicesCredentials.$inferSelect
-export type DeviceSession = typeof schema.devicesSessions.$inferSelect
+export type DeviceUser = typeof schema.deviceUsers.$inferSelect
 export type Holiday = typeof schema.holidays.$inferSelect
 export type HoursBankAdjustment =
   typeof schema.hoursBankAdjustments.$inferSelect
@@ -73,7 +76,8 @@ export type SalaryAbsence = typeof schema.salaryAbsences.$inferSelect
 export type ShiftAssignment = typeof schema.shiftAssignments.$inferSelect
 export type NursingBreakPeriod = typeof schema.nursingBreakPeriods.$inferSelect
 export type StandbyPeriod = typeof schema.standbyPeriods.$inferSelect
-export type User = typeof schema.users.$inferSelect
+// Without the column the next release drops (#346)
+export type User = Omit<typeof schema.users.$inferSelect, 'onDevice'>
 export type UserEmployment = typeof schema.userEmployments.$inferSelect
 export type UserGroup = typeof schema.userGroups.$inferSelect
 export type UserGroupMember = typeof schema.userGroupMembers.$inferSelect
@@ -106,7 +110,6 @@ export type TUserInputData = Omit<
   | 'contractWeeklyMinutes'
   | 'birthDate'
   | 'paidBreakExempt'
-  | 'onDevice'
 > &
   Partial<
     Pick<
@@ -121,16 +124,11 @@ export type TUserInputData = Omit<
       | 'contractWeeklyMinutes'
       | 'birthDate'
       | 'paidBreakExempt'
-      | 'onDevice'
     >
   >
 
-export type TCompanyWithDeviceCredentials = Company & {
-  deviceCredentials: DeviceCredentials | null
-}
-
 export type TMemberWithCompany = Member & {
-  company: TCompanyWithDeviceCredentials
+  company: Company
 }
 
 export type TMemberWithUser = Member & {

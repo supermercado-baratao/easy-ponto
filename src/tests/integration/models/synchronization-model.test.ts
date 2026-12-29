@@ -23,9 +23,12 @@ import {
   getEmployeeEmail
 } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
-import type { TDeviceUser } from '@/models/device/types'
-import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
-import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { deviceModel } from '@/models/device/model'
+import type {
+  TAfdQuery,
+  TDeviceAdapter,
+  TDeviceUser
+} from '@/models/device/types'
 import { holidayModel } from '@/models/holiday/model'
 import { hoursBankModel } from '@/models/hours-bank/model'
 import { justificationModel } from '@/models/justification/model'
@@ -43,6 +46,7 @@ import {
   AfdLayoutError,
   AfdMarkerChangedError,
   DeviceCompanyMissingError,
+  DeviceSerialNumberTakenError,
   DeviceSwapNotPendingError,
   DeviceSwapPendingError,
   DeviceUserWithoutCpfError,
@@ -67,6 +71,8 @@ import type {
 import { synchronizationTokenModel } from '@/models/synchronization-token/model'
 import { userModel } from '@/models/user/model'
 import { getPlaceholderName } from '@/models/user/utils'
+import { deviceRepository } from '@/repositories/device-repository'
+import { punchRecordRepository } from '@/repositories/punch-record-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { mockDeviceAdapter } from '@/tests/_utils/device-adapter'
@@ -80,8 +86,6 @@ import {
 import {
   DEVICE_COMPANY,
   SERIAL_NUMBER,
-  startSynchronization,
-  SYNC_START_DATE,
   synchronizeDevice
 } from '@/tests/_utils/synchronization'
 import orchestrator from '@/tests/orchestrator'
@@ -117,17 +121,9 @@ const compareNames = (a: string, b: string): number => a.localeCompare(b)
 const populate = async () => {
   const company = await companyModel.create(orchestrator.createCompanyData())
   await orchestrator.removeHolidays(company.id)
-  const credentials = await deviceCredentialsModel.upsert(
-    {
-      model: DEFAULT_DEVICE_MODEL,
-      companyId: company.id,
-      ip: faker.internet.ipv4(),
-      login: faker.internet.username(),
-      password: faker.internet.password()
-    },
-    TEST_ACTOR
-  )
-  await startSynchronization(company.id)
+  const credentials = await orchestrator.registerDevice({
+    companyId: company.id
+  })
   const { actorId, actorName } = await orchestrator.createActor(company.id)
   return { credentials, company, actor: { id: actorId, name: actorName } }
 }
@@ -368,14 +364,26 @@ const findNsrs = async (companyId: string): Promise<number[]> => {
 }
 
 const findCurrentDevice = async (companyId: string) => {
-  const { devices, currentDeviceId } =
-    await synchronizationModel.findDevices(companyId)
-  return devices.find(({ id }) => id === currentDeviceId)
+  const [device] = await deviceModel.findActive(companyId)
+  return device
+}
+
+const confirmSwap = async ({ company }: TData) => {
+  const { id } = await findCurrentDevice(company.id)
+  return await synchronizationModel.confirmDeviceSwap({
+    id,
+    companyId: company.id
+  })
+}
+
+const rejectSwap = async ({ company }: TData) => {
+  const { id } = await findCurrentDevice(company.id)
+  await synchronizationModel.rejectDeviceSwap({ id, companyId: company.id })
 }
 
 const findMarker = async (companyId: string) => {
   const device = await findCurrentDevice(companyId)
-  return device?.lastNsr
+  return device.lastNsr
 }
 
 const findJustifications = async (companyId: string) => {
@@ -462,6 +470,44 @@ const createHolidayFile = (): File =>
       ]
     })
   )
+
+const createAdapter = (
+  serialNumber: string,
+  lines: string[],
+  users: TDeviceUser[] = [deviceUser]
+) =>
+  ({
+    loadUsers: async () => users,
+    loadCompany: async () => DEVICE_COMPANY,
+    loadSerialNumber: async () => serialNumber,
+    loadIdentifier: async () => 'pis',
+    loadAfd: async ({ initialNsr = 0 }: TAfdQuery) =>
+      lines.filter((line) => Number(line.slice(0, 9)) >= initialNsr).join('\n')
+  }) as unknown as TDeviceAdapter
+
+const populateSeveral = async () => {
+  const data = await populate()
+  const warehouse = await orchestrator.registerDevice({
+    companyId: data.company.id,
+    name: 'Depósito'
+  })
+  return { data, entranceId: data.credentials.id, warehouse }
+}
+
+const mockDevices = (adapters: Record<string, () => TDeviceAdapter>) =>
+  vi
+    .spyOn(deviceModel, 'connect')
+    .mockImplementation(({ id }) => adapters[id]())
+
+const synchronizeAll = async ({ company }: TData) =>
+  await synchronizationModel.synchronize({
+    companyId: company.id,
+    origin: 'manual'
+  })
+
+const failToConnect = (): never => {
+  throw new ValidationError({ message: 'Sem rede.', action: 'Ligue.' })
+}
 
 beforeAll(async () => {
   await orchestrator.waitForAllServices()
@@ -765,8 +811,12 @@ describe('Synchronization Model', () => {
 
       const users = await synchronize([kept], data)
 
+      const deviceIds = await deviceModel.findDeviceIdsByUser(data.company.id)
+      const idsOnDevice = Object.keys(deviceIds)
       expect(
-        Object.fromEntries(users.map(({ name, onDevice }) => [name, onDevice]))
+        Object.fromEntries(
+          users.map(({ id, name }) => [name, idsOnDevice.includes(id)])
+        )
       ).toEqual({ [kept.name]: true, [removed.name]: false })
     })
 
@@ -893,7 +943,7 @@ describe('Synchronization Model', () => {
       await synchronizeAfd(afd, data)
 
       const device = await findCurrentDevice(data.company.id)
-      expect(device?.serialNumber).toBe(SERIAL_NUMBER)
+      expect(device.serialNumber).toBe(SERIAL_NUMBER)
     })
 
     test('Keeps the former users as they are when synchronizing again', async () => {
@@ -956,7 +1006,8 @@ describe('Synchronization Model', () => {
 
     test('Saves no punch before the start date, but moves the marker past it', async () => {
       const data = await populate()
-      await startSynchronization(data.company.id, '2025-10-02')
+      const device = await findCurrentDevice(data.company.id)
+      await deviceRepository.update(device, { syncStartDate: '2025-10-02' })
 
       await synchronizeAfd(afd.join('\n'), data)
 
@@ -1009,28 +1060,18 @@ describe('Synchronization Model', () => {
 
       await synchronizeAfd('', data)
 
-      const company = await companyModel.findUniqueById(data.company.id)
-      expect(company.deviceCredentials?.deviceCompany).toEqual(DEVICE_COMPANY)
+      const device = await findCurrentDevice(data.company.id)
+      expect(device.deviceCompany).toEqual(DEVICE_COMPANY)
     })
 
     test('Refuses to start without the start date', async () => {
-      const company = await companyModel.create(
-        orchestrator.createCompanyData()
-      )
-      await deviceCredentialsModel.upsert(
-        {
-          model: DEFAULT_DEVICE_MODEL,
-          companyId: company.id,
-          ip: faker.internet.ipv4(),
-          login: faker.internet.username(),
-          password: faker.internet.password()
-        },
-        TEST_ACTOR
-      )
+      const data = await populate()
+      const device = await findCurrentDevice(data.company.id)
+      await deviceRepository.update(device, { syncStartDate: null })
 
       await expect(
         synchronizationModel.start({
-          companyId: company.id,
+          companyId: data.company.id,
           origin: 'automatic'
         })
       ).rejects.toBeInstanceOf(SynchronizationStartDateMissingError)
@@ -1056,7 +1097,7 @@ describe('Synchronization Model', () => {
         companyId,
         origin: 'manual'
       })
-      expect(second.from).toEqual({ date: SYNC_START_DATE })
+      expect(second.from).toEqual({ date: '2000-01-01' })
       const history = await synchronizationModel.findHistory(companyId)
       expect(history.find(({ id }) => id === first.id)).toMatchObject({
         status: 'failed',
@@ -1126,10 +1167,12 @@ describe('Synchronization Model', () => {
       await expect(
         synchronizationModel.finish({ id, companyId })
       ).rejects.toBeInstanceOf(SynchronizationNotRunningError)
-      expect(await synchronizationModel.findStatus(companyId)).toEqual({
-        last,
-        lastSucceededAt: null
-      })
+      expect(await synchronizationModel.findStatuses(companyId)).toMatchObject([
+        {
+          last,
+          lastSucceededAt: null
+        }
+      ])
     })
   })
 
@@ -1152,68 +1195,61 @@ describe('Synchronization Model', () => {
       const data = await populateSwapped()
 
       expect(await findNsrs(data.company.id)).toEqual([1, 2, 3])
-      const devices = await synchronizationModel.findDevices(data.company.id)
-      expect(devices.pendingSerialNumber).toBe(NEW_SERIAL_NUMBER)
-      expect(devices.devices.map(({ serialNumber }) => serialNumber)).toEqual([
-        SERIAL_NUMBER
+      expect(await deviceModel.findSummaries(data.company.id)).toMatchObject([
+        { serialNumber: SERIAL_NUMBER, pendingSerialNumber: NEW_SERIAL_NUMBER }
       ])
       const [last] = await synchronizationModel.findHistory(data.company.id)
       expect(last).toMatchObject({
         status: 'failed',
-        errorMessage: `O agente encontrou outro relógio de ponto: o número de fabricação do relógio da empresa é ${SERIAL_NUMBER}, e o relógio respondeu ${NEW_SERIAL_NUMBER}.`
+        errorMessage: `O agente encontrou outro relógio de ponto no endereço de Entrada: o número de fabricação cadastrado é ${SERIAL_NUMBER}, e o relógio respondeu ${NEW_SERIAL_NUMBER}.`
       })
     })
 
     test('Reads the confirmed device from the start date, keeping the punches and the marker of the previous one', async () => {
       const data = await populateSwapped()
 
-      await synchronizationModel.confirmDeviceSwap({
-        companyId: data.company.id
-      })
+      await confirmSwap(data)
       await synchronizeAfd(newAfd.join('\n'), data, NEW_SERIAL_NUMBER)
 
       expect(await findNsrs(data.company.id)).toEqual([1, 1, 2, 2, 3])
-      const { devices, currentDeviceId, pendingSerialNumber } =
-        await synchronizationModel.findDevices(data.company.id)
-      expect(pendingSerialNumber).toBeNull()
+      const devices = await deviceModel.findSummaries(data.company.id)
       expect(
-        devices.map(({ id, serialNumber, lastNsr, replacedAt }) => ({
-          serialNumber,
-          lastNsr,
-          isCurrent: id === currentDeviceId,
-          isReplaced: replacedAt !== null
-        }))
-      ).toEqual([
-        {
-          serialNumber: SERIAL_NUMBER,
+        Object.fromEntries(
+          devices.map((device) => [
+            device.serialNumber,
+            {
+              lastNsr: device.lastNsr,
+              isActive: device.deactivatedAt === null,
+              pendingSerialNumber: device.pendingSerialNumber
+            }
+          ])
+        )
+      ).toEqual({
+        [SERIAL_NUMBER]: {
           lastNsr: 3,
-          isCurrent: false,
-          isReplaced: true
+          isActive: false,
+          pendingSerialNumber: null
         },
-        {
-          serialNumber: NEW_SERIAL_NUMBER,
+        [NEW_SERIAL_NUMBER]: {
           lastNsr: 2,
-          isCurrent: true,
-          isReplaced: false
+          isActive: true,
+          pendingSerialNumber: null
         }
-      ])
+      })
       const [last] = await synchronizationModel.findHistory(data.company.id)
-      expect(last.deviceId).toBe(currentDeviceId)
+      const current = await findCurrentDevice(data.company.id)
+      expect(last.deviceId).toBe(current.id)
     })
 
     test('Continues from the marker of a previous device the company goes back to', async () => {
       const data = await populateSwapped()
-      await synchronizationModel.confirmDeviceSwap({
-        companyId: data.company.id
-      })
+      await confirmSwap(data)
       await synchronizeAfd(newAfd.join('\n'), data, NEW_SERIAL_NUMBER)
       await expect(
         synchronizeAfd(afd.join('\n'), data, SERIAL_NUMBER)
       ).rejects.toBeInstanceOf(DeviceSwapPendingError)
 
-      await synchronizationModel.confirmDeviceSwap({
-        companyId: data.company.id
-      })
+      await confirmSwap(data)
       await synchronizeAfd(
         [...afd, createPunchLine(4, deviceUser.pis)].join('\n'),
         data
@@ -1224,23 +1260,18 @@ describe('Synchronization Model', () => {
       expect(current).toMatchObject({
         serialNumber: SERIAL_NUMBER,
         lastNsr: 4,
-        replacedAt: null
+        deactivatedAt: null
       })
     })
 
     test('Keeps the current device when the editor rejects the other one', async () => {
       const data = await populateSwapped()
 
-      await synchronizationModel.rejectDeviceSwap({
-        companyId: data.company.id
-      })
+      await rejectSwap(data)
 
-      const { pendingSerialNumber } = await synchronizationModel.findDevices(
-        data.company.id
-      )
-      expect(pendingSerialNumber).toBeNull()
       const device = await findCurrentDevice(data.company.id)
-      expect(device?.serialNumber).toBe(SERIAL_NUMBER)
+      expect(device.pendingSerialNumber).toBeNull()
+      expect(device.serialNumber).toBe(SERIAL_NUMBER)
       await synchronizeAfd(
         [...afd, createPunchLine(4, deviceUser.pis)].join('\n'),
         data
@@ -1252,12 +1283,12 @@ describe('Synchronization Model', () => {
       const data = await populate()
       await synchronizeAfd(afd.join('\n'), data)
 
-      await expect(
-        synchronizationModel.confirmDeviceSwap({ companyId: data.company.id })
-      ).rejects.toBeInstanceOf(DeviceSwapNotPendingError)
-      await expect(
-        synchronizationModel.rejectDeviceSwap({ companyId: data.company.id })
-      ).rejects.toBeInstanceOf(DeviceSwapNotPendingError)
+      await expect(confirmSwap(data)).rejects.toBeInstanceOf(
+        DeviceSwapNotPendingError
+      )
+      await expect(rejectSwap(data)).rejects.toBeInstanceOf(
+        DeviceSwapNotPendingError
+      )
     })
 
     test('Refuses to confirm the swap while a synchronization of the previous device is running', async () => {
@@ -1267,16 +1298,14 @@ describe('Synchronization Model', () => {
         origin: 'automatic'
       })
 
-      await expect(
-        synchronizationModel.confirmDeviceSwap({ companyId: data.company.id })
-      ).rejects.toBeInstanceOf(SynchronizationRunningError)
+      await expect(confirmSwap(data)).rejects.toBeInstanceOf(
+        SynchronizationRunningError
+      )
     })
 
     test('Imports the AFD of a previous device into its own punches and marker', async () => {
       const data = await populateSwapped()
-      await synchronizationModel.confirmDeviceSwap({
-        companyId: data.company.id
-      })
+      await confirmSwap(data)
       await synchronizeAfd(newAfd.join('\n'), data, NEW_SERIAL_NUMBER)
 
       const result = await importAfd(
@@ -1287,15 +1316,12 @@ describe('Synchronization Model', () => {
 
       expect(result).toEqual({ savedRecords: 1 })
       expect(await findNsrs(data.company.id)).toEqual([1, 1, 2, 2, 3, 4])
-      const { devices } = await synchronizationModel.findDevices(
-        data.company.id
-      )
+      const devices = await deviceModel.findSummaries(data.company.id)
       expect(
-        devices.map(({ serialNumber, lastNsr }) => [serialNumber, lastNsr])
-      ).toEqual([
-        [SERIAL_NUMBER, 4],
-        [NEW_SERIAL_NUMBER, 2]
-      ])
+        Object.fromEntries(
+          devices.map(({ serialNumber, lastNsr }) => [serialNumber, lastNsr])
+        )
+      ).toEqual({ [SERIAL_NUMBER]: 4, [NEW_SERIAL_NUMBER]: 2 })
     })
   })
 
@@ -1328,9 +1354,7 @@ describe('Synchronization Model', () => {
       await expect(synchronizeCpfDevice(data, [])).rejects.toBeInstanceOf(
         DeviceSwapPendingError
       )
-      await synchronizationModel.confirmDeviceSwap({
-        companyId: data.company.id
-      })
+      await confirmSwap(data)
       return { data, user }
     }
 
@@ -1347,9 +1371,11 @@ describe('Synchronization Model', () => {
       expect(users[0]).toMatchObject({
         id: user.id,
         pis: deviceUser.pis,
-        cpf,
-        onDevice: true
+        cpf
       })
+      expect(
+        Object.keys(await deviceModel.findDeviceIdsByUser(data.company.id))
+      ).toEqual([user.id])
       const records = await punchRecordModel.findMany({
         companyId: data.company.id,
         userId: user.id
@@ -1516,13 +1542,15 @@ describe('Synchronization Model', () => {
 
     test('Refuses a period before the start date of the synchronization', async () => {
       const data = await populate()
-      await startSynchronization(data.company.id, '2025-10-02')
+      const device = await findCurrentDevice(data.company.id)
+      await deviceRepository.update(device, { syncStartDate: '2025-10-02' })
 
       await expect(
-        synchronizationModel.start({
+        synchronizationModel.request({
           companyId: data.company.id,
-          origin: 'manual',
-          request: { kind: 'period', start: '2025-10-01', end: '2025-10-03' }
+          kind: 'period',
+          start: '2025-10-01',
+          end: '2025-10-03'
         })
       ).rejects.toBeInstanceOf(SynchronizationPeriodBeforeStartError)
     })
@@ -1682,10 +1710,141 @@ describe('Synchronization Model', () => {
 
       await importAfd(lines.slice(2).join('\n'), data)
 
-      expect(await synchronizationModel.findStatus(data.company.id)).toEqual({
-        last: agentRun,
-        lastSucceededAt: agentRun.finishedAt
+      expect(
+        await synchronizationModel.findStatuses(data.company.id)
+      ).toMatchObject([
+        {
+          last: agentRun,
+          lastSucceededAt: agentRun.finishedAt
+        }
+      ])
+    })
+  })
+
+  describe('several devices', () => {
+    const WAREHOUSE_SERIAL_NUMBER = '00000000000000043'
+
+    test('Saves the punches of the same employee on both devices, whose NSRs repeat', async () => {
+      const { data, entranceId, warehouse } = await populateSeveral()
+      mockDevices({
+        [entranceId]: () =>
+          createAdapter(SERIAL_NUMBER, [createPunchLine(1, deviceUser.pis)]),
+        [warehouse.id]: () =>
+          createAdapter(WAREHOUSE_SERIAL_NUMBER, [
+            createPunchLine(1, deviceUser.pis),
+            createPunchLine(2, deviceUser.pis)
+          ])
       })
+
+      await synchronizeAll(data)
+
+      expect(await findNsrs(data.company.id)).toEqual([1, 1, 2])
+      const users = await userModel.findManyByCompanyId(data.company.id)
+      expect(users).toHaveLength(1)
+      const deviceIds = await deviceModel.findDeviceIdsByUser(data.company.id)
+      expect(new Set(deviceIds[users[0].id])).toEqual(
+        new Set([entranceId, warehouse.id])
+      )
+      // The punch of NSR 1 is at the same minute on both
+      expect(
+        await punchRecordRepository.findRepeatedOnDevices({
+          companyId: data.company.id,
+          initialDatetime: new Date('2025-10-01T00:00:00Z')
+        })
+      ).toMatchObject([{ userId: users[0].id }])
+    })
+
+    test('Reads the other device when one fails, and says which one failed', async () => {
+      const { data, entranceId, warehouse } = await populateSeveral()
+      mockDevices({
+        [entranceId]: failToConnect,
+        [warehouse.id]: () =>
+          createAdapter(WAREHOUSE_SERIAL_NUMBER, [
+            createPunchLine(1, deviceUser.pis)
+          ])
+      })
+
+      await expect(synchronizeAll(data)).rejects.toThrow('Sem rede.')
+
+      expect(await findNsrs(data.company.id)).toEqual([1])
+      const statuses = await synchronizationModel.findStatuses(data.company.id)
+      expect(
+        Object.fromEntries(
+          statuses.map(({ device, last }) => [device.name, last?.status])
+        )
+      ).toEqual({ Entrada: 'failed', Depósito: 'succeeded' })
+    })
+
+    test('Leaves a deactivated device out and continues from its marker once reactivated', async () => {
+      const { data, entranceId, warehouse } = await populateSeveral()
+      const lines = [createPunchLine(1, deviceUser.pis)]
+      mockDevices({
+        [entranceId]: () => createAdapter(SERIAL_NUMBER, []),
+        [warehouse.id]: () => createAdapter(WAREHOUSE_SERIAL_NUMBER, lines)
+      })
+      await synchronizeAll(data)
+      const reference = { id: warehouse.id, companyId: data.company.id }
+      lines.push(createPunchLine(2, deviceUser.pis))
+
+      await deviceModel.deactivate(reference, TEST_ACTOR)
+      await synchronizeAll(data)
+      expect(await findNsrs(data.company.id)).toEqual([1])
+
+      await deviceModel.reactivate(reference, TEST_ACTOR)
+      await synchronizeAll(data)
+      expect(await findNsrs(data.company.id)).toEqual([1, 2])
+      const history = await synchronizationModel.findHistory(data.company.id)
+      expect(
+        history.find(({ deviceId }) => deviceId === warehouse.id)
+      ).toMatchObject({ firstNsr: 1, lastNsr: 2 })
+    })
+
+    test('Refuses at one address the active device of another', async () => {
+      const { data, entranceId, warehouse } = await populateSeveral()
+      mockDevices({
+        [entranceId]: () => createAdapter(SERIAL_NUMBER, []),
+        [warehouse.id]: () => createAdapter(SERIAL_NUMBER, [])
+      })
+
+      await expect(synchronizeAll(data)).rejects.toBeInstanceOf(
+        DeviceSerialNumberTakenError
+      )
+    })
+
+    test('Alternates the devices for the agent that names none', async () => {
+      const { data, entranceId, warehouse } = await populateSeveral()
+      const companyId = data.company.id
+      for (let run = 0; run < 3; run++) {
+        const { id } = await synchronizationModel.start({
+          companyId,
+          origin: 'automatic'
+        })
+        await synchronizationModel.finish({ id, companyId })
+      }
+
+      const history = await synchronizationModel.findHistory(companyId)
+      const [last, middle, first] = history.map(({ deviceId }) => deviceId)
+      expect(last).toBe(first)
+      expect(new Set([first, middle])).toEqual(
+        new Set([entranceId, warehouse.id])
+      )
+    })
+
+    test('Keeps the name of an employee registered on both devices', async () => {
+      const { data, entranceId, warehouse } = await populateSeveral()
+      const renamed = { ...deviceUser, name: 'Outro nome' }
+      mockDevices({
+        [entranceId]: () => createAdapter(SERIAL_NUMBER, []),
+        [warehouse.id]: () =>
+          createAdapter(WAREHOUSE_SERIAL_NUMBER, [], [renamed])
+      })
+      await synchronizeAll(data)
+      const [first] = await userModel.findManyByCompanyId(data.company.id)
+
+      await synchronizeAll(data)
+
+      const users = await userModel.findManyByCompanyId(data.company.id)
+      expect(users.map(({ name }) => name)).toEqual([first.name])
     })
   })
 
@@ -1706,7 +1865,8 @@ describe('Synchronization Model', () => {
         'request',
         {
           requestId,
-          request: { kind: 'period', start: '2025-10-01', end: '2025-10-03' }
+          request: { kind: 'period', start: '2025-10-01', end: '2025-10-03' },
+          deviceIds: [data.credentials.id]
         }
       )
       expect(
@@ -1714,7 +1874,7 @@ describe('Synchronization Model', () => {
           companyId: data.company.id,
           requestId
         })
-      ).toBeNull()
+      ).toEqual([])
     })
 
     test('Finds the run of the request once the agent starts it, only in its company', async () => {
@@ -1737,13 +1897,13 @@ describe('Synchronization Model', () => {
           companyId: data.company.id,
           requestId
         })
-      ).toMatchObject({ id, status: 'running', origin: 'manual' })
+      ).toMatchObject([{ id, status: 'running', origin: 'manual' }])
       expect(
         await synchronizationModel.findRequest({
           companyId: otherData.company.id,
           requestId
         })
-      ).toBeNull()
+      ).toEqual([])
     })
 
     test('Refuses the request when the agent is not connected', async () => {
@@ -1797,7 +1957,7 @@ describe('Synchronization Model', () => {
           companyId: data.company.id,
           requestId
         })
-      ).toMatchObject({ status: 'succeeded', savedRecords: 1 })
+      ).toMatchObject([{ status: 'succeeded', savedRecords: 1 }])
     })
   })
 

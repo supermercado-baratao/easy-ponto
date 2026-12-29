@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 import type {
-  Company,
   JourneyRegimeVersion,
   OvertimeBand,
   ShiftPattern,
@@ -10,8 +9,9 @@ import type {
 } from '@/infra/database/types'
 import type { TRestAbsence } from '@/models/absence/types'
 import type { TCollectiveVacationCheck } from '@/models/collective-vacation/types'
-import type { TCompanySetupStep } from '@/models/company/utils'
+import type { TCompanySetup, TCompanySetupStep } from '@/models/company/utils'
 import type { TScheduleContractBreak } from '@/models/contract-limit/utils'
+import type { TDeviceSummary } from '@/models/device/types'
 import type { TEmployeeRequestType } from '@/models/employee-request/utils'
 import type {
   TAlertLimits,
@@ -56,8 +56,20 @@ export type TPendingEmployeeRequest = {
 
 export type TPendingItem = { key: string } & (
   | { type: 'company-setup'; step: TCompanySetupStep }
-  | { type: 'device-swap'; serialNumber: string }
-  | { type: 'overdue-synchronization'; lastSucceededAt: Date | null }
+  | { type: 'device-swap'; deviceName: string; serialNumber: string }
+  | {
+      type: 'overdue-synchronization'
+      deviceName: string
+      lastSucceededAt: Date | null
+    }
+  | {
+      type: 'repeated-punch'
+      user: TPendingItemUser
+      date: string
+      // The minutes of the day
+      time: number
+      deviceNames: string[]
+    }
   | { type: 'user-without-schedule'; user: TPendingItemUser }
   | {
       type: 'unnamed-user'
@@ -194,14 +206,17 @@ export type TPendingItems = {
 
 export type TPendingItemContext = {
   today: string
-  company: Pick<Company, 'deviceCredentialsId' | 'cpfCnpj'>
-  // Only for a company with the device saved, counted from when it was saved while it never synchronized
-  synchronization: {
+  company: TCompanySetup
+  // One for each active device, counted from when it was registered while it never synchronized
+  synchronizations: {
+    device: Pick<TDeviceSummary, 'id' | 'name' | 'pendingSerialNumber'>
     lastSucceededAt: Date | null
     since: Date
     now: Date
-    pendingSerialNumber: string | null
-  } | null
+  }[]
+  // The punches of the same employee at the same minute on more than one device, from the same start as the odd
+  // punches (#346)
+  repeatedPunches: { userId: string; datetime: Date; deviceNames: string[] }[]
   overtimeBands: Pick<OvertimeBand, 'dayKind'>[]
   // The active employees under the journey control: the schedule of one outside it (CLT art. 62) is only planning
   users: TPendingItemUser[]
@@ -209,7 +224,7 @@ export type TPendingItemContext = {
   // Every employee, the inactive ones included, since a former employee may lack a name and a dismissed one
   // may still be on the device
   allUsers: (TPendingItemUser &
-    Pick<User, 'pis' | 'cpf' | 'status' | 'onDevice'>)[]
+    Pick<User, 'pis' | 'cpf' | 'status'> & { onDevice: boolean })[]
   // The date (YYYY-MM-DD) of the last punch of each employee
   lastPunchDates: Map<string, string>
   shiftDays: TUserShiftDays[]

@@ -38,7 +38,9 @@ describe('createAppClient', () => {
       onAddressChange
     })
 
-    await expect(client.start()).resolves.toEqual({ id: 'run' })
+    await expect(client.start({ deviceId: 'device' })).resolves.toEqual({
+      id: 'run'
+    })
     expect(requestedOrigins(fetchMock)).toEqual([PRIMARY, FALLBACK])
     expect(onAddressChange).toHaveBeenCalledWith(FALLBACK, [
       expect.objectContaining({ url: PRIMARY, reason: 'sem resposta' })
@@ -56,7 +58,9 @@ describe('createAppClient', () => {
       token: 'token'
     })
 
-    await expect(client.start()).resolves.toEqual({ id: 'run' })
+    await expect(client.start({ deviceId: 'device' })).resolves.toEqual({
+      id: 'run'
+    })
     expect(requestedOrigins(fetchMock)).toEqual([PRIMARY, FALLBACK])
   })
 
@@ -71,7 +75,9 @@ describe('createAppClient', () => {
       token: 'token'
     })
 
-    await expect(client.start()).rejects.toThrow('Token inválido.')
+    await expect(client.start({ deviceId: 'device' })).rejects.toThrow(
+      'Token inválido.'
+    )
     expect(requestedOrigins(fetchMock)).toEqual([PRIMARY])
   })
 
@@ -84,7 +90,7 @@ describe('createAppClient', () => {
       token: 'token'
     })
 
-    const promise = client.start()
+    const promise = client.start({ deviceId: 'device' })
 
     await expect(promise).rejects.toBeInstanceOf(AppRequestError)
     await expect(promise).rejects.toMatchObject({

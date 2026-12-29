@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import type { TInputData, TUserInputData, User } from '@/infra/database/types'
 import type { TDeviceUser } from '@/models/device/types'
 import { DEFAULT_USER_STATUS } from '@/models/user/utils'
@@ -20,7 +22,6 @@ type TDeviceUserFields = Omit<
   | 'contractWeeklyMinutes'
   | 'birthDate'
   | 'paidBreakExempt'
-  | 'onDevice'
 >
 
 export const mapDeviceUserToUserFields = (
@@ -28,19 +29,39 @@ export const mapDeviceUserToUserFields = (
   companyId: string
 ): TDeviceUserFields => ({ ...deviceUser, companyId })
 
+// Someone on several devices would take the name and the registration of each one in turn, so Easy Ponto keeps its
+// own and only fills in the document it lacks (#346)
+export const mapMatchedUserFields = (
+  user: Pick<User, 'id' | 'pis' | 'cpf' | 'companyId'>,
+  deviceUser: TDeviceUser,
+  { isOnOtherDevice }: { isOnOtherDevice: boolean }
+): Partial<TDeviceUserFields> & { id: string } =>
+  isOnOtherDevice
+    ? {
+        id: user.id,
+        pis: user.pis ?? deviceUser.pis,
+        cpf: user.cpf ?? deviceUser.cpf
+      }
+    : {
+        ...mapDeviceUserToUserFields(deviceUser, user.companyId),
+        id: user.id,
+        pis: deviceUser.pis ?? user.pis,
+        cpf: deviceUser.cpf ?? user.cpf
+      }
+
 export const mapDeviceUserToUser = (
   deviceUsers: TDeviceUser[],
   companyId: string
-): TUserInputData[] =>
-  deviceUsers.map((deviceUser): TUserInputData => ({
+): (TUserInputData & Pick<User, 'id'>)[] =>
+  deviceUsers.map((deviceUser) => ({
+    id: randomUUID(),
     ...mapDeviceUserToUserFields(deviceUser, companyId),
     authUserId: null,
     admissionDate: null,
     department: null,
     payrollNumber: null,
     position: null,
-    status: DEFAULT_USER_STATUS,
-    onDevice: true
+    status: DEFAULT_USER_STATUS
   }))
 
 export const matchDeviceUsers = <T extends Pick<User, 'pis' | 'cpf'>>(

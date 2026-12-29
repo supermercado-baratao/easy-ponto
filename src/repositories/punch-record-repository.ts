@@ -10,7 +10,8 @@ import {
   max,
   min,
   or,
-  type SQL
+  type SQL,
+  sql
 } from 'drizzle-orm'
 
 import {
@@ -18,7 +19,11 @@ import {
   runInTransaction,
   type TTransaction
 } from '@/infra/database/client'
-import { punchRecordEvents, punchRecords } from '@/infra/database/schema'
+import {
+  devices,
+  punchRecordEvents,
+  punchRecords
+} from '@/infra/database/schema'
 import type {
   PunchRecord,
   PunchRecordEvent,
@@ -271,6 +276,38 @@ export const punchRecordRepository = {
       }
       return created
     }),
+
+  // Only of the devices: an included punch at the minute of another is refused when it is typed
+  findRepeatedOnDevices: async ({
+    companyId,
+    initialDatetime
+  }: {
+    companyId: string
+    initialDatetime: Date
+  }): Promise<{ userId: string; datetime: Date; deviceNames: string[] }[]> => {
+    const minute = sql<Date>`date_trunc('minute', ${punchRecords.datetime})`
+    const rows = await database
+      .select({
+        userId: punchRecords.userId,
+        datetime: min(punchRecords.datetime),
+        deviceNames: sql<string[]>`json_agg(distinct ${devices.name})`
+      })
+      .from(punchRecords)
+      .innerJoin(devices, eq(devices.id, punchRecords.deviceId))
+      .where(
+        and(
+          eq(punchRecords.companyId, companyId),
+          gte(punchRecords.datetime, initialDatetime),
+          isNull(punchRecords.disregardedAt)
+        )
+      )
+      .groupBy(punchRecords.userId, minute)
+      .having(sql`count(distinct ${punchRecords.deviceId}) > 1`)
+      .orderBy(asc(min(punchRecords.datetime)))
+    return rows.flatMap(({ userId, datetime, deviceNames }) =>
+      userId && datetime ? { userId, datetime, deviceNames } : []
+    )
+  },
 
   findSavedNsrs: async ({
     deviceId,

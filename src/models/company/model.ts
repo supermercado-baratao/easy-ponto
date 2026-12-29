@@ -1,7 +1,4 @@
-import type {
-  Company,
-  TCompanyWithDeviceCredentials
-} from '@/infra/database/types'
+import type { Company } from '@/infra/database/types'
 import { companyRepository } from '@/repositories/company-repository'
 
 import { createSchema, saveSchema, updateSchema } from './schema'
@@ -20,9 +17,7 @@ const create = async (data: TCompanyCreateData): Promise<Company> => {
   })
 }
 
-const findUniqueById = async (
-  id: string
-): Promise<TCompanyWithDeviceCredentials> => {
+const findUniqueById = async (id: string): Promise<Company> => {
   const company = await companyRepository.findUniqueById(id)
   if (!company) throw new Error(`Company ${id} not found`)
   return company

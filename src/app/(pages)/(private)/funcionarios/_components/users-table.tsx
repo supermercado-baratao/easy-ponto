@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
 import {
   Table,
   TableBody,
@@ -9,6 +10,7 @@ import {
   TableRow
 } from '@/app/components/ui/shadcn/table'
 import { getContractTypeLabel } from '@/app/utils/contract-type'
+import { getDeviceNames } from '@/app/utils/device-command'
 import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { getStatusLabel } from '@/app/utils/user-status'
 import type {
@@ -40,6 +42,11 @@ import { UserSheet } from './user-sheet/user-sheet'
 
 const EMPTY_VALUE = '—'
 
+const getDevicesText = (devices: TDeviceOption[], ids: string[]): string =>
+  devices.length > 1
+    ? `No relógio: ${getDeviceNames(devices, ids)}`
+    : 'No relógio'
+
 export const UsersTable = ({
   users,
   groups,
@@ -51,6 +58,8 @@ export const UsersTable = ({
   employments,
   retentions,
   deviceCommands,
+  devices,
+  deviceIds,
   today,
   canEdit
 }: {
@@ -63,7 +72,9 @@ export const UsersTable = ({
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]
   retentions: Record<string, TRecordRetention>
-  deviceCommands: Record<string, TDeviceCommandSummary>
+  deviceCommands: Record<string, TDeviceCommandSummary[]>
+  devices: TDeviceOption[]
+  deviceIds: Record<string, string[]>
   today: string
   canEdit: boolean
 }) => {
@@ -152,8 +163,10 @@ export const UsersTable = ({
                     ` · ${getDismissalReasonLabel(user.dismissalReason)}`}
                 </span>
               )}
-              {user.onDevice && (
-                <span className="block text-muted-foreground">No relógio</span>
+              {deviceIds[user.id] && (
+                <span className="block text-muted-foreground">
+                  {getDevicesText(devices, deviceIds[user.id])}
+                </span>
               )}
               {retentions[user.id]?.retentionEndDate && (
                 <span className="block text-muted-foreground">
@@ -207,15 +220,17 @@ export const UsersTable = ({
                   <DeviceDialog
                     id={user.id}
                     name={user.name}
-                    onDevice={user.onDevice}
+                    devices={devices}
+                    deviceIds={deviceIds[user.id] ?? []}
                     active={!isInactiveUser(user)}
-                    command={deviceCommands[user.id] ?? null}
+                    commands={deviceCommands[user.id] ?? []}
                   />
                   <UserSheet
                     name={user.name}
                     groups={groups}
                     jobFunctions={jobFunctions}
-                    onDevice={user.onDevice}
+                    devices={devices}
+                    deviceIds={deviceIds[user.id] ?? []}
                     defaultValues={{
                       id: user.id,
                       name: user.name,

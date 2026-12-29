@@ -1,23 +1,15 @@
 import type { TActionState } from '@/entry/action'
-import type { TState } from '@/entry/form-action'
+import type { TDeviceSummary } from '@/models/device/types'
 import type {
   TAfdFileImportResult,
-  TAgentConnectionTest,
-  TCompanyDevices
+  TAgentConnectionTest
 } from '@/models/synchronization/types'
-
-export type TStartDateFormState = Omit<
-  TState<{ syncStartDate: string }, void>,
-  'data'
-> & {
-  values?: { syncStartDate?: string }
-}
 
 export type TGenerateTokenState = TActionState<string>
 
 export type TAgentConnectionTestState = TActionState<TAgentConnectionTest>
 
-export type TDevicesState = TActionState<TCompanyDevices>
+export type TDevicesState = TActionState<TDeviceSummary[]>
 
 export type TDeviceSwapState = TActionState<null>
 

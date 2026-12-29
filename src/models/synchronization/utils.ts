@@ -31,7 +31,7 @@ export const SYNCHRONIZATION_HISTORY_LIMIT = 20
 export const DEVICE_SYNCHRONIZATION_ORIGINS: readonly TSynchronizationOrigin[] =
   ['automatic', 'manual']
 
-// Counted from the last success, or from when the device was set up for a company never synchronized
+// Counted from the last success, or from when the device was registered or reactivated, whichever came last
 export const isSynchronizationOverdue = ({
   lastSucceededAt,
   since,
@@ -41,5 +41,5 @@ export const isSynchronizationOverdue = ({
   since: Date
   now: Date
 }): boolean =>
-  now.getTime() - (lastSucceededAt ?? since).getTime() >
+  now.getTime() - Math.max(lastSucceededAt?.getTime() ?? 0, since.getTime()) >
   OVERDUE_SYNCHRONIZATION_HOURS * 60 * 60 * 1000

@@ -3,14 +3,12 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { ADMIN_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
-import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
-import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { deviceModel } from '@/models/device/model'
 import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
-import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
@@ -21,10 +19,7 @@ import {
   createReportFile,
   createReportRows
 } from '@/tests/_utils/secullum-report'
-import {
-  startSynchronization,
-  synchronizeDevice
-} from '@/tests/_utils/synchronization'
+import { synchronizeDevice } from '@/tests/_utils/synchronization'
 import orchestrator from '@/tests/orchestrator'
 
 const [linked, unlinked] = deviceUsers
@@ -68,17 +63,7 @@ const createCompany = async (
   const { id: companyId } = await companyModel.create(
     orchestrator.createCompanyData()
   )
-  await deviceCredentialsModel.upsert(
-    {
-      model: DEFAULT_DEVICE_MODEL,
-      companyId,
-      ip: faker.internet.ipv4(),
-      login: faker.internet.username(),
-      password: faker.internet.password()
-    },
-    TEST_ACTOR
-  )
-  await startSynchronization(companyId)
+  await orchestrator.registerDevice({ companyId })
   await synchronizeDevice({ companyId, users: deviceEmployees })
   const users = await userModel.findManyByCompanyId(companyId)
   const findId = (name: string): string =>
@@ -335,8 +320,7 @@ test.describe('Report import', () => {
 
     // The clock turns out to have worked at 13:00, and another day is incomplete now
     await punchRecordModel.delete(lone.id)
-    const { currentDeviceId } =
-      await synchronizationModel.findDevices(companyId)
+    const [device] = await deviceModel.findActive(companyId)
     for (const day of ['01T13:00', '06T08:00']) {
       await punchRecordModel.createManyExistentsInAfd([
         {
@@ -345,7 +329,7 @@ test.describe('Report import', () => {
           datetime: new Date(`2025-10-${day}:00Z`),
           afdDatetime: new Date(`2025-10-${day}:00Z`),
           nsr: Number(day.slice(0, 2)),
-          deviceId: currentDeviceId!,
+          deviceId: device.id,
           registrationType: '3',
           hexadecimalCheckDigit: '0000'
         }

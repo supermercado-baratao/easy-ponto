@@ -4,7 +4,8 @@ import type { TDeviceAdapter, TDeviceConnection } from '@/models/device/types'
 import type {
   TSynchronizationClient,
   TSynchronizationFailure,
-  TSynchronizationRequestMessage
+  TSynchronizationRequestMessage,
+  TSynchronizationRunDevice
 } from '../types'
 
 // Keeps each request well below the 4.5 MB body limit of Vercel, even on the first synchronization (#196)
@@ -49,16 +50,21 @@ const toDateQuery = (
   return { day, month, year }
 }
 
+type TSynchronizationConnect = (
+  connection: TDeviceConnection,
+  deviceId: string
+) => TDeviceAdapter
+
 // The same steps for the agent at the store, through the API, and for the server, which calls the
 // model directly where it reaches the device (#196)
-export const runSynchronization = async (
+const runSynchronization = async (
   client: TSynchronizationClient,
-  connect: (connection: TDeviceConnection) => TDeviceAdapter,
-  message?: TSynchronizationRequestMessage
+  connect: TSynchronizationConnect,
+  message: Partial<TSynchronizationRequestMessage> & { deviceId: string }
 ): Promise<void> => {
   const { id, connection, from } = await client.start(message)
   try {
-    const device = connect(connection)
+    const device = connect(connection, message.deviceId)
     const [users, company, serialNumber, identifier] = await Promise.all([
       device.loadUsers(),
       device.loadCompany(),
@@ -89,4 +95,31 @@ export const runSynchronization = async (
     }
     throw error
   }
+}
+
+// One device after the other, since the runs of a company don't overlap. A device that fails doesn't keep the
+// others from being read, so the first error only comes out at the end (#346)
+export const runSynchronizations = async (
+  client: TSynchronizationClient,
+  connect: TSynchronizationConnect,
+  message?: TSynchronizationRequestMessage,
+  onResult?: (device: TSynchronizationRunDevice, error?: unknown) => void
+): Promise<void> => {
+  const { deviceIds, ...request } = message ?? {}
+  const devices = await client.findDevices()
+  const errors: unknown[] = []
+  for (const device of devices) {
+    if (deviceIds && !deviceIds.includes(device.id)) continue
+    try {
+      await runSynchronization(client, connect, {
+        ...request,
+        deviceId: device.id
+      })
+      onResult?.(device)
+    } catch (error) {
+      errors.push(error)
+      onResult?.(device, error)
+    }
+  }
+  if (errors.length > 0) throw errors[0]
 }

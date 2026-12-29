@@ -3,7 +3,6 @@ import type { z } from 'zod'
 
 import type {
   Company,
-  Device,
   JustificationType,
   PunchReason,
   Synchronization
@@ -19,12 +18,14 @@ import type {
   TDeviceCompany,
   TDeviceConnection,
   TDeviceIdentifier,
+  TDeviceSummary,
   TDeviceUser
 } from '../device/types'
 import type { scheduleChoiceSchema } from './schema'
 
 export type TCompanySynchronizationParams = {
   companyId: string
+  deviceId?: string
 }
 
 export type TParsedAfdRecord = {
@@ -264,6 +265,8 @@ export type TSynchronizationRequest =
 export type TSynchronizationRequestMessage = {
   requestId: string
   request: TSynchronizationRequest
+  // Without them, every active device is read (#346)
+  deviceIds?: string[]
 }
 
 export type TAgentCheck = {
@@ -306,23 +309,17 @@ export type TSynchronizationFailure = {
   action: string
 }
 
+export type TSynchronizationRunDevice = { id: string; name: string }
+
 export type TSynchronizationClient = {
+  findDevices: () => Promise<TSynchronizationRunDevice[]>
   start: (
-    message?: TSynchronizationRequestMessage
+    message: Partial<TSynchronizationRequestMessage> & { deviceId: string }
   ) => Promise<TSynchronizationStart>
   sendDevice: (id: string, device: TSynchronizationDevice) => Promise<void>
   sendRecords: (id: string, afd: string) => Promise<void>
   finish: (id: string) => Promise<void>
   fail: (id: string, failure: TSynchronizationFailure) => Promise<void>
-}
-
-export type TCompanyDevices = {
-  devices: Pick<
-    Device,
-    'id' | 'model' | 'serialNumber' | 'lastNsr' | 'replacedAt'
-  >[]
-  currentDeviceId: string | null
-  pendingSerialNumber: string | null
 }
 
 export type TAfdFileImportResult = {
@@ -332,4 +329,8 @@ export type TAfdFileImportResult = {
 export type TSynchronizationSummary = {
   last: Synchronization | null
   lastSucceededAt: Date | null
+}
+
+export type TSynchronizationStatusSummary = TSynchronizationSummary & {
+  device: TDeviceSummary
 }

@@ -1,12 +1,10 @@
 import { requireEditor } from '@/entry/session'
 import type { Synchronization } from '@/infra/database/types'
+import { deviceModel } from '@/models/device/model'
+import type { TDeviceSummary } from '@/models/device/types'
 import { deviceCommandModel } from '@/models/device-command/model'
 import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import { synchronizationModel } from '@/models/synchronization/model'
-import type {
-  TCompanyDevices,
-  TSynchronizationSummary
-} from '@/models/synchronization/types'
 import { synchronizationTokenModel } from '@/models/synchronization-token/model'
 import type { TSynchronizationTokenSummary } from '@/models/synchronization-token/types'
 import { userModel } from '@/models/user/model'
@@ -15,73 +13,57 @@ import { isInactiveUser } from '@/models/user/utils'
 import {
   getAgentState,
   getNextAutomaticRun,
-  type TAgentState
+  type TDeviceState
 } from '../_components/utils'
-import type { TDeviceFormValues } from './_components/device-form/types'
 
-type TSynchronizationData = {
-  syncStartDate: string | null
-  devices: TCompanyDevices
+type TDeviceSettingsData = {
+  devices: TDeviceSummary[]
+  // Only of the active devices
+  states: TDeviceState[]
   token: TSynchronizationTokenSummary | null
   history: Synchronization[]
-  status: TSynchronizationSummary
-  agentState: TAgentState
   nextRun: Date | null
-  datetimeCommand: TDeviceCommandSummary | null
+  datetimeCommands: TDeviceCommandSummary[]
   // Only read while a swap waits for an answer
   usersWithoutCpf: string[]
 }
 
-type TDeviceSettingsData = {
-  deviceCredentials: TDeviceFormValues | null
-  synchronization: TSynchronizationData | null
-}
-
 export const getDeviceSettingsData = async (): Promise<TDeviceSettingsData> => {
   const {
-    company: { id: companyId, deviceCredentials }
+    company: { id: companyId }
   } = await requireEditor()
-  if (!deviceCredentials)
-    return { deviceCredentials: null, synchronization: null }
-
-  const [devices, token, history, status, datetimeCommand] = await Promise.all([
-    synchronizationModel.findDevices(companyId),
-    synchronizationTokenModel.findSummary(companyId),
-    synchronizationModel.findHistory(companyId),
-    synchronizationModel.findStatus(companyId),
-    deviceCommandModel.findLatestDatetime(companyId)
-  ])
-  const users = devices.pendingSerialNumber
+  const [devices, token, history, statuses, datetimeCommands] =
+    await Promise.all([
+      deviceModel.findSummaries(companyId),
+      synchronizationTokenModel.findSummary(companyId),
+      synchronizationModel.findHistory(companyId),
+      synchronizationModel.findStatuses(companyId),
+      deviceCommandModel.findLatestDatetime(companyId)
+    ])
+  const users = devices.some(({ pendingSerialNumber }) => pendingSerialNumber)
     ? await userModel.findManyByCompanyId(companyId)
     : []
-  const currentDevice = devices.devices.find(
-    ({ id }) => id === devices.currentDeviceId
-  )
+  const now = new Date()
   return {
-    deviceCredentials: {
-      model: deviceCredentials.model,
-      ip: deviceCredentials.ip,
-      login: deviceCredentials.login,
-      serialNumber: currentDevice?.serialNumber ?? null,
-      updatedAt: deviceCredentials.updatedAt
-    },
-    synchronization: {
-      syncStartDate: deviceCredentials.syncStartDate,
-      devices,
-      token,
-      history,
+    devices: devices.toSorted(
+      (a, b) =>
+        Number(a.deactivatedAt !== null) - Number(b.deactivatedAt !== null)
+    ),
+    states: statuses.map((status) => ({
       status,
-      agentState: getAgentState({
+      state: getAgentState({
         hasToken: !!token,
         status,
-        since: deviceCredentials.createdAt,
-        now: new Date()
-      }),
-      nextRun: getNextAutomaticRun(history),
-      datetimeCommand,
-      usersWithoutCpf: users
-        .filter((user) => user.cpf === null && !isInactiveUser(user))
-        .map(({ name }) => name)
-    }
+        since: status.device.activatedAt,
+        now
+      })
+    })),
+    token,
+    history,
+    nextRun: getNextAutomaticRun(history),
+    datetimeCommands,
+    usersWithoutCpf: users
+      .filter((user) => user.cpf === null && !isInactiveUser(user))
+      .map(({ name }) => name)
   }
 }

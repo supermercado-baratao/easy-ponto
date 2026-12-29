@@ -12,6 +12,7 @@ import { detectOutdatedTerminations } from './_utils/outdated-termination'
 import { detectOverdueSynchronization } from './_utils/overdue-synchronization'
 import { detectPunchAlerts } from './_utils/punch-alert'
 import { detectRegimeLimits } from './_utils/regime-limit'
+import { detectRepeatedPunches } from './_utils/repeated-punch'
 import { detectRestRestrictionBreaks } from './_utils/rest-restriction-break'
 import { detectScheduleAlerts } from './_utils/schedule-alert'
 import { detectSundayRests } from './_utils/sunday-rest'
@@ -54,9 +55,9 @@ const PENDING_ITEM_DETECTORS: Record<
   TPendingItemRegistration
 > = {
   'company-setup': register(['company', 'overtimeBands'], detectCompanySetup),
-  'device-swap': register(['synchronization'], detectDeviceSwap),
+  'device-swap': register(['synchronizations'], detectDeviceSwap),
   'overdue-synchronization': register(
-    ['synchronization'],
+    ['synchronizations'],
     detectOverdueSynchronization
   ),
   'employee-request': register(['employeeRequests'], detectEmployeeRequests),
@@ -88,6 +89,10 @@ const PENDING_ITEM_DETECTORS: Record<
   ),
   'punch-alert': register(['allUsers', 'punchAlerts'], detectPunchAlerts),
   'odd-punches': register(['allUsers', 'oddPunchDays'], detectOddPunches),
+  'repeated-punch': register(
+    ['allUsers', 'repeatedPunches'],
+    detectRepeatedPunches
+  ),
   'unscheduled-holiday': register(
     ['allUsers', 'unscheduledHolidays'],
     detectUnscheduledHolidays

@@ -20,7 +20,6 @@ import type {
   JourneyRules,
   JustificationType,
   PunchReason,
-  TCompanyWithDeviceCredentials,
   TInputData
 } from '@/infra/database/types'
 
@@ -80,13 +79,8 @@ export const companyRepository = {
       return created
     }),
 
-  findUniqueById: async (
-    id: string
-  ): Promise<TCompanyWithDeviceCredentials | null> =>
-    (await database.query.companies.findFirst({
-      where: { id },
-      with: { deviceCredentials: true }
-    })) ?? null,
+  findUniqueById: async (id: string): Promise<Company | null> =>
+    (await database.query.companies.findFirst({ where: { id } })) ?? null,
 
   update: async (
     id: string,

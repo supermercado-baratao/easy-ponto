@@ -12,8 +12,9 @@ Code: `src/models/pending-item/`, `/pendencias` ("pendências" in the UI).
 - The missing setup steps of the company (see [access](./access.md#companies)).
 - The active employees without a schedule in effect today.
 - The employees without a name in the AFD, the inactive ones included (see [synchronization](./synchronization.md#users-from-the-device)).
-- The dismissed employees still on the device (see [device](./device.md#device-commands-231)).
-- The overdue synchronization and the pending device swap (see [synchronization](./synchronization.md)).
+- The punches of the same employee at the same minute on more than one device, since the start of the odd punches (see [synchronization](./synchronization.md#devices-of-a-company-208)).
+- The dismissed employees still on an active device (see [device](./device.md#device-commands-231)).
+- The overdue synchronization and the pending swap of each active device (see [synchronization](./synchronization.md)).
 - The contracts without their limit, and the schedules past the limits of the contract type or with a minor's night work (see [employees](./employees.md#contract-limits-163)).
 - The patterns over the daily limit (the one of the regime or their own) and the active employees whose link passes the weekly one (with the fixed days off left out), from today to the end of the next month.
 - The holidays in the same period whose shift day (with the adjustments) passes the `holiday_limit` of the regime in effect, except the ones a 12x36 covers. On a holiday off only who was scheduled for it has times, so only they can pass it.

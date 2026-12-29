@@ -1,5 +1,7 @@
+import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
 import { requireEditor } from '@/entry/session'
 import type { Company } from '@/infra/database/types'
+import { deviceModel } from '@/models/device/model'
 import { deviceCommandModel } from '@/models/device-command/model'
 import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import { signingCertificateModel } from '@/models/signing-certificate/model'
@@ -7,28 +9,27 @@ import type { TSigningCertificateSummary } from '@/models/signing-certificate/ty
 
 type TCompanySettingsData = {
   company: Company
-  hasDevice: boolean
-  hasDeviceCompany: boolean
-  companyCommand: TDeviceCommandSummary | null
+  devices: (TDeviceOption & { hasCompany: boolean })[]
+  companyCommands: TDeviceCommandSummary[]
   certificate: TSigningCertificateSummary | null
 }
 
 export const getCompanySettingsData =
   async (): Promise<TCompanySettingsData> => {
-    const {
-      company: { deviceCredentials, ...company }
-    } = await requireEditor()
-    const [certificate, companyCommand] = await Promise.all([
+    const { company } = await requireEditor()
+    const [certificate, companyCommands, devices] = await Promise.all([
       signingCertificateModel.findSummary({ companyId: company.id }),
-      deviceCredentials
-        ? deviceCommandModel.findLatestCompany(company.id)
-        : null
+      deviceCommandModel.findLatestCompany(company.id),
+      deviceModel.findActive(company.id)
     ])
     return {
       company,
-      hasDevice: !!deviceCredentials,
-      hasDeviceCompany: !!deviceCredentials?.deviceCompany,
-      companyCommand,
+      devices: devices.map(({ id, name, deviceCompany }) => ({
+        id,
+        name,
+        hasCompany: !!deviceCompany
+      })),
+      companyCommands,
       certificate
     }
   }

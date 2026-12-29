@@ -2,24 +2,16 @@
 
 import { beforeAll, describe, expect, test } from 'vitest'
 
-import type {
-  Company,
-  DeviceCredentials,
-  PunchRecord,
-  User
-} from '@/infra/database/types'
+import type { Company, PunchRecord, User } from '@/infra/database/types'
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { companyModel } from '@/models/company/model'
-import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
-import { deviceCredentialsModel } from '@/models/device-credentials/model'
+import { deviceModel } from '@/models/device/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
-import { TEST_ACTOR } from '@/tests/_utils/audit'
 import orchestrator from '@/tests/orchestrator'
 
 let companyId: string
-let credentials: DeviceCredentials
 
 beforeAll(async () => {
   await orchestrator.waitForAllServices()
@@ -27,16 +19,6 @@ beforeAll(async () => {
   ;({ id: companyId } = await companyModel.create(
     orchestrator.createCompanyData()
   ))
-  credentials = await deviceCredentialsModel.upsert(
-    {
-      model: DEFAULT_DEVICE_MODEL,
-      ip: process.env.DEVICE_IP!,
-      login: process.env.DEVICE_LOGIN!,
-      password: process.env.DEVICE_PASSWORD!,
-      companyId
-    },
-    TEST_ACTOR
-  )
 })
 
 describe('Synchronization Model', () => {
@@ -46,13 +28,13 @@ describe('Synchronization Model', () => {
   test('Synchronize the users and the punches from the start date', async () => {
     expect(await userModel.findManyByCompanyId(companyId)).toEqual([])
     expect(await punchRecordModel.findMany({ companyId })).toEqual([])
-    await synchronizationModel.saveStartDate(
-      {
-        companyId,
-        syncStartDate: startDate
-      },
-      TEST_ACTOR
-    )
+    await orchestrator.registerDevice({
+      companyId,
+      ip: process.env.DEVICE_IP!,
+      login: process.env.DEVICE_LOGIN!,
+      password: process.env.DEVICE_PASSWORD!,
+      syncStartDate: startDate
+    })
 
     await synchronizationModel.synchronize({ companyId, origin: 'manual' })
 
@@ -74,7 +56,6 @@ describe('Synchronization Model', () => {
       templatesCount: expect.any(Number),
       admissionDate: null,
       status: 'registered',
-      onDevice: true,
       sex: null,
       contractType: 'full-time',
       untrackedReason: null,
@@ -141,7 +122,6 @@ describe('Synchronization Model', () => {
       slug: expect.any(String),
       logo: null,
       metadata: null,
-      deviceCredentialsId: credentials.id,
       address: expect.any(String),
       cpf: expect.any(String),
       cpfCnpj: expect.any(String),
@@ -155,16 +135,14 @@ describe('Synchronization Model', () => {
   })
 
   test('Synchronize again from the last NSR received', async () => {
-    const { devices, currentDeviceId } =
-      await synchronizationModel.findDevices(companyId)
-    const current = devices.find(({ id }) => id === currentDeviceId)
+    const [current] = await deviceModel.findActive(companyId)
 
     await synchronizationModel.synchronize({ companyId, origin: 'manual' })
 
     const [last] = await synchronizationModel.findHistory(companyId)
     expect(last).toMatchObject({
       status: 'succeeded',
-      firstNsr: current?.lastNsr
+      firstNsr: current.lastNsr
     })
   })
 })

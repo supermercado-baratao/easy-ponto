@@ -7,7 +7,11 @@ import type {
 } from '@/models/device/types'
 import type { TSynchronizationFailure } from '@/models/synchronization/types'
 
-import type { TAgentDeviceCommand, TDeviceCommandClient } from '../types'
+import type {
+  TAgentDeviceCommand,
+  TDeviceCommandClient,
+  TDeviceCommandsClaim
+} from '../types'
 
 const toFailure = (error: unknown): TSynchronizationFailure =>
   error instanceof KnownError
@@ -53,17 +57,22 @@ const execute = async (
   }
 }
 
+type TDeviceCommandsConnect = (
+  connection: TDeviceConnection,
+  deviceId: string
+) => TDeviceAdapter
+
 // Each command answers on its own, so one the device refuses doesn't keep the others from running
-export const runDeviceCommands = async (
+const runClaimed = async (
   client: TDeviceCommandClient,
-  connect: (connection: TDeviceConnection) => TDeviceAdapter
+  connect: TDeviceCommandsConnect,
+  { connection, deviceId = '', commands }: TDeviceCommandsClaim
 ): Promise<number> => {
-  const { connection, commands } = await client.claim()
-  if (commands.length === 0) return 0
+  if (!connection) return 0
   let device: TDeviceAdapter | null = null
   let connectionError: unknown = null
   try {
-    device = connect(connection)
+    device = connect(connection, deviceId)
   } catch (error) {
     connectionError = error
   }
@@ -82,4 +91,17 @@ export const runDeviceCommands = async (
     await client.finish(command.id, { status: 'succeeded' })
   }
   return commands.length
+}
+
+// Each claim brings the commands of one device, so the queue is read until it is empty (#346)
+export const runDeviceCommands = async (
+  client: TDeviceCommandClient,
+  connect: TDeviceCommandsConnect
+): Promise<number> => {
+  let count = 0
+  for (;;) {
+    const claimed = await client.claim()
+    if (claimed.commands.length === 0) return count
+    count += await runClaimed(client, connect, claimed)
+  }
 }

@@ -1,9 +1,13 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useId } from 'react'
 
-import type { TDeviceCommandState } from '@/app/components/blocks/device-command/types'
-import { showDeviceCommandResult } from '@/app/components/blocks/device-command/utils'
+import { DeviceSelect } from '@/app/components/blocks/device-command/device-select'
+import type {
+  TDeviceCommandState,
+  TDeviceOption
+} from '@/app/components/blocks/device-command/types'
+import { showDeviceCommandResults } from '@/app/components/blocks/device-command/utils'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
   AlertDialog,
@@ -23,14 +27,19 @@ import { removeFromDevice } from './actions'
 export const RemoveFromDeviceDialog = ({
   id,
   name,
+  devices,
+  deviceIds,
   open,
   onOpenChange
 }: {
   id: string
   name: string
+  devices: TDeviceOption[]
+  deviceIds: string[]
   open: boolean
   onOpenChange: (open: boolean) => void
 }) => {
+  const formId = useId()
   const [, formAction, pending] = useActionState(
     async (
       state: TDeviceCommandState,
@@ -38,7 +47,7 @@ export const RemoveFromDeviceDialog = ({
     ): Promise<TDeviceCommandState> => {
       const result = await removeFromDevice(state, formData)
       if (result.success && result.data) {
-        showDeviceCommandResult(result.data)
+        showDeviceCommandResults(result.data)
       } else {
         showActionError(result)
       }
@@ -59,20 +68,30 @@ export const RemoveFromDeviceDialog = ({
             Easy Ponto.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <form id={formId} action={formAction}>
+          <input type="hidden" name="id" value={id} />
+          <DeviceSelect
+            id={`${formId}-device`}
+            label="Remover de"
+            devices={devices}
+            allLabel={
+              deviceIds.length > 0
+                ? 'Todos em que está cadastrado'
+                : 'Todos os relógios ativos'
+            }
+          />
+        </form>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <form action={formAction}>
-            <input type="hidden" name="id" value={id} />
-            <Button
-              type="submit"
-              variant="destructive"
-              disabled={pending}
-              focusableWhenDisabled
-              className="w-full"
-            >
-              <PendingContent pending={pending}>Remover</PendingContent>
-            </Button>
-          </form>
+          <Button
+            type="submit"
+            form={formId}
+            variant="destructive"
+            disabled={pending}
+            focusableWhenDisabled
+          >
+            <PendingContent pending={pending}>Remover</PendingContent>
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

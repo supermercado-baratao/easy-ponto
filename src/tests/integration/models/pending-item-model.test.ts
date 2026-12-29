@@ -11,6 +11,7 @@ import { punchReasonModel } from '@/models/punch-reason/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { mapDeviceUserToUser } from '@/models/synchronization/_utils/user'
 import { userModel } from '@/models/user/model'
+import { deviceRepository } from '@/repositories/device-repository'
 import { pendingItemRepository } from '@/repositories/pending-item-repository'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
@@ -122,10 +123,7 @@ describe('pendingItemModel', () => {
     expect(keys).not.toContain('company-setup:company')
     expect(keys).toContain(`user-without-schedule:${unscheduledUserId}`)
     expect(keys).not.toContain(`user-without-schedule:${scheduledUserId}`)
-    // The device still lists them, the one case that is about the dismissed employees
-    expect(keys.filter((key) => key.includes(dismissedUserId))).toEqual([
-      `dismissed-on-device:${dismissedUserId}`
-    ])
+    expect(keys.filter((key) => key.includes(dismissedUserId))).toEqual([])
     const scheduleAlerts = open.flatMap((item) =>
       item.type === 'schedule-alert' && item.user.id === scheduledUserId
         ? [item.alert]
@@ -432,5 +430,20 @@ describe('pendingItemModel', () => {
 
       expect(await findOddPunchKeys()).toEqual([])
     })
+  })
+
+  test('Lists a dismissed employee an active device still has', async () => {
+    const device = await orchestrator.createDevice({ companyId })
+    await deviceRepository.addUser({
+      deviceId: device.id,
+      userId: dismissedUserId
+    })
+
+    const { open } = await pendingItemModel.findManyByCompanyId({
+      companyId,
+      canEdit: true
+    })
+
+    expect(getKeys(open)).toContain(`dismissed-on-device:${dismissedUserId}`)
   })
 })

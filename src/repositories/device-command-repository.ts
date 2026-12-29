@@ -1,13 +1,10 @@
-import { and, asc, desc, eq, isNotNull, lt } from 'drizzle-orm'
+import { and, asc, desc, eq, isNotNull, isNull, lt } from 'drizzle-orm'
 
 import { database } from '@/infra/database/client'
-import {
-  companies,
-  deviceCommands,
-  devicesCredentials,
-  users
-} from '@/infra/database/schema'
+import { deviceCommands, devices } from '@/infra/database/schema'
 import type { DeviceCommand } from '@/infra/database/types'
+
+import { deviceRepository } from './device-repository'
 
 const PENDING_STATUS = 'pending'
 const RUNNING_STATUS = 'running'
@@ -18,6 +15,7 @@ export const deviceCommandRepository = {
       DeviceCommand,
       | 'companyId'
       | 'kind'
+      | 'deviceId'
       | 'userId'
       | 'pis'
       | 'cpf'
@@ -35,15 +33,16 @@ export const deviceCommandRepository = {
   findPending: async ({
     companyId,
     kind,
+    deviceId,
     userId
-  }: Pick<
-    DeviceCommand,
-    'companyId' | 'kind' | 'userId'
-  >): Promise<DeviceCommand | null> =>
+  }: Pick<DeviceCommand, 'companyId' | 'kind' | 'userId'> & {
+    deviceId: string
+  }): Promise<DeviceCommand | null> =>
     (await database.query.deviceCommands.findFirst({
       where: {
         companyId,
         kind,
+        deviceId,
         status: PENDING_STATUS,
         userId: userId ?? { isNull: true }
       }
@@ -56,6 +55,18 @@ export const deviceCommandRepository = {
     (await database.query.deviceCommands.findFirst({
       where: { id, companyId }
     })) ?? null,
+
+  findManyByIds: async ({
+    ids,
+    companyId
+  }: {
+    ids: string[]
+    companyId: string
+  }): Promise<DeviceCommand[]> =>
+    await database.query.deviceCommands.findMany({
+      where: { id: { in: ids }, companyId },
+      orderBy: { createdAt: 'asc' }
+    }),
 
   interruptStale: async ({
     companyId,
@@ -85,12 +96,32 @@ export const deviceCommandRepository = {
       )
   },
 
+  // The device whose command waits the longest
+  findNextDeviceId: async (companyId: string): Promise<string | null> => {
+    const [command] = await database
+      .select({ deviceId: deviceCommands.deviceId })
+      .from(deviceCommands)
+      .innerJoin(devices, eq(devices.id, deviceCommands.deviceId))
+      .where(
+        and(
+          eq(deviceCommands.companyId, companyId),
+          eq(deviceCommands.status, PENDING_STATUS),
+          isNull(devices.deactivatedAt)
+        )
+      )
+      .orderBy(asc(deviceCommands.createdAt))
+      .limit(1)
+    return command?.deviceId ?? null
+  },
+
   // A single update takes the pending commands, so two readers at once never take the same one
   claim: async ({
     companyId,
+    deviceId,
     executedBy
   }: {
     companyId: string
+    deviceId: string
     executedBy: NonNullable<DeviceCommand['executedBy']>
   }): Promise<DeviceCommand[]> => {
     const commands = await database
@@ -99,6 +130,7 @@ export const deviceCommandRepository = {
       .where(
         and(
           eq(deviceCommands.companyId, companyId),
+          eq(deviceCommands.deviceId, deviceId),
           eq(deviceCommands.status, PENDING_STATUS)
         )
       )
@@ -150,50 +182,53 @@ export const deviceCommandRepository = {
           )
         )
         .returning()
-      if (onDevice !== undefined && command?.userId) {
-        await tx
-          .update(users)
-          .set({ onDevice })
-          .where(
-            and(eq(users.id, command.userId), eq(users.companyId, companyId))
-          )
+      if (!command?.deviceId) return command
+      const { deviceId, userId, company } = command
+      if (onDevice !== undefined && userId) {
+        await (onDevice
+          ? deviceRepository.addUser({ deviceId, userId }, tx)
+          : deviceRepository.removeUser({ deviceId, userId }, tx))
       }
-      if (savesDeviceCompany && command?.company) {
-        const [company] = await tx
-          .select({ deviceCredentialsId: companies.deviceCredentialsId })
-          .from(companies)
-          .where(eq(companies.id, companyId))
-        if (company?.deviceCredentialsId) {
-          await tx
-            .update(devicesCredentials)
-            .set({ deviceCompany: command.company })
-            .where(eq(devicesCredentials.id, company.deviceCredentialsId))
-        }
+      if (savesDeviceCompany && company) {
+        await tx
+          .update(devices)
+          .set({ deviceCompany: company })
+          .where(eq(devices.id, deviceId))
       }
       return command
     }),
 
+  // The last command of each device for each employee (#346)
   findLatestByUser: async (companyId: string): Promise<DeviceCommand[]> =>
     await database
-      .selectDistinctOn([deviceCommands.userId])
+      .selectDistinctOn([deviceCommands.userId, deviceCommands.deviceId])
       .from(deviceCommands)
       .where(
         and(
           eq(deviceCommands.companyId, companyId),
-          isNotNull(deviceCommands.userId)
+          isNotNull(deviceCommands.userId),
+          isNotNull(deviceCommands.deviceId)
         )
       )
-      .orderBy(asc(deviceCommands.userId), desc(deviceCommands.createdAt)),
+      .orderBy(
+        asc(deviceCommands.userId),
+        asc(deviceCommands.deviceId),
+        desc(deviceCommands.createdAt)
+      ),
 
   findLatestByKind: async ({
     companyId,
     kind
-  }: Pick<
-    DeviceCommand,
-    'companyId' | 'kind'
-  >): Promise<DeviceCommand | null> =>
-    (await database.query.deviceCommands.findFirst({
-      where: { companyId, kind },
-      orderBy: { createdAt: 'desc' }
-    })) ?? null
+  }: Pick<DeviceCommand, 'companyId' | 'kind'>): Promise<DeviceCommand[]> =>
+    await database
+      .selectDistinctOn([deviceCommands.deviceId])
+      .from(deviceCommands)
+      .where(
+        and(
+          eq(deviceCommands.companyId, companyId),
+          eq(deviceCommands.kind, kind),
+          isNotNull(deviceCommands.deviceId)
+        )
+      )
+      .orderBy(asc(deviceCommands.deviceId), desc(deviceCommands.createdAt))
 }

@@ -30,7 +30,7 @@ import {
   ProgressValue
 } from '@/app/components/ui/shadcn/progress'
 import { showActionError } from '@/app/utils/action-error'
-import type { TDeviceModel } from '@/models/device/types'
+import type { TDeviceModel, TDeviceSummary } from '@/models/device/types'
 import { DEVICE_MODEL_LABELS } from '@/models/device/utils'
 import {
   findInvalidAfdLine,
@@ -41,7 +41,6 @@ import {
   EmptyAfdFileError,
   InvalidAfdFileError
 } from '@/models/synchronization/errors'
-import type { TCompanyDevices } from '@/models/synchronization/types'
 
 import {
   failAfdImport,
@@ -51,10 +50,7 @@ import {
   startAfdImport
 } from './actions'
 
-type TDevice = TCompanyDevices['devices'][number] & {
-  serialNumber: string
-  isCurrent: boolean
-}
+type TDevice = TDeviceSummary & { serialNumber: string }
 
 type TProgress = { sent: number; total: number }
 
@@ -103,22 +99,17 @@ const sendBatches = async (
   return true
 }
 
-// Only a device the agent reached has a serial number to type, and the current one comes first
-const getKnownDevices = ({
-  devices,
-  currentDeviceId
-}: TCompanyDevices): TDevice[] =>
+// Only a device the agent reached has a serial number to type, and the active ones come first
+const getKnownDevices = (devices: TDeviceSummary[]): TDevice[] =>
   devices
-    .filter((device) => device.serialNumber !== null)
-    .map((device) => ({
-      ...device,
-      serialNumber: device.serialNumber!,
-      isCurrent: device.id === currentDeviceId
-    }))
-    .toSorted((a, b) => Number(b.isCurrent) - Number(a.isCurrent))
+    .filter((device): device is TDevice => device.serialNumber !== null)
+    .toSorted(
+      (a, b) =>
+        Number(a.deactivatedAt !== null) - Number(b.deactivatedAt !== null)
+    )
 
-const describeDevice = ({ model, isCurrent }: TDevice): string =>
-  `${DEVICE_MODEL_LABELS[model as TDeviceModel]}${isCurrent ? ', o atual' : ', substituído'}`
+const describeDevice = ({ name, model, deactivatedAt }: TDevice): string =>
+  `${name}, ${DEVICE_MODEL_LABELS[model as TDeviceModel]}${deactivatedAt ? ', desativado' : ''}`
 
 const DeviceConfirmation = ({
   devices,

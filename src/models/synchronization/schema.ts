@@ -57,6 +57,17 @@ export const companyReferenceSchema = z.object({
   companyId: z.uuidv4()
 })
 
+export const deviceSwapSchema = z.object({
+  id: z.uuidv4(),
+  companyId: z.uuidv4()
+})
+
+// The forms send an empty value for every device
+export const requestedDeviceSchema = z
+  .union([z.literal(''), z.uuidv4()])
+  .optional()
+  .transform((deviceId) => deviceId || undefined)
+
 export const startAfdFileSchema = z.object({
   companyId: z.uuidv4(),
   serialNumber: z.string().trim().min(1, 'Digite o número de fabricação')
@@ -117,6 +128,8 @@ export const synchronizationRequestSchema = z.discriminatedUnion('kind', [
 
 export const startSchema = z.object({
   companyId: z.uuidv4(),
+  deviceId: z.uuidv4().optional(),
+  deviceIds: z.array(z.uuidv4()).optional(),
   requestId: z.uuidv4().optional(),
   request: synchronizationRequestSchema.default({ kind: 'new' })
 })
@@ -124,9 +137,4 @@ export const startSchema = z.object({
 export const requestStatusSchema = z.object({
   companyId: z.uuidv4(),
   requestId: z.uuidv4()
-})
-
-export const saveStartDateSchema = z.object({
-  companyId: z.uuidv4(),
-  syncStartDate: z.iso.date({ error: 'Informe uma data válida' })
 })

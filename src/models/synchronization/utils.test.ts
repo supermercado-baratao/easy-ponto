@@ -9,7 +9,7 @@ describe('isSynchronizationOverdue', () => {
     expect(
       isSynchronizationOverdue({
         lastSucceededAt: new Date('2026-12-07T11:59:00Z'),
-        since: new Date('2026-12-07T17:00:00Z'),
+        since: new Date('2026-12-01T00:00:00Z'),
         now: NOW
       })
     ).toBe(true)
@@ -37,5 +37,15 @@ describe('isSynchronizationOverdue', () => {
         now: NOW
       })
     ).toBe(true)
+  })
+
+  test('Counts from the reactivation of a device whose last success is older', () => {
+    expect(
+      isSynchronizationOverdue({
+        lastSucceededAt: new Date('2026-11-01T12:00:00Z'),
+        since: new Date('2026-12-07T17:00:00Z'),
+        now: NOW
+      })
+    ).toBe(false)
   })
 })

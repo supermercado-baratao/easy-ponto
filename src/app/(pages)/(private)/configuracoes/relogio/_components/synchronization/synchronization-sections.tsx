@@ -1,3 +1,5 @@
+import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
+import { EmptyList } from '@/app/components/blocks/empty-list'
 import { GuideLink } from '@/app/components/ui/custom/guide-link'
 import {
   SettingsRow,
@@ -14,13 +16,9 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import { formatSynchronizationTime } from '@/app/utils/synchronization'
 import type { Synchronization } from '@/infra/database/types'
-import type { TDeviceModel } from '@/models/device/types'
+import type { TDeviceModel, TDeviceSummary } from '@/models/device/types'
 import { DEVICE_MODEL_LABELS } from '@/models/device/utils'
 import type { TDeviceCommandSummary } from '@/models/device-command/types'
-import type {
-  TCompanyDevices,
-  TSynchronizationSummary
-} from '@/models/synchronization/types'
 import {
   OVERDUE_SYNCHRONIZATION_HOURS,
   SYNCHRONIZATION_HISTORY_LIMIT,
@@ -28,48 +26,71 @@ import {
 } from '@/models/synchronization/utils'
 import type { TSynchronizationTokenSummary } from '@/models/synchronization-token/types'
 
-import type { TAgentState } from '../../../_components/utils'
+import {
+  DEVICE_STATE_LABELS,
+  getCompanyAgentState,
+  type TAgentState,
+  type TDeviceState
+} from '../../../_components/utils'
+import { ActivationButton } from '../activation-button/activation-button'
+import { DeviceSheet } from '../device-sheet/device-sheet'
 import { AfdImportButton } from './afd-import-button'
 import { ConnectionTest } from './connection-test'
 import { DatetimeButton } from './datetime-button'
 import { HistorySheet } from './history-sheet'
 import { HistoryTable } from './history-table'
-import { StartDateForm } from './start-date-form'
 import { TokenButton } from './token-button'
-import { DEVICES_TABLE_ID, RECENT_HISTORY_LENGTH } from './utils'
+import {
+  ADD_DEVICE_BUTTON_ID,
+  DEVICES_TABLE_ID,
+  RECENT_HISTORY_LENGTH
+} from './utils'
 
-const AGENT_STATE_BADGES: Record<
+const STATE_VARIANTS: Record<
   TAgentState,
-  { label: string; variant: 'secondary' | 'outline' | 'destructive' }
+  'secondary' | 'outline' | 'destructive'
 > = {
-  'no-token': { label: 'Sem token', variant: 'outline' },
-  waiting: { label: 'Aguardando', variant: 'outline' },
-  running: { label: 'Sincronizando', variant: 'outline' },
-  failed: { label: 'Falhou', variant: 'destructive' },
-  overdue: { label: 'Sem sincronizar', variant: 'destructive' },
-  ok: { label: 'Funcionando', variant: 'secondary' }
+  'no-token': 'outline',
+  waiting: 'outline',
+  running: 'outline',
+  failed: 'destructive',
+  overdue: 'destructive',
+  ok: 'secondary'
 }
+
+const StateBadge = ({ state }: { state: TAgentState }) => (
+  <Badge variant={STATE_VARIANTS[state]}>{DEVICE_STATE_LABELS[state]}</Badge>
+)
 
 const getAgentDetail = (
   state: TAgentState,
-  { last }: TSynchronizationSummary,
+  devices: TDeviceState[],
   lastContactAt: Date | null
 ): string | null => {
+  const affected = devices.filter((device) => device.state === state)
+  const names = affected.map(({ status: { device } }) => device.name).join(', ')
+  const suffix = devices.length > 1 ? ` (${names})` : ''
   switch (state) {
     case 'no-token': {
       return 'Gere um token e informe-o no agente.'
     }
     case 'failed': {
-      return last?.errorMessage ?? null
+      return affected
+        .map(({ status: { device, last } }) =>
+          devices.length > 1
+            ? `${device.name}: ${last?.errorMessage ?? ''}`
+            : (last?.errorMessage ?? '')
+        )
+        .join(' ')
     }
     case 'waiting': {
       // A token copied right with a wrong address left this state as it was, so it says which one it is (#309)
       return lastContactAt
-        ? 'O agente já falou com o Easy Ponto, mas nenhuma sincronização foi feita até agora.'
+        ? `O agente já falou com o Easy Ponto, mas nenhuma sincronização foi feita até agora${suffix}.`
         : 'Nenhuma sincronização até agora. Instale o agente e informe nele o endereço do Easy Ponto e o token.'
     }
     case 'overdue': {
-      return `Mais de ${OVERDUE_SYNCHRONIZATION_HOURS} horas sem uma sincronização com sucesso.`
+      return `Mais de ${OVERDUE_SYNCHRONIZATION_HOURS} horas sem uma sincronização com sucesso${suffix}.`
     }
     default: {
       return null
@@ -77,30 +98,33 @@ const getAgentDetail = (
   }
 }
 
+const getLastSuccess = (devices: TDeviceState[]): Date | null =>
+  devices
+    .map(({ status: { lastSucceededAt } }) => lastSucceededAt)
+    .filter((instant) => instant !== null)
+    .toSorted((a, b) => b.getTime() - a.getTime())[0] ?? null
+
 const formatOptionalTime = (instant: Date | null): string =>
   instant ? formatSynchronizationTime(instant) : '—'
 
 export const AgentStatus = ({
-  state,
-  status,
+  devices,
   nextRun,
-  currentDevice,
   lastContactAt
 }: {
-  state: TAgentState
-  status: TSynchronizationSummary
+  devices: TDeviceState[]
   nextRun: Date | null
-  currentDevice: TCompanyDevices['devices'][number] | undefined
   lastContactAt: Date | null
 }) => {
-  const { label, variant } = AGENT_STATE_BADGES[state]
-  const detail = getAgentDetail(state, status, lastContactAt)
+  const state =
+    getCompanyAgentState(devices.map((device) => device.state)) ?? 'waiting'
+  const detail = getAgentDetail(state, devices, lastContactAt)
   return (
     <dl className="grid gap-x-8 gap-y-4 rounded-lg border p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
       <div className="flex flex-col gap-1">
         <dt className="text-muted-foreground">Agente</dt>
         <dd className="flex flex-col items-start gap-1">
-          <Badge variant={variant}>{label}</Badge>
+          <StateBadge state={state} />
           {detail && <span className="text-muted-foreground">{detail}</span>}
           {state !== 'no-token' && (
             <span className="text-muted-foreground">
@@ -114,7 +138,7 @@ export const AgentStatus = ({
       <div className="flex flex-col gap-1">
         <dt className="text-muted-foreground">Última sincronização</dt>
         <dd className="font-medium">
-          {formatOptionalTime(status.lastSucceededAt)}
+          {formatOptionalTime(getLastSuccess(devices))}
         </dd>
       </div>
       <div className="flex flex-col gap-1">
@@ -122,20 +146,9 @@ export const AgentStatus = ({
         <dd className="font-medium">{formatOptionalTime(nextRun)}</dd>
       </div>
       <div className="flex flex-col gap-1">
-        <dt className="text-muted-foreground">Relógio atual</dt>
+        <dt className="text-muted-foreground">Relógios ativos</dt>
         <dd className="font-medium">
-          {currentDevice ? (
-            <>
-              {DEVICE_MODEL_LABELS[currentDevice.model as TDeviceModel]}
-              {currentDevice.serialNumber && (
-                <span className="block font-mono font-normal text-muted-foreground">
-                  {currentDevice.serialNumber}
-                </span>
-              )}
-            </>
-          ) : (
-            '—'
-          )}
+          {devices.map(({ status: { device } }) => device.name).join(', ')}
         </dd>
       </div>
     </dl>
@@ -144,14 +157,12 @@ export const AgentStatus = ({
 
 export const AgentSection = ({
   token,
-  syncStartDate,
-  hasSynchronized,
-  datetimeCommand
+  devices,
+  datetimeCommands
 }: {
   token: TSynchronizationTokenSummary | null
-  syncStartDate: string | null
-  hasSynchronized: boolean
-  datetimeCommand: TDeviceCommandSummary | null
+  devices: TDeviceOption[]
+  datetimeCommands: TDeviceCommandSummary[]
 }) => (
   <SettingsSection
     title="Agente de sincronização"
@@ -160,7 +171,7 @@ export const AgentSection = ({
         Como instalar o agente
       </GuideLink>
     }
-    description={`O programa instalado na rede da loja, que envia ao Easy Ponto os funcionários e as batidas do relógio a cada ${SYNCHRONIZATION_INTERVAL_HOURS} horas e quando alguém sincroniza em Registros de Ponto. Cada sincronização continua do último registro recebido (NSR) do relógio e é recusada se faltar algum, para que nenhuma batida se perca.`}
+    description={`O programa instalado na rede da loja, que envia ao Easy Ponto os funcionários e as batidas dos relógios a cada ${SYNCHRONIZATION_INTERVAL_HOURS} horas e quando alguém sincroniza em Registros de Ponto. Cada sincronização continua do último registro recebido (NSR) de cada relógio e é recusada se faltar algum, para que nenhuma batida se perca.`}
   >
     <SettingsRow
       label="Token do agente"
@@ -175,11 +186,9 @@ export const AgentSection = ({
       </div>
     </SettingsRow>
     <ConnectionTest lastContactAt={token?.lastUsedAt ?? null} />
-    <StartDateForm
-      syncStartDate={syncStartDate}
-      hasSynchronized={hasSynchronized}
-    />
-    <DatetimeButton command={datetimeCommand} />
+    {devices.length > 0 && (
+      <DatetimeButton devices={devices} commands={datetimeCommands} />
+    )}
   </SettingsSection>
 )
 
@@ -188,11 +197,9 @@ export const HistorySection = ({
   devices
 }: {
   history: Synchronization[]
-  devices: TCompanyDevices['devices']
+  devices: TDeviceSummary[]
 }) => {
-  const serialNumbers = new Map(
-    devices.map(({ id, serialNumber }) => [id, serialNumber])
-  )
+  const devicesById = new Map(devices.map((device) => [device.id, device]))
   return (
     <SettingsSection
       title="Últimas sincronizações"
@@ -208,7 +215,7 @@ export const HistorySection = ({
           <HistoryTable
             label="Últimas sincronizações"
             history={history.slice(0, RECENT_HISTORY_LENGTH)}
-            serialNumbers={serialNumbers}
+            devices={devicesById}
           />
           {history.length > RECENT_HISTORY_LENGTH && (
             <div className="pt-2">
@@ -218,7 +225,7 @@ export const HistorySection = ({
                 <HistoryTable
                   label="Histórico das sincronizações"
                   history={history}
-                  serialNumbers={serialNumbers}
+                  devices={devicesById}
                 />
               </HistorySheet>
             </div>
@@ -231,51 +238,100 @@ export const HistorySection = ({
 
 export const DevicesSection = ({
   devices,
-  currentDeviceId
-}: Pick<TCompanyDevices, 'devices' | 'currentDeviceId'>) => (
+  states,
+  openCreate
+}: {
+  devices: TDeviceSummary[]
+  states: TDeviceState[]
+  openCreate: boolean
+}) => (
   <SettingsSection
     title="Relógios da empresa"
-    description="Cada relógio usado guarda as próprias batidas, mesmo depois de substituído."
+    description="O agente lê todos os relógios ativos. Cada um guarda as próprias batidas, mesmo depois de desativado."
+    action={<DeviceSheet defaultOpen={openCreate} />}
   >
-    <div className="@container">
-      <Table
-        id={DEVICES_TABLE_ID}
-        tabIndex={-1}
-        aria-label="Relógios da empresa"
-      >
-        <TableHeader>
-          <TableRow>
-            <TableHead>Relógio</TableHead>
-            <TableHead>Número de fabricação</TableHead>
-            <TableHead>Situação</TableHead>
-            <TableHead>Último NSR recebido</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {devices.map((device) => (
-            <TableRow key={device.id}>
-              <TableCell>
-                {DEVICE_MODEL_LABELS[device.model as TDeviceModel]}
-              </TableCell>
-              <TableCell className="font-mono">
-                {device.serialNumber ?? '—'}
-              </TableCell>
-              <TableCell>
-                {device.id === currentDeviceId ? (
-                  <Badge variant="secondary">Atual</Badge>
-                ) : (
-                  <span className="text-muted-foreground">
-                    {device.replacedAt
-                      ? `Substituído em ${formatSynchronizationTime(device.replacedAt)}`
-                      : 'Substituído'}
-                  </span>
-                )}
-              </TableCell>
-              <TableCell>{device.lastNsr ?? '—'}</TableCell>
+    {devices.length === 0 ? (
+      <EmptyList
+        title="Nenhum relógio cadastrado"
+        description="Adicione o relógio de ponto da empresa para receber as batidas dele."
+        create={{ label: 'Adicionar relógio', buttonId: ADD_DEVICE_BUTTON_ID }}
+      />
+    ) : (
+      <div className="@container">
+        <Table
+          id={DEVICES_TABLE_ID}
+          tabIndex={-1}
+          aria-label="Relógios da empresa"
+        >
+          <TableHeader>
+            <TableRow>
+              <TableHead>Relógio</TableHead>
+              <TableHead>IP e número de fabricação</TableHead>
+              <TableHead>Situação</TableHead>
+              <TableHead>Última sincronização</TableHead>
+              <TableHead className="text-right">Ações</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+          </TableHeader>
+          <TableBody>
+            {devices.map((device) => {
+              const active = states.find(
+                ({ status }) => status.device.id === device.id
+              )
+              return (
+                <TableRow key={device.id}>
+                  <TableCell>
+                    <p className="font-medium">{device.name}</p>
+                    <p className="text-muted-foreground">
+                      {DEVICE_MODEL_LABELS[device.model as TDeviceModel]}
+                    </p>
+                  </TableCell>
+                  <TableCell className="font-mono">
+                    <p>{device.ip ?? '—'}</p>
+                    {device.serialNumber && (
+                      <p className="text-muted-foreground">
+                        {device.serialNumber}
+                      </p>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {active ? (
+                      <StateBadge state={active.state} />
+                    ) : (
+                      <span className="text-muted-foreground">
+                        {device.deactivatedAt
+                          ? `Desativado em ${formatSynchronizationTime(device.deactivatedAt)}`
+                          : 'Desativado'}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <p>
+                      {formatOptionalTime(
+                        active?.status.lastSucceededAt ?? null
+                      )}
+                    </p>
+                    {device.lastNsr !== null && (
+                      <p className="text-muted-foreground">
+                        NSR {device.lastNsr}
+                      </p>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex justify-end">
+                      <DeviceSheet device={device} />
+                      <ActivationButton
+                        id={device.id}
+                        name={device.name}
+                        isActive={device.deactivatedAt === null}
+                      />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    )}
   </SettingsSection>
 )

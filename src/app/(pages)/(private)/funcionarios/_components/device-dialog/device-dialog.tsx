@@ -3,9 +3,13 @@
 import { Fingerprint } from 'lucide-react'
 import { useActionState, useState } from 'react'
 
-import { DeviceCommandStatus } from '@/app/components/blocks/device-command/device-command-status'
-import type { TDeviceCommandState } from '@/app/components/blocks/device-command/types'
-import { showDeviceCommandResult } from '@/app/components/blocks/device-command/utils'
+import { DeviceCommandList } from '@/app/components/blocks/device-command/device-command-list'
+import { DeviceSelect } from '@/app/components/blocks/device-command/device-select'
+import type {
+  TDeviceCommandState,
+  TDeviceOption
+} from '@/app/components/blocks/device-command/types'
+import { showDeviceCommandResults } from '@/app/components/blocks/device-command/utils'
 import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
@@ -19,30 +23,41 @@ import {
   DialogTitle,
   DialogTrigger
 } from '@/app/components/ui/shadcn/dialog'
-import { useDeviceCommand } from '@/app/hooks/use-device-command'
+import { useDeviceCommands } from '@/app/hooks/use-device-commands'
 import { showActionError } from '@/app/utils/action-error'
+import { getDeviceNames } from '@/app/utils/device-command'
 import type { TDeviceCommandSummary } from '@/models/device-command/types'
 import { isOpenCommand } from '@/models/device-command/utils'
 
 import { sendToDevice } from './actions'
 import { RemoveFromDeviceDialog } from './remove-from-device-dialog'
 
+const getPlaceText = (devices: TDeviceOption[], ids: string[]): string => {
+  if (ids.length === 0) return 'Não está cadastrado no relógio.'
+  return devices.length > 1
+    ? `Cadastrado em: ${getDeviceNames(devices, ids)}.`
+    : 'Cadastrado no relógio.'
+}
+
 export const DeviceDialog = ({
   id,
   name,
-  onDevice,
+  devices,
+  deviceIds,
   active,
-  command: latest
+  commands: latest
 }: {
   id: string
   name: string
-  onDevice: boolean
+  devices: TDeviceOption[]
+  deviceIds: string[]
   active: boolean
-  command: TDeviceCommandSummary | null
+  commands: TDeviceCommandSummary[]
 }) => {
   const [open, setOpen] = useState(false)
   const [confirmingRemoval, setConfirmingRemoval] = useState(false)
-  const command = useDeviceCommand(latest, open)
+  const [deviceId, setDeviceId] = useState('')
+  const commands = useDeviceCommands(latest, open)
   const [, sendAction, sending] = useActionState(
     async (
       state: TDeviceCommandState,
@@ -50,7 +65,7 @@ export const DeviceDialog = ({
     ): Promise<TDeviceCommandState> => {
       const result = await sendToDevice(state, formData)
       if (result.success && result.data) {
-        showDeviceCommandResult(result.data)
+        showDeviceCommandResults(result.data)
       } else {
         showActionError(result)
       }
@@ -58,7 +73,7 @@ export const DeviceDialog = ({
     },
     {}
   )
-  const isBusy = sending || (command !== null && isOpenCommand(command))
+  const isBusy = sending || commands.some((command) => isOpenCommand(command))
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -79,11 +94,7 @@ export const DeviceDialog = ({
           <DialogDescription>{name}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4 text-sm">
-          <p>
-            {onDevice
-              ? 'Cadastrado no relógio.'
-              : 'Não está cadastrado no relógio.'}
-          </p>
+          <p>{getPlaceText(devices, deviceIds)}</p>
           {active && (
             <p className="text-muted-foreground">
               Enviar cadastra o funcionário no relógio, ou altera o cadastro que
@@ -92,7 +103,15 @@ export const DeviceDialog = ({
               próprio relógio.
             </p>
           )}
-          {command && <DeviceCommandStatus command={command} />}
+          {active && (
+            <DeviceSelect
+              id={`${id}-send-device`}
+              label="Enviar para"
+              devices={devices}
+              onValueChange={setDeviceId}
+            />
+          )}
+          <DeviceCommandList commands={commands} />
         </div>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>
@@ -110,6 +129,7 @@ export const DeviceDialog = ({
           {active && (
             <form action={sendAction}>
               <input type="hidden" name="id" value={id} />
+              <input type="hidden" name="deviceId" value={deviceId} />
               <Button
                 type="submit"
                 disabled={isBusy}
@@ -126,6 +146,8 @@ export const DeviceDialog = ({
         <RemoveFromDeviceDialog
           id={id}
           name={name}
+          devices={devices}
+          deviceIds={deviceIds}
           open={confirmingRemoval}
           onOpenChange={setConfirmingRemoval}
         />

@@ -1,17 +1,15 @@
-import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 
 import { database } from '@/infra/database/client'
 import {
   companies,
   devices,
-  devicesCredentials,
   justifications as justificationsTable,
   synchronizations
 } from '@/infra/database/schema'
 import type {
   Company,
   Device,
-  DeviceCredentials,
   Justification,
   JustificationCodeMapping,
   PunchReasonMapping,
@@ -154,16 +152,18 @@ export const synchronizationRepository = {
       )
   },
 
-  findByRequestId: async ({
+  // A request for several devices has a run for each (#346)
+  findManyByRequestId: async ({
     companyId,
     requestId
   }: {
     companyId: string
     requestId: string
-  }): Promise<Synchronization | null> =>
-    (await database.query.synchronizations.findFirst({
-      where: { companyId, requestId }
-    })) ?? null,
+  }): Promise<Synchronization[]> =>
+    await database.query.synchronizations.findMany({
+      where: { companyId, requestId },
+      orderBy: { createdAt: 'asc' }
+    }),
 
   hasRunning: async (companyId: string): Promise<boolean> =>
     !!(await database.query.synchronizations.findFirst({
@@ -227,58 +227,27 @@ export const synchronizationRepository = {
       .orderBy(desc(synchronizations.createdAt))
       .limit(limit),
 
-  findLastSucceeded: async ({
+  findLastByDevice: async ({
     companyId,
-    origins
+    origins,
+    status
   }: {
     companyId: string
     origins: readonly string[]
-  }): Promise<Synchronization | null> => {
-    const [synchronization = null] = await database
-      .select()
+    status?: string
+  }): Promise<Synchronization[]> =>
+    await database
+      .selectDistinctOn([synchronizations.deviceId])
       .from(synchronizations)
       .where(
         and(
           eq(synchronizations.companyId, companyId),
-          eq(synchronizations.status, 'succeeded'),
-          inArray(synchronizations.origin, [...origins])
+          isNotNull(synchronizations.deviceId),
+          inArray(synchronizations.origin, [...origins]),
+          status ? eq(synchronizations.status, status) : undefined
         )
       )
-      .orderBy(desc(synchronizations.createdAt))
-      .limit(1)
-    return synchronization
-  },
-
-  saveDeviceData: async ({
-    synchronizationId,
-    deviceId,
-    identifier,
-    deviceCredentialsId,
-    deviceCompany
-  }: {
-    synchronizationId: string
-    deviceId: string
-    // Undefined from an agent before #340, which leaves the saved one as it is
-    identifier: Device['identifier'] | undefined
-    deviceCredentialsId: string
-  } & Pick<DeviceCredentials, 'deviceCompany'>): Promise<void> => {
-    await database.transaction(async (tx) => {
-      await tx
-        .update(devicesCredentials)
-        .set({ deviceCompany })
-        .where(eq(devicesCredentials.id, deviceCredentialsId))
-      if (identifier) {
-        await tx
-          .update(devices)
-          .set({ identifier })
-          .where(eq(devices.id, deviceId))
-      }
-      await tx
-        .update(synchronizations)
-        .set({ deviceId })
-        .where(eq(synchronizations.id, synchronizationId))
-    })
-  },
+      .orderBy(synchronizations.deviceId, desc(synchronizations.createdAt)),
 
   // The marker only moves with the punches it covers, so a failure never skips an NSR
   saveRecords: async ({

@@ -3,6 +3,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useActionState, useState, useTransition } from 'react'
 
+import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
 import {
@@ -16,16 +17,23 @@ import { showActionError } from '@/app/utils/action-error'
 import { requestSynchronization } from './actions'
 import { followSynchronization } from './follow-synchronization'
 import { PeriodDialog } from './period-dialog'
-import type { TSynchronizationRequestState } from './types'
+import type {
+  TSynchronizationRequested,
+  TSynchronizationRequestState
+} from './types'
 
-export const SynchronizationButton = () => {
+export const SynchronizationButton = ({
+  devices
+}: {
+  devices: TDeviceOption[]
+}) => {
   const [isPeriodOpen, setPeriodOpen] = useState(false)
   const [isFollowing, startFollowing] = useTransition()
   const [, startRequest] = useTransition()
 
-  const follow = (requestId: string): void => {
+  const follow = (requested: TSynchronizationRequested): void => {
     startFollowing(async () => {
-      await followSynchronization(requestId)
+      await followSynchronization(requested)
     })
   }
 
@@ -35,12 +43,19 @@ export const SynchronizationButton = () => {
       formData: FormData
     ): Promise<TSynchronizationRequestState> => {
       const result = await requestSynchronization(previousState, formData)
-      if (result.success && result.data) follow(result.data.requestId)
+      if (result.success && result.data) follow(result.data)
       else showActionError(result)
       return result
     },
     {}
   )
+
+  const requestNew = (deviceId = ''): void => {
+    const formData = new FormData()
+    formData.set('kind', 'new')
+    formData.set('deviceId', deviceId)
+    startRequest(() => requestNewRecords(formData))
+  }
 
   const isSynchronizing = isRequesting || isFollowing
 
@@ -69,15 +84,17 @@ export const SynchronizationButton = () => {
           )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
-          <DropdownMenuItem
-            onClick={() => {
-              const formData = new FormData()
-              formData.set('kind', 'new')
-              startRequest(() => requestNewRecords(formData))
-            }}
-          >
-            Novas batidas
+          <DropdownMenuItem onClick={() => requestNew()}>
+            {devices.length > 1
+              ? 'Novas batidas de todos os relógios'
+              : 'Novas batidas'}
           </DropdownMenuItem>
+          {devices.length > 1 &&
+            devices.map(({ id, name }) => (
+              <DropdownMenuItem key={id} onClick={() => requestNew(id)}>
+                {`Novas batidas de ${name}`}
+              </DropdownMenuItem>
+            ))}
           <DropdownMenuItem onClick={() => setPeriodOpen(true)}>
             Período…
           </DropdownMenuItem>
@@ -90,9 +107,10 @@ export const SynchronizationButton = () => {
       <PeriodDialog
         open={isPeriodOpen}
         onOpenChange={setPeriodOpen}
-        onRequested={(requestId) => {
+        devices={devices}
+        onRequested={(requested) => {
           setPeriodOpen(false)
-          follow(requestId)
+          follow(requested)
         }}
       />
     </>

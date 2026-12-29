@@ -4,10 +4,7 @@ import { PIS } from 'validation-br/pis-pasep'
 
 import { OWNER_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
-import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
-import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { synchronizationTokenModel } from '@/models/synchronization-token/model'
-import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { SIGNED_OUT_STORAGE_STATE } from '@/tests/_utils/e2e-auth'
 import orchestrator from '@/tests/orchestrator'
 
@@ -28,16 +25,7 @@ test.beforeAll(async () => {
   )
   // Nothing listens on the HTTPS port of the test machine, so the connection is refused at once. Without
   // Ably, the server runs the command itself
-  await deviceCredentialsModel.upsert(
-    {
-      companyId,
-      model: DEFAULT_DEVICE_MODEL,
-      ip: '127.0.0.1',
-      login: faker.internet.username(),
-      password: faker.internet.password()
-    },
-    TEST_ACTOR
-  )
+  await orchestrator.registerDevice({ companyId, ip: '127.0.0.1' })
   await orchestrator.createOvertimeBands(companyId)
   const createdById = await orchestrator.createMember({
     ...owner,

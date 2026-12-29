@@ -42,12 +42,16 @@ test.describe('Settings', () => {
     page
   }) => {
     await page.goto('/configuracoes/relogio')
-    const form = page.locator('#device-form')
+    await page.getByRole('button', { name: 'Editar Entrada' }).click()
+    const form = page.getByRole('dialog', { name: 'Editar relógio' })
+    await expect(
+      form.getByRole('combobox', { name: 'Modelo do relógio' })
+    ).toContainText('Control iD iDClass')
 
     await form.getByLabel('Endereço IPV4').fill('999.0.0.1')
     await form.getByLabel('Login').fill('operador')
     await form.getByLabel('Senha').fill('segredo')
-    await page.getByRole('button', { name: 'Salvar conexão' }).click()
+    await form.getByRole('button', { name: 'Salvar' }).click()
 
     const ip = form.getByLabel('Endereço IPV4')
     await expect(ip).toHaveAttribute('aria-invalid', 'true')
@@ -55,32 +59,6 @@ test.describe('Settings', () => {
     await expect(ip).toHaveValue('999.0.0.1')
     await expect(form.getByLabel('Login')).toHaveValue('operador')
     await expect(form.getByLabel('Senha')).toHaveValue('')
-  })
-
-  test('Shows the model of the saved device', async ({ page }) => {
-    await page.goto('/configuracoes/relogio')
-
-    await expect(
-      page.locator('#device-form').getByRole('combobox', {
-        name: 'Modelo do relógio'
-      })
-    ).toContainText('Control iD iDClass')
-  })
-
-  test('Saves the start date of the synchronization', async ({ page }) => {
-    await page.goto('/configuracoes/relogio')
-    const startDate = page.getByLabel('Sincronizar a partir de')
-
-    await startDate.fill('2026-01-05')
-    await page.getByRole('button', { name: 'Salvar data' }).click()
-
-    await expect(
-      page.getByText('Data de início salva com sucesso!')
-    ).toBeVisible()
-    await page.reload()
-    await expect(page.getByLabel('Sincronizar a partir de')).toHaveValue(
-      '2026-01-05'
-    )
   })
 
   test('Shows the token of the synchronization agent once', async ({

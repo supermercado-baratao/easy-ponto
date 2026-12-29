@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
 import { Header } from '@/app/components/blocks/header'
 import { PrintButton } from '@/app/components/blocks/print-button'
 import { UsersFilter } from '@/app/components/blocks/users-filter'
@@ -41,6 +42,8 @@ export const MainContent = ({
   employments,
   retentions,
   deviceCommands,
+  devices,
+  deviceIds,
   today,
   canEdit,
   openCreate
@@ -58,7 +61,9 @@ export const MainContent = ({
   nursingBreakPeriods: NursingBreakPeriod[]
   employments: UserEmployment[]
   retentions: Record<string, TRecordRetention>
-  deviceCommands: Record<string, TDeviceCommandSummary>
+  deviceCommands: Record<string, TDeviceCommandSummary[]>
+  devices: TDeviceOption[]
+  deviceIds: Record<string, string[]>
   today: string
   canEdit: boolean
   openCreate: boolean
@@ -122,6 +127,8 @@ export const MainContent = ({
                   employments={employments}
                   retentions={retentions}
                   deviceCommands={deviceCommands}
+                  devices={devices}
+                  deviceIds={deviceIds}
                   today={today}
                   canEdit={canEdit}
                 />

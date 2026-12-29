@@ -7,7 +7,7 @@ import { SigningCertificateForm } from './_components/signing-certificate-form/s
 import { getCompanySettingsData } from './data'
 
 const CompanySettings = async () => {
-  const { company, hasDevice, hasDeviceCompany, companyCommand, certificate } =
+  const { company, devices, companyCommands, certificate } =
     await getCompanySettingsData()
   return (
     <>
@@ -18,9 +18,8 @@ const CompanySettings = async () => {
       >
         <CompanyForm
           company={company}
-          hasDevice={hasDevice}
-          hasDeviceCompany={hasDeviceCompany}
-          command={companyCommand}
+          devices={devices}
+          commands={companyCommands}
         />
         <SigningCertificateForm certificate={certificate} />
       </SettingsPage>

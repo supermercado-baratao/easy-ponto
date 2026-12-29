@@ -17,8 +17,12 @@ const getTitle = (missing: number): string => {
 }
 
 const Settings = async () => {
-  const { company, overtimeBands, summaries } = await getSettingsOverviewData()
-  const missingSteps = getMissingSetupSteps(company, overtimeBands)
+  const { company, hasDevice, overtimeBands, summaries } =
+    await getSettingsOverviewData()
+  const missingSteps = getMissingSetupSteps(
+    { cpfCnpj: company.cpfCnpj, hasDevice },
+    overtimeBands
+  )
   return (
     <>
       <Header title="Configurações" isTrail />

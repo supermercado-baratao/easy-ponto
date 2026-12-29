@@ -1,8 +1,15 @@
+import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
 import type { TActionState } from '@/entry/action'
 import type { TState } from '@/entry/form-action'
 import type { Synchronization } from '@/infra/database/types'
 
+export type TSynchronizationRequested = {
+  requestId: string
+  devices: TDeviceOption[]
+}
+
 export type TSynchronizationRequestValues = {
+  deviceId?: string
   kind?: string
   start?: string
   end?: string
@@ -10,14 +17,14 @@ export type TSynchronizationRequestValues = {
 
 export type TSynchronizationRequestState = TState<
   TSynchronizationRequestValues,
-  { requestId: string }
+  TSynchronizationRequested
 > & { values?: TSynchronizationRequestValues }
 
-// The run doesn't exist until the agent receives the request
-export type TSynchronizationProgress = Pick<
+// A device has no run until the agent gets to it
+export type TSynchronizationProgress = (Pick<
   Synchronization,
   'status' | 'savedRecords' | 'errorMessage' | 'errorAction'
-> | null
+> & { deviceId: string | null })[]
 
 export type TSynchronizationProgressState =
   TActionState<TSynchronizationProgress>

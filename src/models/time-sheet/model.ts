@@ -230,8 +230,13 @@ const generateAej = async (
 
 const hasSerialNumbers = async (companyId: string): Promise<boolean> => {
   const devices = await deviceRepository.findManyByCompanyId(companyId)
+  // A device registered and never read has no punches to name (#346)
   return (
-    devices.length > 0 && devices.every(({ serialNumber }) => !!serialNumber)
+    devices.some(({ serialNumber }) => !!serialNumber) &&
+    devices.every(
+      ({ serialNumber, syncStartDate, lastNsr }) =>
+        !!serialNumber || (syncStartDate !== null && lastNsr === null)
+    )
   )
 }
 

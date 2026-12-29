@@ -16,9 +16,11 @@ import { SyncDialog } from './sync-dialog'
 
 export const SyncButton = ({
   hasDeviceCompany,
+  deviceId,
   isFormPending
 }: {
   hasDeviceCompany: boolean
+  deviceId: string
   isFormPending: boolean
 }) => {
   const hintId = useId()
@@ -29,7 +31,7 @@ export const SyncButton = ({
 
   const loadChanges = (): void => {
     startLoading(async () => {
-      const result = await loadDeviceChanges()
+      const result = await loadDeviceChanges(deviceId || undefined)
       if (!result.success || !result.data) {
         showActionError(result)
         return
@@ -45,7 +47,7 @@ export const SyncButton = ({
 
   const applyChanges = (fields: TDeviceCompanyField[]): void => {
     startSaving(async () => {
-      const result = await synchronizeFromDevice(fields)
+      const result = await synchronizeFromDevice(fields, deviceId || undefined)
       if (!result.success) {
         showActionError(result)
         return

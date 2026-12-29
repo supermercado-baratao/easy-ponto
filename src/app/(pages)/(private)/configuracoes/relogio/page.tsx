@@ -1,8 +1,8 @@
 import { Header } from '@/app/components/blocks/header'
 import { SettingsPage } from '@/app/components/ui/custom/settings'
+import { hasCreateParameter } from '@/app/utils/create-link'
 
 import { SETTINGS_PARENT } from '../_components/utils'
-import { DeviceForm } from './_components/device-form/device-form'
 import { DeviceSwapAlert } from './_components/synchronization/device-swap-alert'
 import {
   AgentSection,
@@ -12,56 +12,58 @@ import {
 } from './_components/synchronization/synchronization-sections'
 import { getDeviceSettingsData } from './data'
 
-const DeviceSettings = async () => {
-  const { deviceCredentials, synchronization } = await getDeviceSettingsData()
-  const devices = synchronization?.devices
-  const currentDevice = devices?.devices.find(
-    ({ id }) => id === devices.currentDeviceId
+const DeviceSettings = async ({
+  searchParams
+}: PageProps<'/configuracoes/relogio'>) => {
+  const [parameters, data] = await Promise.all([
+    searchParams,
+    getDeviceSettingsData()
+  ])
+  const { devices, states, token, history } = data
+  const pendingSwaps = devices.filter(
+    ({ pendingSerialNumber }) => pendingSerialNumber
   )
   return (
     <>
       <Header title="Relógio de ponto" parent={SETTINGS_PARENT} />
       <SettingsPage
         title="Relógio de ponto"
-        description="Como o Easy Ponto chega ao relógio da loja e o que ele leu por último."
+        description="Como o Easy Ponto chega aos relógios da empresa e o que leu deles por último."
       >
-        {synchronization && devices && (
+        {(pendingSwaps.length > 0 || states.length > 0) && (
           <div className="-mt-6 flex flex-col gap-4">
-            {devices.pendingSerialNumber && (
+            {pendingSwaps.map((device) => (
               <DeviceSwapAlert
-                currentSerialNumber={currentDevice?.serialNumber ?? null}
-                pendingSerialNumber={devices.pendingSerialNumber}
-                usersWithoutCpf={synchronization.usersWithoutCpf}
+                key={device.id}
+                device={device}
+                usersWithoutCpf={data.usersWithoutCpf}
+              />
+            ))}
+            {states.length > 0 && (
+              <AgentStatus
+                devices={states}
+                nextRun={data.nextRun}
+                lastContactAt={token?.lastUsedAt ?? null}
               />
             )}
-            <AgentStatus
-              state={synchronization.agentState}
-              status={synchronization.status}
-              nextRun={synchronization.nextRun}
-              currentDevice={currentDevice}
-              lastContactAt={synchronization.token?.lastUsedAt ?? null}
-            />
           </div>
         )}
-        <DeviceForm deviceCredentials={deviceCredentials} />
-        {synchronization && devices && (
+        <DevicesSection
+          devices={devices}
+          states={states}
+          openCreate={hasCreateParameter(parameters)}
+        />
+        {devices.length > 0 && (
           <>
             <AgentSection
-              token={synchronization.token}
-              syncStartDate={synchronization.syncStartDate}
-              hasSynchronized={(currentDevice?.lastNsr ?? null) !== null}
-              datetimeCommand={synchronization.datetimeCommand}
+              token={token}
+              devices={states.map(({ status: { device } }) => ({
+                id: device.id,
+                name: device.name
+              }))}
+              datetimeCommands={data.datetimeCommands}
             />
-            <HistorySection
-              history={synchronization.history}
-              devices={devices.devices}
-            />
-            {devices.devices.length > 0 && (
-              <DevicesSection
-                devices={devices.devices}
-                currentDeviceId={devices.currentDeviceId}
-              />
-            )}
+            <HistorySection history={history} devices={devices} />
           </>
         )}
       </SettingsPage>
