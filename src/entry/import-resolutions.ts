@@ -12,6 +12,10 @@ export const MOTIVE_RESOLUTIONS_FIELD = 'motiveResolutions'
 
 export const SCHEDULE_CHOICES_FIELD = 'scheduleChoices'
 
+export const PUNCH_REASONS_FIELD = 'punchReasons'
+
+export const LEFT_OUT_FIELD = 'leftOut'
+
 export const REVIEW_TOKEN_FIELD = 'reviewToken'
 
 const parseJson = <T>(value: FormDataEntryValue | null): T | undefined =>
@@ -29,6 +33,14 @@ export const parseScheduleChoices = (
   value: FormDataEntryValue | null
 ): Record<string, TScheduleChoice> | undefined => parseJson(value)
 
+export const parsePunchReasons = (
+  value: FormDataEntryValue | null
+): Record<string, string> | undefined => parseJson(value)
+
+export const parseLeftOut = (
+  value: FormDataEntryValue | null
+): string[] | undefined => parseJson(value)
+
 export const getMotiveErrorKey = (treatment: string, key: string): string =>
   `${treatment}|${key}`
 
@@ -36,6 +48,12 @@ export const getHolidayErrorKey = (date: string): string => `holiday|${date}`
 
 export const getScheduleErrorKey = (userId: string, field: string): string =>
   `schedule|${userId}|${field}`
+
+export const getPunchReasonErrorKey = (punchId: string): string =>
+  `punch|${punchId}`
+
+export const hasPunchReasonError = (errors: Record<string, string>): boolean =>
+  Object.keys(errors).some((key) => key.startsWith('punch|'))
 
 export const hasScheduleError = (errors: Record<string, string>): boolean =>
   Object.keys(errors).some((key) => key.startsWith('schedule|'))
@@ -45,7 +63,8 @@ const ERROR_KEYS: Record<string, (path: string[]) => string> = {
   [MOTIVE_RESOLUTIONS_FIELD]: ([treatment, key]) =>
     getMotiveErrorKey(treatment, key),
   [SCHEDULE_CHOICES_FIELD]: ([userId, field]) =>
-    getScheduleErrorKey(userId, field)
+    getScheduleErrorKey(userId, field),
+  [PUNCH_REASONS_FIELD]: ([punchId]) => getPunchReasonErrorKey(punchId)
 }
 
 // Each error takes the key of the field that shows it: the code, the motive with its treatment or the employee

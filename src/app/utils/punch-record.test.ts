@@ -30,6 +30,18 @@ describe('getPunchRecordEventDescription', () => {
     expect(getPunchRecordEventDescription(createEvent({}), DATE)).toBe(
       'Incluiu a batida das 08:00. Motivo: Esquecimento'
     )
+    expect(
+      getPunchRecordEventDescription(
+        createEvent({
+          source: 'import',
+          reason: 'Falta de energia',
+          previousReason: 'Esquecimento'
+        }),
+        DATE
+      )
+    ).toBe(
+      'Incluiu a batida das 08:00. Motivo: Falta de energia (antes: Esquecimento)'
+    )
     const removal = createEvent({
       action: 'remove',
       datetime: null,

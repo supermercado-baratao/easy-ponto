@@ -101,6 +101,14 @@ export const DEFAULT_PUNCH_REASONS: Pick<
   }
 ]
 
+// The default reasons of a clock that recorded nobody, offered first for a possible failure (#343). A company that
+// renamed them picks from its whole list
+export const CLOCK_FAILURE_REASON_NAMES = [
+  'Relógio com defeito',
+  'Falta de energia',
+  'Falta de papel no relógio'
+]
+
 // Matches the unique index of punch_reasons, so "Esquecimento" and "esquecimento" are the same reason
 export const isSameReasonName = (a: string, b: string): boolean =>
   a.toLowerCase() === b.toLowerCase()

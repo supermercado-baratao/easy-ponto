@@ -24,7 +24,11 @@ export const importFileSchema = z.object({
       disregard: motiveResolutionsSchema
     })
     .default({ inclusion: {}, disregard: {} }),
-  scheduleChoices: z.record(z.uuidv4(), scheduleChoiceSchema).default({})
+  scheduleChoices: z.record(z.uuidv4(), scheduleChoiceSchema).default({}),
+  punchReasons: z
+    .record(z.string(), z.uuidv4({ error: 'Selecione o motivo' }))
+    .default({}),
+  leftOut: z.array(z.string()).default([])
 })
 
 export const companySynchronizationSchema = z.object({

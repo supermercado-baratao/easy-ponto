@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  desc,
   eq,
   gte,
   inArray,
@@ -212,6 +213,30 @@ export const punchRecordRepository = {
         )
       )
       .orderBy(asc(punchRecordEvents.createdAt), asc(punchRecordEvents.id))
+  },
+
+  // The source of the last treatment tells a punch still as an import left it from one changed by hand (#343)
+  findLastEventSources: async (
+    recordIds: string[]
+  ): Promise<Map<string, string>> => {
+    const sources = new Map<string, string>()
+    for (const batch of toBatches(recordIds)) {
+      const events = await database
+        .selectDistinctOn([punchRecordEvents.punchRecordId], {
+          punchRecordId: punchRecordEvents.punchRecordId,
+          source: punchRecordEvents.source
+        })
+        .from(punchRecordEvents)
+        .where(inArray(punchRecordEvents.punchRecordId, batch))
+        .orderBy(
+          asc(punchRecordEvents.punchRecordId),
+          desc(punchRecordEvents.createdAt)
+        )
+      for (const { punchRecordId, source } of events) {
+        sources.set(punchRecordId, source)
+      }
+    }
+    return sources
   },
 
   createMany: async (

@@ -12,7 +12,8 @@ import { ReportImport } from './_components/report-import/report-import'
 import { getImportSettingsData } from './data'
 
 const ImportSettings = async () => {
-  const { hasDevice, shiftPatterns } = await getImportSettingsData()
+  const { hasDevice, shiftPatterns, punchReasons } =
+    await getImportSettingsData()
   return (
     <>
       <Header title="Importação" parent={SETTINGS_PARENT} />
@@ -21,7 +22,10 @@ const ImportSettings = async () => {
         description="Traz do sistema de ponto anterior o que o relógio não guarda, na migração para o Easy Ponto: os dados dos funcionários, as escalas, as batidas incluídas e desconsideradas à mão e as justificativas. Os saldos são calculados pelo Easy Ponto, nunca importados."
       >
         {hasDevice ? (
-          <ReportImport shiftPatterns={shiftPatterns} />
+          <ReportImport
+            shiftPatterns={shiftPatterns}
+            punchReasons={punchReasons}
+          />
         ) : (
           <SettingsSection title="Relatório do sistema anterior">
             <p className="text-sm text-muted-foreground">

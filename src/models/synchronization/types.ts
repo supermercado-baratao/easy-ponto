@@ -66,6 +66,10 @@ export type TFileSynchronizationParams = {
   motiveResolutions?: TMotiveResolutions
   // The employees left out follow the default choice
   scheduleChoices?: Record<string, TScheduleChoice>
+  // The reason chosen for each punch of a possible clock failure, by the id of the punch (#343)
+  punchReasons?: Record<string, string>
+  // The ids of the punches and the justifications the editor leaves out
+  leftOut?: string[]
 }
 
 // The import saves nothing until every code and motive has a saved type or reason and every holiday
@@ -106,6 +110,58 @@ export type TScheduleGroup = {
   users: TScheduleUser[]
 }
 
+export type TCheckedPunch = {
+  id: string
+  userId: string
+  name: string
+  datetime: Date
+  reason: string | null
+  isSaved: boolean
+  // A punch treated by hand counts for the gap, but keeps its reason
+  canChange: boolean
+}
+
+// What the editor may want to look at before the import. Nothing in it changes without a choice (#343)
+export type TPunchCheck = {
+  gaps: {
+    id: string
+    date: string
+    start: Date
+    end: Date
+    punches: TCheckedPunch[]
+  }[]
+  nearby: {
+    id: string
+    name: string
+    date: string
+    datetime: Date
+    others: Date[]
+  }[]
+  oddDays: {
+    userId: string
+    name: string
+    pis: string
+    date: string
+    // Only a punch the import would create has an id, since only it can be left out
+    punches: { id: string | null; datetime: Date }[]
+  }[]
+  justifiedDays: {
+    id: string
+    justification: TReviewJustification
+    days: { date: string; times: Date[] }[]
+  }[]
+  // Included by an earlier import and gone from this report
+  missing: {
+    id: string
+    name: string
+    pis: string
+    // The day of the journey, the one before for a punch after midnight
+    date: string
+    datetime: Date
+    reason: string | null
+  }[]
+}
+
 export type TReviewLink = {
   shiftPatternName: string
   startDate: string
@@ -115,6 +171,8 @@ export type TReviewLink = {
 export type TImportReview = {
   // Tells the plan apart, so the import refuses to save one the editor didn't review
   token: string
+  // The created punches with a reason other than the report's
+  chosenReasons: number
   companyRegistration: { before: string | null; after: string } | null
   users: {
     id: string
@@ -129,10 +187,13 @@ export type TImportReview = {
     disregarded: number
     unchanged: number
     notFound: number
+    closed: number
+    leftOut: number
   }[]
   justifications: {
     created: TReviewJustification[]
     skipped: TReviewJustification[]
+    leftOut: TReviewJustification[]
     unchanged: number
   }
   schedules: {
@@ -164,6 +225,11 @@ export type TFileReview = {
   ignoredEmployees: string[]
   unresolved: TUnresolvedImport | null
   scheduleGroups: TScheduleGroup[]
+  // Null without anything to check
+  check: TPunchCheck | null
+  // The days still with an odd number of punches after the choices. A synchronization may change it at any time
+  // without changing the import, so it stays out of the review and its token
+  oddDays: number
   review: TImportReview | null
 }
 

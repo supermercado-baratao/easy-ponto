@@ -8,6 +8,7 @@ import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { punchRecordModel } from '@/models/punch-record/model'
 import { shiftAssignmentModel } from '@/models/shift-assignment/model'
 import { shiftPatternModel } from '@/models/shift-pattern/model'
+import { synchronizationModel } from '@/models/synchronization/model'
 import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
@@ -53,7 +54,9 @@ const createPattern = async (
   )
 
 // A company of its own for each test, since the import changes the employees
-const createCompany = async (): Promise<{
+const createCompany = async (
+  deviceEmployees = [linked, unlinked]
+): Promise<{
   companyId: string
   linkedId: string
   unlinkedId: string
@@ -73,7 +76,7 @@ const createCompany = async (): Promise<{
     TEST_ACTOR
   )
   await startSynchronization(companyId)
-  await synchronizeDevice({ companyId, users: [linked, unlinked] })
+  await synchronizeDevice({ companyId, users: deviceEmployees })
   const users = await userModel.findManyByCompanyId(companyId)
   const findId = (name: string): string =>
     users.find((user) => user.name === name)!.id
@@ -114,15 +117,17 @@ const openImport = async (
   await page.goto('/configuracoes/importacao')
 }
 
-const chooseReport = async (page: Page, motive: string): Promise<void> => {
+const chooseReport = async (
+  page: Page,
+  motive: string,
+  names = [linked.name, unlinked.name, IGNORED_NAME]
+): Promise<void> => {
   const occurrences = [['01/10/2025', '13:00', 'I', motive]]
   const file = createReportFile(
     createReportRows({
-      employees: [
-        createEmployee({ name: linked.name, cpf: '', occurrences }),
-        createEmployee({ name: unlinked.name, cpf: '', occurrences }),
-        createEmployee({ name: IGNORED_NAME, cpf: '', occurrences })
-      ]
+      employees: names.map((name) =>
+        createEmployee({ name, cpf: '', occurrences })
+      )
     })
   )
   const fileChooser = page.waitForEvent('filechooser')
@@ -148,11 +153,7 @@ const findStartDates = async (
 }
 
 const continueTo = async (page: Page, title: string): Promise<void> => {
-  await page
-    .getByRole('button', {
-      name: title === 'Revisão' ? 'Revisar' : 'Continuar'
-    })
-    .click()
+  await page.getByRole('button', { name: 'Continuar' }).click()
   await expect(
     page.getByRole('heading', { name: title, exact: true })
   ).toBeFocused()
@@ -191,7 +192,7 @@ test.describe('Report import', () => {
       .getByRole('option', { name: 'Escolher uma escala do app' })
       .click()
     await employees.click()
-    await page.getByRole('button', { name: 'Revisar' }).click()
+    await page.getByRole('button', { name: 'Continuar' }).click()
     await expect(
       current
         .getByRole('group', { name: linked.name })
@@ -209,7 +210,7 @@ test.describe('Report import', () => {
     await page
       .getByRole('option', { name: 'Escolher uma escala do app' })
       .click()
-    await page.getByRole('button', { name: 'Revisar' }).click()
+    await page.getByRole('button', { name: 'Continuar' }).click()
     const pattern = without
       .getByRole('combobox', { name: 'Escala', exact: true })
       .first()
@@ -248,6 +249,118 @@ test.describe('Report import', () => {
       userId: unlinkedId
     })
     expect(link).toMatchObject({ startDate: '2025-10-13', daysOff: [2] })
+  })
+
+  test('Applies the reason of a clock failure to the punches chosen in the step to check', async ({
+    page
+  }) => {
+    const team = deviceUsers.slice(0, 6)
+    const { companyId, admin } = await createCompany(team)
+    await openImport(page, admin)
+    await chooseReport(
+      page,
+      'Esquecimento',
+      team.map(({ name }) => name)
+    )
+    await continueTo(page, 'Escalas')
+    await continueTo(page, 'Batidas a conferir')
+
+    const gap = page.getByRole('region', {
+      name: '01/10/2025, das 12:00 às 17:02: 6 funcionários'
+    })
+    const reason = gap.getByRole('combobox', { name: 'Motivo das batidas' })
+    await expect(reason).toContainText('Manter o motivo original')
+    await reason.click()
+    await page.getByRole('option', { name: 'Falta de energia' }).click()
+    await gap.getByText('Escolher quais batidas recebem o motivo').click()
+    const kept = gap.getByRole('checkbox', { name: linked.name })
+    await kept.click()
+    await expect(kept).not.toBeChecked()
+
+    await page.getByRole('button', { name: 'Revisar' }).click()
+    await expect(
+      page.getByRole('heading', { name: 'Revisão', exact: true })
+    ).toBeFocused()
+    await page.getByRole('button', { name: 'Voltar' }).click()
+    await expect(reason).toContainText('Falta de energia')
+    await expect(kept).not.toBeChecked()
+    await page.getByRole('button', { name: 'Revisar' }).click()
+    await expect(
+      page.getByText('6 batidas incluídas, 5 com o motivo que você escolheu')
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Importar', exact: true }).click()
+    await expect(
+      page.getByText('Relatório importado com sucesso!')
+    ).toBeVisible()
+
+    const records = await punchRecordModel.findMany({ companyId })
+    expect(
+      records.filter((record) => record.reason === 'Falta de energia')
+    ).toHaveLength(5)
+    expect(records.find((record) => record.pis === linked.pis)?.reason).toBe(
+      'Esquecimento'
+    )
+  })
+
+  test('Drops the choice of a solved item and asks to check a new one when the data changes', async ({
+    page
+  }) => {
+    const team = deviceUsers.slice(0, 6)
+    const { companyId, admin } = await createCompany(team)
+    // Alone on the day after the report's punches, so the day is incomplete
+    const lone = await punchRecordModel.createNonExistentInAfd({
+      companyId,
+      pis: linked.pis,
+      datetime: new Date('2025-10-03T08:00:00Z'),
+      reason: 'Esquecimento'
+    })
+    await openImport(page, admin)
+    await chooseReport(
+      page,
+      'Esquecimento',
+      team.map(({ name }) => name)
+    )
+    await continueTo(page, 'Escalas')
+    await continueTo(page, 'Batidas a conferir')
+    await page.getByRole('combobox', { name: 'Motivo das batidas' }).click()
+    await page.getByRole('option', { name: 'Falta de energia' }).click()
+    await page.getByRole('button', { name: 'Revisar' }).click()
+    await expect(
+      page.getByText('6 batidas incluídas, 6 com o motivo que você escolheu')
+    ).toBeVisible()
+
+    // The clock turns out to have worked at 13:00, and another day is incomplete now
+    await punchRecordModel.delete(lone.id)
+    const { currentDeviceId } =
+      await synchronizationModel.findDevices(companyId)
+    for (const day of ['01T13:00', '06T08:00']) {
+      await punchRecordModel.createManyExistentsInAfd([
+        {
+          companyId,
+          pis: unlinked.pis,
+          datetime: new Date(`2025-10-${day}:00Z`),
+          afdDatetime: new Date(`2025-10-${day}:00Z`),
+          nsr: Number(day.slice(0, 2)),
+          deviceId: currentDeviceId!,
+          registrationType: '3',
+          hexadecimalCheckDigit: '0000'
+        }
+      ])
+    }
+    await page.getByRole('button', { name: 'Importar', exact: true }).click()
+    await expect(page.getByText('Nada foi importado')).toBeVisible()
+    await page.getByRole('button', { name: 'Revisar de novo' }).click()
+
+    await expect(
+      page.getByRole('heading', { name: 'Batidas a conferir' })
+    ).toBeFocused()
+    await expect(page.getByText('06/10/2025').first()).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'Possíveis falhas do relógio' })
+    ).toBeHidden()
+    await page.getByRole('button', { name: 'Revisar' }).click()
+    await expect(page.getByText('5 batidas incluídas')).toBeVisible()
+    await expect(page.getByText('que você escolheu')).toBeHidden()
   })
 
   test('Goes back to the schedules when the chosen pattern is removed after the review', async ({

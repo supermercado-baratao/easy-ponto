@@ -27,6 +27,7 @@ import type { TDeviceUser } from '@/models/device/types'
 import { DEFAULT_DEVICE_MODEL } from '@/models/device/utils'
 import { deviceCredentialsModel } from '@/models/device-credentials/model'
 import { holidayModel } from '@/models/holiday/model'
+import { hoursBankModel } from '@/models/hours-bank/model'
 import { justificationModel } from '@/models/justification/model'
 import { justificationTypeModel } from '@/models/justification-type/model'
 import { punchReasonModel } from '@/models/punch-reason/model'
@@ -200,7 +201,11 @@ const importAfd = async (
 
 type TImportChoices = Pick<
   Parameters<typeof synchronizationModel.reviewFile>[0],
-  'resolutions' | 'motiveResolutions' | 'scheduleChoices'
+  | 'resolutions'
+  | 'motiveResolutions'
+  | 'scheduleChoices'
+  | 'punchReasons'
+  | 'leftOut'
 >
 
 const reviewReport = async (
@@ -445,6 +450,73 @@ beforeEach(async () => {
 afterEach(() => {
   vi.restoreAllMocks()
 })
+
+const TEAM = deviceUsers.slice(0, 6)
+
+// The clock has no punch between 12:00 and 17:02, when everyone has one included at 13:00
+const createTeamFile = (absent: string[] = []): File =>
+  createReportFile(
+    createReportRows({
+      employees: TEAM.map(({ name }) =>
+        createEmployee({
+          name,
+          cpf: '',
+          ...(absent.includes(name) && {
+            days: [createDayRow('01/10/25 - qua')],
+            occurrences: []
+          })
+        })
+      )
+    })
+  )
+
+const findReasonId = async (
+  { company }: TData,
+  name: string
+): Promise<string> => {
+  const reasons = await punchReasonModel.findManyByCompanyId(company.id)
+  return reasons.find((reason) => reason.name === name)!.id
+}
+
+const findReasons = async ({ company }: TData) => {
+  const records = await punchRecordModel.findMany({ companyId: company.id })
+  return Object.fromEntries(records.map(({ pis, reason }) => [pis, reason]))
+}
+
+const findHistory = async ({ company }: TData, pis: string) => {
+  const records = await punchRecordModel.findMany({
+    companyId: company.id,
+    pis
+  })
+  const events = await punchRecordModel.findHistory({
+    companyId: company.id,
+    pisList: [pis],
+    recordIds: records.map(({ id }) => id),
+    initialDate: '2025-10-01',
+    finalDate: '2025-10-31'
+  })
+  return events.map(({ action, source, reason, previousReason }) => ({
+    action,
+    source,
+    reason,
+    previousReason
+  }))
+}
+
+const chooseForGap = async (
+  file: File,
+  data: TData,
+  reasonId: string,
+  kept: string[] = []
+): Promise<Record<string, string>> => {
+  const { check } = await reviewReport(file, data)
+  return Object.fromEntries(
+    check!.gaps
+      .flatMap(({ punches }) => punches)
+      .filter(({ name }) => !kept.includes(name))
+      .map(({ id }) => [id, reasonId])
+  )
+}
 
 describe('Synchronization Model', () => {
   describe('synchronizeCompany', () => {
@@ -2141,6 +2213,200 @@ describe('Synchronization Model', () => {
           actorName: data.actor.name
         }
       ])
+    })
+  })
+
+  describe('importFile with the punches to check', () => {
+    test('Suggests the gap of the clock and changes only the punches chosen, keeping the original reason in the history', async () => {
+      const data = await populate()
+      await synchronize(TEAM, data)
+      const file = createTeamFile()
+      const { check } = await reviewReport(file, data)
+
+      expect(check!.gaps).toMatchObject([
+        {
+          date: '2025-10-01',
+          start: new Date('2025-10-01T12:00:00Z'),
+          end: new Date('2025-10-01T17:02:00Z')
+        }
+      ])
+      expect(check!.gaps[0].punches).toHaveLength(TEAM.length)
+
+      const [kept, changed] = TEAM
+      const punchReasons = await chooseForGap(
+        file,
+        data,
+        await findReasonId(data, 'Falta de energia'),
+        [kept.name]
+      )
+      await importReviewed(file, data, { punchReasons })
+
+      const reasons = await findReasons(data)
+      expect(reasons[kept.pis]).toBe('Esquecimento')
+      expect(
+        Object.values(reasons).filter((reason) => reason === 'Falta de energia')
+      ).toHaveLength(TEAM.length - 1)
+      expect(await findHistory(data, changed.pis)).toEqual([
+        {
+          action: 'include',
+          source: 'import',
+          reason: 'Falta de energia',
+          previousReason: 'Esquecimento'
+        }
+      ])
+    })
+
+    test('Changes the punches of an earlier import when chosen, never the ones treated by hand', async () => {
+      const data = await populate()
+      await synchronize(TEAM, data)
+      const companyId = data.company.id
+      const file = createTeamFile()
+      await importReviewed(file, data)
+      const [byHand, changed] = TEAM
+      const [record] = await punchRecordModel.findMany({
+        companyId,
+        pis: byHand.pis
+      })
+      await punchRecordModel.updateIncluded({
+        id: record.id,
+        companyId,
+        date: '2025-10-01',
+        time: '13:00',
+        reasonId: await findReasonId(data, 'Trabalho externo'),
+        actorId: data.actor.id,
+        actorName: data.actor.name
+      })
+
+      await importReviewed(file, data)
+      const unchanged = await findReasons(data)
+      expect(unchanged[changed.pis]).toBe('Esquecimento')
+
+      const punchReasons = await chooseForGap(
+        file,
+        data,
+        await findReasonId(data, 'Relógio com defeito')
+      )
+      await importReviewed(file, data, { punchReasons })
+
+      const records = await punchRecordModel.findMany({ companyId })
+      expect(records).toHaveLength(TEAM.length)
+      const reasons = await findReasons(data)
+      expect(reasons[byHand.pis]).toBe('Trabalho externo')
+      expect(reasons[changed.pis]).toBe('Relógio com defeito')
+      expect(await findHistory(data, changed.pis)).toEqual([
+        expect.objectContaining({ action: 'include', reason: 'Esquecimento' }),
+        {
+          action: 'update',
+          source: 'import',
+          reason: 'Relógio com defeito',
+          previousReason: 'Esquecimento'
+        }
+      ])
+    })
+
+    test('Lists the punches of an earlier import the report no longer has, without removing them', async () => {
+      const data = await populate()
+      await synchronize(TEAM, data)
+      await importReviewed(createTeamFile(), data)
+      const [gone] = TEAM
+
+      const file = createTeamFile([gone.name])
+      const { check } = await reviewReport(file, data)
+      expect(check!.missing.map(({ name }) => name)).toEqual([gone.name])
+
+      await importReviewed(file, data)
+      const reasons = await findReasons(data)
+      expect(reasons[gone.pis]).toBe('Esquecimento')
+    })
+
+    test('Leaves out the punch and the justification chosen, and counts the day left incomplete', async () => {
+      const data = await populate()
+      const type = await createInssType(data.company.id)
+      await synchronize([deviceUser], data)
+      const file = createDaysFile([
+        createDayRow('01/10/25 - qua', {
+          'Ent. 1': '7:00',
+          'Saí. 1': '11:00',
+          'Ent. 2': '13:00*',
+          'Saí. 2': '16:20'
+        }),
+        createDayRow('02/10/25 - qui', {
+          'Ent. 1': type.name,
+          'Saí. 1': type.name,
+          'Ent. 2': type.name,
+          'Saí. 2': type.name
+        })
+      ])
+      const [user] = await userModel.findManyByCompanyId(data.company.id)
+      // A punch on the justified day
+      await punchRecordModel.createNonExistentInAfd({
+        companyId: data.company.id,
+        pis: user.pis,
+        datetime: new Date('2025-10-02T08:00:00Z'),
+        reason: 'Esquecimento'
+      })
+      const before = await reviewReport(file, data)
+      expect(before.oddDays).toBe(1)
+      expect(before.check!.oddDays.map(({ date }) => date)).toEqual([
+        '2025-10-02'
+      ])
+      const [justified] = before.check!.justifiedDays
+      const leftOut = [`${user.id}|2025-10-01T13:00`, justified.id]
+
+      const after = await reviewReport(file, data, { leftOut })
+      expect(after.oddDays).toBe(2)
+      expect(after.review!.justifications).toMatchObject({
+        created: [],
+        leftOut: [{ startDate: '2025-10-02' }]
+      })
+      await importReviewed(file, data, { leftOut })
+
+      const records = await punchRecordModel.findMany({
+        companyId: data.company.id
+      })
+      expect(records.map(({ datetime }) => datetime.toISOString())).toEqual([
+        '2025-10-02T08:00:00.000Z'
+      ])
+      expect(await findJustifications(data.company.id)).toEqual([])
+    })
+
+    test('Changes no punch of a closed period and counts them in the review', async () => {
+      const data = await populate()
+      await synchronize(TEAM, data)
+      await hoursBankModel.close(
+        {
+          companyId: data.company.id,
+          initialDate: '2025-10-01',
+          finalDate: '2025-10-31'
+        },
+        TEST_ACTOR
+      )
+
+      const file = createTeamFile()
+      const { check, review } = await reviewReport(file, data)
+      expect(check).toBeNull()
+      expect(review!.punches).toMatchObject(
+        TEAM.map(() => ({ created: 0, closed: 1 }))
+      )
+
+      await importReviewed(file, data)
+      expect(
+        await punchRecordModel.findMany({ companyId: data.company.id })
+      ).toEqual([])
+    })
+
+    test('Refuses a reason that is not of the company', async () => {
+      const data = await populate()
+      await synchronize(TEAM, data)
+      const punchId = 'any|2025-10-01T13:00'
+
+      await expect(
+        reviewReport(createTeamFile(), data, {
+          punchReasons: { [punchId]: faker.string.uuid() }
+        })
+      ).rejects.toMatchObject({
+        issues: [{ path: ['punchReasons', punchId] }]
+      })
     })
   })
 

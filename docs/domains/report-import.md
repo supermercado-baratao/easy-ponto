@@ -1,6 +1,6 @@
 # Report import: migrating from another system
 
-Code: `src/models/time-card-report/`, `src/models/synchronization/_utils/report.ts`, `src/models/synchronization/_utils/shift-pattern.ts`, `configuracoes/importacao/` (`_components/report-import/`).
+Code: `src/models/time-card-report/`, `src/models/synchronization/_utils/report.ts`, `src/models/synchronization/_utils/punch-check.ts`, `src/models/synchronization/_utils/shift-pattern.ts`, `configuracoes/importacao/` (`_components/report-import/`).
 
 The store uses Secullum today, so importing its **Cartão Ponto** report (`.xls`, `.xlsx` or `.csv`) is a migration aid, not part of the regular flow: it brings over what the device doesn't have (department, position, admission date, payroll number, schedule) and the punches added by hand in Secullum.
 
@@ -14,15 +14,26 @@ The store uses Secullum today, so importing its **Cartão Ponto** report (`.xls`
 
 ## Steps (#342)
 
-- `/configuracoes/importacao` imports in steps: the file (the period, the employees found and the ones left out), the registrations (codes, motives and holidays, skipped when nothing is missing), the schedules and the review. The steps belong to the domain, so a new format gets them without changes.
+- `/configuracoes/importacao` imports in steps: the file (the period, the employees found and the ones left out), the registrations (codes, motives and holidays, skipped when nothing is missing), the schedules, the punches to check (skipped when there is nothing to check) and the review. The steps belong to the domain, so a new format gets them without changes.
 - Nothing of the report is saved before the confirmation in the review. Only a type, a reason or a holiday the editor registers in the second step is saved right away, since it has its own form; its link to the code or the motive waits for the import.
 - The file stays in the browser and goes again in each step, so the server keeps no data of the employees between them.
 - The review and the import make the same plan (`_utils/report-import.ts`). The review gives a token of everything the plan saves or replaces, and the import makes the plan again and refuses another token (`ImportReviewOutdatedError`), so the editor never confirms something they didn't see. A new kind of data in the plan goes into the token too.
+
+## Punches to check (#343)
+
+- The step only suggests: the data doesn't prove a failure of the clock, so nothing changes without a choice, and the reason of the report is the default. What it shows never depends on the choices made in it, so it stays the same on the way back.
+- **Possible clock failure**: a stretch of a day of at least 30 minutes without any punch of the clock, the ones of the employees left out of the report included, in which at least 5 employees had punches included. The limits come from a real report of 14 months, in which they give 7 stretches, while 4 employees give 20, most of them the lunch break of a normal day. A punch included in a minute in which the clock recorded someone is out, since the clock was working. The stretch never crosses midnight, and without a punch of the clock before or after it, it is measured from or to an included punch, so the night and the closed days don't count.
+- The editor picks a reason of the company for the stretch, the ones of a clock failure first, and may take employees out of it. The choice is of these punches, so it is never saved as the reason of the motive for the next imports.
+- **Inconsistencies**: an included punch up to 5 minutes from another of the employee, the days left with an odd number of punches (up to yesterday, grouped like in [punch records](./punch-records.md#grouping-by-day)) and the whole day justifications on days with punches. The punches of the clock that only the report has count too, or every day would look incomplete before the first synchronization.
+- The editor may leave out a punch or a justification the import would create. It is not remembered: the next import shows it again.
+- When the data changes along the steps, the choices of what the step no longer lists are dropped, since nothing on the page could undo them, and a new item brings the editor back to the step before the review.
+- **Importing again**: the included punches already saved take part in the stretches, and change only when their last treatment was an import: one treated by hand, or included by a request, keeps its reason. A punch of an earlier import that the report no longer has is listed, never removed.
 
 ## Importing
 
 - The import matches the saved users, never the device's, by CPF, or by name when one side has no CPF. It keeps the saved value of a field the report leaves out or empty, the company registration included. It keeps the admission of a readmitted employee when the report has one up to the previous dismissal.
 - It creates the punches marked with `*`, which are not in the AFD, disregards the device punches the report disregarded, saves the schedules the editor chose and creates the justifications.
+- It never creates, changes or disregards a punch of a closed hours bank period, and the review counts the ones that stay out.
 - Everything is written in a single transaction, and nothing is saved while a code, a motive or a holiday is unresolved.
 - It doesn't register the `Falta` of the source system as an absence of the records by exception, and imports no hours bank balance: a source system's totals follow its own rules and the company's rules of that time, so Easy Ponto calculates every balance from its own data.
 

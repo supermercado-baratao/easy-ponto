@@ -153,7 +153,7 @@ export const SchedulesStep = ({
             disabled={pending}
             focusableWhenDisabled
           >
-            <PendingContent pending={pending}>Revisar</PendingContent>
+            <PendingContent pending={pending}>Continuar</PendingContent>
           </Button>
         </>
       }

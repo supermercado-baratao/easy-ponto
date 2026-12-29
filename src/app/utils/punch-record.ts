@@ -65,11 +65,13 @@ export const getPunchRecordEventDescription = (
   const { action, datetime, previousDatetime, reason, previousReason } = event
   switch (action) {
     case 'include': {
-      return withReason(
+      const text = withReason(
         `Incluiu a batida das ${formatPunchTime(datetime!, date)}`,
         'Motivo',
         reason
       )
+      // Only an import replaces the reason it reads from the report (#343)
+      return previousReason ? `${text} (antes: ${previousReason})` : text
     }
     case 'update': {
       return getUpdateDescription(event, date)
