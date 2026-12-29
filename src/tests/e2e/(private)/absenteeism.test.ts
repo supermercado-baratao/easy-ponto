@@ -78,6 +78,8 @@ test.describe('Absenteeism', () => {
       name: 'Absenteísmo por funcionário'
     })
     const row = usersTable.getByRole('row', { name: user.name })
+    // `allTextContents` doesn't wait, and without the headers each cell would be another column
+    await expect(row).toBeVisible()
     const headers = await usersTable.getByRole('columnheader').allTextContents()
     const getCell = (name: string) =>
       row.getByRole('cell').nth(headers.indexOf(name) - 1)
