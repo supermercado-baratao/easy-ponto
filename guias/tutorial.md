@@ -34,7 +34,7 @@ Você precisa do projeto instalado (veja o [`README.md`](../README.md)) e do Doc
 
 5. Abra `http://localhost:3003/entrar`.
 
-Os dois terminais ficam abertos durante o tutorial, e `Ctrl C` encerra cada um. Os dados continuam no banco, então dá para parar entre duas etapas e voltar outro dia repetindo os passos 3 e 4. O relógio guarda as alterações só enquanto está ligado: ao reiniciar, um funcionário enviado na etapa 11 some dele.
+Os dois terminais ficam abertos durante o tutorial, e `Ctrl C` encerra cada um. Os dados continuam no banco, então dá para parar entre duas etapas e voltar outro dia: com o Docker aberto, ligue o banco com `pnpm services:up` e repita os passos 3 e 4. O relógio guarda as alterações só enquanto está ligado: ao reiniciar, um funcionário enviado na etapa 11 some dele.
 
 > [!NOTE]
 > As datas da empresa fictícia são fixas. As telas abrem no mês atual, então, a partir de janeiro de 2027, filtre pelas datas que cada etapa indica. As pendências só olham os últimos 30 dias, e diminuem com o tempo.
