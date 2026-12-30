@@ -34,7 +34,9 @@
     ".next/remote/types/**/*.ts",
     ".next/remote/dev/types/**/*.ts",
     ".next/review/types/**/*.ts",
-    ".next/review/dev/types/**/*.ts"
+    ".next/review/dev/types/**/*.ts",
+    ".next/review-build/types/**/*.ts",
+    ".next/review-build/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

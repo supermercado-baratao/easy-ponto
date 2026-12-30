@@ -30,7 +30,7 @@ Object.assign(process.env, environment)
 await execAsync('pnpm migrations:up')
 
 if (values.empty) {
-  console.log(`${REVIEW_DATABASE} is empty: run pnpm review:dev`)
+  console.log(`${REVIEW_DATABASE} is empty: run pnpm review:start`)
 } else {
   // Imported after the environment is set, since the client connects to the database it finds there
   const { default: orchestrator, MOCKED_ADMIN } =
@@ -39,6 +39,6 @@ if (values.empty) {
   await orchestrator.populateDatabaseWithCompanyData()
   await database.$client.end()
   console.log(
-    `${REVIEW_DATABASE} has the company data: run pnpm review:dev and sign in as ${MOCKED_ADMIN.email} (${MOCKED_ADMIN.password})`
+    `${REVIEW_DATABASE} has the company data: run pnpm review:start and sign in as ${MOCKED_ADMIN.email} (${MOCKED_ADMIN.password})`
   )
 }
