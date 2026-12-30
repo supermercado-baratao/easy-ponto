@@ -1,2 +1,3 @@
 pnpm-lock.yaml
 src/infra/database/migrations
+src/tests/_mocks/company-data.json

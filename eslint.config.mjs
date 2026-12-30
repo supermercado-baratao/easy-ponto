@@ -152,6 +152,7 @@ const eslintConfig = defineConfig([
     'build/**',
     'next-env.d.ts',
     '.claude/**',
+    '.ux-review/**',
     'test-results/**',
     'playwright-report/**',
     'src/infra/database/migrations/**'

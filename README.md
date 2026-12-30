@@ -31,27 +31,38 @@ O servidor lê a empresa ativa e as credenciais do relógio pela sessão, e a se
 
 As credenciais do aparelho real usadas pelos testes externos e pelo `pnpm test:mocks:create` também ficam no `.env.local`: `DEVICE_IP`, `DEVICE_LOGIN`, `DEVICE_PASSWORD` e `DEVICE_SESSION_TOKEN`. Nunca coloque essas credenciais nem dados reais de funcionários (nomes, PIS, CPF) em arquivos commitados, issues ou pull requests.
 
+### Conhecer o app
+
+O [tutorial](./guias/tutorial.md) percorre o app do zero, com uma empresa fictícia e um relógio simulado. A revisão da interface segue as mesmas etapas, como descrito em [`docs/interface-review.md`](./docs/interface-review.md).
+
 ## Scripts
 
-| Script                                      | O que faz                                                                        |
-| ------------------------------------------- | -------------------------------------------------------------------------------- |
-| `pnpm dev`                                  | Sobe o banco, roda as migrations e inicia o servidor                             |
-| `pnpm build` / `pnpm start`                 | Gera e serve o build de produção                                                 |
-| `pnpm remote:dev`                           | Roda o app na porta `3002` contra o banco de produção, com o `.env.remote.local` |
-| `pnpm test` / `pnpm test:watch`             | Roda os testes unitários (uma vez ou em modo watch)                              |
-| `pnpm test:integration`                     | Sobe os bancos, roda as migrations no de testes e roda os testes de integração   |
-| `pnpm test:external`                        | Roda os testes que usam o relógio de ponto real (fora do CI)                     |
-| `pnpm test:e2e` / `pnpm test:e2e:ui`        | Roda os testes end-to-end (ou na interface do Playwright)                        |
-| `pnpm test:mocks:create`                    | Gera os dados falsos de `src/tests/_mocks` a partir do aparelho real             |
-| `pnpm agent:dev`                            | Roda o agente de sincronização com o `.env.agent.local`                          |
-| `pnpm agent:build`                          | Gera o agente de sincronização num único arquivo, em `dist/agent/main.cjs`       |
-| `pnpm services:up` / `stop` / `down`        | Sobe, para ou remove os containers                                               |
-| `pnpm migrations:generate <nome>`           | Gera uma migration a partir de `src/infra/database/schema.ts`                    |
-| `pnpm migrations:up`                        | Roda as migrations pendentes no banco local                                      |
-| `pnpm eslint:check` / `pnpm eslint:fix`     | Verifica (e corrige) com ESLint                                                  |
-| `pnpm prettier:check` / `pnpm prettier:fix` | Verifica (e reescreve) a formatação                                              |
-| `pnpm type-check`                           | Gera os tipos das rotas e roda o `tsc --noEmit`                                  |
-| `pnpm shadcn:add <componente>`              | Adiciona um componente do shadcn/ui                                              |
+| Script                                      | O que faz                                                                                      |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                  | Sobe o banco, roda as migrations e inicia o servidor                                           |
+| `pnpm build` / `pnpm start`                 | Gera e serve o build de produção                                                               |
+| `pnpm remote:dev`                           | Roda o app na porta `3002` contra o banco de produção, com o `.env.remote.local`               |
+| `pnpm review:dev`                           | Roda o app na porta `3003` contra o banco local `easy_ponto_review`, para revisar a interface  |
+| `pnpm review:reset`                         | Recria o banco `easy_ponto_review` com a empresa anonimizada, ou vazio com `--empty`           |
+| `pnpm review:start`                         | Compila o app e o serve na porta `3003`, no mesmo banco do `review:dev`, para o tutorial       |
+| `pnpm review:clock`                         | Liga um relógio de ponto simulado em `127.0.0.1`, com os dados fictícios                       |
+| `pnpm review:report`                        | Gera o relatório de exemplo da importação, em `.ux-review/`                                    |
+| `pnpm review:record <etapa>`                | Abre o navegador que grava uma etapa do tutorial                                               |
+| `pnpm test` / `pnpm test:watch`             | Roda os testes unitários (uma vez ou em modo watch)                                            |
+| `pnpm test:integration`                     | Sobe os bancos, roda as migrations no de testes e roda os testes de integração                 |
+| `pnpm test:external`                        | Roda os testes que usam o relógio de ponto real (fora do CI)                                   |
+| `pnpm test:e2e` / `pnpm test:e2e:ui`        | Roda os testes end-to-end (ou na interface do Playwright)                                      |
+| `pnpm test:mocks:create`                    | Gera os dados falsos de `src/tests/_mocks` a partir do aparelho real                           |
+| `pnpm test:mocks:create-company`            | Gera a empresa anonimizada de `src/tests/_mocks` a partir do banco de produção, só com leitura |
+| `pnpm agent:dev`                            | Roda o agente de sincronização com o `.env.agent.local`                                        |
+| `pnpm agent:build`                          | Gera o agente de sincronização num único arquivo, em `dist/agent/main.cjs`                     |
+| `pnpm services:up` / `stop` / `down`        | Sobe, para ou remove os containers                                                             |
+| `pnpm migrations:generate <nome>`           | Gera uma migration a partir de `src/infra/database/schema.ts`                                  |
+| `pnpm migrations:up`                        | Roda as migrations pendentes no banco local                                                    |
+| `pnpm eslint:check` / `pnpm eslint:fix`     | Verifica (e corrige) com ESLint                                                                |
+| `pnpm prettier:check` / `pnpm prettier:fix` | Verifica (e reescreve) a formatação                                                            |
+| `pnpm type-check`                           | Gera os tipos das rotas e roda o `tsc --noEmit`                                                |
+| `pnpm shadcn:add <componente>`              | Adiciona um componente do shadcn/ui                                                            |
 
 ## Convenções do projeto
 
