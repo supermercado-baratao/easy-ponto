@@ -99,7 +99,9 @@ test('Schedules who worked on a holiday from the pending item', async ({
     .click()
 
   const sheet = page.getByRole('dialog', { name: 'Escalar funcionários' })
-  await expect(sheet.getByLabel('Data')).toHaveValue(HOLIDAY)
+  await expect(sheet.getByLabel('Data')).toHaveValue(
+    dayjs(HOLIDAY).format('DD/MM/YYYY')
+  )
   await expect(sheet.getByRole('checkbox', { name: worked.name })).toBeChecked()
   await expect(
     sheet.getByRole('checkbox', { name: off.name })

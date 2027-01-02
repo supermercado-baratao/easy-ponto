@@ -168,10 +168,13 @@ const DeviceForm = ({
 
 export const DeviceSheet = ({
   device,
-  defaultOpen = false
+  defaultOpen = false,
+  isTriggerHidden = false
 }: {
   device?: TDeviceSummary
   defaultOpen?: boolean
+  // The empty list has a button of its own, which clicks this one
+  isTriggerHidden?: boolean
 }) => {
   const [open, setOpen] = useCreateSheet(defaultOpen)
   const title = device ? 'Editar relógio' : 'Adicionar relógio'
@@ -193,6 +196,7 @@ export const DeviceSheet = ({
       ) : (
         <SheetTrigger
           id={ADD_DEVICE_BUTTON_ID}
+          hidden={isTriggerHidden}
           render={<Button variant="outline" />}
         >
           {title}

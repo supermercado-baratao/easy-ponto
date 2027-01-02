@@ -22,7 +22,7 @@ const ChangePassword = async () => {
       }
     >
       <CardContent>
-        <ChangePasswordForm />
+        <ChangePasswordForm mustChangePassword={mustChangePassword} />
         {!mustChangePassword && (
           <Link
             href={homePath}

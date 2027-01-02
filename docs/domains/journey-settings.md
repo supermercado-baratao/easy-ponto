@@ -28,6 +28,7 @@ The regime belongs to the company, not to a group of employees. It has versions 
 
 ### Limits and rests
 
+- The form of a version copies another one (the hours bank, the absences, the holidays and the termination), but never its date, limits and rests, which are what tells two versions apart (#361).
 - The daily limit (of the normal load, so 08:24 for a 5x2 of 42 hours) and the weekly limit, checked each Monday to Sunday week or by the weekly average of the calendar month (`month-average`, Portaria MTE 2.041/2026).
 - The rests per week, counted in one of three modes:
   - `week`: each Monday to Sunday week.

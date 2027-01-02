@@ -1,6 +1,7 @@
 'use client'
 
 import { ChevronDown } from 'lucide-react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useActionState, useState, useTransition } from 'react'
 
 import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
@@ -27,13 +28,23 @@ export const SynchronizationButton = ({
 }: {
   devices: TDeviceOption[]
 }) => {
+  const router = useRouter()
+  const searchParams = useSearchParams()
   const [isPeriodOpen, setPeriodOpen] = useState(false)
   const [isFollowing, startFollowing] = useTransition()
   const [, startRequest] = useTransition()
 
   const follow = (requested: TSynchronizationRequested): void => {
     startFollowing(async () => {
-      await followSynchronization(requested)
+      await followSynchronization({
+        ...requested,
+        onShowPeriod: ({ initialDate, finalDate }) => {
+          const params = new URLSearchParams(searchParams)
+          params.set('inicio', initialDate)
+          params.set('fim', finalDate)
+          router.push(`/registros-de-ponto?${params}`)
+        }
+      })
     })
   }
 

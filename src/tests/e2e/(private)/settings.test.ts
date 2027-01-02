@@ -1,10 +1,14 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
+import { openDisclosures } from '@/tests/_utils/e2e-disclosures'
 const openVersion = async (page: Page, startDate: string): Promise<Locator> => {
   await page
     .getByRole('button', { name: `Editar a versão de ${startDate}` })
     .click()
-  return page.getByRole('dialog', { name: 'Editar versão' })
+  const version = page.getByRole('dialog', { name: 'Editar versão' })
+  await expect(version).toBeVisible()
+  await openDisclosures(version)
+  return version
 }
 
 const removeVersion = async (page: Page, startDate: string): Promise<void> => {
@@ -123,18 +127,12 @@ test.describe('Settings', () => {
     await expect(warning).toBeHidden()
   })
 
-  test('Opens the warnings of the journey rules when one of them is refused', async ({
+  test('Focuses the warning of the journey rules that is refused', async ({
     page
   }) => {
     await page.goto('/configuracoes/regras-da-jornada')
     const rules = page.locator('#journey-rules-form')
-    const trigger = rules.getByRole('button', {
-      name: /^Avisos das escalas e das batidas/
-    })
-
-    await trigger.click()
     await rules.getByLabel('Intervalo fora do horário (minutos)').fill('0')
-    await trigger.click()
     await rules.getByRole('button', { name: 'Salvar regras' }).click()
 
     const breakShift = rules.getByLabel('Intervalo fora do horário (minutos)')
@@ -173,11 +171,11 @@ test.describe('Settings', () => {
     const workday = sheet.getByRole('group', { name: 'Dia útil' })
 
     await workday
-      .getByRole('button', { name: 'Adicionar faixa (Dia útil)' })
+      .getByRole('button', {
+        name: 'Dividir por quantidade de horas (Dia útil)'
+      })
       .click()
-    await workday
-      .getByLabel('1ª faixa: até quantas horas extras no dia')
-      .fill('02:00')
+    await workday.getByLabel('1ª faixa: até quantas horas extras').fill('02:00')
     await workday.getByLabel('Adicional da 1ª faixa (%)').fill('50')
     await workday.getByLabel('Adicional das demais horas (%)').fill('100')
     await sheet.getByRole('button', { name: 'Salvar adicionais' }).click()
@@ -198,6 +196,8 @@ test.describe('Settings', () => {
     await page.goto('/configuracoes/regime')
     await page.getByRole('button', { name: 'Nova versão' }).click()
     const sheet = page.getByRole('dialog', { name: 'Nova versão' })
+    await expect(sheet).toBeVisible()
+    await openDisclosures(sheet)
 
     await sheet.getByLabel('Vigente a partir de').fill('2030-01-01')
     await sheet
@@ -268,6 +268,8 @@ test.describe('Settings', () => {
     await page.goto('/configuracoes/regime')
     await page.getByRole('button', { name: 'Nova versão' }).click()
     const sheet = page.getByRole('dialog', { name: 'Nova versão' })
+    await expect(sheet).toBeVisible()
+    await openDisclosures(sheet)
 
     await sheet.getByLabel('Vigente a partir de').fill('2031-01-01')
     await sheet.getByRole('combobox', { name: 'Falta injustificada' }).click()
@@ -303,6 +305,8 @@ test.describe('Settings', () => {
     await page.goto('/configuracoes/regime')
     await page.getByRole('button', { name: 'Nova versão' }).click()
     const sheet = page.getByRole('dialog', { name: 'Nova versão' })
+    await expect(sheet).toBeVisible()
+    await openDisclosures(sheet)
 
     await sheet.getByLabel('Vigente a partir de').fill('2032-01-01')
     await sheet.getByRole('combobox', { name: 'Feriado trabalhado' }).click()
@@ -345,6 +349,8 @@ test.describe('Settings', () => {
     await page.goto('/configuracoes/regime')
     await page.getByRole('button', { name: 'Nova versão' }).click()
     const sheet = page.getByRole('dialog', { name: 'Nova versão' })
+    await expect(sheet).toBeVisible()
+    await openDisclosures(sheet)
 
     await sheet.getByLabel('Vigente a partir de').fill('2033-01-01')
     await sheet
@@ -380,6 +386,8 @@ test.describe('Settings', () => {
     await page.goto('/configuracoes/regime')
     await page.getByRole('button', { name: 'Nova versão' }).click()
     const sheet = page.getByRole('dialog', { name: 'Nova versão' })
+    await expect(sheet).toBeVisible()
+    await openDisclosures(sheet)
     const basis = sheet.getByRole('combobox', {
       name: 'Registro de ponto por exceção'
     })

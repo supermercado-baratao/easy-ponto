@@ -9,6 +9,7 @@ import type {
   User,
   UserGroup
 } from '@/infra/database/types'
+import { wallClockNow } from '@/infra/dayjs'
 import { absenceModel } from '@/models/absence/model'
 import {
   getMonth,
@@ -41,6 +42,8 @@ type TBulkJustificationData = {
   groups: UserGroup[]
   jobFunctions: JobFunction[]
 }
+
+const FIRST_DAYS_OF_MONTH = 5
 
 type TPunchRecordsPageData = {
   synchronizations: TDeviceSynchronization[]
@@ -81,7 +84,16 @@ export const getPunchRecordsPageData = async ({
     (a, b) => Number(isInactiveUser(a)) - Number(isInactiveUser(b))
   )
   const user = users.find((user) => user.id === userId) ?? users[0] ?? null
-  const period = punchRecordModel.resolvePeriod({ initialDate, finalDate })
+  const now = wallClockNow()
+  const period = punchRecordModel.resolvePeriod({
+    // The first days of a month have little to show, and are when the previous one is checked (#361)
+    initialDate:
+      initialDate ??
+      (now.date() <= FIRST_DAYS_OF_MONTH
+        ? now.subtract(1, 'month').startOf('month').format('YYYY-MM-DD')
+        : undefined),
+    finalDate
+  })
   const { days, justifications, overtimePercentages, alertLimits } = user
     ? await journeyModel.findUserDays({
         companyId: company.id,

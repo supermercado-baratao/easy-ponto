@@ -22,7 +22,7 @@ export const SummaryTable = ({
   rows: TCalendarRow[]
   filters: TCalendarFilters
 }) => (
-  <Table aria-label="Resumo do mês de cada funcionário">
+  <Table stacked="wide" aria-label="Resumo do mês de cada funcionário">
     <TableHeader>
       <TableRow>
         <TableHead>Funcionário</TableHead>
@@ -55,22 +55,37 @@ export const SummaryTable = ({
                 {user.name}
               </Link>
             </TableHead>
-            <TableCell>
+            <TableCell label="Escalas">
               {summary.shiftPatternNames.join(', ') || 'Sem escala'}
             </TableCell>
-            <TableCell className="text-right font-mono tabular-nums">
+            <TableCell
+              label="Dias de trabalho"
+              className="text-right font-mono tabular-nums"
+            >
               {summary.workdays}
             </TableCell>
-            <TableCell className="text-right font-mono tabular-nums">
+            <TableCell
+              label="Folgas"
+              className="text-right font-mono tabular-nums"
+            >
               {summary.daysOff}
             </TableCell>
-            <TableCell className="text-right font-mono tabular-nums">
+            <TableCell
+              label="Feriados"
+              className="text-right font-mono tabular-nums"
+            >
               {summary.holidays}
             </TableCell>
-            <TableCell className="text-right font-mono tabular-nums">
+            <TableCell
+              label="Ajustes"
+              className="text-right font-mono tabular-nums"
+            >
               {summary.adjustments}
             </TableCell>
-            <TableCell className="text-right font-mono tabular-nums">
+            <TableCell
+              label="Carga"
+              className="text-right font-mono tabular-nums"
+            >
               {minutesToTime(summary.workload)}
             </TableCell>
           </TableRow>

@@ -25,6 +25,7 @@ import {
   DAY_CHOICE_LABELS
 } from '@/app/utils/day-choice'
 import type { TSheetUser } from '@/app/utils/sheet-users'
+import { formatPairs } from '@/app/utils/shift-pair'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 import {
   SHIFT_ADJUSTMENT_KINDS,
@@ -156,7 +157,11 @@ export const BulkAdjustmentForm = ({
             idPrefix={id}
             summary={{ one: 'recebe o ajuste', many: 'recebem o ajuste' }}
             includedTitle="Recebem o ajuste"
-            users={preview.users}
+            users={preview.users.map(({ id, name, pairs }) => ({
+              id,
+              name,
+              detail: formatPairs(pairs) || undefined
+            }))}
             excluded={preview.excluded.map((exclusion) => ({
               user: exclusion.user,
               label: getExclusionLabel(exclusion)

@@ -17,7 +17,11 @@ import { useCreateSheet } from '@/app/hooks/use-create-sheet'
 import { SCHEDULE_HOLIDAY_PARAMETER } from '@/app/utils/holiday'
 
 import type { THolidayRow, TScheduleRequest, TTeamOptions } from './types'
-import { getHolidayLabel, getScheduleFormValues } from './utils'
+import {
+  getHolidayLabel,
+  getOpeningHours,
+  getScheduleFormValues
+} from './utils'
 
 const NO_FILTERS: TUsersFilterValues = {
   name: '',
@@ -58,11 +62,11 @@ export const ScheduleEmployeesSheet = ({
         <SheetHeader>
           <SheetTitle>Escalar funcionários</SheetTitle>
           <SheetDescription>
-            {`${label}. ${
+            {`${label}${getOpeningHours(holiday) ? `, aberto das ${getOpeningHours(holiday)}` : ''}. ${
               request && request.userIds.length > 0
                 ? 'Quem bateu o ponto sem ter sido escalado já está marcado: desmarque quem não devia trabalhar.'
                 : 'Marque quem trabalha no feriado.'
-            } Quem já tem um ajuste nesse dia fica de fora, e a prévia mostra quem são antes de salvar.`}
+            }`}
           </SheetDescription>
         </SheetHeader>
         <BulkAdjustmentForm

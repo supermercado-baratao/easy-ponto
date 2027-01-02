@@ -246,7 +246,7 @@ describe('Bulk day adjustment', () => {
       kind: 'off',
       userIds: [free.id, working.id]
     })
-    expect(users).toEqual([{ id: working.id, name: working.name }])
+    expect(users).toEqual([{ id: working.id, name: working.name, pairs: [] }])
     expect(getReasons(excluded)).toEqual({ [free.id]: 'off' })
   })
 

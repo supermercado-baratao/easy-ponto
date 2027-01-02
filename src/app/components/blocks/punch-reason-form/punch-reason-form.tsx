@@ -1,7 +1,15 @@
 'use client'
 
 import { cn } from 'cn'
-import { type ReactNode, useActionState, useEffect, useId, useRef } from 'react'
+import { TriangleAlert } from 'lucide-react'
+import {
+  type ReactNode,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState
+} from 'react'
 import { toast } from 'sonner'
 
 import { FormField, FormTextarea } from '@/app/components/ui/custom/form'
@@ -15,8 +23,13 @@ import {
   FieldSet
 } from '@/app/components/ui/shadcn/field'
 import { Label } from '@/app/components/ui/shadcn/label'
+import { useFormChanged } from '@/app/hooks/use-form-changed'
 import { showActionError } from '@/app/utils/action-error'
-import { PUNCH_TREATMENTS, TREATMENT_LABELS } from '@/models/punch-reason/utils'
+import {
+  findSimilarReasonName,
+  PUNCH_TREATMENTS,
+  TREATMENT_LABELS
+} from '@/models/punch-reason/utils'
 import { REASON_MAX_LENGTH } from '@/models/punch-record/utils'
 
 import { save } from './actions'
@@ -28,11 +41,14 @@ import type {
 
 export const PunchReasonForm = ({
   defaultValues,
+  otherNames = [],
   onSaved,
   renderFooter,
   className
 }: {
   defaultValues: TPunchReasonFormValues
+  // The names of the other reasons, to warn about one that already says the same
+  otherNames?: string[]
   onSaved: (reason: TSavedPunchReason) => void
   renderFooter: (submitButton: ReactNode) => ReactNode
   className?: string
@@ -43,13 +59,15 @@ export const PunchReasonForm = ({
   const id = useId()
   const formId = `${id}-form`
   const formReference = useRef<HTMLFormElement>(null)
+  const { isChanged, check } = useFormChanged(formReference)
+  const [similarName, setSimilarName] = useState<string | null>(null)
   const treatmentsError = state.errors?.inclusion
 
   useEffect(() => {
     if (pending) return
 
     if (state.success && state.reason) {
-      toast.success('Motivo salvo com sucesso!')
+      toast.success(`Motivo “${state.reason.name}” salvo.`)
       onSaved(state.reason)
       return
     }
@@ -73,7 +91,11 @@ export const PunchReasonForm = ({
         id={formId}
         action={formAction}
         noValidate
-        className={cn('flex flex-col gap-4 overflow-y-auto', className)}
+        onChange={check}
+        className={cn(
+          'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto',
+          className
+        )}
       >
         {values.id && <input type="hidden" name="id" value={values.id} />}
         <FormField
@@ -83,7 +105,26 @@ export const PunchReasonForm = ({
           maxLength={REASON_MAX_LENGTH}
           defaultValue={values.name}
           error={state.errors?.name}
+          // On blur, since half a name matches too much
+          onBlur={(event) =>
+            setSimilarName(
+              findSimilarReasonName(event.currentTarget.value, otherNames)
+            )
+          }
         />
+        {/* The line is always reserved: a warning that moved the fields on blur would make the click that left the
+            name miss its target */}
+        <div role="status" className="-mt-2 min-h-5">
+          {similarName && (
+            <p className="flex items-start gap-1 text-sm text-amber-700 dark:text-amber-400">
+              <TriangleAlert
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0"
+              />
+              {`Já existe um motivo parecido: ${similarName}.`}
+            </p>
+          )}
+        </div>
         <FormTextarea
           id={`${id}-description`}
           name="description"
@@ -135,7 +176,7 @@ export const PunchReasonForm = ({
         <Button
           type="submit"
           form={formId}
-          disabled={pending}
+          disabled={pending || (!!defaultValues.id && !isChanged)}
           focusableWhenDisabled
         >
           <PendingContent pending={pending}>Salvar</PendingContent>

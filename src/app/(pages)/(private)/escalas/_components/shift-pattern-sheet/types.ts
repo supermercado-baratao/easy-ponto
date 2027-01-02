@@ -1,4 +1,5 @@
 import type { TState } from '@/entry/form-action'
+import type { ShiftPattern } from '@/infra/database/types'
 import type { TShiftPatternUpdateData } from '@/models/shift-pattern/types'
 import type {
   TShiftPatternNormalFieldName,
@@ -29,11 +30,12 @@ export type TShiftPatternFormValues = Partial<
 
 // The day fields are a template literal pattern, which the errors keyed by the model input leave out
 export type TShiftPatternFormState = Omit<
-  TState<TShiftPatternUpdateData, never>,
+  TState<TShiftPatternUpdateData, ShiftPattern>,
   'data' | 'errors'
 > & {
   errors?: Partial<Record<keyof TShiftPatternFormValues | 'companyId', string>>
   values?: TShiftPatternFormValues
+  savedId?: string
 }
 
 export type TShiftPatternSheetMode =

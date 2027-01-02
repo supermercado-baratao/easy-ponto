@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
+import { JustificationTimes } from '@/app/components/blocks/justification-times'
 import type { TUsersFilterValues } from '@/app/components/blocks/users-filter'
 import { useUsersPicker } from '@/app/components/blocks/users-picker/use-users-picker'
 import { UsersPicker } from '@/app/components/blocks/users-picker/users-picker'
@@ -70,7 +71,6 @@ export const BulkJustificationForm = ({
 }) => {
   const id = useId()
   const formId = `${id}-form`
-  const timesHintId = `${id}-times-hint`
   const contentReference = useRef<HTMLDivElement>(null)
   const previewReference = useRef<HTMLDivElement>(null)
   const picker = useUsersPicker({
@@ -234,34 +234,26 @@ export const BulkJustificationForm = ({
               error={errors?.endDate}
             />
           </div>
-          <fieldset
-            aria-describedby={timesHintId}
-            className="flex flex-col gap-3"
+          <JustificationTimes
+            defaultOpen={!!values.startTime || !!values.endTime}
           >
-            <legend className="sr-only">Horário</legend>
-            <p id={timesHintId} className="text-sm text-muted-foreground">
-              Deixe os horários em branco para justificar o dia inteiro. Um
-              horário só vale numa justificativa de um único dia.
-            </p>
-            <div className="grid grid-cols-2 gap-x-2">
-              <FormField
-                id={`${id}-startTime`}
-                name="startTime"
-                type="time"
-                label="Horário de início"
-                defaultValue={values.startTime}
-                error={errors?.startTime}
-              />
-              <FormField
-                id={`${id}-endTime`}
-                name="endTime"
-                type="time"
-                label="Horário de fim"
-                defaultValue={values.endTime}
-                error={errors?.endTime}
-              />
-            </div>
-          </fieldset>
+            <FormField
+              id={`${id}-startTime`}
+              name="startTime"
+              type="time"
+              label="Horário de início"
+              defaultValue={values.startTime}
+              error={errors?.startTime}
+            />
+            <FormField
+              id={`${id}-endTime`}
+              name="endTime"
+              type="time"
+              label="Horário de fim"
+              defaultValue={values.endTime}
+              error={errors?.endTime}
+            />
+          </JustificationTimes>
           <FormTextarea
             id={`${id}-note`}
             name="note"

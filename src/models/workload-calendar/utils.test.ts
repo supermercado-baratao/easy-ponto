@@ -9,6 +9,7 @@ import {
   buildCalendarDays,
   buildCalendarWeeks,
   buildYearMonth,
+  findLongWorkStreak,
   getMonthPeriod,
   getYearMonths,
   summarizeCalendarDays,
@@ -449,5 +450,31 @@ describe('summarizeYear', () => {
       plannedWorkload: 18_648,
       balance: -444
     })
+  })
+})
+
+const streak = (
+  length: number
+): Pick<TCalendarDay, 'date' | 'kind' | 'workload'>[] =>
+  Array.from({ length }, (_, index) => ({
+    date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+    kind: 'work',
+    workload: 480
+  }))
+
+describe('findLongWorkStreak', () => {
+  test('Finds the run of more than six days of work', () => {
+    expect(findLongWorkStreak(streak(7))).toEqual({
+      initialDate: '2026-12-01',
+      finalDate: '2026-12-07',
+      length: 7
+    })
+    expect(findLongWorkStreak(streak(6))).toBeNull()
+  })
+
+  test('Starts over after a day without work', () => {
+    const days = streak(9)
+    days[4] = { ...days[4], workload: 0 }
+    expect(findLongWorkStreak(days)).toBeNull()
   })
 })

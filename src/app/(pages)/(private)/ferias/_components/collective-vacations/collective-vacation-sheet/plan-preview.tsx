@@ -78,6 +78,7 @@ export const PlanPreview = ({
         </p>
       )}
       <Table
+        stacked="narrow"
         aria-label="Prévia das férias coletivas"
         containerProps={{ className: 'shrink-0' }}
       >
@@ -95,9 +96,16 @@ export const PlanPreview = ({
               <TableHead scope="row" className="font-normal whitespace-normal">
                 {item.user.name}
               </TableHead>
-              <TableCell>{formatDays(item.vacationDays)}</TableCell>
-              <TableCell>{formatDays(item.leaveDays)}</TableCell>
-              <TableCell className="whitespace-normal text-muted-foreground">
+              <TableCell label="Férias">
+                {formatDays(item.vacationDays)}
+              </TableCell>
+              <TableCell label="Licença remunerada">
+                {formatDays(item.leaveDays)}
+              </TableCell>
+              <TableCell
+                label="Observações"
+                className="whitespace-normal text-muted-foreground"
+              >
                 {getNotes(item, startDate).join(' · ')}
               </TableCell>
             </TableRow>

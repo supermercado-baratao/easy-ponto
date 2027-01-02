@@ -10,7 +10,11 @@ import { useAuthFormFeedback } from '@/app/hooks/use-auth-form-feedback'
 import { save } from './actions'
 import type { TChangePasswordState } from './types'
 
-export const ChangePasswordForm = () => {
+export const ChangePasswordForm = ({
+  mustChangePassword
+}: {
+  mustChangePassword: boolean
+}) => {
   const initialState: TChangePasswordState = {}
   const [state, formAction, pending] = useActionState(save, initialState)
   const formReference = useRef<HTMLFormElement>(null)
@@ -28,6 +32,12 @@ export const ChangePasswordForm = () => {
         type="password"
         label="Senha atual"
         autoComplete="current-password"
+        keepOnReset
+        description={
+          mustChangePassword
+            ? 'A que você acabou de usar para entrar.'
+            : undefined
+        }
         error={state.errors?.currentPassword}
       />
       <FormField
@@ -35,13 +45,15 @@ export const ChangePasswordForm = () => {
         type="password"
         label="Nova senha"
         autoComplete="new-password"
-        description="Use pelo menos 8 caracteres."
+        keepOnReset
+        description="Use pelo menos 8 caracteres, diferente da senha atual."
         error={state.errors?.newPassword}
       />
       <FormField
         name="passwordConfirmation"
         type="password"
         label="Confirme a nova senha"
+        keepOnReset
         autoComplete="new-password"
         error={state.errors?.passwordConfirmation}
       />

@@ -48,6 +48,7 @@ import {
   TPunchRecordFindManyByDayParams,
   TPunchRecordFindManyParams,
   TPunchRecordIncludeData,
+  TPunchRecordPeriod,
   TPunchRecordTreatmentReference,
   TPunchRecordUpdateData,
   TPunchRecordUpdateIncludedData
@@ -429,6 +430,20 @@ const findHistory = async (
 }
 
 export const punchRecordModel = {
+  // The days of the punches saved since an instant, to show what a synchronization brought
+  findPeriodSavedSince: async (params: {
+    companyId: string
+    since: Date
+  }): Promise<TPunchRecordPeriod | null> => {
+    const { first, last } =
+      await punchRecordRepository.findDatetimeRangeSavedSince(params)
+    return first && last
+      ? {
+          initialDate: dayjs(first).format('YYYY-MM-DD'),
+          finalDate: dayjs(last).format('YYYY-MM-DD')
+        }
+      : null
+  },
   findHistory,
   include,
   updateIncluded,

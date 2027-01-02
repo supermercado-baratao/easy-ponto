@@ -150,7 +150,7 @@ describe('getSectionSummaries', () => {
 
     expect(findItems(summaries, 'Empresa')).toEqual([
       { text: 'Dados da empresa não preenchidos', warning: true },
-      { text: 'Certificado digital não enviado', warning: true }
+      { text: 'Certificado digital não enviado (opcional, assina o AEJ)' }
     ])
     expect(findItems(summaries, 'Relógio de ponto')).toEqual([
       { text: 'Relógio não cadastrado', warning: true }

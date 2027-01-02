@@ -18,7 +18,11 @@ export const GroupWorstDaysTable = ({
   groups: TGroupWorstDay[]
   labelledBy: string
 }) => (
-  <Table aria-labelledby={labelledBy} containerProps={PRINTED_TABLE_CONTAINER}>
+  <Table
+    stacked="narrow"
+    aria-labelledby={labelledBy}
+    containerProps={PRINTED_TABLE_CONTAINER}
+  >
     <TableHeader>
       <TableRow>
         <TableHead>Grupo</TableHead>
@@ -34,14 +38,16 @@ export const GroupWorstDaysTable = ({
           <TableHead scope="row" className="font-normal whitespace-normal">
             {name}
           </TableHead>
-          <TableCell className="text-right tabular-nums">{members}</TableCell>
-          <TableCell className="tabular-nums">
+          <TableCell label="Pessoas" className="text-right tabular-nums">
+            {members}
+          </TableCell>
+          <TableCell label="Pior dia" className="tabular-nums">
             {worstDay ? formatDate(worstDay.date) : '—'}
           </TableCell>
-          <TableCell className="text-right tabular-nums">
+          <TableCell label="De folga" className="text-right tabular-nums">
             {worstDay?.off ?? 0}
           </TableCell>
-          <TableCell className="text-right tabular-nums">
+          <TableCell label="Trabalhando" className="text-right tabular-nums">
             {members - (worstDay?.off ?? 0)}
           </TableCell>
         </TableRow>

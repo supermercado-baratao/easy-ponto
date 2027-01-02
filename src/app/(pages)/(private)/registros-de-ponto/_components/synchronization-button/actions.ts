@@ -5,6 +5,7 @@ import { refresh } from 'next/cache'
 import { handleAction } from '@/entry/action'
 import { handleFormAction } from '@/entry/form-action'
 import { requireEditor } from '@/entry/session'
+import { punchRecordModel } from '@/models/punch-record/model'
 import { synchronizationModel } from '@/models/synchronization/model'
 
 import type {
@@ -44,14 +45,30 @@ export const checkSynchronization = async (
       requestId
     })
     if (synchronizations.some(({ status }) => status !== 'running')) refresh()
-    return synchronizations.map(
-      ({ deviceId, status, savedRecords, errorMessage, errorAction }) => ({
-        deviceId,
-        status,
-        savedRecords,
-        errorMessage,
-        errorAction
-      })
+    return await Promise.all(
+      synchronizations.map(
+        async ({
+          deviceId,
+          status,
+          savedRecords,
+          errorMessage,
+          errorAction,
+          createdAt
+        }) => ({
+          deviceId,
+          status,
+          savedRecords,
+          errorMessage,
+          errorAction,
+          punchPeriod:
+            status === 'succeeded' && savedRecords > 0
+              ? await punchRecordModel.findPeriodSavedSince({
+                  companyId,
+                  since: createdAt
+                })
+              : null
+        })
+      )
     )
   })
 }

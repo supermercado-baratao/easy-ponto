@@ -59,7 +59,7 @@ export const HistoryTable = ({
   devices: Map<string, TDeviceSummary>
 }) => (
   <div className="@container">
-    <Table aria-label={label}>
+    <Table stacked="wide" aria-label={label}>
       <TableHeader>
         <TableRow>
           <TableHead>Início</TableHead>
@@ -77,7 +77,7 @@ export const HistoryTable = ({
             <TableCell>
               {formatSynchronizationTime(synchronization.createdAt)}
             </TableCell>
-            <TableCell>
+            <TableCell label="Origem">
               <p>
                 {
                   SYNCHRONIZATION_ORIGIN_LABELS[
@@ -94,7 +94,7 @@ export const HistoryTable = ({
                 </p>
               )}
             </TableCell>
-            <TableCell>
+            <TableCell label="Situação">
               <Badge
                 variant={
                   STATUS_VARIANTS[
@@ -109,16 +109,16 @@ export const HistoryTable = ({
                 }
               </Badge>
             </TableCell>
-            <TableCell>
+            <TableCell label="Relógio">
               <DeviceCell
                 device={devices.get(synchronization.deviceId ?? '')}
               />
             </TableCell>
-            <TableCell>{formatNsrRange(synchronization)}</TableCell>
-            <TableCell className="text-right">
+            <TableCell label="NSR">{formatNsrRange(synchronization)}</TableCell>
+            <TableCell label="Batidas novas" className="text-right">
               {synchronization.savedRecords}
             </TableCell>
-            <TableCell className="min-w-64 whitespace-normal">
+            <TableCell label="Erro" className="min-w-64 whitespace-normal">
               {synchronization.errorMessage && (
                 <>
                   <p>{synchronization.errorMessage}</p>

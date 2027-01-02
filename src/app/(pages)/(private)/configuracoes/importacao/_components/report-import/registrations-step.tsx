@@ -5,6 +5,7 @@ import { type FormEvent, type ReactNode, useId, useState } from 'react'
 
 import { HolidayForm } from '@/app/components/blocks/holiday-form/holiday-form'
 import { JustificationTypeForm } from '@/app/components/blocks/justification-type-form/justification-type-form'
+import type { TSavedJustificationType } from '@/app/components/blocks/justification-type-form/types'
 import { PunchReasonForm } from '@/app/components/blocks/punch-reason-form/punch-reason-form'
 import type { TSavedPunchReason } from '@/app/components/blocks/punch-reason-form/types'
 import { Select } from '@/app/components/ui/custom/form'
@@ -25,11 +26,13 @@ import {
   getMotiveErrorKey
 } from '@/entry/import-resolutions'
 import { dayjs } from '@/infra/dayjs'
+import type { TJustificationEffect } from '@/models/justification-type/utils'
 import {
   PUNCH_TREATMENTS,
   type TPunchTreatment
 } from '@/models/punch-reason/utils'
 import type {
+  TCodeUse,
   TMotiveResolutions,
   TReportMotive,
   TUnresolvedImport
@@ -37,6 +40,7 @@ import type {
 
 import { StepSection } from './step-section'
 import type { TImportErrors, TImportResolutions } from './types'
+import { formatCount } from './utils'
 
 const CREATE_CHOICE = 'create'
 
@@ -51,6 +55,29 @@ type TCreation =
   | { kind: 'holiday'; date: string }
 
 type TOption = { id: string; name: string }
+
+type TTypeOption = TSavedJustificationType
+
+// The report calls a day off on a day of work the same name the schedule gives the weekly rest, and the import
+// only asks about the first one (#361)
+const isDayOffCode = (code: string): boolean =>
+  code.trim().toLowerCase().startsWith('folga')
+
+const EFFECT_TEXTS: Record<TJustificationEffect, string> = {
+  deduct: 'Desconta as horas do banco de horas.',
+  excuse: 'Não desconta nada.',
+  salary: 'Desconta as horas do salário.'
+}
+
+const describeCode = (code: string, use: TCodeUse | undefined): string =>
+  [
+    use &&
+      `${formatCount(use.days, 'dia', 'dias')}, como ${new Intl.ListFormat('pt-BR').format(use.examples.map(({ name, date }) => `${name} em ${dayjs(date).format('DD/MM')}`))}.`,
+    isDayOffCode(code) &&
+      'São folgas em dias de trabalho da escala, não o descanso semanal. Se foram tiradas do banco de horas, escolha Compensação.'
+  ]
+    .filter(Boolean)
+    .join(' ')
 
 const getMotiveChoiceKey = ({ treatment, key }: TReportMotive): string =>
   getMotiveErrorKey(treatment, key)
@@ -104,7 +131,7 @@ export const RegistrationsStep = ({
   const id = useId()
   const formId = `${id}-form`
   const { unknownCodes, unknownMotives, unknownHolidays } = unresolved
-  const [createdTypes, setCreatedTypes] = useState<TOption[]>([])
+  const [createdTypes, setCreatedTypes] = useState<TTypeOption[]>([])
   const [createdReasons, setCreatedReasons] = useState<TSavedPunchReason[]>([])
   const [registeredHolidays, setRegisteredHolidays] = useState<string[]>([])
   const [choices, setChoices] = useState<Record<string, string>>({})
@@ -122,10 +149,12 @@ export const RegistrationsStep = ({
   const submitId = `${id}-submit`
   const getHolidayButtonId = (date: string): string =>
     `${id}-holiday-${unknownHolidays.indexOf(date)}`
-  const typeOptions = toOptions('Cadastrar um novo tipo', [
-    ...unresolved.types,
-    ...createdTypes
-  ])
+  const types: TTypeOption[] = [...unresolved.types, ...createdTypes]
+  const describeEffect = (code: string): string | undefined => {
+    const effect = types.find(({ id }) => id === choices[code])?.effect
+    return effect && EFFECT_TEXTS[effect as TJustificationEffect]
+  }
+  const typeOptions = toOptions('Cadastrar um novo tipo', types)
   const reasons = [...unresolved.reasons, ...createdReasons]
   const reasonOptions = Object.fromEntries(
     PUNCH_TREATMENTS.map((treatment) => [
@@ -210,7 +239,7 @@ export const RegistrationsStep = ({
     <>
       <StepSection
         title="Cadastros"
-        description="O relatório tem dados que ainda não estão cadastrados. Resolva cada um para continuar. As escolhas ficam salvas para as próximas importações depois que você importar."
+        description="Resolva cada item para continuar. As escolhas valem também para as próximas importações."
         active={active}
         focusOnActive={focusOnActive}
         footer={
@@ -312,8 +341,7 @@ export const RegistrationsStep = ({
                 Códigos de justificativa
               </h3>
               <p className="text-sm text-muted-foreground">
-                Escolha o tipo de justificativa de cada código ou cadastre um
-                novo.
+                Diga o que cada código do relatório significa.
               </p>
               {unknownCodes.map((code, index) => (
                 <Select
@@ -322,6 +350,12 @@ export const RegistrationsStep = ({
                   name={`code-${index}`}
                   label={`Código ${code}`}
                   placeholder="Selecione o tipo"
+                  description={[
+                    describeCode(code, unresolved.codeUses[code]),
+                    describeEffect(code)
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   options={typeOptions}
                   defaultValue={defaultChoices[code]}
                   onValueChange={(value) =>
@@ -352,8 +386,7 @@ export const RegistrationsStep = ({
                   {MOTIVE_SECTION_TITLES[treatment]}
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  Escolha o motivo de cada texto do relatório ou cadastre um
-                  novo. As batidas ficam com o nome do motivo escolhido.
+                  Escolha o motivo que corresponde a cada texto do relatório.
                 </p>
                 {motives.map((motive, index) => {
                   const choiceKey = getMotiveChoiceKey(motive)
@@ -408,6 +441,7 @@ export const RegistrationsStep = ({
               </DialogHeader>
               <CreationForm
                 creation={creation}
+                reasonNames={reasons.map(({ name }) => name)}
                 onTypeSaved={(type) => {
                   setCreatedTypes((current) => [...current, type])
                   closeCreation(type.id)
@@ -435,12 +469,14 @@ const renderDialogFooter = (submitButton: ReactNode) => (
 
 const CreationForm = ({
   creation,
+  reasonNames,
   onTypeSaved,
   onReasonSaved,
   onHolidaySaved
 }: {
   creation: TCreation
-  onTypeSaved: (type: TOption) => void
+  reasonNames: string[]
+  onTypeSaved: (type: TTypeOption) => void
   onReasonSaved: (reason: TSavedPunchReason) => void
   onHolidaySaved: (date: string) => void
 }) => {
@@ -459,6 +495,7 @@ const CreationForm = ({
     return (
       <PunchReasonForm
         defaultValues={{ name: motive, [treatment]: 'true' }}
+        otherNames={reasonNames}
         onSaved={onReasonSaved}
         className="-mx-4 px-4"
         renderFooter={renderDialogFooter}

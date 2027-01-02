@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { deviceUsers } from '@/tests/_mocks/device-users'
+import { openDisclosures } from '@/tests/_utils/e2e-disclosures'
 import { whileEmployeesRefreshIsHeld } from '@/tests/_utils/held-refresh'
 
 test.describe('Shift patterns', () => {
@@ -11,9 +12,9 @@ test.describe('Shift patterns', () => {
 
     await page.getByRole('button', { name: 'Cadastrar escala' }).click()
     const createSheet = page.getByRole('dialog', { name: 'Cadastrar escala' })
+    await expect(createSheet).toBeVisible()
+    await openDisclosures(createSheet)
     await createSheet.getByLabel('Nome').fill('Revezamento noturno')
-    await createSheet.getByRole('combobox', { name: 'Tipo' }).click()
-    await page.getByRole('option', { name: 'Ciclo em dias' }).click()
     await createSheet.getByRole('combobox', { name: 'Modelo' }).click()
     await page.getByRole('option', { name: '12x36' }).click()
     await expect(createSheet.getByLabel('Dias do ciclo')).toHaveValue('2')
@@ -34,9 +35,12 @@ test.describe('Shift patterns', () => {
     await expect(page.getByText('Escala salva com sucesso!')).toBeVisible()
 
     const section = page.getByRole('region', { name: 'Revezamento noturno' })
+    await expect(section).toBeVisible()
+    await openDisclosures(section)
     await expect(
       section.getByText('Ciclo de 2 dias: 1 de trabalho e 1 de folga')
     ).toBeVisible()
+    await openDisclosures(section)
     const table = section.getByRole('table')
     await expect(
       table.getByRole('row', { name: /Dia 1/ }).locator('th, td')
@@ -56,6 +60,8 @@ test.describe('Shift patterns', () => {
       .getByRole('button', { name: 'Nova versão de Revezamento noturno' })
       .click()
     const versionSheet = page.getByRole('dialog', { name: 'Nova versão' })
+    await expect(versionSheet).toBeVisible()
+    await openDisclosures(versionSheet)
     await expect(versionSheet.getByLabel('Dia 1 – Saída 1')).toHaveValue(
       '07:00'
     )
@@ -91,7 +97,7 @@ test.describe('Shift patterns', () => {
       '16:20'
     )
 
-    await versionSheet.getByLabel('Vigente a partir de').fill('2030-01-01')
+    await versionSheet.getByLabel('Início', { exact: true }).fill('2030-01-01')
     await versionSheet.getByLabel('Dia 1 – Saída 1').fill('07:00')
     await versionSheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(
@@ -159,9 +165,9 @@ test.describe('Shift patterns', () => {
     await page.goto('/escalas')
     await page.getByRole('button', { name: 'Cadastrar escala' }).click()
     const createSheet = page.getByRole('dialog', { name: 'Cadastrar escala' })
+    await expect(createSheet).toBeVisible()
+    await openDisclosures(createSheet)
     await createSheet.getByLabel('Nome').fill('Plantão 12x36')
-    await createSheet.getByRole('combobox', { name: 'Tipo' }).click()
-    await page.getByRole('option', { name: 'Ciclo em dias' }).click()
     await createSheet.getByRole('combobox', { name: 'Modelo' }).click()
     await page.getByRole('option', { name: '12x36' }).click()
     await createSheet.getByRole('button', { name: 'Salvar' }).click()
@@ -272,8 +278,10 @@ test.describe('Shift patterns', () => {
     await page.goto('/escalas')
     await page.getByRole('button', { name: 'Cadastrar escala' }).click()
     const createSheet = page.getByRole('dialog', { name: 'Cadastrar escala' })
+    await expect(createSheet).toBeVisible()
+    await openDisclosures(createSheet)
     await createSheet.getByLabel('Nome').fill('Escala em lote')
-    await createSheet.getByLabel('Vigente a partir de').fill('2019-01-01')
+    await createSheet.getByLabel('Início', { exact: true }).fill('2019-01-01')
     await createSheet.getByRole('combobox', { name: 'Modelo' }).click()
     await page.getByRole('option', { name: '5x2 (44 horas semanais)' }).click()
     await createSheet.getByRole('button', { name: 'Salvar' }).click()
@@ -301,7 +309,7 @@ test.describe('Shift patterns', () => {
     await sheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(sheet).toBeHidden()
     await expect(
-      page.getByText('2 funcionários vinculados à escala!')
+      page.getByText('2 funcionários seguem a escala desde 07/01/2019!')
     ).toBeVisible()
 
     await page
@@ -319,6 +327,10 @@ test.describe('Shift patterns', () => {
     await expect(refusal).toContainText(`${first.name}: Em 07/01/2019,`)
     await expect(refusal).toBeFocused()
     await page.keyboard.press('Escape')
+    await page
+      .getByRole('alertdialog', { name: 'Descartar as alterações?' })
+      .getByRole('button', { name: 'Descartar' })
+      .click()
     await expect(sheet).toBeHidden()
 
     await page.goto('/funcionarios')
@@ -342,9 +354,11 @@ test.describe('Shift patterns', () => {
     await page.goto('/escalas')
     await page.getByRole('button', { name: 'Cadastrar escala' }).click()
     const createSheet = page.getByRole('dialog', { name: 'Cadastrar escala' })
+    await expect(createSheet).toBeVisible()
+    await openDisclosures(createSheet)
     await createSheet.getByLabel('Nome').fill('Sábado alternado')
     await createSheet.getByLabel('Limite diário desta escala').fill('08:48')
-    await createSheet.getByLabel('Vigente a partir de').fill('2018-01-01')
+    await createSheet.getByLabel('Início', { exact: true }).fill('2018-01-01')
     const full = createSheet.getByRole('group', { name: /^Horário 1/ })
     await full.getByLabel('Horário 1 – Entrada 1').fill('08:00')
     await full.getByLabel('Horário 1 – Saída 1').fill('12:00')
@@ -375,9 +389,12 @@ test.describe('Shift patterns', () => {
       name: 'Sábado alternado',
       exact: true
     })
+    await expect(section).toBeVisible()
+    await openDisclosures(section)
     await expect(
       section.getByText('2 semanas: 11 de trabalho e 3 de folga')
     ).toBeVisible()
+    await openDisclosures(section)
     const table = section.getByRole('table')
     await expect(
       table.getByRole('row', { name: /^Seg a Sex/ }).locator('th, td')
@@ -451,8 +468,10 @@ test.describe('Shift patterns', () => {
     await page.goto('/escalas')
     await page.getByRole('button', { name: 'Cadastrar escala' }).click()
     const createSheet = page.getByRole('dialog', { name: 'Cadastrar escala' })
+    await expect(createSheet).toBeVisible()
+    await openDisclosures(createSheet)
     await createSheet.getByLabel('Nome').fill('Período reduzido')
-    await createSheet.getByLabel('Vigente a partir de').fill('2020-01-01')
+    await createSheet.getByLabel('Início', { exact: true }).fill('2020-01-01')
     const full = createSheet.getByRole('group', { name: /^Horário 1/ })
     await full.getByLabel('Horário 1 – Entrada 1').fill('07:00')
     await full.getByLabel('Horário 1 – Saída 1').fill('11:00')
@@ -507,6 +526,8 @@ test.describe('Shift patterns', () => {
       name: 'Período reduzido',
       exact: true
     })
+    await expect(section).toBeVisible()
+    await openDisclosures(section)
     await expect(
       section.getByText('Revezamento mensal em 2 etapas')
     ).toBeVisible()

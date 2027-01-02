@@ -38,11 +38,9 @@ export const OvertimeBandsSheet = ({
         <SheetHeader>
           <SheetTitle>{label}</SheetTitle>
           <SheetDescription>
-            Divida o adicional em faixas quando ele muda com as horas extras do
-            dia, como as 2 primeiras a 50% e as demais a 100%.{' '}
-            {overtimeBands.length === 0 &&
-              'Os valores sugeridos são os mínimos da lei para a empresa sem convenção: confira os da convenção ou do acordo coletivo da empresa antes de salvar. '}
-            Saiba mais no{' '}
+            {overtimeBands.length === 0 && 'Sugerimos os mínimos da lei. '}
+            Confira os valores da convenção ou do acordo coletivo antes de
+            salvar. Saiba mais no{' '}
             <GuideLink guide="overtimeBands">
               guia dos adicionais de hora extra
             </GuideLink>

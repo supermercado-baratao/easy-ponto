@@ -18,7 +18,7 @@ Code: `src/models/punch-record/`, `src/models/punch-reason/`, `/registros-de-pon
 
 ## Punch reasons
 
-- The reason is picked from the company's punch reasons (`/motivos-de-batida`), each with a name (unique per company whatever the case), an optional description and the treatments it allows (`inclusion`, `disregard`, at least one). A company is created with `DEFAULT_PUNCH_REASONS`, editable and removable. No default reason may read as disregarding a true punch to shorten the journey: the disregard ones cover a punch the employee didn't mean as work (a duplicate, a test, a punch on a day off or after the journey, or a punch the device gave to another employee). The defaults added later reach the companies created before them by a data migration that skips a reason of the same name, whatever the case (#290).
+- The reason is picked from the company's punch reasons (`/motivos-de-batida`), each with a name (unique per company whatever the case), an optional description and the treatments it allows (`inclusion`, `disregard`, at least one). A company is created with `DEFAULT_PUNCH_REASONS`, editable and removable. No default reason may read as disregarding a true punch to shorten the journey: the disregard ones cover a punch the employee didn't mean as work (a duplicate, a test, a punch on a day off or after the journey, or a punch the device gave to another employee). The defaults added later reach the companies created before them by a data migration that skips a reason of the same name, whatever the case (#290). A failure of the clock has a single default, "Problema no relógio de ponto": whoever corrects the punch often doesn't know the cause, and a company that wants the specific ones adds them (#361). The form warns, without blocking, of a reason with a similar name.
 - The punch keeps the reason's text, not a link to it, since the AEJ records the reason given when the punch was treated: editing or removing a reason changes no punch, and the form shows the saved text of a punch treated before the list had it.
 - The punches of a report import are `included`, with the reason resolved for the report's motive (see [report import](./report-import.md)), or with the one the editor chose for a possible clock failure ([punches to check](./report-import.md#punches-to-check-343)).
 
@@ -40,6 +40,8 @@ Code: `src/models/punch-record/`, `src/models/punch-reason/`, `/registros-de-pon
 
 ## The punch records table
 
+- The punches of a day share one column and, for an editor, open "Tratar batidas", so the table fits a narrow window, and a column without a value in the period is left out (#361). A day without a schedule is counted once, in a notice above the table.
+- The days to come show the plan of the schedule (the times, the day off or the holiday), so an employee finds the days off to swap in `/meu-ponto`.
 - `/registros-de-ponto` and `/meu-ponto` render the same table. The marks of the schedule that aren't punches are shown with their own sign: `†` for a pre-assigned break, `‡` for a day worked by the schedule under the records by exception (see [journey](./journey.md)).
 - `/registros-de-ponto` shows the legal alerts in an "Alertas" column by passing `alertLimits`; `/meu-ponto` doesn't, since the alerts are for the company.
 - The day menu (`blocks/day-actions/`) is shared by `/registros-de-ponto` and `/ponto-diario`, so its ids and justification targets take the employee, since `/ponto-diario` lists the same date of several.

@@ -31,7 +31,11 @@ export const DAILY_SITUATIONS = [
   'untracked'
 ] as const
 
-export const ATTENDANCE_FILTERS = [...DAILY_SITUATIONS, 'late'] as const
+export const ATTENDANCE_FILTERS = [
+  ...DAILY_SITUATIONS,
+  'late',
+  'early-leave'
+] as const
 
 // The shift that starts on a day and passes midnight belongs to that day, as in the journey, so the day
 // before today is still in progress until its schedule ends, or while its open pair may still be closed
@@ -180,17 +184,27 @@ export const getDailyAttendance = ({
     situation,
     late: lateness > 0,
     lateness,
+    // Until the day ends, the last exit may still be a break
+    earlyLeave: inProgress ? 0 : journey.earlyLeave,
     absence: situation === 'absent' ? journey.absence : 0
   }
 }
 
+type TCountedRow = Pick<
+  TDailyAttendanceRow,
+  'situation' | 'late' | 'earlyLeave'
+>
+
 export const matchesAttendanceFilter = (
-  { situation, late }: Pick<TDailyAttendanceRow, 'situation' | 'late'>,
+  { situation, late, earlyLeave }: TCountedRow,
   filter: TAttendanceFilter
-): boolean => (filter === 'late' ? late : situation === filter)
+): boolean => {
+  if (filter === 'late') return late
+  return filter === 'early-leave' ? earlyLeave > 0 : situation === filter
+}
 
 export const countAttendanceFilters = (
-  rows: Pick<TDailyAttendanceRow, 'situation' | 'late'>[]
+  rows: TCountedRow[]
 ): TAttendanceCount[] =>
   ATTENDANCE_FILTERS.map((filter) => ({
     filter,

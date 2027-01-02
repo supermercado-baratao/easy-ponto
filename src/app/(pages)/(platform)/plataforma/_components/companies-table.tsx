@@ -29,7 +29,7 @@ export const CompaniesTable = ({
 }) => (
   <div className="@container">
     <div className="overflow-x-auto">
-      <Table aria-label="Empresas">
+      <Table stacked="narrow" aria-label="Empresas">
         <TableHeader>
           <TableRow>
             <TableHead>Empresa</TableHead>
@@ -45,8 +45,8 @@ export const CompaniesTable = ({
               <TableHead scope="row" className="font-normal">
                 {company.name}
               </TableHead>
-              <TableCell>{formatDocument(company)}</TableCell>
-              <TableCell>
+              <TableCell label="CPF/CNPJ">{formatDocument(company)}</TableCell>
+              <TableCell label="Proprietário">
                 {company.ownerName ? (
                   <span className="grid leading-tight">
                     <span>{company.ownerName}</span>
@@ -58,10 +58,10 @@ export const CompaniesTable = ({
                   '—'
                 )}
               </TableCell>
-              <TableCell>
+              <TableCell label="Cadastrada em">
                 {toWallClock(company.createdAt).format('DD/MM/YYYY')}
               </TableCell>
-              <TableCell>
+              <TableCell label="Última sincronização">
                 {company.lastSynchronizedAt
                   ? formatSynchronizationTime(company.lastSynchronizedAt)
                   : 'Nunca'}

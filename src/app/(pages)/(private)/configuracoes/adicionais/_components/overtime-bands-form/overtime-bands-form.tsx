@@ -110,8 +110,8 @@ const DayKindFieldset = ({
               <FormField
                 name={upTo}
                 type="time"
-                label={`${index}ª faixa: até quantas horas extras no dia`}
-                description="Em horas e minutos, por exemplo 02:00."
+                label={`${index}ª faixa: até quantas horas extras`}
+                description="Uma duração, não a hora do dia: 02:00 são as 2 primeiras horas extras."
                 defaultValue={values[upTo]}
                 error={errors?.[upTo]}
               />
@@ -123,6 +123,11 @@ const DayKindFieldset = ({
               min={MIN_OVERTIME_PERCENTAGE}
               max={MAX_OVERTIME_PERCENTAGE}
               label={getPercentageLabel(index, count)}
+              description={
+                index === 1
+                  ? `Mínimo da lei: ${dayKind === 'holiday' ? HOLIDAY_PAY_PERCENTAGE : MIN_OVERTIME_PERCENTAGE}%. Troque pelo da sua convenção.`
+                  : undefined
+              }
               defaultValue={values[percentage]}
               error={errors?.[percentage]}
               onChange={(event) =>
@@ -142,6 +147,12 @@ const DayKindFieldset = ({
       <div role="status" className="empty:hidden">
         {showsHolidayPayWarning && <HolidayPayWarning />}
       </div>
+      {count === 1 && (
+        <p className="text-sm text-muted-foreground">
+          Divida só se o adicional muda com a quantidade, como as 2 primeiras
+          horas a 50% e as demais a 100%.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {/* Always rendered, so the focus stays on the button when it stops applying */}
         <Button
@@ -153,7 +164,7 @@ const DayKindFieldset = ({
           onClick={() => changeCount(count + 1)}
         >
           <Plus aria-hidden="true" />
-          Adicionar faixa
+          Dividir por quantidade de horas
           <span className="sr-only"> ({DAY_KIND_LABELS[dayKind]})</span>
         </Button>
         <Button

@@ -97,7 +97,7 @@ export const AgendaTable = ({
   dates: string[]
   limits: TAlertLimits
 }) => (
-  <Table aria-label="Expedientes dos funcionários">
+  <Table stacked="wide" aria-label="Expedientes dos funcionários">
     <TableHeader>
       <TableRow>
         <TableHead>Funcionário</TableHead>
@@ -139,7 +139,10 @@ export const AgendaTable = ({
           </TableHead>
           {days ? (
             days.map((day) => (
-              <TableCell key={day.date}>
+              <TableCell
+                key={day.date}
+                label={dayjs(day.date).format('ddd DD/MM')}
+              >
                 <AgendaDay day={day} limits={limits} />
               </TableCell>
             ))

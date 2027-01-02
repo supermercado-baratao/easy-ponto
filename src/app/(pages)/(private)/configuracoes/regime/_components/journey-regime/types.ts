@@ -18,3 +18,8 @@ export type TRegimeVersionFormState = Omit<
 }
 
 export type TRemoveRegimeVersionState = TActionState<never>
+
+export type TRegimeVersionOption = {
+  label: string
+  values: TRegimeVersionFormValues
+}

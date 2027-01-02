@@ -24,10 +24,12 @@ import { CREATE_REASON_BUTTON_ID } from '../utils'
 export const PunchReasonSheet = ({
   reason,
   defaultValues,
+  otherNames,
   defaultOpen = false
 }: {
   reason?: PunchReason
   defaultValues: TPunchReasonFormValues
+  otherNames: string[]
   defaultOpen?: boolean
 }) => {
   const [open, setOpen] = useCreateSheet(defaultOpen)
@@ -66,6 +68,7 @@ export const PunchReasonSheet = ({
         </SheetHeader>
         <PunchReasonForm
           defaultValues={defaultValues}
+          otherNames={otherNames}
           onSaved={() => setOpen(false)}
           className="px-4"
           renderFooter={(submitButton) => (

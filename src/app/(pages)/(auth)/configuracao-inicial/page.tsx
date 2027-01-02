@@ -21,7 +21,7 @@ const Setup = async () => {
       <FormCard
         title="Configuração inicial"
         titleAs="h1"
-        description="O Easy Ponto ainda não tem nenhuma conta. Cadastre a empresa e a conta de quem vai administrá-la, usando o código de configuração definido na publicação do app."
+        description="Cadastre a empresa e a conta de quem vai administrá-la."
       >
         <CardContent>
           {isSetupTokenConfigured ? (

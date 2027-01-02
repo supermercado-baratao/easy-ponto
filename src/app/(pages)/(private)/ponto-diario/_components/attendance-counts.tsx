@@ -49,7 +49,7 @@ const CountLink = ({
       aria-current={current ? 'page' : undefined}
       className={cn(
         buttonVariants({ variant: current ? 'default' : 'outline' }),
-        'h-auto flex-col items-start gap-0 px-3 py-2'
+        'h-auto flex-col items-start gap-0 px-3 py-2 pointer-coarse:h-auto'
       )}
     >
       <span className="font-mono text-xl font-semibold tabular-nums">

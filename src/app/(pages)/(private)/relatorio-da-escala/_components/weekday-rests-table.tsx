@@ -20,7 +20,11 @@ export const WeekdayRestsTable = ({
   rests: TWeekdayRests[]
   labelledBy: string
 }) => (
-  <Table aria-labelledby={labelledBy} containerProps={PRINTED_TABLE_CONTAINER}>
+  <Table
+    stacked="narrow"
+    aria-labelledby={labelledBy}
+    containerProps={PRINTED_TABLE_CONTAINER}
+  >
     <TableHeader>
       <TableRow>
         <TableHead>Grupo</TableHead>
@@ -41,9 +45,15 @@ export const WeekdayRestsTable = ({
           >
             {getGroupName(name)}
           </TableHead>
-          <TableCell className="text-right tabular-nums">{members}</TableCell>
+          <TableCell label="Pessoas" className="text-right tabular-nums">
+            {members}
+          </TableCell>
           {weekdays.map(({ weekday, average }) => (
-            <TableCell key={weekday} className="text-right tabular-nums">
+            <TableCell
+              key={weekday}
+              label={getWeekdayLabel(weekday)}
+              className="text-right tabular-nums"
+            >
               {formatAverage(average)}
             </TableCell>
           ))}

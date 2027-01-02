@@ -17,7 +17,7 @@ export const getJustificationShortLabel = (
     .filter(Boolean)
     .join(' ')
 
-const getJustificationPeriodLabel = ({
+export const getJustificationPeriodLabel = ({
   startDate,
   endDate
 }: Pick<TJustificationWithType, 'startDate' | 'endDate'>): string =>

@@ -117,22 +117,14 @@ test.describe('Punch Records Page', () => {
       .getByRole('table', { name: 'Registros de ponto' })
       .locator('tbody tr')
     await expect(rows).toHaveCount(days.length)
-    const columns = Math.max(
-      4,
-      ...days.map(({ punchRecords }) => punchRecords.length)
-    )
     for (const [index, { date, punchRecords }] of days.entries()) {
-      const times = punchRecords.map(({ datetime }) =>
-        dayjs(datetime).format('HH:mm')
+      const row = rows.nth(index)
+      await expect(row).toContainText(dayjs(date).format('DD/MM/YYYY'))
+      await expect(
+        row.getByRole('list').first().getByRole('listitem')
+      ).toHaveText(
+        punchRecords.map(({ datetime }) => dayjs(datetime).format('HH:mm'))
       )
-      await expect(rows.nth(index).getByRole('cell')).toHaveText([
-        dayjs(date).format('DD/MM/YYYY'),
-        dayjs(date).format('ddd'),
-        ...times,
-        ...Array.from({ length: columns - times.length }, () => ''),
-        'Sem escala',
-        ...Array.from({ length: 9 }, () => '')
-      ])
     }
   })
 
@@ -176,58 +168,35 @@ test.describe('Punch Records Page', () => {
     const rows = page
       .getByRole('table', { name: 'Registros de ponto' })
       .locator('tbody tr')
-    await expect(rows.nth(0).getByRole('cell')).toHaveText([
-      '07/01/2024',
-      'dom',
-      '',
-      '',
-      '',
-      '',
-      'Folga',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      ''
+    const headers = page
+      .getByRole('table', { name: 'Registros de ponto' })
+      .getByRole('columnheader')
+    // The lateness, the early leave and the compensation have no value in the period
+    await expect(headers).toHaveText([
+      'Data',
+      'Batidas',
+      'Esperado',
+      'Trabalhado',
+      'Falta',
+      /^Extra/,
+      'Ações'
     ])
-    await expect(rows.nth(1).getByRole('cell')).toHaveText([
-      '08/01/2024',
-      'seg',
-      ...JOURNEY_PUNCH_TIMES.map(
+    await expect(rows.nth(0)).toContainText('07/01/2024, domingo')
+    await expect(rows.nth(0)).toContainText('Folga')
+    const worked = rows.nth(1)
+    await expect(worked).toContainText('08/01/2024, segunda-feira')
+    await expect(worked.getByRole('listitem')).toHaveText(
+      JOURNEY_PUNCH_TIMES.map(
         (time) => `${time}* (incluída: ${MANUAL_PUNCH_REASON})`
-      ),
-      '08:00',
-      '08:30',
-      '',
-      '',
-      '',
-      '',
-      '00:30',
-      '',
-      '',
-      ''
-    ])
-    await expect(rows.nth(2).getByRole('cell')).toHaveText([
-      '09/01/2024',
-      'ter',
-      '',
-      '',
-      '',
-      '',
-      '08:00',
-      '',
-      '08:00No salário',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      ''
-    ])
+      )
+    )
+    await expect(worked.getByRole('cell', { name: '08:00' })).toBeVisible()
+    await expect(worked.getByRole('cell', { name: '08:30' })).toBeVisible()
+    await expect(worked.getByRole('cell', { name: '00:30' })).toBeVisible()
+    const absent = rows.nth(2)
+    await expect(absent).toContainText('09/01/2024, terça-feira')
+    await expect(
+      absent.getByRole('cell', { name: '08:00 No salário' })
+    ).toBeVisible()
   })
 })

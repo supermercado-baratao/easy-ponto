@@ -19,7 +19,7 @@ export const MembersTable = ({
   members: TMember[]
   actor: TMemberActor
 }) => (
-  <Table aria-label="Membros">
+  <Table stacked="narrow" aria-label="Membros">
     <TableHeader>
       <TableRow>
         <TableHead>Nome</TableHead>
@@ -39,9 +39,9 @@ export const MembersTable = ({
               <span className="text-muted-foreground"> (você)</span>
             )}
           </TableHead>
-          <TableCell>{member.email}</TableCell>
-          <TableCell>{getRoleLabel(member.role)}</TableCell>
-          <TableCell>
+          <TableCell label="E-mail">{member.email}</TableCell>
+          <TableCell label="Papel">{getRoleLabel(member.role)}</TableCell>
+          <TableCell corner>
             <div className="flex justify-end">
               {canManageMember(actor, member) && (
                 <MemberActionsMenu member={member} actor={actor} />

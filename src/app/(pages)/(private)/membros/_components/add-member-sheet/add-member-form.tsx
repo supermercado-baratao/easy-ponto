@@ -95,7 +95,7 @@ export const AddMemberForm = ({
           type="password"
           label="Senha temporária"
           autoComplete="new-password"
-          description="Passe essa senha para a pessoa: no primeiro acesso, ela cria uma nova. Se o e-mail já tiver conta, a pessoa continua com a senha que já usa."
+          description="Pelo menos 8 caracteres. A pessoa cria outra no primeiro acesso. Se o e-mail já tiver conta, vale a senha atual dela."
           error={state.errors?.password}
         />
       </form>

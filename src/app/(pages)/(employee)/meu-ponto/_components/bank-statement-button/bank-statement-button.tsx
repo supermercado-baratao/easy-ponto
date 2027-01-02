@@ -32,7 +32,7 @@ export const BankStatementButton = ({
         label="Período fechado do banco"
         placeholder="Selecione o período"
         defaultValue={closings[0].id}
-        className="min-w-56"
+        className="w-full min-w-0 sm:w-64"
         options={closings.map(({ id: closingId, label }) => ({
           value: closingId,
           label

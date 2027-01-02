@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useRef } from 'react'
 import { toast } from 'sonner'
 
+import { JustificationTimes } from '@/app/components/blocks/justification-times'
 import {
   FormField,
   FormTextarea,
@@ -33,7 +34,6 @@ export const JustificationForm = ({
   const values = state.values ?? defaultValues
   const id = useId()
   const formId = `${id}-form`
-  const timesHintId = `${id}-times-hint`
   const formReference = useRef<HTMLFormElement>(null)
   const typeOptions = types.map((type) => ({
     value: type.id,
@@ -108,28 +108,20 @@ export const JustificationForm = ({
             label="Data final"
           />
         </div>
-        <fieldset
-          aria-describedby={timesHintId}
-          className="flex flex-col gap-3"
+        <JustificationTimes
+          defaultOpen={!!values.startTime || !!values.endTime}
         >
-          <legend className="sr-only">Horário</legend>
-          <p id={timesHintId} className="text-sm text-muted-foreground">
-            Deixe os horários em branco para justificar o dia inteiro. Um
-            horário só vale numa justificativa de um único dia.
-          </p>
-          <div className="grid grid-cols-2 gap-x-2">
-            <FormField
-              {...getFieldProps('startTime')}
-              type="time"
-              label="Horário de início"
-            />
-            <FormField
-              {...getFieldProps('endTime')}
-              type="time"
-              label="Horário de fim"
-            />
-          </div>
-        </fieldset>
+          <FormField
+            {...getFieldProps('startTime')}
+            type="time"
+            label="Horário de início"
+          />
+          <FormField
+            {...getFieldProps('endTime')}
+            type="time"
+            label="Horário de fim"
+          />
+        </JustificationTimes>
         <FormTextarea
           {...getFieldProps('note')}
           label="Observação"

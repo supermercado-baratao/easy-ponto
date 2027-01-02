@@ -1,3 +1,5 @@
+import { cn } from 'cn'
+import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 
 import { Header } from '@/app/components/blocks/header'
@@ -5,8 +7,10 @@ import { MonthNavigation } from '@/app/components/blocks/month-navigation'
 import { UsersFilter } from '@/app/components/blocks/users-filter'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import { Typography } from '@/app/components/ui/custom/typography'
+import { buttonVariants } from '@/app/components/ui/shadcn/button'
 import type { TSheetUser } from '@/app/utils/sheet-users'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
+import { wallClockNow } from '@/infra/dayjs'
 
 import { BulkAdjustmentSheet } from './bulk-adjustment-sheet'
 import { MonthGrid } from './month-grid'
@@ -18,7 +22,7 @@ import type {
   TCalendarRow,
   TCalendarUserMonthView
 } from './types'
-import { CALENDAR_PATH, getFilterQuery } from './utils'
+import { CALENDAR_PATH, getCalendarHref, getFilterQuery } from './utils'
 import { ViewSwitch } from './view-switch'
 
 export const MainContent = ({
@@ -72,48 +76,63 @@ export const MainContent = ({
       </div>
       {total > 0 ? (
         <>
-          {selected && (
+          {selected ? (
             <section
               aria-labelledby="selected-user"
               className="flex flex-col gap-4"
             >
+              <Link
+                href={getCalendarHref({
+                  period: { mes: month },
+                  userId: null,
+                  filters
+                })}
+                className={cn(
+                  buttonVariants({ variant: 'outline' }),
+                  'self-start'
+                )}
+              >
+                <ArrowLeft aria-hidden="true" />
+                Todos os funcionários
+              </Link>
               <SelectedUserHeading
                 id="selected-user"
                 userId={selected.user.id}
                 name={selected.user.name}
               />
-              <MonthSummary summary={selected.summary} />
+              <MonthSummary
+                summary={selected.summary}
+                weeks={selected.weeks}
+                today={wallClockNow().format('YYYY-MM-DD')}
+              />
               <MonthGrid selection={selected} canEdit={canEdit} />
             </section>
-          )}
-          <section aria-labelledby="employees" className="flex flex-col gap-4">
-            <h3 id="employees" className="text-base font-medium">
-              Funcionários
-            </h3>
-            <UsersFilter
-              path={CALENDAR_PATH}
-              positions={positions}
-              groups={groups}
-              jobFunctions={jobFunctions}
-              filters={filters}
+          ) : (
+            <section
+              aria-labelledby="employees"
+              className="flex flex-col gap-4"
             >
-              <input type="hidden" name="mes" value={month} />
-              {filters.userId && (
-                <input
-                  type="hidden"
-                  name="funcionario"
-                  value={filters.userId}
-                />
+              <h3 id="employees" className="text-base font-medium">
+                Funcionários
+              </h3>
+              <UsersFilter
+                path={CALENDAR_PATH}
+                positions={positions}
+                groups={groups}
+                jobFunctions={jobFunctions}
+                filters={filters}
+              >
+                <input type="hidden" name="mes" value={month} />
+              </UsersFilter>
+              {rows.length > 0 ? (
+                <SummaryTable month={month} rows={rows} filters={filters} />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Nenhum funcionário encontrado com esses filtros
+                </p>
               )}
-            </UsersFilter>
-            {rows.length > 0 ? (
-              <SummaryTable month={month} rows={rows} filters={filters} />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Nenhum funcionário encontrado com esses filtros
-              </p>
-            )}
-          </section>
+            </section>
+          )}
         </>
       ) : (
         <div>

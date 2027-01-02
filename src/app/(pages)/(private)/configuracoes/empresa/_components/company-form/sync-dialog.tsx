@@ -13,12 +13,21 @@ import {
   DialogTitle
 } from '@/app/components/ui/shadcn/dialog'
 import { Label } from '@/app/components/ui/shadcn/label'
+import { formatDocument } from '@/app/utils/document'
 import type {
   TCompanyChange,
   TDeviceCompanyField
 } from '@/models/company/types'
 
 const EMPTY_VALUE = 'Vazio'
+
+const formatChange = (
+  field: TDeviceCompanyField,
+  value: string | null
+): string => {
+  if (value === null) return EMPTY_VALUE
+  return field === 'cpf' || field === 'cpfCnpj' ? formatDocument(value) : value
+}
 
 export const SyncDialog = ({
   open,
@@ -83,9 +92,9 @@ export const SyncDialog = ({
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium">{label}</span>
                 <span className="text-muted-foreground">
-                  Atual: {current ?? EMPTY_VALUE}
+                  Atual: {formatChange(field, current)}
                 </span>
-                <span>Relógio: {device ?? EMPTY_VALUE}</span>
+                <span>Relógio: {formatChange(field, device)}</span>
               </span>
             </Label>
           ))}

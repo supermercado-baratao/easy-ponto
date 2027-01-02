@@ -8,6 +8,8 @@ import orchestrator from '@/tests/orchestrator'
 
 test.use({ storageState: SIGNED_OUT_STORAGE_STATE })
 
+// Not 127.0.0.1, where the simulated clock of the interface review (`review:clock`) may be answering
+const UNREACHABLE_IP = '127.0.0.2'
 const owner = {
   name: faker.person.fullName(),
   email: faker.internet.email().toLowerCase(),
@@ -22,7 +24,7 @@ test.beforeAll(async () => {
   // Nothing listens on the HTTPS port of the test machine, so the connection is refused at once
   await orchestrator.registerDevice({
     companyId,
-    ip: '127.0.0.1',
+    ip: UNREACHABLE_IP,
     syncStartDate: '2026-01-01'
   })
   // A company without them isn't configured, and /dashboard would send the editor to /configuracoes

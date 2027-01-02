@@ -63,7 +63,7 @@ export const CollectiveVacations = ({
             e 3º). A venda de 1/3 das férias nas coletivas depende de acordo
             coletivo (art. 143, § 2º).
           </p>
-          <Table aria-labelledby="collective-vacations-title">
+          <Table stacked="wide" aria-labelledby="collective-vacations-title">
             <TableHeader>
               <TableRow>
                 <TableHead>Para</TableHead>
@@ -89,17 +89,17 @@ export const CollectiveVacations = ({
                     <TableHead scope="row" className="font-normal">
                       {scope}
                     </TableHead>
-                    <TableCell>
+                    <TableCell label="Datas">
                       {dates} ({formatDays(getVacationLength(item))})
                     </TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell label="Funcionários" className="tabular-nums">
                       {item.users.length}
                     </TableCell>
-                    <TableCell>
+                    <TableCell label="Comunicar até">
                       {formatDate(getNoticeDate(item.startDate))}
                     </TableCell>
                     {canEdit && (
-                      <TableCell>
+                      <TableCell corner>
                         <div className="flex items-center justify-end gap-1">
                           <CollectiveVacationSheet
                             label={label}

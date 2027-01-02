@@ -38,6 +38,7 @@ export const CpfSignInForm = () => {
         type="password"
         label="Senha"
         autoComplete="current-password"
+        keepOnReset
         description="No primeiro acesso, use os cinco primeiros dígitos do CPF seguidos do último nome, em minúsculas e sem acentos."
         error={state.errors?.password}
       />

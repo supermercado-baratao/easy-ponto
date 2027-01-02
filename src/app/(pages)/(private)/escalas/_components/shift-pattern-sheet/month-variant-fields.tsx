@@ -3,10 +3,10 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { Input } from '@/app/components/ui/shadcn/input'
 import {
   DAYS_PER_MONTH,
   getStageLabel,
@@ -99,7 +99,7 @@ const PeriodMonthRow = ({
         >
           {fieldLabel}
         </label>
-        <Input
+        <FieldInput
           id={`${id}-${field}`}
           type={type}
           value={month[field]}

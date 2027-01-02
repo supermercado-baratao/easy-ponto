@@ -1,3 +1,4 @@
+import { cn } from 'cn'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
@@ -5,9 +6,9 @@ import { Header } from '@/app/components/blocks/header'
 import { PeriodSpreadsheetButton } from '@/app/components/blocks/period-spreadsheet-button'
 import { PrintButton } from '@/app/components/blocks/print-button'
 import { UsersFilter } from '@/app/components/blocks/users-filter'
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import { Typography } from '@/app/components/ui/custom/typography'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import {
   Table,
@@ -28,6 +29,7 @@ import {
 import { formatPeriod } from '@/app/utils/period-totals'
 import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
 import { getPunchRecordsHref } from '@/app/utils/punch-record'
+import { STICKY_COLUMN_CLASS_NAME } from '@/app/utils/table'
 import { minutesToTime } from '@/infra/time'
 import type { TAbsenteeismValues } from '@/models/absenteeism/types'
 
@@ -58,8 +60,8 @@ const Section = ({
 )
 
 const ValueCells = ({ values }: { values: TAbsenteeismValues }) =>
-  ABSENTEEISM_COLUMNS.map(({ key, getValue }) => (
-    <TableCell key={key} className={NUMBER_CELL}>
+  ABSENTEEISM_COLUMNS.map(({ key, label, getValue }) => (
+    <TableCell key={key} label={label} className={NUMBER_CELL}>
       {getValue(values)}
     </TableCell>
   ))
@@ -99,7 +101,7 @@ export const MainContent = ({
   return (
     <>
       <Header title="Absenteísmo">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <PeriodSpreadsheetButton
             action="/api/downloads/absenteeism"
             period={report.period}
@@ -119,22 +121,24 @@ export const MainContent = ({
           >
             <div className="grid gap-3">
               <Label htmlFor="inicio">Início</Label>
-              <Input
+              <FieldInput
                 id="inicio"
                 name="inicio"
                 type="date"
                 required
                 defaultValue={report.period.initialDate}
+                className="w-full sm:w-36"
               />
             </div>
             <div className="grid gap-3">
               <Label htmlFor="fim">Fim</Label>
-              <Input
+              <FieldInput
                 id="fim"
                 name="fim"
                 type="date"
                 required
                 defaultValue={report.period.finalDate}
+                className="w-full sm:w-36"
               />
             </div>
           </UsersFilter>
@@ -157,6 +161,7 @@ export const MainContent = ({
             <Section id="absenteeism-months" title="Por mês">
               <div className="@container">
                 <Table
+                  stacked="narrow"
                   aria-label="Absenteísmo por mês"
                   containerProps={PRINTED_TABLE_CONTAINER}
                 >
@@ -181,7 +186,12 @@ export const MainContent = ({
                   </TableBody>
                   <TableFooter>
                     <TableRow>
-                      <TableHead scope="row">Total</TableHead>
+                      <TableHead
+                        scope="row"
+                        className={STICKY_COLUMN_CLASS_NAME}
+                      >
+                        Total
+                      </TableHead>
                       <ValueCells values={report.total} />
                     </TableRow>
                   </TableFooter>
@@ -191,19 +201,28 @@ export const MainContent = ({
             <Section id="absenteeism-users" title="Por funcionário">
               <div className="@container">
                 <Table
+                  stacked="narrow"
                   aria-label="Absenteísmo por funcionário"
                   containerProps={PRINTED_TABLE_CONTAINER}
                 >
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Funcionário</TableHead>
+                      <TableHead className={STICKY_COLUMN_CLASS_NAME}>
+                        Funcionário
+                      </TableHead>
                       <ValueHeaders />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {report.rows.map((row) => (
                       <TableRow key={row.userId}>
-                        <TableHead scope="row" className="font-normal">
+                        <TableHead
+                          scope="row"
+                          className={cn(
+                            'font-normal',
+                            STICKY_COLUMN_CLASS_NAME
+                          )}
+                        >
                           {getUserLink(row.userId, row.name)}
                         </TableHead>
                         <ValueCells values={row} />
@@ -212,7 +231,12 @@ export const MainContent = ({
                   </TableBody>
                   <TableFooter>
                     <TableRow>
-                      <TableHead scope="row">Total</TableHead>
+                      <TableHead
+                        scope="row"
+                        className={STICKY_COLUMN_CLASS_NAME}
+                      >
+                        Total
+                      </TableHead>
                       <ValueCells values={report.total} />
                     </TableRow>
                   </TableFooter>
@@ -227,12 +251,15 @@ export const MainContent = ({
               {report.groups.length > 0 ? (
                 <div className="@container">
                   <Table
+                    stacked="narrow"
                     aria-label="Absenteísmo por grupo"
                     containerProps={PRINTED_TABLE_CONTAINER}
                   >
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Grupo</TableHead>
+                        <TableHead className={STICKY_COLUMN_CLASS_NAME}>
+                          Grupo
+                        </TableHead>
                         <TableHead>Funcionários</TableHead>
                         <ValueHeaders />
                       </TableRow>
@@ -240,10 +267,19 @@ export const MainContent = ({
                     <TableBody>
                       {report.groups.map((group) => (
                         <TableRow key={group.groupId}>
-                          <TableHead scope="row" className="font-normal">
+                          <TableHead
+                            scope="row"
+                            className={cn(
+                              'font-normal',
+                              STICKY_COLUMN_CLASS_NAME
+                            )}
+                          >
                             {group.label}
                           </TableHead>
-                          <TableCell className={NUMBER_CELL}>
+                          <TableCell
+                            label="Funcionários"
+                            className={NUMBER_CELL}
+                          >
                             {group.users}
                           </TableCell>
                           <ValueCells values={group} />
@@ -266,12 +302,15 @@ export const MainContent = ({
               {report.justificationRows.length > 0 ? (
                 <div className="@container">
                   <Table
+                    stacked="narrow"
                     aria-label="Justificativas por tipo"
                     containerProps={PRINTED_TABLE_CONTAINER}
                   >
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Funcionário</TableHead>
+                        <TableHead className={STICKY_COLUMN_CLASS_NAME}>
+                          Funcionário
+                        </TableHead>
                         {justificationColumns.map(({ key, label }) => (
                           <TableHead key={key}>{label}</TableHead>
                         ))}
@@ -280,14 +319,26 @@ export const MainContent = ({
                     <TableBody>
                       {report.justificationRows.map((row) => (
                         <TableRow key={row.userId}>
-                          <TableHead scope="row" className="font-normal">
+                          <TableHead
+                            scope="row"
+                            className={cn(
+                              'font-normal',
+                              STICKY_COLUMN_CLASS_NAME
+                            )}
+                          >
                             {getUserLink(row.userId, row.name)}
                           </TableHead>
-                          {justificationColumns.map(({ key, getValue }) => (
-                            <TableCell key={key} className={NUMBER_CELL}>
-                              {getValue(row.types)}
-                            </TableCell>
-                          ))}
+                          {justificationColumns.map(
+                            ({ key, label, getValue }) => (
+                              <TableCell
+                                key={key}
+                                label={label}
+                                className={NUMBER_CELL}
+                              >
+                                {getValue(row.types)}
+                              </TableCell>
+                            )
+                          )}
                         </TableRow>
                       ))}
                     </TableBody>

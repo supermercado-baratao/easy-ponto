@@ -1,6 +1,7 @@
 import { cn } from 'cn'
 import { TriangleAlert } from 'lucide-react'
 import Link from 'next/link'
+import { Fragment } from 'react'
 
 import { EmployeeRequestStatusBadge } from '@/app/components/blocks/employee-request-status-badge'
 import { Header } from '@/app/components/blocks/header'
@@ -68,13 +69,8 @@ export const MainContent = ({
     <>
       <Header title="Solicitações" />
       <_MainContent className="flex flex-col gap-6">
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          As inclusões de batida, as justificativas de ausência e as trocas de
-          folga que os funcionários pedem em Meu Ponto.
-          {canEdit &&
-            ' Aprovar inclui a batida, lança a justificativa ou troca os dois dias no calendário; recusar pede um motivo, que o funcionário vê. Uma troca mostra o que ela quebra nas regras de folga e nos limites de jornada, sem impedir a aprovação.'}{' '}
-          O atestado e os comprovantes são entregues ao RH, nunca enviados por
-          aqui.
+        <p className="text-sm text-muted-foreground">
+          Pedidos que os funcionários fazem em Meu Ponto.
         </p>
         <nav aria-label="Situação das solicitações">
           <ul className="flex flex-wrap gap-2">
@@ -113,7 +109,7 @@ export const MainContent = ({
             </p>
           ) : (
             <ReviewProvider>
-              <Table aria-labelledby={REQUESTS_TITLE_ID}>
+              <Table stacked="wide" aria-labelledby={REQUESTS_TITLE_ID}>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Funcionário</TableHead>
@@ -129,77 +125,98 @@ export const MainContent = ({
                 </TableHeader>
                 <TableBody>
                   {rows.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableHead scope="row" className="font-normal">
-                        <Link
-                          href={row.recordsPath}
-                          className="underline-offset-4 hover:underline"
+                    <Fragment key={row.id}>
+                      <TableRow
+                        className={cn(row.warnings.length > 0 && 'border-b-0')}
+                      >
+                        <TableHead scope="row" className="font-normal">
+                          <Link
+                            href={row.recordsPath}
+                            className="underline-offset-4 hover:underline"
+                          >
+                            {row.userName}
+                          </Link>
+                        </TableHead>
+                        <TableCell
+                          label="Solicitação"
+                          className="whitespace-normal"
                         >
-                          {row.userName}
-                        </Link>
-                      </TableHead>
-                      <TableCell className="whitespace-normal">
-                        <span className="block font-medium">
-                          {getEmployeeRequestTypeLabel(row.type)}
-                        </span>
-                        <span className="block">{row.subject}</span>
-                        {row.detail && (
-                          <span className="block text-muted-foreground">
-                            {row.detail}
+                          <span className="block font-medium">
+                            {getEmployeeRequestTypeLabel(row.type)}
                           </span>
-                        )}
-                        {row.note && (
-                          <span className="block text-muted-foreground">
-                            {getEmployeeRequestNoteLabel(row.type)}: {row.note}
-                          </span>
-                        )}
-                        {row.warnings.length > 0 && (
-                          <div className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-                            <p>Aprovar a troca causa:</p>
-                            <ul className="flex flex-col gap-1">
-                              {row.warnings.map((warning, index) => (
-                                <li
-                                  key={`${index}-${warning}`}
-                                  className="flex items-start gap-1"
-                                >
-                                  <TriangleAlert
-                                    aria-hidden="true"
-                                    className="mt-0.5 size-3.5 shrink-0"
-                                  />
-                                  {warning}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>{row.createdAt}</TableCell>
-                      <TableCell className="whitespace-normal">
-                        <EmployeeRequestStatusBadge status={row.status} />
-                        {row.review && (
-                          <span className="mt-1 block text-muted-foreground">
-                            {[row.review.reviewerName, row.review.reviewedAt]
-                              .filter(Boolean)
-                              .join(', ')}
-                            {row.review.note && (
-                              <span className="block">
-                                Motivo: {row.review.note}
-                              </span>
-                            )}
-                          </span>
-                        )}
-                      </TableCell>
-                      {showActions && (
-                        <TableCell>
-                          {row.status === 'pending' && (
-                            <ReviewActions
-                              id={row.id}
-                              subject={`${row.userName}, ${row.subject}`}
-                            />
+                          <span className="block">{row.subject}</span>
+                          {row.detail && (
+                            <span className="block text-muted-foreground">
+                              {row.detail}
+                            </span>
+                          )}
+                          {row.note && (
+                            <span className="block text-muted-foreground">
+                              {getEmployeeRequestNoteLabel(row.type)}:{' '}
+                              {row.note}
+                            </span>
                           )}
                         </TableCell>
+                        <TableCell label="Enviada em">
+                          {row.createdAt}
+                        </TableCell>
+                        <TableCell
+                          label="Situação"
+                          className="whitespace-normal"
+                        >
+                          <EmployeeRequestStatusBadge status={row.status} />
+                          {row.review && (
+                            <span className="mt-1 block text-muted-foreground">
+                              {[row.review.reviewerName, row.review.reviewedAt]
+                                .filter(Boolean)
+                                .join(', ')}
+                              {row.review.note && (
+                                <span className="block">
+                                  Motivo: {row.review.note}
+                                </span>
+                              )}
+                            </span>
+                          )}
+                        </TableCell>
+                        {showActions && (
+                          <TableCell>
+                            {row.status === 'pending' && (
+                              <ReviewActions
+                                id={row.id}
+                                subject={`${row.userName}, ${row.subject}`}
+                                warnings={row.warnings}
+                              />
+                            )}
+                          </TableCell>
+                        )}
+                      </TableRow>
+                      {row.warnings.length > 0 && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={showActions ? 5 : 4}
+                            className="whitespace-normal"
+                          >
+                            <div className="text-sm text-amber-700 dark:text-amber-400">
+                              <p>Aprovar a troca causa:</p>
+                              <ul className="flex flex-col gap-1">
+                                {row.warnings.map((warning, index) => (
+                                  <li
+                                    key={`${index}-${warning}`}
+                                    className="flex items-start gap-1"
+                                  >
+                                    <TriangleAlert
+                                      aria-hidden="true"
+                                      className="mt-0.5 size-3.5 shrink-0"
+                                    />
+                                    {warning}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </TableCell>
+                        </TableRow>
                       )}
-                    </TableRow>
+                    </Fragment>
                   ))}
                 </TableBody>
               </Table>

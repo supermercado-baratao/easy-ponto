@@ -2565,6 +2565,10 @@ const PLANNED_DAY: TResolvedDay = {
   normalMinutes: 480
 }
 
+const calculateNext = (
+  input: Partial<TJourneyDayInput> = {}
+): TJourney['planned'] => calculate({ date: '2026-11-16', ...input }).planned
+
 describe('calculateDay with the planned overtime', () => {
   test('Makes the times past the normal load overtime when the punches follow them', () => {
     expect(
@@ -2611,5 +2615,35 @@ describe('calculateDay with the planned overtime', () => {
       worked: 520,
       overtime: overtime(60, 40)
     })
+  })
+})
+
+describe('calculateDay with the plan of the days to come', () => {
+  test('Tells the times, the day off and the holiday of the schedule', () => {
+    expect(calculateNext()).toEqual({
+      kind: 'workday',
+      pairs: WORKDAY.pairs
+    })
+    expect(calculateNext({ shiftDay: DAY_OFF })).toEqual({
+      kind: 'day-off',
+      pairs: []
+    })
+    expect(
+      calculateNext({
+        shiftDay: DAY_OFF,
+        holiday: { name: 'Finados' } as Holiday
+      })
+    ).toEqual({ kind: 'holiday', pairs: [] })
+  })
+
+  test('Leaves out a day excused in full and a day without a schedule', () => {
+    expect(
+      calculateNext({ justifications: [justification('excuse')] })
+    ).toBeNull()
+    expect(calculateNext({ shiftDay: null })).toBeNull()
+  })
+
+  test('Plans nothing for a past day', () => {
+    expect(calculate({}).planned).toBeNull()
   })
 })

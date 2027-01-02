@@ -43,11 +43,13 @@ export const SchedulePicker = ({
       : []),
     {
       value: 'keep',
-      label: hasLinks ? 'Manter a escala atual' : 'Deixar sem escala'
+      label: hasLinks ? 'Manter a escala atual' : 'Definir depois'
     },
-    { value: 'pattern', label: 'Escolher uma escala do app' },
+    ...(shiftPatterns.length > 0
+      ? [{ value: 'pattern', label: 'Escolher uma escala cadastrada' }]
+      : []),
     ...(hasReportSchedule
-      ? [{ value: 'report', label: 'Criar com o horário do relatório' }]
+      ? [{ value: 'report', label: 'Usar o horário do relatório' }]
       : []),
     // The periods and their suggestions belong to one employee
     ...(groupPick ? [{ value: 'periods', label: 'Definir por períodos' }] : [])

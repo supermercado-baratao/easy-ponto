@@ -9,6 +9,7 @@ import { CHANGE_PASSWORD_PATH, EMPLOYEE_HOME_PATH } from '@/entry/session'
 import { BankStatementButton } from './_components/bank-statement-button/bank-statement-button'
 import { DayRequestMenu } from './_components/employee-requests/day-request-menu'
 import { MyRequests } from './_components/employee-requests/my-requests'
+import { RestSwapButton } from './_components/employee-requests/rest-swap-button'
 import { MonthTotals } from './_components/month-totals'
 import { TimeSheetButton } from './_components/time-sheet-button/time-sheet-button'
 import { MySignatures } from './_components/time-sheet-signatures/my-signatures'
@@ -29,7 +30,7 @@ const EmployeeHome = async ({ searchParams }: PageProps<'/meu-ponto'>) => {
   })
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
           <Typography component="h1" variant="h4">
@@ -59,9 +60,17 @@ const EmployeeHome = async ({ searchParams }: PageProps<'/meu-ponto'>) => {
           />
           {/* The table's scroll area is already the region named by the heading */}
           <section className="flex flex-col gap-3">
-            <h3 id="month-records-title" className="text-base font-medium">
-              Registros do mês
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="month-records-title" className="text-base font-medium">
+                Registros do mês
+              </h3>
+              {requests && requests.restSwap.restDates.length > 0 && (
+                <RestSwapButton
+                  restDates={requests.restSwap.restDates}
+                  newRestDates={requests.restSwap.newRestDates}
+                />
+              )}
+            </div>
             <PunchRecordsTable
               days={journey.days}
               justifications={journey.justifications}

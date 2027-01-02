@@ -20,9 +20,11 @@ import {
 } from '@/app/components/ui/shadcn/sheet'
 import { useCreateSheet } from '@/app/hooks/use-create-sheet'
 import { showActionError } from '@/app/utils/action-error'
+import { highlightRecord } from '@/app/utils/highlight-record'
 
 import { sendToDevice } from '../device-dialog/actions'
 import { DeviceFields } from '../user-sheet/device-fields'
+import { getUserElementId } from '../users-table'
 import { create } from './actions'
 import type { TCreateUserFormState } from './types'
 
@@ -52,12 +54,13 @@ const CreateUserForm = ({ onSaved }: { onSaved: () => void }) => {
       const { id: userId } = state.data
       toast.success('Funcionário cadastrado com sucesso!', {
         description:
-          'Envie-o para o relógio para que ele consiga bater o ponto, aqui ou no botão "Relógio de ponto" dele na lista.',
+          'Falta enviar para o relógio, para conseguir bater o ponto.',
         action: {
           label: 'Enviar para o relógio',
           onClick: () => void sendCreatedToDevice(userId)
         }
       })
+      highlightRecord(getUserElementId(userId))
       onSaved()
       return
     }
@@ -81,7 +84,7 @@ const CreateUserForm = ({ onSaved }: { onSaved: () => void }) => {
         noValidate
         className="flex flex-col gap-4 overflow-y-auto px-4"
       >
-        <DeviceFields id={id} values={values} errors={state.errors} />
+        <DeviceFields id={id} values={values} errors={state.errors} isNew />
         <FormField
           id={`${id}-admission-date`}
           name="admissionDate"
@@ -130,9 +133,7 @@ export const CreateUserSheet = ({
         <SheetHeader>
           <SheetTitle>Cadastrar funcionário</SheetTitle>
           <SheetDescription>
-            Cadastre a admissão no Easy Ponto e envie o funcionário para o
-            relógio. A situação, o contrato, a escala e o resto do cadastro são
-            editados depois, na lista.
+            Os outros dados são preenchidos depois, na lista.
           </SheetDescription>
         </SheetHeader>
         <CreateUserForm onSaved={() => setOpen(false)} />

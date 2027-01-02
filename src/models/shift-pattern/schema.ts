@@ -589,7 +589,7 @@ const refineEndDate = (
     context.addIssue({
       code: 'custom',
       path: ['startDate'],
-      message: 'A versão deve começar até o fim da escala'
+      message: 'O início deve ser antes do fim da escala'
     })
   }
 }

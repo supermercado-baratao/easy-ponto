@@ -3,11 +3,11 @@ import Form from 'next/form'
 
 import { Header } from '@/app/components/blocks/header'
 import { PrintButton } from '@/app/components/blocks/print-button'
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
+import { FilterButton } from '@/app/components/ui/custom/filter-button'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import { Typography } from '@/app/components/ui/custom/typography'
 import { Badge } from '@/app/components/ui/shadcn/badge'
-import { Button } from '@/app/components/ui/shadcn/button'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import {
   Table,
@@ -23,6 +23,7 @@ import { getContractTypeLabel } from '@/app/utils/contract-type'
 import { getDismissalReasonLabel } from '@/app/utils/dismissal'
 import { formatCpf } from '@/app/utils/document'
 import { PRINTED_TABLE_CONTAINER } from '@/app/utils/print'
+import { STICKY_COLUMN_CLASS_NAME } from '@/app/utils/table'
 import { dayjs } from '@/infra/dayjs'
 import type { TAccountingReport } from '@/models/accounting-report/types'
 import type {
@@ -46,27 +47,27 @@ const PeriodFilter = ({ period }: Pick<TAccountingReport, 'period'>) => (
   >
     <div className="grid gap-2">
       <Label htmlFor="inicio">Início</Label>
-      <Input
+      <FieldInput
         id="inicio"
         name="inicio"
         type="date"
         required
         defaultValue={period.initialDate}
+        className="w-36"
       />
     </div>
     <div className="grid gap-2">
       <Label htmlFor="fim">Fim</Label>
-      <Input
+      <FieldInput
         id="fim"
         name="fim"
         type="date"
         required
         defaultValue={period.finalDate}
+        className="w-36"
       />
     </div>
-    <Button type="submit" variant="outline">
-      Filtrar
-    </Button>
+    <FilterButton />
   </Form>
 )
 
@@ -87,7 +88,7 @@ export const MainContent = ({
   return (
     <>
       <Header title="Relatório da Contabilidade">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <SpreadsheetButton period={report.period} />
           <PrintButton iconOnlyOnPhones />
         </div>
@@ -120,12 +121,15 @@ export const MainContent = ({
         </p>
         {report.rows.length > 0 ? (
           <Table
+            stacked="narrow"
             aria-label={`Relatório da contabilidade de ${period}`}
             containerProps={PRINTED_TABLE_CONTAINER}
           >
             <TableHeader>
               <TableRow>
-                <TableHead>Funcionário</TableHead>
+                <TableHead className={STICKY_COLUMN_CLASS_NAME}>
+                  Funcionário
+                </TableHead>
                 <TableHead>CPF</TableHead>
                 <TableHead>Contrato</TableHead>
                 <TableHead>Rescisão</TableHead>
@@ -138,11 +142,19 @@ export const MainContent = ({
             <TableBody>
               {report.rows.map((row) => (
                 <TableRow key={`${row.userId}:${row.dismissalDate ?? ''}`}>
-                  <TableCell>{row.name}</TableCell>
-                  <TableCell className={cn(NUMBER_CELL, 'whitespace-nowrap')}>
+                  <TableHead
+                    scope="row"
+                    className={cn('font-normal', STICKY_COLUMN_CLASS_NAME)}
+                  >
+                    {row.name}
+                  </TableHead>
+                  <TableCell
+                    label="CPF"
+                    className={cn(NUMBER_CELL, 'whitespace-nowrap')}
+                  >
                     {row.cpf ? formatCpf(row.cpf) : ''}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label="Contrato">
                     {row.contractType
                       ? getContractTypeLabel({
                           contractType: row.contractType,
@@ -150,21 +162,23 @@ export const MainContent = ({
                         })
                       : ''}
                   </TableCell>
-                  <TableCell className={NUMBER_CELL}>
+                  <TableCell label="Rescisão" className={NUMBER_CELL}>
                     {row.dismissalDate
                       ? dayjs(row.dismissalDate).format('DD/MM/YYYY')
                       : ''}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label="Motivo do desligamento">
                     {row.dismissalReason
                       ? getDismissalReasonLabel(row.dismissalReason)
                       : ''}
                   </TableCell>
-                  {columns.map(({ key, getValue, className = NUMBER_CELL }) => (
-                    <TableCell key={key} className={className}>
-                      {getValue(row)}
-                    </TableCell>
-                  ))}
+                  {columns.map(
+                    ({ key, label, getValue, className = NUMBER_CELL }) => (
+                      <TableCell key={key} label={label} className={className}>
+                        {getValue(row)}
+                      </TableCell>
+                    )
+                  )}
                 </TableRow>
               ))}
             </TableBody>
@@ -176,11 +190,12 @@ export const MainContent = ({
                 {columns.map(
                   ({
                     key,
+                    label,
                     getValue,
                     getTotal = getValue,
                     className = NUMBER_CELL
                   }) => (
-                    <TableCell key={key} className={className}>
+                    <TableCell key={key} label={label} className={className}>
                       {getTotal(report.totals)}
                     </TableCell>
                   )

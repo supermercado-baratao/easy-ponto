@@ -75,6 +75,13 @@ export const DeviceDialog = ({
   )
   const isBusy = sending || commands.some((command) => isOpenCommand(command))
 
+  const onEveryDevice =
+    devices.length > 0 &&
+    devices.every((device) => deviceIds.includes(device.id))
+  // The device may still hold someone dismissed whom Easy Ponto hasn't seen there, and the next synchronization
+  // brings anyone else
+  const canRemove = deviceIds.length > 0 || !active
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
@@ -97,10 +104,8 @@ export const DeviceDialog = ({
           <p>{getPlaceText(devices, deviceIds)}</p>
           {active && (
             <p className="text-muted-foreground">
-              Enviar cadastra o funcionário no relógio, ou altera o cadastro que
-              já está nele, com o nome, o PIS ou o CPF, conforme o relógio, e a
-              matrícula do Easy Ponto. A biometria continua sendo cadastrada no
-              próprio relógio.
+              Enviar cadastra ou atualiza o nome, o documento e a matrícula. A
+              biometria é cadastrada no próprio relógio.
             </p>
           )}
           {active && (
@@ -117,27 +122,29 @@ export const DeviceDialog = ({
           <DialogClose render={<Button variant="outline" />}>
             Fechar
           </DialogClose>
-          {/* The device may hold someone Easy Ponto hasn't seen there yet, so removing is always offered */}
-          <Button
-            variant="outline"
-            disabled={isBusy}
-            focusableWhenDisabled
-            onClick={() => setConfirmingRemoval(true)}
-          >
-            Remover do relógio
-          </Button>
+          {canRemove && (
+            <Button
+              variant="outline"
+              disabled={isBusy}
+              focusableWhenDisabled
+              onClick={() => setConfirmingRemoval(true)}
+            >
+              Remover do relógio
+            </Button>
+          )}
           {active && (
             <form action={sendAction}>
               <input type="hidden" name="id" value={id} />
               <input type="hidden" name="deviceId" value={deviceId} />
               <Button
                 type="submit"
+                variant={onEveryDevice ? 'outline' : 'default'}
                 disabled={isBusy}
                 focusableWhenDisabled
                 className="w-full"
               >
                 <PendingContent pending={sending}>
-                  Enviar para o relógio
+                  {onEveryDevice ? 'Enviar de novo' : 'Enviar para o relógio'}
                 </PendingContent>
               </Button>
             </form>

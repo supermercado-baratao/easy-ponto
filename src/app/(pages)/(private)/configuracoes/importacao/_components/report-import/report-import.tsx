@@ -25,6 +25,7 @@ import type {
 } from '@/models/synchronization/types'
 
 import { importFile, reviewFile } from './actions'
+import { DoneStep, type TImportSummary, toImportSummary } from './done-step'
 import { FileStep } from './file-step'
 import {
   EMPTY_PICKS,
@@ -98,6 +99,7 @@ export const ReportImport = ({
   // Mounts the review again, so the focus goes to its title even when it replaces another one
   const [reviewKey, setReviewKey] = useState(0)
   const [isOutdated, setIsOutdated] = useState(false)
+  const [done, setDone] = useState<TImportSummary | null>(null)
   const [pending, startTransition] = useTransition()
 
   const containerReference = useRef<HTMLDivElement>(null)
@@ -111,6 +113,10 @@ export const ReportImport = ({
       )
       ?.focus()
   }, [errors])
+
+  if (done) {
+    return <DoneStep summary={done} onRestart={() => setDone(null)} />
+  }
 
   const goTo = (next: TImportStep): void => {
     setHasMoved(true)
@@ -253,8 +259,9 @@ export const ReportImport = ({
 
   const confirm = (): void => {
     if (!request || !result?.review) return
+    const { review } = result
     const formData = toFormData(request)
-    formData.set(REVIEW_TOKEN_FIELD, result.review.token)
+    formData.set(REVIEW_TOKEN_FIELD, review.token)
     startTransition(async () => {
       const state = await importFile(formData)
       startTransition(() => {
@@ -266,7 +273,7 @@ export const ReportImport = ({
           showActionError(state)
           return
         }
-        toast.success('Relatório importado com sucesso!')
+        setDone(toImportSummary(result, review, request.scheduleChoices))
         setRequest(null)
         setResult(null)
         setUnresolved(null)
@@ -284,6 +291,13 @@ export const ReportImport = ({
 
   return (
     <div ref={containerReference} className="flex flex-col gap-8">
+      {step === 'file' && (
+        <p className="text-sm text-muted-foreground">
+          Traz do sistema anterior o que o relógio não guarda: as escalas, as
+          batidas tratadas à mão e as justificativas. Os saldos são calculados
+          pelo Easy Ponto, nunca importados.
+        </p>
+      )}
       <StepsNav
         current={step}
         skipped={[

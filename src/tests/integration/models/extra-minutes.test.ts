@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest'
 
 import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { companyModel } from '@/models/company/model'
+import { holidayModel } from '@/models/holiday/model'
 import { journeyRulesModel } from '@/models/journey-rules/model'
 import { pendingItemModel } from '@/models/pending-item/model'
 import type { TPendingItem } from '@/models/pending-item/types'
@@ -56,6 +57,11 @@ beforeAll(async () => {
   ;({ id: companyId } = await companyModel.create(
     orchestrator.createCompanyData()
   ))
+  // The punches are on the last days, which may hold a national holiday
+  const holidays = await holidayModel.findManyByCompanyId(companyId)
+  for (const { id } of holidays) {
+    await holidayModel.remove({ id, companyId }, TEST_ACTOR)
+  }
   await userModel.createMany(
     mapDeviceUserToUser(deviceUsers.slice(0, 1), companyId)
   )

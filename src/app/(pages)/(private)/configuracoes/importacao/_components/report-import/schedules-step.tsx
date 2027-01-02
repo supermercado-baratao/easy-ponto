@@ -1,8 +1,10 @@
 'use client'
 
 import { TriangleAlert } from 'lucide-react'
-import { type FormEvent, useId, useState } from 'react'
+import { type FormEvent, type ReactNode, useId, useState } from 'react'
+import { toast } from 'sonner'
 
+import { Disclosure } from '@/app/components/ui/custom/disclosure'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Alert, AlertTitle } from '@/app/components/ui/shadcn/alert'
 import { Button } from '@/app/components/ui/shadcn/button'
@@ -75,6 +77,19 @@ const describeReplaced = ({
       : [])
   ])
 
+const countUsers = (groups: TScheduleGroup[]): number =>
+  groups.reduce((total, { users }) => total + users.length, 0)
+
+// Most employees follow the schedule of the report, so only the ones without a schedule, or whose punches
+// don't match it, ask for a look (#361)
+const needsCheck = ({
+  reportSchedule,
+  currentPatterns,
+  users
+}: TScheduleGroup): boolean =>
+  (reportSchedule === null && currentPatterns.length === 0) ||
+  users.some(({ reportMismatch }) => reportMismatch !== null)
+
 export const SchedulesStep = ({
   active,
   focusOnActive,
@@ -113,6 +128,7 @@ export const SchedulesStep = ({
   const [suggestionsUsed, setSuggestionsUsed] = useState<
     Record<string, number>
   >({})
+  const [reportCount, setReportCount] = useState(0)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
   const [shownErrors, setShownErrors] = useState(errors)
 
@@ -206,10 +222,251 @@ export const SchedulesStep = ({
     )
   }
 
+  const groupsToCheck = groups.filter((group) => needsCheck(group))
+  const readyGroups = groups.filter((group) => !needsCheck(group))
+  const groupsWithReport = groups.filter(
+    ({ reportSchedule }) => reportSchedule !== null
+  )
+  const applyReportToAll = (): void => {
+    setGroupPicks((current) => ({
+      ...current,
+      ...Object.fromEntries(
+        groupsWithReport.map((group) => [
+          group.key,
+          { ...getGroupPick(group), kind: 'report' as const }
+        ])
+      )
+    }))
+    setUserPicks((current) => {
+      const reportUserIds = new Set(
+        groupsWithReport.flatMap(({ users }) => users.map(({ id }) => id))
+      )
+      return Object.fromEntries(
+        Object.entries(current).filter(([userId]) => !reportUserIds.has(userId))
+      )
+    })
+    setReportCount((count) => count + 1)
+    toast.success(
+      `${formatCount(countUsers(groupsWithReport), 'funcionário recebe', 'funcionários recebem')} o horário do relatório.`
+    )
+  }
+
+  const renderGroup = (group: TScheduleGroup): ReactNode => {
+    const groupIndex = groups.indexOf(group)
+
+    const groupId = `${id}-group-${groupIndex}`
+    const groupPick = getGroupPick(group)
+    const hasLinks = group.currentPatterns.length > 0
+    const rows = group.users.map((user) => {
+      const pick = getPick(group, user)
+      const getError = (field: string): string | undefined =>
+        errors[getScheduleErrorKey(user.id, field)]
+      return {
+        user,
+        pick,
+        getError,
+        shiftPattern:
+          pick.kind === 'pattern'
+            ? shiftPatterns.find(({ id }) => id === pick.shiftPatternId)
+            : undefined,
+        replaced: getReplacedLinks({
+          user,
+          pick,
+          details: getDetails(user, pick),
+          periods: getPeriods(user),
+          shiftPatterns,
+          periodStart
+        })
+      }
+    })
+    const follower = rows.find(({ user }) => getUserPick(user) === null)
+    const hasDetails = rows.some(({ shiftPattern }) => shiftPattern)
+    const countReplaced = (kind: 'ended' | 'changed' | 'removed'): number =>
+      rows.reduce((total, { replaced }) => total + replaced[kind].length, 0)
+    const counts = {
+      ended: countReplaced('ended'),
+      changed: countReplaced('changed'),
+      removed: countReplaced('removed')
+    }
+    return (
+      <section
+        key={group.key}
+        aria-labelledby={`${groupId}-title`}
+        className="flex flex-col gap-4 rounded-lg border p-4"
+      >
+        <h3 id={`${groupId}-title`} className="font-medium">
+          Grupo {groupIndex + 1}:{' '}
+          {group.users.length <= 2
+            ? group.users.map(({ name }) => name).join(' e ')
+            : formatCount(group.users.length, 'funcionário', 'funcionários')}
+        </h3>
+        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+          <dt className="text-muted-foreground">Horário do relatório</dt>
+          <dd>
+            {group.reportSchedule
+              ? group.reportSchedule.map((line) => (
+                  <span key={line} className="block">
+                    {line}
+                  </span>
+                ))
+              : 'Sem horário'}
+          </dd>
+          <dt className="text-muted-foreground">Escala atual</dt>
+          <dd>{hasLinks ? group.currentPatterns.join(', ') : 'Sem escala'}</dd>
+        </dl>
+        <SchedulePicker
+          kindResetKey={`kind-${reportCount}`}
+          id={groupId}
+          label="Escala do grupo"
+          pick={groupPick}
+          hasLinks={hasLinks}
+          hasReportSchedule={group.reportSchedule !== null}
+          shiftPatterns={shiftPatterns}
+          errors={{
+            shiftPatternId: follower?.getError('shiftPatternId'),
+            startDate: follower?.getError('startDate')
+          }}
+          onChange={(pick) =>
+            pick &&
+            setGroupPicks((current) => ({
+              ...current,
+              [group.key]: pick
+            }))
+          }
+        />
+        {counts.ended + counts.changed + counts.removed > 0 && (
+          <Alert variant="warning">
+            <TriangleAlert aria-hidden="true" />
+            <AlertTitle>
+              Com esta escolha, {describeReplaced(counts)}. Veja quais em cada
+              funcionário.
+            </AlertTitle>
+          </Alert>
+        )}
+        <Collapsible
+          // The fields to fill can't start out of sight
+          open={openGroups[group.key] ?? hasDetails}
+          onOpenChange={(open) =>
+            setOpenGroups((current) => ({
+              ...current,
+              [group.key]: open
+            }))
+          }
+          className="flex flex-col gap-3"
+        >
+          <CollapsibleTrigger
+            render={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="self-start"
+              />
+            }
+          >
+            Funcionários do grupo {groupIndex + 1}
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <ul className="flex flex-col divide-y">
+              {rows.map(({ user, pick, getError, shiftPattern, replaced }) => (
+                <li key={user.id} className="py-4 first:pt-0 last:pb-0">
+                  <div
+                    role="group"
+                    aria-label={user.name}
+                    className="flex flex-col gap-3"
+                  >
+                    <SchedulePicker
+                      id={`${id}-user-${user.id}`}
+                      label={user.name}
+                      pick={pick}
+                      followsGroup={getUserPick(user) === null}
+                      groupPick={groupPick}
+                      hasLinks={hasLinks}
+                      hasReportSchedule={group.reportSchedule !== null}
+                      shiftPatterns={shiftPatterns}
+                      errors={{
+                        shiftPatternId: getError('shiftPatternId'),
+                        startDate: getError('startDate')
+                      }}
+                      kindResetKey={`kind-${suggestionsUsed[user.id] ?? 0}-${reportCount}`}
+                      onChange={(next) => handleUserPick(user, next)}
+                    />
+                    <ScheduleSuggestions
+                      id={`${id}-user-${user.id}`}
+                      name={user.name}
+                      suggestions={user.suggestions}
+                      reportMismatch={user.reportMismatch}
+                      usedIds={
+                        pick.kind === 'periods'
+                          ? getPeriods(user).flatMap(
+                              ({ usedSuggestionId }) => usedSuggestionId ?? []
+                            )
+                          : []
+                      }
+                      discardedIds={discarded[user.id] ?? []}
+                      onUse={(suggestion) => handleUse(user, pick, suggestion)}
+                      onDiscard={(suggestionId) =>
+                        setDiscarded((current) => ({
+                          ...current,
+                          [user.id]: [...(current[user.id] ?? []), suggestionId]
+                        }))
+                      }
+                      onRestore={() =>
+                        setDiscarded((current) => ({
+                          ...current,
+                          [user.id]: []
+                        }))
+                      }
+                    />
+                    {pick.kind === 'periods' && (
+                      <SchedulePeriods
+                        id={`${id}-user-${user.id}`}
+                        user={user}
+                        periods={getPeriods(user)}
+                        shiftPatterns={shiftPatterns}
+                        getError={getError}
+                        onChange={(next) => savePeriods(user, next)}
+                      />
+                    )}
+                    {shiftPattern && pick.startDate && (
+                      <LinkDetailsFields
+                        id={`${id}-user-${user.id}`}
+                        name={user.name}
+                        shiftPattern={shiftPattern}
+                        startDate={pick.startDate}
+                        details={getDetails(user, pick)}
+                        getError={getError}
+                        onChange={(next) => {
+                          setDetails((current) => ({
+                            ...current,
+                            [getDetailsKey(user, pick)]: next
+                          }))
+                          setDaysOff((current) => ({
+                            ...current,
+                            [user.id]: next.daysOff
+                          }))
+                        }}
+                      />
+                    )}
+                    <ReplacedLinks {...replaced} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CollapsibleContent>
+        </Collapsible>
+      </section>
+    )
+  }
+
   return (
     <StepSection
       title="Escalas"
-      description={`O relatório traz só o horário atual do sistema anterior. Escolha o que fazer com a escala de cada grupo, ou de um funcionário em separado, que também pode ter mais de um período. O horário do relatório vale a partir de ${formatDate(periodStart)}, o primeiro dia do período.`}
+      description={
+        groupsToCheck.length === 0
+          ? `O horário do relatório vale desde ${formatDate(periodStart)}. Não há nada a conferir.`
+          : `Confira a escala de cada grupo. O horário do relatório vale desde ${formatDate(periodStart)}.`
+      }
       active={active}
       focusOnActive={focusOnActive}
       footer={
@@ -239,223 +496,32 @@ export const SchedulesStep = ({
         onSubmit={handleSubmit}
         className="flex flex-col gap-6"
       >
-        {groups.map((group, groupIndex) => {
-          const groupId = `${id}-group-${groupIndex}`
-          const groupPick = getGroupPick(group)
-          const hasLinks = group.currentPatterns.length > 0
-          const rows = group.users.map((user) => {
-            const pick = getPick(group, user)
-            const getError = (field: string): string | undefined =>
-              errors[getScheduleErrorKey(user.id, field)]
-            return {
-              user,
-              pick,
-              getError,
-              shiftPattern:
-                pick.kind === 'pattern'
-                  ? shiftPatterns.find(({ id }) => id === pick.shiftPatternId)
-                  : undefined,
-              replaced: getReplacedLinks({
-                user,
-                pick,
-                details: getDetails(user, pick),
-                periods: getPeriods(user),
-                shiftPatterns,
-                periodStart
-              })
+        {groupsToCheck.length > 0 && groupsWithReport.length > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            className="self-start"
+            onClick={applyReportToAll}
+          >
+            Usar o horário do relatório para todos
+          </Button>
+        )}
+        {groupsToCheck.map((group) => renderGroup(group))}
+        {readyGroups.length > 0 && (
+          <Disclosure
+            title={
+              groupsToCheck.length > 0 ? 'Nada a conferir' : 'Ver as escalas'
             }
-          })
-          const follower = rows.find(({ user }) => getUserPick(user) === null)
-          const hasDetails = rows.some(({ shiftPattern }) => shiftPattern)
-          const countReplaced = (
-            kind: 'ended' | 'changed' | 'removed'
-          ): number =>
-            rows.reduce(
-              (total, { replaced }) => total + replaced[kind].length,
-              0
-            )
-          const counts = {
-            ended: countReplaced('ended'),
-            changed: countReplaced('changed'),
-            removed: countReplaced('removed')
-          }
-          return (
-            <section
-              key={group.key}
-              aria-labelledby={`${groupId}-title`}
-              className="flex flex-col gap-4 rounded-lg border p-4"
-            >
-              <h3 id={`${groupId}-title`} className="font-medium">
-                Grupo {groupIndex + 1}:{' '}
-                {formatCount(group.users.length, 'funcionário', 'funcionários')}
-              </h3>
-              <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-                <dt className="text-muted-foreground">Horário do relatório</dt>
-                <dd>
-                  {group.reportSchedule
-                    ? group.reportSchedule.map((line) => (
-                        <span key={line} className="block">
-                          {line}
-                        </span>
-                      ))
-                    : 'Sem horário'}
-                </dd>
-                <dt className="text-muted-foreground">Escala atual</dt>
-                <dd>
-                  {hasLinks ? group.currentPatterns.join(', ') : 'Sem escala'}
-                </dd>
-              </dl>
-              <SchedulePicker
-                id={groupId}
-                label="Escala do grupo"
-                pick={groupPick}
-                hasLinks={hasLinks}
-                hasReportSchedule={group.reportSchedule !== null}
-                shiftPatterns={shiftPatterns}
-                errors={{
-                  shiftPatternId: follower?.getError('shiftPatternId'),
-                  startDate: follower?.getError('startDate')
-                }}
-                onChange={(pick) =>
-                  pick &&
-                  setGroupPicks((current) => ({
-                    ...current,
-                    [group.key]: pick
-                  }))
-                }
-              />
-              {counts.ended + counts.changed + counts.removed > 0 && (
-                <Alert variant="warning">
-                  <TriangleAlert aria-hidden="true" />
-                  <AlertTitle>
-                    Com esta escolha, {describeReplaced(counts)}. Veja quais em
-                    cada funcionário.
-                  </AlertTitle>
-                </Alert>
-              )}
-              <Collapsible
-                // The fields to fill can't start out of sight
-                open={openGroups[group.key] ?? hasDetails}
-                onOpenChange={(open) =>
-                  setOpenGroups((current) => ({
-                    ...current,
-                    [group.key]: open
-                  }))
-                }
-                className="flex flex-col gap-3"
-              >
-                <CollapsibleTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="self-start"
-                    />
-                  }
-                >
-                  Funcionários do grupo {groupIndex + 1}
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <ul className="flex flex-col divide-y">
-                    {rows.map(
-                      ({ user, pick, getError, shiftPattern, replaced }) => (
-                        <li key={user.id} className="py-4 first:pt-0 last:pb-0">
-                          <div
-                            role="group"
-                            aria-label={user.name}
-                            className="flex flex-col gap-3"
-                          >
-                            <SchedulePicker
-                              id={`${id}-user-${user.id}`}
-                              label={user.name}
-                              pick={pick}
-                              followsGroup={getUserPick(user) === null}
-                              groupPick={groupPick}
-                              hasLinks={hasLinks}
-                              hasReportSchedule={group.reportSchedule !== null}
-                              shiftPatterns={shiftPatterns}
-                              errors={{
-                                shiftPatternId: getError('shiftPatternId'),
-                                startDate: getError('startDate')
-                              }}
-                              kindResetKey={`kind-${suggestionsUsed[user.id] ?? 0}`}
-                              onChange={(next) => handleUserPick(user, next)}
-                            />
-                            <ScheduleSuggestions
-                              id={`${id}-user-${user.id}`}
-                              name={user.name}
-                              suggestions={user.suggestions}
-                              reportMismatch={user.reportMismatch}
-                              usedIds={
-                                pick.kind === 'periods'
-                                  ? getPeriods(user).flatMap(
-                                      ({ usedSuggestionId }) =>
-                                        usedSuggestionId ?? []
-                                    )
-                                  : []
-                              }
-                              discardedIds={discarded[user.id] ?? []}
-                              onUse={(suggestion) =>
-                                handleUse(user, pick, suggestion)
-                              }
-                              onDiscard={(suggestionId) =>
-                                setDiscarded((current) => ({
-                                  ...current,
-                                  [user.id]: [
-                                    ...(current[user.id] ?? []),
-                                    suggestionId
-                                  ]
-                                }))
-                              }
-                              onRestore={() =>
-                                setDiscarded((current) => ({
-                                  ...current,
-                                  [user.id]: []
-                                }))
-                              }
-                            />
-                            {pick.kind === 'periods' && (
-                              <SchedulePeriods
-                                id={`${id}-user-${user.id}`}
-                                user={user}
-                                periods={getPeriods(user)}
-                                shiftPatterns={shiftPatterns}
-                                getError={getError}
-                                onChange={(next) => savePeriods(user, next)}
-                              />
-                            )}
-                            {shiftPattern && pick.startDate && (
-                              <LinkDetailsFields
-                                id={`${id}-user-${user.id}`}
-                                name={user.name}
-                                shiftPattern={shiftPattern}
-                                startDate={pick.startDate}
-                                details={getDetails(user, pick)}
-                                getError={getError}
-                                onChange={(next) => {
-                                  setDetails((current) => ({
-                                    ...current,
-                                    [getDetailsKey(user, pick)]: next
-                                  }))
-                                  setDaysOff((current) => ({
-                                    ...current,
-                                    [user.id]: next.daysOff
-                                  }))
-                                }}
-                              />
-                            )}
-                            <ReplacedLinks {...replaced} />
-                          </div>
-                        </li>
-                      )
-                    )}
-                  </ul>
-                </CollapsibleContent>
-              </Collapsible>
-            </section>
-          )
-        })}
+            summary={formatCount(
+              countUsers(readyGroups),
+              'funcionário',
+              'funcionários'
+            )}
+            open={readyGroups.some((group) => hasGroupErrors(group))}
+          >
+            {readyGroups.map((group) => renderGroup(group))}
+          </Disclosure>
+        )}
       </form>
     </StepSection>
   )

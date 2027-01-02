@@ -4,6 +4,7 @@ import { FileText, TriangleAlert } from 'lucide-react'
 import { type FormEvent, useId, useRef, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import {
@@ -22,7 +23,6 @@ import {
   AlertDialogTrigger
 } from '@/app/components/ui/shadcn/alert-dialog'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import {
   Progress,
@@ -190,7 +190,7 @@ const DeviceConfirmation = ({
           >
             {file?.name ?? 'Nenhum arquivo escolhido'}
           </span>
-          <Input
+          <FieldInput
             ref={inputReference}
             type="file"
             accept=".txt"
@@ -211,7 +211,7 @@ const DeviceConfirmation = ({
               'Para confirmar, digite o número de fabricação do relógio do arquivo'
             )}
           </Label>
-          <Input
+          <FieldInput
             id={serialNumberId}
             value={typed}
             autoComplete="off"

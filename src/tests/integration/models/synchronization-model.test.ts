@@ -2844,7 +2844,7 @@ describe('Synchronization Model', () => {
       const punchReasons = await chooseForGap(
         file,
         data,
-        await findReasonId(data, 'Falta de energia'),
+        await findReasonId(data, 'Problema no relógio de ponto'),
         [kept.name]
       )
       await importReviewed(file, data, { punchReasons })
@@ -2852,13 +2852,15 @@ describe('Synchronization Model', () => {
       const reasons = await findReasons(data)
       expect(reasons[kept.name]).toBe('Esquecimento')
       expect(
-        Object.values(reasons).filter((reason) => reason === 'Falta de energia')
+        Object.values(reasons).filter(
+          (reason) => reason === 'Problema no relógio de ponto'
+        )
       ).toHaveLength(TEAM.length - 1)
       expect(await findHistory(data, changed.pis)).toEqual([
         {
           action: 'include',
           source: 'import',
-          reason: 'Falta de energia',
+          reason: 'Problema no relógio de ponto',
           previousReason: 'Esquecimento'
         }
       ])
@@ -2892,7 +2894,7 @@ describe('Synchronization Model', () => {
       const punchReasons = await chooseForGap(
         file,
         data,
-        await findReasonId(data, 'Relógio com defeito')
+        await findReasonId(data, 'Problema no relógio de ponto')
       )
       await importReviewed(file, data, { punchReasons })
 
@@ -2900,13 +2902,13 @@ describe('Synchronization Model', () => {
       expect(records).toHaveLength(TEAM.length)
       const reasons = await findReasons(data)
       expect(reasons[byHand.name]).toBe('Trabalho externo')
-      expect(reasons[changed.name]).toBe('Relógio com defeito')
+      expect(reasons[changed.name]).toBe('Problema no relógio de ponto')
       expect(await findHistory(data, changed.pis)).toEqual([
         expect.objectContaining({ action: 'include', reason: 'Esquecimento' }),
         {
           action: 'update',
           source: 'import',
-          reason: 'Relógio com defeito',
+          reason: 'Problema no relógio de ponto',
           previousReason: 'Esquecimento'
         }
       ])

@@ -127,7 +127,7 @@ describe('Signing certificate model', () => {
       holderName: 'EMPRESA TESTE LTDA',
       holderDocument: '11222333000181',
       validFrom: new Date('2026-01-01T00:00:00Z'),
-      validUntil: new Date('2027-01-01T00:00:00Z'),
+      validUntil: new Date('2046-01-01T00:00:00Z'),
       email: 'contato@example.com',
       updatedAt: expect.any(Date)
     })

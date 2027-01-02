@@ -30,25 +30,11 @@ export const DEFAULT_PUNCH_REASONS: Pick<
     disregard: false
   },
   {
-    name: 'Relógio com defeito',
+    name: 'Problema no relógio de ponto',
     description:
-      'O relógio de ponto não funcionou ou registrou a batida errada. Use para incluir a batida que faltou e para desconsiderar a registrada errada.',
+      'O relógio falhou, qualquer que seja a causa: defeito, falta de energia ou de papel. Use para incluir a batida que faltou e para desconsiderar a registrada errada.',
     inclusion: true,
     disregard: true
-  },
-  {
-    name: 'Falta de energia',
-    description:
-      'O local de trabalho ficou sem energia, e o relógio não registrou as batidas.',
-    inclusion: true,
-    disregard: false
-  },
-  {
-    name: 'Falta de papel no relógio',
-    description:
-      'O relógio ficou sem papel para o comprovante e não aceitou as batidas.',
-    inclusion: true,
-    disregard: false
   },
   {
     name: 'Trabalho externo',
@@ -101,9 +87,11 @@ export const DEFAULT_PUNCH_REASONS: Pick<
   }
 ]
 
-// The default reasons of a clock that recorded nobody, offered first for a possible failure (#343). A company that
-// renamed them picks from its whole list
+// The reasons of a clock that recorded nobody, offered first for a possible failure (#343). Only the first one is
+// still a default, since whoever corrects the punch may not know the cause (#361). A company that renamed them picks
+// from its whole list
 export const CLOCK_FAILURE_REASON_NAMES = [
+  'Problema no relógio de ponto',
   'Relógio com defeito',
   'Falta de energia',
   'Falta de papel no relógio'
@@ -132,3 +120,39 @@ export const getTreatmentsLabel = (
 // The source system's motive may be longer than the AEJ keeps, so it is cut at the limit of a reason
 export const toReasonText = (text: string): string =>
   text.trim().replaceAll(/\s+/g, ' ').slice(0, REASON_MAX_LENGTH)
+
+// Words in the name of most reasons, which say nothing about two being alike
+const COMMON_WORDS = new Set([
+  'batida',
+  'batidas',
+  'ponto',
+  'funcionario',
+  'funcionarios',
+  'horario',
+  'motivo',
+  'falta',
+  'trabalho'
+])
+
+const MIN_WORD_LENGTH = 5
+
+const getNameWords = (name: string): string[] =>
+  name
+    .normalize('NFD')
+    .replaceAll(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((word) => word.length >= MIN_WORD_LENGTH && !COMMON_WORDS.has(word))
+
+// Only for a warning, so it prefers to point out one too many (#361)
+export const findSimilarReasonName = (
+  name: string,
+  others: string[]
+): string | null => {
+  const words = getNameWords(name)
+  return (
+    others.find((other) =>
+      getNameWords(other).some((word) => words.includes(word))
+    ) ?? null
+  )
+}

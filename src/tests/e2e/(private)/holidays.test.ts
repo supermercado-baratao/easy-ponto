@@ -225,7 +225,7 @@ test.describe('Holidays', () => {
       })
       .click()
     const sheet = page.getByRole('dialog', { name: 'Escalar funcionários' })
-    await expect(sheet.getByLabel('Data')).toHaveValue('2026-03-19')
+    await expect(sheet.getByLabel('Data')).toHaveValue('19/03/2026')
     await expect(sheet.getByLabel('Entrada 1')).toHaveValue('08:00')
     await expect(sheet.getByLabel('Saída 1')).toHaveValue('12:00')
     const employee = sheet.getByRole('checkbox', { name: user.name })

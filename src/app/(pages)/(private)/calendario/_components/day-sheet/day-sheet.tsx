@@ -39,7 +39,7 @@ export const DaySheet = ({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label={`Ajustar o dia ${label}`}
-        className="flex size-full flex-col gap-1 rounded-md p-1 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex size-full flex-col items-start gap-1 rounded-md p-1 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {children}
       </SheetTrigger>

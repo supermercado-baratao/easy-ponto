@@ -42,7 +42,9 @@ const RootLayout = ({
           disableTransitionOnChange
         >
           <TooltipProvider delay={300}>{children}</TooltipProvider>
-          <Toaster position="top-right" />
+          {/* On the right a toast would cover the title of the panel that is open, and the default 4 seconds end before
+          a longer one is read */}
+          <Toaster position="top-center" duration={6000} closeButton />
         </ThemeProvider>
       </body>
     </html>

@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from 'cn'
 import { Columns3Icon, TriangleAlertIcon } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -237,7 +238,7 @@ const ColumnCell = ({
   column: TReportColumn
   row: THoursBankRow
 }) => (
-  <TableCell className={NUMBER_CELL_CLASS_NAME}>
+  <TableCell label={column.label} className={NUMBER_CELL_CLASS_NAME}>
     {column.detail === 'lost-holidays' && row.lostHolidays.length > 0 ? (
       <>
         <LostHolidaysDetail name={row.name} dates={row.lostHolidays} />
@@ -337,7 +338,7 @@ export const HoursReportTable = ({
           }
         />
       )}
-      <Table aria-label="Relatório de horas">
+      <Table stacked="narrow" aria-label="Relatório de horas">
         <TableHeader>
           <TableRow>
             <TableHead className={STICKY_COLUMN_CLASS_NAME}>
@@ -360,7 +361,10 @@ export const HoursReportTable = ({
         <TableBody>
           {rows.map((row) => (
             <TableRow key={getRowKey(row)}>
-              <TableCell className={STICKY_COLUMN_CLASS_NAME}>
+              <TableHead
+                scope="row"
+                className={cn('font-normal', STICKY_COLUMN_CLASS_NAME)}
+              >
                 <div className="flex items-center gap-2">
                   <Link
                     href={getPunchRecordsHref({
@@ -381,11 +385,12 @@ export const HoursReportTable = ({
                     </>
                   )}
                 </div>
-              </TableCell>
+              </TableHead>
               {beforeBalance.map((column) => (
                 <ColumnCell key={column.key} column={column} row={row} />
               ))}
               <TableCell
+                label="Saldo"
                 className={
                   row.balance < 0
                     ? `${NUMBER_CELL_CLASS_NAME} font-medium text-destructive`
@@ -398,7 +403,7 @@ export const HoursReportTable = ({
                 <ColumnCell key={column.key} column={column} row={row} />
               ))}
               {editable && (
-                <TableCell>
+                <TableCell corner>
                   <div className="flex justify-end">
                     <RowActionsMenu
                       id={getRowActionsId(

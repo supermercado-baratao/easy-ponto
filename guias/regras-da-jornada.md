@@ -34,7 +34,7 @@ O intervalo não concedido é pago com 50% de adicional, só pelo tempo que falt
 
 ## Os avisos das escalas e das batidas
 
-Os limites que só chamam a atenção, sem mudar o cálculo das horas. Eles ficam fechados em **Avisos das escalas e das batidas**:
+Os limites que só chamam a atenção, sem mudar o cálculo das horas. Eles ficam na seção **Avisos**:
 
 - **Pausa máxima:** **Expedientes** avisa quando a pausa da escala passa disso. Começa com 2 horas, o máximo sem acordo (CLT, art. 71).
 - **Tempo máximo sem pausa:** **Expedientes** avisa quando um turno passa disso. Começa com 6 horas (CLT, art. 71).

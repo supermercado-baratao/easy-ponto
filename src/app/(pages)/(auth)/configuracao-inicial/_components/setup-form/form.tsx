@@ -40,7 +40,8 @@ export const SetupForm = () => {
       const result = await setUp(previousState, formData)
       if (result.success && result.redirectTo) {
         toast.success('Conta cadastrada com sucesso!', {
-          description: 'Agora configure a empresa.'
+          // A mistyped email would lock the person out of the next sign-in (#361)
+          description: `Entre sempre com o e-mail ${String(formData.get('email'))}.`
         })
         // In the action's transition, the button stays pending until the next page renders
         router.replace(result.redirectTo)
@@ -77,6 +78,7 @@ export const SetupForm = () => {
         type="password"
         label="Código de configuração"
         autoComplete="one-time-code"
+        description="Definido na publicação do app."
         error={state.errors?.setupToken}
       />
       <FormField
@@ -106,6 +108,7 @@ export const SetupForm = () => {
         type="password"
         label="Senha"
         autoComplete="new-password"
+        description="Use pelo menos 8 caracteres."
         error={state.errors?.password}
       />
       <FormField

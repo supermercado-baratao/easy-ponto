@@ -203,6 +203,10 @@ test.describe('Rest rules', () => {
       preview.locator('tbody tr').first().locator('th, td')
     ).toHaveText([employee.name, 'dom, 07/03', 'sáb, 13/03', ''])
     await page.keyboard.press('Escape')
+    await page
+      .getByRole('alertdialog', { name: 'Descartar as alterações?' })
+      .getByRole('button', { name: 'Descartar' })
+      .click()
     await expect(dialog).toBeHidden()
 
     await page

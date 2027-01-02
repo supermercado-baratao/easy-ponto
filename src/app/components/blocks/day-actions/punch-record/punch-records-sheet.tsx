@@ -109,7 +109,19 @@ const PunchRecordForm = ({
 }) => {
   const initialState: TPunchRecordFormState = {}
   const [state, formAction, pending] = useActionState(
-    savePunchRecord,
+    async (
+      previousState: TPunchRecordFormState,
+      formData: FormData
+    ): Promise<TPunchRecordFormState> => {
+      const result = await savePunchRecord(previousState, formData)
+      // The time saved lets the person notice a mistyped one (#361)
+      if (result.success) {
+        toast.success(
+          `Batida das ${String(formData.get('time'))} ${formData.has('id') ? 'salva' : 'incluída'}.`
+        )
+      }
+      return result
+    },
     initialState
   )
   const values = state.values ?? defaultValues
@@ -121,7 +133,6 @@ const PunchRecordForm = ({
   useEffect(() => {
     if (pending) return
     if (state.success) {
-      toast.success('Batida salva com sucesso!')
       onSaved()
       return
     }

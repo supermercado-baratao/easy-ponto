@@ -15,7 +15,9 @@ export const save = async (
   const { company, actor } = await requireEditor()
   const values = Object.fromEntries(formData) as TShiftPatternFormValues
   formData.set('companyId', company.id)
-  const { success, errors, fatalError, message, action } = formData.get('id')
+  const { data, success, errors, fatalError, message, action } = formData.get(
+    'id'
+  )
     ? await handleFormAction(
         withActor(shiftPatternModel.update, actor),
         state,
@@ -34,6 +36,8 @@ export const save = async (
     fatalError,
     message,
     action,
+    // Only a new pattern is out of sight after the save
+    savedId: formData.get('id') ? undefined : data?.id,
     values: success ? undefined : values
   }
 }

@@ -74,7 +74,7 @@ test.describe('Daily attendance', () => {
     await sheet.getByRole('combobox', { name: 'Motivo' }).click()
     await page.getByRole('option', { name: 'Esquecimento' }).click()
     await sheet.getByRole('button', { name: 'Salvar' }).click()
-    await expect(page.getByText('Batida salva com sucesso!')).toBeVisible()
+    await expect(page.getByText('Batida das 07:00 incluída.')).toBeVisible()
 
     await expect(page.getByText('Ninguém nessa situação')).toBeVisible()
     const punches = sheet.getByRole('list', { name: 'Batidas do dia' })

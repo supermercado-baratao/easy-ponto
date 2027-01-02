@@ -3,10 +3,10 @@
 import { useRouter } from 'next/navigation'
 import { type FormEvent, type ReactNode, useTransition } from 'react'
 
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
 import { Select } from '@/app/components/ui/custom/form'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import {
   CONTRACT_TYPE_LABELS,
@@ -116,16 +116,16 @@ export const UsersFilter = <T extends TUsersFilterValues>({
         role="search"
         aria-label="Filtros"
         onSubmit={handleSubmit}
-        className="flex flex-wrap items-end gap-4"
+        className="grid items-end gap-4 min-[22.5rem]:grid-cols-2 sm:flex sm:flex-wrap"
       >
-        <div className="grid gap-3">
+        <div className="grid gap-3 min-[22.5rem]:col-span-2">
           <Label htmlFor={`${idPrefix}nome`}>Nome</Label>
-          <Input
+          <FieldInput
             id={`${idPrefix}nome`}
             name="nome"
             type="search"
             defaultValue={filters.name}
-            className="w-64"
+            className="sm:w-64"
           />
         </div>
         <Select
@@ -141,7 +141,7 @@ export const UsersFilter = <T extends TUsersFilterValues>({
             }))
           ]}
           defaultValue={filters.position}
-          className="w-56"
+          className="w-full sm:w-56"
         />
         {jobFunctions.length > 0 && (
           <Select
@@ -154,7 +154,7 @@ export const UsersFilter = <T extends TUsersFilterValues>({
               ...jobFunctions.map(({ name }) => ({ value: name, label: name }))
             ]}
             defaultValue={filters.jobFunction}
-            className="w-56"
+            className="w-full sm:w-56"
           />
         )}
         {groups.length > 0 && (
@@ -171,7 +171,7 @@ export const UsersFilter = <T extends TUsersFilterValues>({
               }))
             ]}
             defaultValue={filters.group}
-            className="w-56"
+            className="w-full sm:w-56"
           />
         )}
         {withStatus && (
@@ -182,7 +182,7 @@ export const UsersFilter = <T extends TUsersFilterValues>({
             placeholder="Situação"
             options={STATUS_OPTIONS}
             defaultValue={filters.status}
-            className="w-44"
+            className="w-full sm:w-44"
           />
         )}
         <Select
@@ -192,10 +192,14 @@ export const UsersFilter = <T extends TUsersFilterValues>({
           placeholder="Contrato"
           options={CONTRACT_TYPE_OPTIONS}
           defaultValue={filters.contractType}
-          className="w-56"
+          className="w-full sm:w-56"
         />
         {children}
-        <Button type="submit" variant="outline">
+        <Button
+          type="submit"
+          variant="outline"
+          className="min-[22.5rem]:max-sm:col-span-2"
+        >
           Filtrar
         </Button>
       </form>

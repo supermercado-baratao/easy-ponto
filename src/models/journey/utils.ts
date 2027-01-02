@@ -42,6 +42,7 @@ import type {
   TLegalAlertLimits,
   TMinutesByPercentage,
   TOvertime,
+  TPlannedDay,
   TPunchAlert,
   TScheduleAlert,
   TScheduleDaySummary
@@ -541,6 +542,28 @@ export const getOvertimePercentages = ({
     ])
   ].toSorted((a, b) => a - b)
 
+const getPlannedDay = ({
+  shiftDay,
+  holiday,
+  justifications
+}: Pick<
+  TJourneyDayInput,
+  'shiftDay' | 'holiday' | 'justifications'
+>): TPlannedDay | null => {
+  if (
+    justifications.some(
+      ({ type, startTime }) =>
+        startTime === null && EXCUSING_EFFECTS.has(type.effect)
+    )
+  ) {
+    return null
+  }
+  const pairs = shiftDay?.pairs ?? []
+  if (pairs.length > 0) return { kind: 'workday', pairs }
+  if (holiday) return { kind: 'holiday', pairs }
+  return shiftDay?.kind === 'off' ? { kind: 'day-off', pairs } : null
+}
+
 const calculateJourney = ({
   date,
   punchRecords,
@@ -588,6 +611,7 @@ const calculateJourney = ({
     sumIntervals(getWorkedIntervals(pairs)) + sumIntervals(paidBreaks)
   const journey: TJourney = {
     kind: 'workday',
+    planned: null,
     holidayName: holiday?.name ?? null,
     compensatedHoliday: !!holiday && !!shiftDay?.compensatedHolidays,
     optionalHolidayName: holiday ? null : (optionalHoliday?.name ?? null),
@@ -628,7 +652,13 @@ const calculateJourney = ({
     })
   }
   if (untracked) return { ...journey, kind: 'untracked', worked: 0, night: [] }
-  if (date > today) return { ...journey, kind: 'future' }
+  if (date > today) {
+    return {
+      ...journey,
+      kind: 'future',
+      planned: getPlannedDay({ shiftDay, holiday, justifications })
+    }
+  }
   const getOvertime = (minutes: number, dayKind: TDayKind): TOvertime =>
     splitOvertime(minutes, dayKind, rules.overtimeBands, unbandedPercentage)
 

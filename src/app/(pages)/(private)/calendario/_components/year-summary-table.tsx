@@ -23,7 +23,7 @@ export const YearSummaryTable = ({
   rows: TCalendarYearRow[]
   filters: TCalendarFilters
 }) => (
-  <Table aria-label="Resumo do ano de cada funcionário">
+  <Table stacked="wide" aria-label="Resumo do ano de cada funcionário">
     <TableHeader>
       <TableRow>
         <TableHead>Funcionário</TableHead>
@@ -59,19 +59,34 @@ export const YearSummaryTable = ({
             </TableHead>
             {summary ? (
               <>
-                <TableCell className="text-right font-mono tabular-nums">
+                <TableCell
+                  label="Dias trabalhados"
+                  className="text-right font-mono tabular-nums"
+                >
                   {summary.workdays}
                 </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
+                <TableCell
+                  label="Folgas"
+                  className="text-right font-mono tabular-nums"
+                >
                   {summary.daysOff}
                 </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
+                <TableCell
+                  label="Horas pela escala"
+                  className="text-right font-mono tabular-nums"
+                >
                   {minutesToTime(summary.scheduledWorkload)}
                 </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
+                <TableCell
+                  label="Horas com as folgas movidas"
+                  className="text-right font-mono tabular-nums"
+                >
                   {minutesToTime(summary.plannedWorkload)}
                 </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">
+                <TableCell
+                  label="Saldo"
+                  className="text-right font-mono tabular-nums"
+                >
                   {formatBalance(summary.balance)}
                 </TableCell>
               </>

@@ -18,7 +18,7 @@ export const JobFunctionsTable = ({
   rows: TJobFunctionRow[]
   canEdit: boolean
 }) => (
-  <Table aria-label="Funções">
+  <Table stacked="narrow" aria-label="Funções">
     <TableHeader>
       <TableRow>
         <TableHead>Nome</TableHead>
@@ -43,13 +43,20 @@ export const JobFunctionsTable = ({
               </span>
             )}
           </TableHead>
-          <TableCell className="text-right tabular-nums">
+          <TableCell label="Nível" className="text-right tabular-nums">
             {jobFunction.level}
           </TableCell>
-          <TableCell className="text-right tabular-nums">{active}</TableCell>
-          <TableCell className="text-right tabular-nums">{inactive}</TableCell>
+          <TableCell label="Exercem" className="text-right tabular-nums">
+            {active}
+          </TableCell>
+          <TableCell
+            label="Com a função inativa"
+            className="text-right tabular-nums"
+          >
+            {inactive}
+          </TableCell>
           {canEdit && (
-            <TableCell>
+            <TableCell corner>
               <div className="flex justify-end gap-1">
                 <JobFunctionSheet
                   jobFunction={jobFunction}

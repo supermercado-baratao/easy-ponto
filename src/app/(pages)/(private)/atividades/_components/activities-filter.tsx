@@ -3,10 +3,10 @@
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useTransition } from 'react'
 
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
 import { Select } from '@/app/components/ui/custom/form'
 import { Loader } from '@/app/components/ui/custom/loader'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 
@@ -59,22 +59,24 @@ export const ActivitiesFilter = ({
       >
         <div className="grid gap-3">
           <Label htmlFor="inicio">Início</Label>
-          <Input
+          <FieldInput
             id="inicio"
             name="inicio"
             type="date"
             required
             defaultValue={period.initialDate}
+            className="w-36"
           />
         </div>
         <div className="grid gap-3">
           <Label htmlFor="fim">Fim</Label>
-          <Input
+          <FieldInput
             id="fim"
             name="fim"
             type="date"
             required
             defaultValue={period.finalDate}
+            className="w-36"
           />
         </div>
         <Select

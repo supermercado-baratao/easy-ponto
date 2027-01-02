@@ -34,6 +34,7 @@ The reports read the calculated days (see [journey](./journey.md)) and the hours
 
 ## Daily punches (#220)
 
+- An early leave counts only after the day ends, since until then the last exit may be a break. It is a filter of its own, like the late arrival, as the situation of both is the one of the day (#361).
 - `/ponto-diario` shows, for one day (`?data=`, today by default and never a later day, since the planning is in `/expedientes` and `/calendario`), each employee under contract on it with one situation, plus `late`, which adds to it, since whoever arrived late is still working or done.
 - A day with punches is `working` (an open pair), `on-break` (the break in progress, shared with the break map) or `finished` while in progress, and `odd-punches` or `finished` after it. One without punches is `justified` (a whole-day justification, or partial ones covering the schedule), `holiday`, `day-off`, `no-schedule`, `untracked` (art. 62, only the punches count), `waiting` until the first entry not justified plus the `punch_tolerance`, and `absent` after it. Under the records by exception a day without punches is worked by the schedule, never absent.
 - A day is in progress while it is today, or, the day before, while its schedule or its open pair (up to the longest stretch without a break, like the grouping by day) passes midnight, since the shift belongs to the day it started. Its lateness is the arrival past the tolerance, and a day that ended keeps the lateness of the journey.

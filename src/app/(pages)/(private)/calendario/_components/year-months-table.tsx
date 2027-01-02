@@ -20,22 +20,31 @@ import { formatMonthName } from './year-utils'
 
 const SummaryCells = ({ summary }: { summary: TCalendarYearSummary }) => (
   <>
-    <TableCell className="text-right font-mono tabular-nums">
+    <TableCell
+      label="Dias trabalhados"
+      className="text-right font-mono tabular-nums"
+    >
       {summary.workdays}
     </TableCell>
-    <TableCell className="text-right font-mono tabular-nums">
+    <TableCell label="Folgas" className="text-right font-mono tabular-nums">
       {summary.daysOff}
     </TableCell>
-    <TableCell className="text-right font-mono tabular-nums">
+    <TableCell label="Feriados" className="text-right font-mono tabular-nums">
       {summary.holidays}
     </TableCell>
-    <TableCell className="text-right font-mono tabular-nums">
+    <TableCell
+      label="Horas pela escala"
+      className="text-right font-mono tabular-nums"
+    >
       {minutesToTime(summary.scheduledWorkload)}
     </TableCell>
-    <TableCell className="text-right font-mono tabular-nums">
+    <TableCell
+      label="Horas com as folgas movidas"
+      className="text-right font-mono tabular-nums"
+    >
       {minutesToTime(summary.plannedWorkload)}
     </TableCell>
-    <TableCell className="text-right font-mono tabular-nums">
+    <TableCell label="Saldo" className="text-right font-mono tabular-nums">
       {formatBalance(summary.balance)}
     </TableCell>
   </>
@@ -50,7 +59,11 @@ export const YearMonthsTable = ({
   summary: TCalendarYearSummary
   label: string
 }) => (
-  <Table aria-label={label} containerProps={PRINTED_TABLE_CONTAINER}>
+  <Table
+    stacked="wide"
+    aria-label={label}
+    containerProps={PRINTED_TABLE_CONTAINER}
+  >
     <TableHeader>
       <TableRow>
         <TableHead>Mês</TableHead>

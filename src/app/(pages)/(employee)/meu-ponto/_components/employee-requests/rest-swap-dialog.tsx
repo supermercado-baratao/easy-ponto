@@ -24,11 +24,12 @@ import { requestRestSwap } from './actions'
 import type { TRestSwapFormState } from './types'
 
 const RestSwapForm = ({
-  date,
+  restDates,
   newRestDates,
   onSent
 }: {
-  date: string
+  // One, from the menu of its day, or all the ones that can be swapped
+  restDates: string[]
   newRestDates: string[]
   onSent: () => void
 }) => {
@@ -65,7 +66,22 @@ const RestSwapForm = ({
       noValidate
       className="flex flex-col gap-4"
     >
-      <input type="hidden" name="restDate" value={date} />
+      {restDates.length === 1 ? (
+        <input type="hidden" name="restDate" value={restDates[0]} />
+      ) : (
+        <Select
+          id={`${id}-rest-date`}
+          name="restDate"
+          label="Folga que quer trocar"
+          placeholder="Selecione a folga"
+          options={restDates.map((restDate) => ({
+            value: restDate,
+            label: formatRestSwapDate(restDate)
+          }))}
+          defaultValue={values.restDate}
+          error={state.errors?.restDate}
+        />
+      )}
       <Select
         id={`${id}-new-rest-date`}
         name="newRestDate"
@@ -76,7 +92,10 @@ const RestSwapForm = ({
           label: formatRestSwapDate(newRestDate)
         }))}
         defaultValue={values.newRestDate}
-        error={state.errors?.newRestDate ?? state.errors?.restDate}
+        error={
+          state.errors?.newRestDate ??
+          (restDates.length === 1 ? state.errors?.restDate : undefined)
+        }
       />
       <FormTextarea
         id={`${id}-note`}
@@ -102,15 +121,16 @@ const RestSwapForm = ({
 export const RestSwapDialog = ({
   open,
   onOpenChange,
-  date,
+  restDates,
   newRestDates,
   finalFocus
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  date: string
+  restDates: string[]
   newRestDates: string[]
-  finalFocus: () => HTMLElement | null
+  // Without one, the focus goes back to what opened the dialog
+  finalFocus?: () => HTMLElement | null
 }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent finalFocus={finalFocus}>
@@ -118,13 +138,13 @@ export const RestSwapDialog = ({
         <DialogTitle>Solicitar troca de folga</DialogTitle>
         <DialogDescription>
           {newRestDates.length > 0
-            ? `Você trabalha em ${dayjs(date).format('DD/MM/YYYY')}, no horário de um dia normal da sua escala, e folga no dia escolhido. A troca entra na sua escala quando o RH aprovar a solicitação.`
+            ? `Você trabalha ${restDates.length === 1 ? `em ${dayjs(restDates[0]).format('DD/MM/YYYY')}` : 'no dia da folga trocada'}, no horário normal da sua escala, e folga no dia escolhido. A troca só vale depois que o RH aprovar.`
             : 'Não há dia de trabalho que possa virar folga até o fim do mês seguinte. Converse com o RH.'}
         </DialogDescription>
       </DialogHeader>
       {newRestDates.length > 0 ? (
         <RestSwapForm
-          date={date}
+          restDates={restDates}
           newRestDates={newRestDates}
           onSent={() => onOpenChange(false)}
         />

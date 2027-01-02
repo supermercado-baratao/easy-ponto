@@ -4,6 +4,7 @@ import { Check, Copy } from 'lucide-react'
 import { useId, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
 import { GuideLink } from '@/app/components/ui/custom/guide-link'
 import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
@@ -18,7 +19,6 @@ import {
   AlertDialogTrigger
 } from '@/app/components/ui/shadcn/alert-dialog'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import { showActionError } from '@/app/utils/action-error'
 
@@ -92,7 +92,7 @@ export const TokenButton = ({ hasToken }: { hasToken: boolean }) => {
             <div className="grid gap-3">
               <Label htmlFor={inputId}>Token</Label>
               <div className="flex gap-2">
-                <Input
+                <FieldInput
                   id={inputId}
                   value={token}
                   readOnly

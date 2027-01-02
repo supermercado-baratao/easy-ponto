@@ -1,7 +1,14 @@
 'use client'
 
 import { cn } from 'cn'
-import { type ReactNode, useActionState, useEffect, useId, useRef } from 'react'
+import {
+  type ReactNode,
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState
+} from 'react'
 import { toast } from 'sonner'
 
 import {
@@ -13,6 +20,7 @@ import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { Button } from '@/app/components/ui/shadcn/button'
 import { Checkbox } from '@/app/components/ui/shadcn/checkbox'
 import { Label } from '@/app/components/ui/shadcn/label'
+import { useFormChanged } from '@/app/hooks/use-form-changed'
 import { showActionError } from '@/app/utils/action-error'
 import {
   EFFECT_LABELS,
@@ -38,6 +46,16 @@ const VACATION_EFFECT_OPTIONS = VACATION_EFFECTS.map((vacationEffect) => ({
   label: VACATION_EFFECT_LABELS[vacationEffect]
 }))
 
+const PAID_LEAVE_LOSS =
+  'Com mais de 30 dias seguidos, o funcionário perde as férias do período aquisitivo (CLT, art. 133).'
+
+const VACATION_EFFECT_DESCRIPTIONS: Record<string, string | undefined> = {
+  'paid-leave': PAID_LEAVE_LOSS,
+  'company-shutdown': PAID_LEAVE_LOSS,
+  'inss-benefit':
+    'Com mais de 180 dias, mesmo descontínuos, o funcionário perde as férias do período aquisitivo (CLT, art. 133).'
+}
+
 export const JustificationTypeForm = ({
   defaultValues,
   onSaved,
@@ -55,12 +73,17 @@ export const JustificationTypeForm = ({
   const id = useId()
   const formId = `${id}-form`
   const formReference = useRef<HTMLFormElement>(null)
+  const { isChanged, check } = useFormChanged(formReference)
+  const [effect, setEffect] = useState(values.effect)
+  const [vacationEffect, setVacationEffect] = useState(
+    values.vacationEffect ?? 'none'
+  )
 
   useEffect(() => {
     if (pending) return
 
     if (state.success && state.type) {
-      toast.success('Tipo de justificativa salvo com sucesso!')
+      toast.success(`Tipo “${state.type.name}” salvo.`)
       onSaved(state.type)
       return
     }
@@ -82,7 +105,11 @@ export const JustificationTypeForm = ({
         id={formId}
         action={formAction}
         noValidate
-        className={cn('flex flex-col gap-4 overflow-y-auto', className)}
+        onChange={check}
+        className={cn(
+          'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto',
+          className
+        )}
       >
         {values.id && <input type="hidden" name="id" value={values.id} />}
         <FormField
@@ -105,8 +132,16 @@ export const JustificationTypeForm = ({
           name="effect"
           label="Efeito"
           placeholder="Selecione o efeito"
-          description="Desconta do salário: o tempo não entra no banco de horas e vai para as faltas no salário do relatório de horas, sem tirar o descanso semanal remunerado."
+          description={
+            effect === 'salary'
+              ? 'O tempo vai para as faltas no salário do relatório de horas, sem tirar o descanso semanal remunerado.'
+              : undefined
+          }
           options={EFFECT_OPTIONS}
+          onValueChange={(value) => {
+            setEffect(value ?? undefined)
+            check()
+          }}
           defaultValue={values.effect}
           error={state.errors?.effect}
         />
@@ -115,8 +150,12 @@ export const JustificationTypeForm = ({
           name="vacationEffect"
           label="Efeito nas férias"
           placeholder="Selecione o efeito nas férias"
-          description="O funcionário perde as férias do período aquisitivo com mais de 30 dias seguidos de licença remunerada ou de paralisação da empresa, ou com mais de 180 dias de benefício do INSS, mesmo descontínuos (CLT, art. 133)."
+          description={VACATION_EFFECT_DESCRIPTIONS[vacationEffect]}
           options={VACATION_EFFECT_OPTIONS}
+          onValueChange={(value) => {
+            if (value) setVacationEffect(value)
+            check()
+          }}
           defaultValue={values.vacationEffect ?? 'none'}
           error={state.errors?.vacationEffect}
         />
@@ -137,10 +176,9 @@ export const JustificationTypeForm = ({
             id={`${id}-counts-as-absence-description`}
             className="-mt-1 text-sm text-muted-foreground"
           >
-            Marque quando o funcionário deixa de trabalhar, mesmo com a falta
-            aceita, como em atestados, licenças e faltas justificadas. Deixe
-            desmarcado nas ausências planejadas ou concedidas pela empresa, como
-            férias, compensações e saídas liberadas mais cedo.
+            Como em atestados, licenças e faltas justificadas, mas não nas
+            ausências que a empresa planeja ou concede, como férias e
+            compensações.
           </p>
         </div>
         <div className="grid gap-3">
@@ -168,7 +206,7 @@ export const JustificationTypeForm = ({
         <Button
           type="submit"
           form={formId}
-          disabled={pending}
+          disabled={pending || (!!defaultValues.id && !isChanged)}
           focusableWhenDisabled
         >
           <PendingContent pending={pending}>Salvar</PendingContent>

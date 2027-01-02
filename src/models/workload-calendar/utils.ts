@@ -226,3 +226,26 @@ export const summarizeYear = (
   }
   return total
 }
+
+// CLT, art. 67: a rest of 24 hours within each 7 days
+const MAX_WORK_STREAK = 6
+
+// The longest run of days of work past the limit. A holiday without work interrupts it too, so the warning only
+// shows when nothing in the calendar gives the employee a day off
+export const findLongWorkStreak = (
+  days: Pick<TCalendarDay, 'date' | 'kind' | 'workload'>[]
+): { initialDate: string; finalDate: string; length: number } | null => {
+  let longest: string[] = []
+  let current: string[] = []
+  for (const { date, kind, workload } of days) {
+    current = kind === 'work' && workload > 0 ? [...current, date] : []
+    if (current.length > longest.length) longest = current
+  }
+  return longest.length > MAX_WORK_STREAK
+    ? {
+        initialDate: longest[0],
+        finalDate: longest.at(-1)!,
+        length: longest.length
+      }
+    : null
+}

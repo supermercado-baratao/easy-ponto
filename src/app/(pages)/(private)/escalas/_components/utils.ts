@@ -1,3 +1,4 @@
+import { formatPairs } from '@/app/utils/shift-pair'
 import { WEEKDAY_SHORT_LABELS } from '@/app/utils/weekday'
 import type {
   ShiftPattern,
@@ -5,14 +6,19 @@ import type {
 } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
+import { toPairs } from '@/models/shift-assignment/utils'
 import {
   DAYS_PER_WEEK,
   getCycleDayWeek,
   getWeekLabel,
+  groupWorkdays,
   isDayOff
 } from '@/models/shift-pattern/utils'
 
 export const CREATE_SHIFT_PATTERN_BUTTON_ID = 'create-shift-pattern'
+
+export const getShiftPatternElementId = (id: string): string =>
+  `shift-pattern-${id}`
 
 // Three days in a row or more read as a range, like "Seg a Sex"
 const joinRuns = (items: number[], label: (item: number) => string): string => {
@@ -82,6 +88,32 @@ export const getCycleSummary = (
       : `${weeks} semanas: ${workdays}`
   }
   return `Ciclo de ${cycleLength} ${cycleLength === 1 ? 'dia' : 'dias'}: ${workdays}`
+}
+
+const MAX_SUMMARY_TIMES = 2
+
+// The times of most days, for the closed section of the pattern (#361)
+export const getTimesSummary = (
+  { cycleLength, days }: TShiftPatternVersionWithDays,
+  weekly: boolean
+): string => {
+  const groups = groupWorkdays(
+    days.filter(({ cycleDay }) => cycleDay <= cycleLength)
+  )
+  const weeks = weekly ? cycleLength / DAYS_PER_WEEK : 1
+  const shown = groups
+    .slice(0, MAX_SUMMARY_TIMES)
+    .map(
+      ({ times, cycleDays }) =>
+        `${formatCycleDays(cycleDays, { weekly, weeks })}: ${formatPairs(toPairs(times))}`
+    )
+  const rest = groups.length - shown.length
+  return [
+    ...shown,
+    rest > 0 && `e mais ${rest} ${rest === 1 ? 'horário' : 'horários'}`
+  ]
+    .filter(Boolean)
+    .join('; ')
 }
 
 // A pattern without the 12x36 saves the holidays option off, so checking the 12x36 starts it on, its default

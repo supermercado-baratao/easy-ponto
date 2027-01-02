@@ -140,7 +140,7 @@ describe('End of a pattern', () => {
     expect(await getFieldErrors(setEndDate('2025-12-31'))).toEqual([
       {
         path: 'startDate',
-        message: 'A versão deve começar até o fim da escala'
+        message: 'O início deve ser antes do fim da escala'
       }
     ])
   })

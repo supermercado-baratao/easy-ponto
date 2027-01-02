@@ -61,7 +61,7 @@ export const RestRulesTable = ({
   users: TUserOption[]
   canEdit: boolean
 }) => (
-  <Table aria-label="Regras de folga">
+  <Table stacked="wide" aria-label="Regras de folga">
     <TableHeader>
       <TableRow>
         <TableHead>Nome</TableHead>
@@ -88,7 +88,7 @@ export const RestRulesTable = ({
             <TableHead scope="row" className="font-normal whitespace-normal">
               {rule.name}
             </TableHead>
-            <TableCell className="whitespace-normal">
+            <TableCell label="Escalas" className="whitespace-normal">
               {shiftPatterns
                 .filter(({ id }) =>
                   rule.shiftPatterns.some(
@@ -98,16 +98,19 @@ export const RestRulesTable = ({
                 .map(({ name }) => name)
                 .join(', ')}
             </TableCell>
-            <TableCell className="tabular-nums">
+            <TableCell label="Janela" className="tabular-nums">
               {`Dia ${rule.windowStartDay} a ${rule.windowEndDay}`}
             </TableCell>
-            <TableCell className="tabular-nums">
+            <TableCell label="Distâncias" className="tabular-nums">
               {rule.distances.join(', ')}
             </TableCell>
-            <TableCell className="whitespace-normal">
+            <TableCell label="Escolha do dia" className="whitespace-normal">
               {TARGET_CHOICE_LABELS[rule.targetChoice as TTargetChoice]}
             </TableCell>
-            <TableCell className="whitespace-normal">
+            <TableCell
+              label="Folgas que não mudam"
+              className="whitespace-normal"
+            >
               {kept.length > 0 ? (
                 <ul className="flex flex-col gap-0.5">
                   {kept.map((item) => (
@@ -118,14 +121,14 @@ export const RestRulesTable = ({
                 <span className="text-muted-foreground">Nenhuma</span>
               )}
             </TableCell>
-            <TableCell>
+            <TableCell label="Feriado no dia da folga">
               {
                 HOLIDAY_REST_LABELS[
                   rule.holidayRest as keyof typeof HOLIDAY_REST_LABELS
                 ]
               }
             </TableCell>
-            <TableCell className="whitespace-normal">
+            <TableCell label="Restrições" className="whitespace-normal">
               {constraints.length > 0 ? (
                 <ul className="flex flex-col gap-0.5">
                   {constraints.map((constraint) => (
@@ -137,7 +140,7 @@ export const RestRulesTable = ({
               )}
             </TableCell>
             {canEdit && (
-              <TableCell>
+              <TableCell corner>
                 <div className="flex justify-end gap-1">
                   <RestRuleSheet
                     rule={rule}

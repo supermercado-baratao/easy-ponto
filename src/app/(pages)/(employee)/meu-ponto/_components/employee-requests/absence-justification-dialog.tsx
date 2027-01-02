@@ -136,9 +136,8 @@ export const AbsenceJustificationDialog = ({
       <DialogHeader>
         <DialogTitle>Justificar ausência</DialogTitle>
         <DialogDescription>
-          A justificativa vale para os dias inteiros do período e entra nos seus
-          registros quando o RH aprovar a solicitação. Entregue o atestado ou o
-          comprovante ao RH, como de costume: ele não é enviado por aqui.
+          Vale para os dias inteiros do período, depois que o RH aprovar.
+          Entregue o atestado ou o comprovante direto ao RH.
         </DialogDescription>
       </DialogHeader>
       <AbsenceJustificationForm

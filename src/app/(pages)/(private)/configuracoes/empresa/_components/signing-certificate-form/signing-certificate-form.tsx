@@ -5,6 +5,7 @@ import { FileKey } from 'lucide-react'
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
 import { FormField } from '@/app/components/ui/custom/form'
 import { GuideLink } from '@/app/components/ui/custom/guide-link'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
@@ -23,10 +24,8 @@ import {
   AlertDialogTrigger
 } from '@/app/components/ui/shadcn/alert-dialog'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { showActionError } from '@/app/utils/action-error'
-import { formatCnpj, formatCpf } from '@/app/utils/document'
-import { CNPJ_LENGTH } from '@/constants/length'
+import { formatDocument } from '@/app/utils/document'
 import { toWallClock } from '@/infra/dayjs'
 import type { TSigningCertificateSummary } from '@/models/signing-certificate/types'
 
@@ -35,9 +34,6 @@ import type {
   TRemoveSigningCertificateState,
   TSigningCertificateFormState
 } from './types'
-
-const formatDocument = (document: string): string =>
-  document.length === CNPJ_LENGTH ? formatCnpj(document) : formatCpf(document)
 
 const formatDate = (date: Date): string =>
   toWallClock(date).format('DD/MM/YYYY')
@@ -223,7 +219,7 @@ export const SigningCertificateForm = ({
                 {fileName === null ? 'Nenhum arquivo escolhido' : fileName}
               </span>
             </div>
-            <Input
+            <FieldInput
               ref={inputReference}
               type="file"
               name="file"
@@ -236,28 +232,32 @@ export const SigningCertificateForm = ({
             />
           </SettingsRow>
         </div>
-        <FormField
-          layout="row"
-          id={`${id}-password`}
-          name="password"
-          type="password"
-          label="Senha do certificado"
-          autoComplete="off"
-          description={
-            certificate ? 'Só é pedida com um novo certificado.' : undefined
-          }
-          error={state.errors?.password}
-        />
-        <FormField
-          layout="row"
-          id={`${id}-email`}
-          name="email"
-          type="email"
-          label="E-mail do responsável pelo programa"
-          description="O AEJ informa esse e-mail junto do titular do certificado."
-          defaultValue={email}
-          error={state.errors?.email}
-        />
+        {/* The browser fills a password and an email it finds on the page, so they only show when they are needed
+            (#361) */}
+        {(fileName !== null || !!state.errors) && (
+          <FormField
+            layout="row"
+            id={`${id}-password`}
+            name="password"
+            type="password"
+            label="Senha do certificado"
+            autoComplete="new-password"
+            error={state.errors?.password}
+          />
+        )}
+        {(!!certificate || fileName !== null || !!state.errors) && (
+          <FormField
+            layout="row"
+            id={`${id}-email`}
+            name="email"
+            type="email"
+            autoComplete="off"
+            label="E-mail do responsável pelo programa"
+            description="O AEJ informa esse e-mail junto do titular do certificado."
+            defaultValue={email}
+            error={state.errors?.email}
+          />
+        )}
       </form>
     </SettingsSection>
   )
