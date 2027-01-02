@@ -33,6 +33,10 @@ const PREVIOUS_MEDICAL_DESCRIPTION =
 const PREVIOUS_LEGAL_DESCRIPTION =
   'Faltas permitidas por lei sem desconto (art. 473 da CLT), como casamento, falecimento de cônjuge, pais, avós, filhos, netos, irmãos ou dependente, doação de sangue, comparecimento à Justiça, até 2 dias para acompanhar consultas e exames da esposa ou companheira grávida, 1 dia por ano para acompanhar filho de até 6 anos em consulta médica e até 3 dias a cada 12 meses para exames preventivos de câncer. Use com o comprovante. Ausências fora desses casos são abono.'
 
+// The text this migration wrote, since #361 changed the default
+const MEDICAL_DESCRIPTION =
+  'Ausência por doença, comprovada por atestado médico ou odontológico que afasta o funcionário do trabalho, por dias ou horas. Não desconta do banco de horas. A declaração de comparecimento, que só informa o horário em que ele esteve na consulta, não é atestado: use o tipo Declaração de comparecimento.'
+
 // The text this migration wrote, since #319 changed the default
 const LEGAL_DESCRIPTION =
   'Faltas permitidas por lei sem desconto (art. 473 da CLT), como casamento, falecimento de cônjuge, pais, avós, filhos, netos, irmãos ou dependente, doação de sangue, comparecimento à Justiça, até 2 dias para acompanhar consultas e exames da esposa ou companheira grávida, 1 dia por ano para acompanhar filho de até 6 anos em consulta médica, até 3 dias a cada 12 meses para exames preventivos de câncer, até 2 dias para o alistamento eleitoral, o tempo das exigências do serviço militar, os dias de prova do vestibular e o tempo da representação sindical em reunião oficial de organismo internacional. O mesário e quem serve à Justiça Eleitoral têm 2 dias de folga para cada dia de convocação (art. 98 da Lei 9.504/1997). Use com o comprovante. Ausências fora desses casos são abono.'
@@ -165,7 +169,7 @@ describe('Default reasons and salary types migration', () => {
     ).toBe(LEGAL_DESCRIPTION)
     expect(
       types.find(({ name }) => name === 'Atestado médico')?.description
-    ).toBe(getDefaultType('Atestado médico').description)
+    ).toBe(MEDICAL_DESCRIPTION)
     expect(
       editedTypes.find(({ name }) => name === 'Ausência legal')?.description
     ).toBe('Texto da empresa')

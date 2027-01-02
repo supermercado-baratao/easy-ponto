@@ -5,11 +5,26 @@ import { cn } from 'cn'
 import { XIcon } from 'lucide-react'
 import * as React from 'react'
 
+import {
+  DiscardConfirmation,
+  DiscardGuardProvider,
+  useDiscardGuard,
+  useDiscardGuardPopup
+} from '@/app/components/ui/custom/discard-guard'
 import { Button } from '@/app/components/ui/shadcn/button'
 
-const Dialog = ({ ...props }: DialogPrimitive.Root.Props) => (
-  <DialogPrimitive.Root data-slot="dialog" {...props} />
-)
+const Dialog = ({
+  onOpenChange,
+  actionsRef,
+  ...props
+}: DialogPrimitive.Root.Props) => {
+  const { guard, rootProps } = useDiscardGuard({ onOpenChange, actionsRef })
+  return (
+    <DiscardGuardProvider value={guard}>
+      <DialogPrimitive.Root data-slot="dialog" {...props} {...rootProps} />
+    </DiscardGuardProvider>
+  )
+}
 
 const DialogTrigger = ({ ...props }: DialogPrimitive.Trigger.Props) => (
   <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
@@ -44,36 +59,41 @@ const DialogContent = ({
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
-}) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Popup
-      data-slot="dialog-content"
-      className={cn(
-        'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
-        className
-      )}
-      {...props}
-    >
-      {children}
-      {showCloseButton && (
-        <DialogPrimitive.Close
-          data-slot="dialog-close"
-          render={
-            <Button
-              variant="ghost"
-              className="absolute top-2 right-2"
-              size="icon-sm"
-            />
-          }
-        >
-          <XIcon />
-          <span className="sr-only">Fechar</span>
-        </DialogPrimitive.Close>
-      )}
-    </DialogPrimitive.Popup>
-  </DialogPortal>
-)
+}) => {
+  const guardProps = useDiscardGuardPopup()
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      <DialogPrimitive.Popup
+        {...guardProps}
+        data-slot="dialog-content"
+        className={cn(
+          'fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-1/2 gap-4 overflow-y-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          className
+        )}
+        {...props}
+      >
+        {children}
+        <DiscardConfirmation />
+        {showCloseButton && (
+          <DialogPrimitive.Close
+            data-slot="dialog-close"
+            render={
+              <Button
+                variant="ghost"
+                className="absolute top-2 right-2"
+                size="icon-sm"
+              />
+            }
+          >
+            <XIcon />
+            <span className="sr-only">Fechar</span>
+          </DialogPrimitive.Close>
+        )}
+      </DialogPrimitive.Popup>
+    </DialogPortal>
+  )
+}
 
 const DialogHeader = ({ className, ...props }: React.ComponentProps<'div'>) => (
   <div

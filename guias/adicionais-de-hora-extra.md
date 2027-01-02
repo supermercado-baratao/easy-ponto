@@ -17,7 +17,7 @@ Um tipo de dia pode ter um só adicional para todas as horas extras ou ser divid
 1. Primeira faixa: até `02:00`, adicional de 50%.
 2. Demais horas: adicional de 100%.
 
-Use **Adicionar faixa** para dividir um tipo de dia e **Remover a última faixa** para juntar as faixas de novo.
+Use **Dividir por quantidade de horas** para dividir um tipo de dia e **Remover a última faixa** para juntar as faixas de novo.
 
 ## Os mínimos da lei
 

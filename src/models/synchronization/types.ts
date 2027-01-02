@@ -80,9 +80,16 @@ export type TFileSynchronizationParams = {
 
 // The import saves nothing until every code and motive has a saved type or reason and every holiday
 // of the report is registered
+// How much of the report a code covers, so the editor can tell what it is (#361)
+export type TCodeUse = {
+  days: number
+  examples: { name: string; date: string }[]
+}
+
 export type TUnresolvedImport = {
+  codeUses: Record<string, TCodeUse>
   unknownCodes: string[]
-  types: Pick<JustificationType, 'id' | 'name'>[]
+  types: Pick<JustificationType, 'id' | 'name' | 'effect'>[]
   unknownMotives: TReportMotive[]
   reasons: Pick<PunchReason, 'id' | 'name' | 'inclusion' | 'disregard'>[]
   unknownHolidays: string[]

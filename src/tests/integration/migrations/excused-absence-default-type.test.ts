@@ -11,6 +11,9 @@ import {
 import orchestrator from '@/tests/orchestrator'
 
 const MIGRATION = '20261222201307_excused-absence-default-type'
+// #361 changed the same descriptions again, so both are needed to reach the current defaults
+const LATER_MIGRATION =
+  '20270102015449_generic-clock-reason-and-type-descriptions'
 
 const NEW_TYPE = 'Falta justificada'
 
@@ -90,6 +93,7 @@ beforeAll(async () => {
   })
 
   await orchestrator.runMigration(MIGRATION)
+  await orchestrator.runMigration(LATER_MIGRATION)
 })
 
 describe('Excused absence default type migration', () => {

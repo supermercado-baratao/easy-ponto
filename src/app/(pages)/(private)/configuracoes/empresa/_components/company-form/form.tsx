@@ -11,6 +11,7 @@ import { FormField, Select } from '@/app/components/ui/custom/form'
 import { SettingsSection } from '@/app/components/ui/custom/settings'
 import { useDeviceCommands } from '@/app/hooks/use-device-commands'
 import { showActionError } from '@/app/utils/action-error'
+import { formatDocument } from '@/app/utils/document'
 import { DOCUMENT_TYPES } from '@/constants/document-type'
 import type { Company } from '@/infra/database/types'
 import type { TDeviceCommandSummary } from '@/models/device-command/types'
@@ -30,9 +31,9 @@ type TCompanyFormProps = {
 const toFormValues = (company: Company): TCompanyFormValues => ({
   name: company.name,
   address: company.address ?? undefined,
-  cpf: company.cpf ?? undefined,
+  cpf: company.cpf ? formatDocument(company.cpf) : undefined,
   tipoDoc: company.tipoDoc?.toString(),
-  cpfCnpj: company.cpfCnpj ?? undefined,
+  cpfCnpj: company.cpfCnpj ? formatDocument(company.cpfCnpj) : undefined,
   cei: company.cei ?? undefined,
   registration: company.registration ?? ''
 })
@@ -90,8 +91,8 @@ export const CompanyForm = ({
       title="Dados da empresa"
       description={
         hasDevice
-          ? 'Os dados do empregador no relógio de ponto. Preencha, salve e envie para o relógio, ou, na migração de outro sistema, traga-os dele.'
-          : 'Com o relógio de ponto cadastrado, estes dados podem ser enviados para ele ou, na migração de outro sistema, trazidos dele.'
+          ? 'Preencha e envie para o relógio, ou traga os dados dele.'
+          : 'Com o relógio cadastrado, dá para enviar os dados para ele ou trazer os dele.'
       }
       footer={
         <>
@@ -149,7 +150,6 @@ export const CompanyForm = ({
           name="tipoDoc"
           label="Tipo de Documento*"
           placeholder="Tipo utilizado no campo CPF/CNPJ"
-          description="Diz se o campo CPF/CNPJ guarda um CPF ou um CNPJ."
           defaultValue={values.tipoDoc}
           options={[
             {
@@ -173,7 +173,7 @@ export const CompanyForm = ({
         <FormField
           layout="row"
           name="cei"
-          label="CEI*"
+          label="CEI"
           defaultValue={values.cei}
           error={errors?.cei}
         />
@@ -181,6 +181,7 @@ export const CompanyForm = ({
           layout="row"
           name="registration"
           label="Inscrição"
+          description="Não vem do relógio. Preencha ou traga na importação do relatório."
           defaultValue={values.registration}
           error={errors?.registration}
         />

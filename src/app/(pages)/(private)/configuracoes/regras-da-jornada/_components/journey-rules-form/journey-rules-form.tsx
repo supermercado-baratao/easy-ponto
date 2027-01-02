@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronRight, TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { useActionState, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -16,11 +16,6 @@ import {
   AlertTitle
 } from '@/app/components/ui/shadcn/alert'
 import { Button } from '@/app/components/ui/shadcn/button'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger
-} from '@/app/components/ui/shadcn/collapsible'
 import { showActionError } from '@/app/utils/action-error'
 import type { JourneyRules } from '@/infra/database/types'
 import { minutesToTime } from '@/infra/time'
@@ -52,16 +47,6 @@ const toFormValues = (rules: JourneyRules): TJourneyRulesFormValues => ({
   extraMinutesMinDays: String(rules.extraMinutesMinDays)
 })
 
-// Only warned about, never refused, so they start closed
-const WARNING_FIELDS = [
-  'maxLunch',
-  'maxContinuousWork',
-  'maxBreakShift',
-  'maxPaidBreak',
-  'extraMinutesLimit',
-  'extraMinutesMinDays'
-] as const
-
 const isAbove = (value: string | undefined, limit: number): boolean =>
   !!value?.trim() && Number(value) > limit
 
@@ -88,14 +73,6 @@ export const JourneyRulesForm = ({
     punchTolerance: values.punchTolerance,
     dailyTolerance: values.dailyTolerance
   })
-  const [isOpen, setIsOpen] = useState(false)
-  const [previousState, setPreviousState] = useState(state)
-  // A refused field must be reachable, so the warnings open once when one of them is refused, and
-  // can still be closed after it
-  if (previousState !== state) {
-    setPreviousState(state)
-    if (WARNING_FIELDS.some((field) => state.errors?.[field])) setIsOpen(true)
-  }
   const showsToleranceWarning =
     isAbove(tolerances.punchTolerance, LEGAL_PUNCH_TOLERANCE) ||
     isAbove(tolerances.dailyTolerance, LEGAL_DAILY_TOLERANCE)
@@ -127,10 +104,7 @@ export const JourneyRulesForm = ({
       action={formAction}
       noValidate
     >
-      <SettingsSection
-        title="Tolerâncias"
-        description="As pequenas diferenças das batidas que não contam como atraso nem como hora extra."
-      >
+      <SettingsSection title="Tolerâncias">
         <FormField
           layout="row"
           name="punchTolerance"
@@ -139,7 +113,7 @@ export const JourneyRulesForm = ({
           min={0}
           max={MAX_TOLERANCE}
           label="Tolerância por batida (minutos)"
-          description="A diferença em cada batida que não conta como atraso nem como hora extra."
+          description="Até essa diferença, a batida não conta como atraso nem como hora extra."
           defaultValue={values.punchTolerance}
           error={state.errors?.punchTolerance}
           onChange={(event) =>
@@ -157,7 +131,7 @@ export const JourneyRulesForm = ({
           min={0}
           max={MAX_TOLERANCE}
           label="Tolerância por dia (minutos)"
-          description="A soma das diferenças do dia que não conta como atraso nem como hora extra."
+          description="O máximo que a soma das diferenças do dia pode ter."
           defaultValue={values.dailyTolerance}
           error={state.errors?.dailyTolerance}
           onChange={(event) =>
@@ -181,7 +155,7 @@ export const JourneyRulesForm = ({
           name="minBreak"
           type="time"
           label="Intervalo mínimo"
-          description={`O intervalo da jornada acima de 6 horas. A CLT pede 1 hora, e a convenção pode reduzi-lo até ${MIN_BREAK_LIMIT} minutos. O intervalo não concedido é pago com 50% de adicional e aparece à parte no relatório de horas (em horas e minutos, por exemplo 01:00).`}
+          description={`Da jornada acima de 6 horas: 1 hora pela CLT, ou até ${MIN_BREAK_LIMIT} minutos pela convenção.`}
           defaultValue={values.minBreak}
           error={state.errors?.minBreak}
         />
@@ -190,7 +164,7 @@ export const JourneyRulesForm = ({
           name="minRestBetweenJourneys"
           type="time"
           label="Descanso mínimo entre jornadas"
-          description="O tempo entre a saída de um dia e a entrada do dia seguinte, 11 horas pela CLT (em horas e minutos, por exemplo 11:00)."
+          description="Da saída de um dia à entrada do seguinte: 11 horas pela CLT."
           defaultValue={values.minRestBetweenJourneys}
           error={state.errors?.minRestBetweenJourneys}
         />
@@ -199,96 +173,81 @@ export const JourneyRulesForm = ({
           name="maxDailyOvertime"
           type="time"
           label="Horas extras máximas por dia"
-          description="O limite de horas extras do dia, 2 horas pela CLT. A página Expedientes avisa quando a jornada da escala passa da jornada diária máxima mais esse limite, e Registros de Ponto, quando as horas extras do dia passam dele (em horas e minutos, por exemplo 02:00)."
+          description="O limite da CLT é de 2 horas. Acima dele, o sistema avisa."
           defaultValue={values.maxDailyOvertime}
           error={state.errors?.maxDailyOvertime}
         />
-        <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-          <CollapsibleTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                className="group/collapsible-trigger -mx-2.5 my-2 justify-start"
-              />
-            }
-          >
-            <ChevronRight
-              aria-hidden="true"
-              className="transition-transform duration-200 group-data-panel-open/collapsible-trigger:rotate-90"
-            />
-            {`Avisos das escalas e das batidas (${WARNING_FIELDS.length})`}
-          </CollapsibleTrigger>
-          {/* Kept mounted, so the closed fields are still sent with the form, and found by the page search */}
-          <CollapsibleContent hiddenUntilFound>
-            <FormField
-              layout="row"
-              name="maxLunch"
-              type="time"
-              label="Pausa máxima"
-              description="A página Expedientes avisa quando a pausa passa disso (em horas e minutos, por exemplo 02:00)."
-              defaultValue={values.maxLunch}
-              error={state.errors?.maxLunch}
-            />
-            <FormField
-              layout="row"
-              name="maxContinuousWork"
-              type="time"
-              label="Tempo máximo sem pausa"
-              description="A página Expedientes avisa quando um turno passa disso (em horas e minutos, por exemplo 02:00)."
-              defaultValue={values.maxContinuousWork}
-              error={state.errors?.maxContinuousWork}
-            />
-            <FormField
-              layout="row"
-              name="maxBreakShift"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_BREAK_SHIFT}
-              label="Intervalo fora do horário (minutos)"
-              description="Registros de Ponto e Intervalos avisam quando o intervalo batido começa mais longe que isso do intervalo da escala. É só um aviso, já que a CLT pede a duração do intervalo, não o horário."
-              defaultValue={values.maxBreakShift}
-              error={state.errors?.maxBreakShift}
-            />
-            <FormField
-              layout="row"
-              name="maxPaidBreak"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_PAID_BREAK}
-              label="Alerta de pausa remunerada longa (minutos)"
-              description="Com as pausas remuneradas ligadas no regime de jornada, Registros de Ponto avisa da pausa mais longa que isso. A pausa continua paga inteira."
-              defaultValue={values.maxPaidBreak}
-              error={state.errors?.maxPaidBreak}
-            />
-            <FormField
-              layout="row"
-              name="extraMinutesLimit"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_EXTRA_MINUTES}
-              label="Alerta de minutos extras (minutos)"
-              description="Registros de Ponto avisa do dia com hora extra não planejada de até esse tempo, em geral de quem bate o ponto um pouco antes da entrada ou depois da saída. Os minutos continuam contando como hora extra. Deixe em branco para desligar o alerta."
-              defaultValue={values.extraMinutesLimit}
-              error={state.errors?.extraMinutesLimit}
-            />
-            <FormField
-              layout="row"
-              name="extraMinutesMinDays"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_EXTRA_MINUTES_DAYS}
-              label="Dias com minutos extras no mês"
-              description="Pendências lista o funcionário a partir desse número de dias com o alerta de minutos extras no mês."
-              defaultValue={values.extraMinutesMinDays}
-              error={state.errors?.extraMinutesMinDays}
-            />
-          </CollapsibleContent>
-        </Collapsible>
+      </SettingsSection>
+      <SettingsSection
+        title="Avisos"
+        description="Só avisam: nada é recusado nem muda nos cálculos."
+      >
+        <FormField
+          layout="row"
+          name="maxLunch"
+          type="time"
+          label="Pausa máxima"
+          description="Expedientes avisa quando a pausa da escala passa disso."
+          defaultValue={values.maxLunch}
+          error={state.errors?.maxLunch}
+        />
+        <FormField
+          layout="row"
+          name="maxContinuousWork"
+          type="time"
+          label="Tempo máximo sem pausa"
+          description="Expedientes avisa quando um turno passa disso."
+          defaultValue={values.maxContinuousWork}
+          error={state.errors?.maxContinuousWork}
+        />
+        <FormField
+          layout="row"
+          name="maxBreakShift"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_BREAK_SHIFT}
+          label="Intervalo fora do horário (minutos)"
+          description="Avisa quando o intervalo batido começa mais longe que isso do previsto na escala."
+          defaultValue={values.maxBreakShift}
+          error={state.errors?.maxBreakShift}
+        />
+        <FormField
+          layout="row"
+          name="maxPaidBreak"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_PAID_BREAK}
+          label="Alerta de pausa remunerada longa (minutos)"
+          description="Avisa da pausa remunerada mais longa que isso. Ela continua paga inteira."
+          defaultValue={values.maxPaidBreak}
+          error={state.errors?.maxPaidBreak}
+        />
+        <FormField
+          layout="row"
+          name="extraMinutesLimit"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_EXTRA_MINUTES}
+          label="Alerta de minutos extras (minutos)"
+          description="Avisa do dia com hora extra não planejada de até esse tempo. Os minutos continuam contando. Deixe em branco para desligar."
+          defaultValue={values.extraMinutesLimit}
+          error={state.errors?.extraMinutesLimit}
+        />
+        <FormField
+          layout="row"
+          name="extraMinutesMinDays"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_EXTRA_MINUTES_DAYS}
+          label="Dias com minutos extras no mês"
+          description="A partir de quantos dias no mês o funcionário aparece em Pendências."
+          defaultValue={values.extraMinutesMinDays}
+          error={state.errors?.extraMinutesMinDays}
+        />
       </SettingsSection>
       <SettingsFooter>
         <Button type="submit" disabled={pending} focusableWhenDisabled>

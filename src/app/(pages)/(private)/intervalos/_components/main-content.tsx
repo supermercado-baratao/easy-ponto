@@ -2,9 +2,9 @@ import Link from 'next/link'
 
 import { Header } from '@/app/components/blocks/header'
 import { UsersFilter } from '@/app/components/blocks/users-filter'
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import { Typography } from '@/app/components/ui/custom/typography'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import type { JobFunction, UserGroup } from '@/infra/database/types'
 import { dayjs } from '@/infra/dayjs'
@@ -109,22 +109,22 @@ export const MainContent = ({
             >
               <div className="grid gap-3">
                 <Label htmlFor="data">Dia</Label>
-                <Input
+                <FieldInput
                   id="data"
                   name="data"
                   type="date"
                   defaultValue={filters.date}
-                  className="w-40"
+                  className="w-full sm:w-40"
                 />
               </div>
               <div className="grid gap-3">
                 <Label htmlFor="horario">Em intervalo às</Label>
-                <Input
+                <FieldInput
                   id="horario"
                   name="horario"
                   type="time"
                   defaultValue={filters.time ?? ''}
-                  className="w-32"
+                  className="w-full sm:w-32"
                 />
               </div>
             </UsersFilter>

@@ -1,6 +1,15 @@
 'use client'
 
-import { Ellipsis } from 'lucide-react'
+import {
+  CalendarCheck,
+  CalendarSync,
+  Clock,
+  Ellipsis,
+  FilePenLine,
+  Pencil,
+  Trash2,
+  TreePalm
+} from 'lucide-react'
 import { Fragment, useState, useTransition } from 'react'
 
 import { IconButton } from '@/app/components/ui/custom/icon-button'
@@ -122,9 +131,11 @@ export const DayActionsMenu = ({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
           <DropdownMenuItem onClick={() => setPunchesOpen(true)}>
+            <Clock aria-hidden="true" />
             Tratar batidas
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => openForm({ user, date })}>
+            <FilePenLine aria-hidden="true" />
             Justificar
           </DropdownMenuItem>
           {breakAction && (
@@ -161,6 +172,7 @@ export const DayActionsMenu = ({
                 setScheduleOpen(true)
               }}
             >
+              <CalendarCheck aria-hidden="true" />
               {scheduleAction.accepted
                 ? 'Editar horário aceito'
                 : 'Aceitar horário do dia'}
@@ -181,11 +193,13 @@ export const DayActionsMenu = ({
                 setRestOpen(true)
               }}
             >
+              <TreePalm aria-hidden="true" />
               Usar uma folga
             </DropdownMenuItem>
           )}
           {restSwap && (
             <DropdownMenuItem onClick={() => setSwapOpen(true)}>
+              <CalendarSync aria-hidden="true" />
               Ver troca de folga
             </DropdownMenuItem>
           )}
@@ -201,12 +215,14 @@ export const DayActionsMenu = ({
                   <DropdownMenuItem
                     onClick={() => openForm({ user, date, justification })}
                   >
+                    <Pencil aria-hidden="true" />
                     Editar {label}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     variant="destructive"
                     onClick={() => openRemoval({ user, date, justification })}
                   >
+                    <Trash2 aria-hidden="true" />
                     Remover {label}
                   </DropdownMenuItem>
                 </DropdownMenuGroup>

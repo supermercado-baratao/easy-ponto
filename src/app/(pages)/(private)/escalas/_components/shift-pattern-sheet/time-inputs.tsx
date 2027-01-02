@@ -1,4 +1,4 @@
-import { Input } from '@/app/components/ui/shadcn/input'
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
 import { TIME_FIELD_LABELS } from '@/app/utils/time-field'
 import { TIME_FIELDS, type TTimeField } from '@/constants/time'
 
@@ -27,7 +27,7 @@ export const TimeInputs = ({
           <span aria-hidden="true" className="text-xs text-muted-foreground">
             {TIME_FIELD_LABELS[field]}
           </span>
-          <Input
+          <FieldInput
             type="time"
             name={names?.[index]}
             aria-label={`${label} – ${TIME_FIELD_LABELS[field]}`}
@@ -64,7 +64,7 @@ export const NormalInput = ({
     <span aria-hidden="true" className="text-xs text-muted-foreground">
       Carga normal (opcional)
     </span>
-    <Input
+    <FieldInput
       id={id}
       name={name}
       placeholder="hh:mm"

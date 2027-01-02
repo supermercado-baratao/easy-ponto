@@ -16,6 +16,7 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import { formatSynchronizationTime } from '@/app/utils/synchronization'
 import type { Synchronization } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
 import type { TDeviceModel, TDeviceSummary } from '@/models/device/types'
 import { DEVICE_MODEL_LABELS } from '@/models/device/utils'
 import type { TDeviceCommandSummary } from '@/models/device-command/types'
@@ -156,13 +157,9 @@ export const AgentStatus = ({
 }
 
 export const AgentSection = ({
-  token,
-  devices,
-  datetimeCommands
+  token
 }: {
   token: TSynchronizationTokenSummary | null
-  devices: TDeviceOption[]
-  datetimeCommands: TDeviceCommandSummary[]
 }) => (
   <SettingsSection
     title="Agente de sincronização"
@@ -171,21 +168,35 @@ export const AgentSection = ({
         Como instalar o agente
       </GuideLink>
     }
-    description={`O programa instalado na rede da loja, que envia ao Easy Ponto os funcionários e as batidas dos relógios a cada ${SYNCHRONIZATION_INTERVAL_HOURS} horas e quando alguém sincroniza em Registros de Ponto. Cada sincronização continua do último registro recebido (NSR) de cada relógio e é recusada se faltar algum, para que nenhuma batida se perca.`}
+    description={`Programa instalado na loja que envia as batidas ao Easy Ponto a cada ${SYNCHRONIZATION_INTERVAL_HOURS} horas.`}
   >
     <SettingsRow
       label="Token do agente"
       description={
         token
           ? `Gerado em ${formatSynchronizationTime(token.createdAt)}. Um novo token desconecta o agente até ser informado nele.`
-          : 'Nenhum token gerado: o agente não consegue sincronizar.'
+          : 'É o próximo passo: gere o token e informe-o no agente instalado na loja.'
       }
     >
       <div>
         <TokenButton hasToken={!!token} />
       </div>
     </SettingsRow>
-    <ConnectionTest lastContactAt={token?.lastUsedAt ?? null} />
+  </SettingsSection>
+)
+
+// Apart from the setup, or whoever has just added a clock takes these for steps to do (#361)
+export const MaintenanceSection = ({
+  token,
+  devices,
+  datetimeCommands
+}: {
+  token: TSynchronizationTokenSummary | null
+  devices: TDeviceOption[]
+  datetimeCommands: TDeviceCommandSummary[]
+}) => (
+  <SettingsSection title="Manutenção" description="Só quando algo não vai bem.">
+    {token && <ConnectionTest lastContactAt={token.lastUsedAt} />}
     {devices.length > 0 && (
       <DatetimeButton devices={devices} commands={datetimeCommands} />
     )}
@@ -247,8 +258,13 @@ export const DevicesSection = ({
 }) => (
   <SettingsSection
     title="Relógios da empresa"
-    description="O agente lê todos os relógios ativos. Cada um guarda as próprias batidas, mesmo depois de desativado."
-    action={<DeviceSheet defaultOpen={openCreate} />}
+    description="As batidas de um relógio continuam guardadas mesmo depois de desativá-lo."
+    action={
+      <DeviceSheet
+        defaultOpen={openCreate}
+        isTriggerHidden={devices.length === 0}
+      />
+    }
   >
     {devices.length === 0 ? (
       <EmptyList
@@ -259,6 +275,7 @@ export const DevicesSection = ({
     ) : (
       <div className="@container">
         <Table
+          stacked="wide"
           id={DEVICES_TABLE_ID}
           tabIndex={-1}
           aria-label="Relógios da empresa"
@@ -284,8 +301,16 @@ export const DevicesSection = ({
                     <p className="text-muted-foreground">
                       {DEVICE_MODEL_LABELS[device.model as TDeviceModel]}
                     </p>
+                    {device.syncStartDate && (
+                      <p className="text-muted-foreground">
+                        {`Batidas desde ${dayjs(device.syncStartDate).format('DD/MM/YYYY')}`}
+                      </p>
+                    )}
                   </TableCell>
-                  <TableCell className="font-mono">
+                  <TableCell
+                    label="IP e número de fabricação"
+                    className="font-mono"
+                  >
                     <p>{device.ip ?? '—'}</p>
                     {device.serialNumber && (
                       <p className="text-muted-foreground">
@@ -293,7 +318,7 @@ export const DevicesSection = ({
                       </p>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label="Situação">
                     {active ? (
                       <StateBadge state={active.state} />
                     ) : (
@@ -304,7 +329,7 @@ export const DevicesSection = ({
                       </span>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label="Última sincronização">
                     <p>
                       {formatOptionalTime(
                         active?.status.lastSucceededAt ?? null
@@ -316,7 +341,7 @@ export const DevicesSection = ({
                       </p>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell corner>
                     <div className="flex justify-end">
                       <DeviceSheet device={device} />
                       <ActivationButton

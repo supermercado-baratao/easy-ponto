@@ -19,16 +19,19 @@ import {
 } from '@/app/components/ui/shadcn/sheet'
 import type { THolidayInYear } from '@/models/holiday/types'
 import { startsBeforeYear } from '@/models/holiday/utils'
+import type { THolidaySchedule } from '@/models/journey-regime/utils'
 
 import { getHolidayLabel } from '../utils'
 
 export const HolidaySheet = ({
   year,
   holiday,
+  companySchedule,
   defaultValues
 }: {
   year: number
   holiday?: THolidayInYear
+  companySchedule?: THolidaySchedule
   defaultValues: THolidayFormValues
 }) => {
   const [open, setOpen] = useState(false)
@@ -65,6 +68,7 @@ export const HolidaySheet = ({
         <HolidayForm
           year={year}
           splitsFromYear={holiday ? startsBeforeYear(holiday, year) : false}
+          companySchedule={companySchedule}
           defaultValues={defaultValues}
           onSaved={() => setOpen(false)}
           className="px-4"

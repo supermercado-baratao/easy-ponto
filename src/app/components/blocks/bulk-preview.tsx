@@ -1,4 +1,4 @@
-type TPreviewUser = { id: string; name: string }
+type TPreviewUser = { id: string; name: string; detail?: string }
 
 // Who a batch saves for, and who it leaves out and why
 export const BulkPreview = ({
@@ -54,7 +54,12 @@ export const BulkPreview = ({
         </h3>
         <ul className="flex flex-col gap-1">
           {users.map((user) => (
-            <li key={user.id}>{user.name}</li>
+            <li key={user.id}>
+              {user.name}
+              {user.detail && (
+                <span className="text-muted-foreground">{`: ${user.detail}`}</span>
+              )}
+            </li>
           ))}
         </ul>
       </section>

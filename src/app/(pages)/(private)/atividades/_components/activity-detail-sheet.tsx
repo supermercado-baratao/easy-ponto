@@ -53,7 +53,7 @@ export const ActivityDetailSheet = ({ row }: { row: TActivityRow }) => {
         </SheetHeader>
         <div className="overflow-y-auto px-4 pb-4">
           {row.changes.length > 0 ? (
-            <Table aria-label="Campos">
+            <Table stacked="narrow" aria-label="Campos">
               <TableHeader>
                 <TableRow>
                   <TableHead>Campo</TableHead>
@@ -71,12 +71,18 @@ export const ActivityDetailSheet = ({ row }: { row: TActivityRow }) => {
                       {label}
                     </TableHead>
                     {hasBefore && (
-                      <TableCell className="align-top whitespace-normal">
+                      <TableCell
+                        label="Antes"
+                        className="align-top whitespace-normal"
+                      >
                         {before && <ValueLines lines={before} />}
                       </TableCell>
                     )}
                     {hasAfter && (
-                      <TableCell className="align-top whitespace-normal">
+                      <TableCell
+                        label="Depois"
+                        className="align-top whitespace-normal"
+                      >
                         {after && <ValueLines lines={after} />}
                       </TableCell>
                     )}

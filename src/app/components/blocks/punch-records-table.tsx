@@ -18,7 +18,10 @@ import {
 } from '@/app/utils/justification'
 import { getOvertimeLabel } from '@/app/utils/overtime'
 import { getPunchRecordTime } from '@/app/utils/punch-record'
-import { STICKY_COLUMN_CLASS_NAME } from '@/app/utils/table'
+import {
+  STICKY_ACTIONS_CLASS_NAME,
+  STICKY_COLUMN_CLASS_NAME
+} from '@/app/utils/table'
 import type {
   PunchRecord,
   TJustificationWithType
@@ -29,7 +32,8 @@ import type {
   TAlertLimits,
   TDayMark,
   TJourney,
-  TJourneyDay
+  TJourneyDay,
+  TPlannedDay
 } from '@/models/journey/types'
 import {
   getDayMarks,
@@ -40,9 +44,7 @@ import {
 } from '@/models/journey/utils'
 import { coversDate } from '@/models/justification/utils'
 import { isIncluded } from '@/models/punch-record/utils'
-
-// Four punches (two entries and two exits) are the usual day, so the columns never shrink below it
-const MIN_PUNCH_COLUMNS = 4
+import { formatCycleTime } from '@/models/shift-pattern/utils'
 
 export const isNextDay = ({ datetime }: TDayMark, date: string): boolean =>
   dayjs(datetime).format('YYYY-MM-DD') !== date
@@ -109,24 +111,29 @@ export const PunchMark = ({ mark, date }: { mark: TDayMark; date: string }) => {
   )
 }
 
-const PunchRecordCell = ({ mark, date }: { mark?: TDayMark; date: string }) => {
-  if (!mark) return <TableCell />
-
-  return (
-    <TableCell
-      className={cn(
-        'font-mono tabular-nums',
-        !mark.record && 'text-muted-foreground'
-      )}
-    >
-      <PunchMark mark={mark} date={date} />
-    </TableCell>
-  )
-}
+// Shared with the daily punch page (#220)
+export const PunchMarks = ({
+  marks,
+  date
+}: {
+  marks: TDayMark[]
+  date: string
+}) => (
+  <ul className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono tabular-nums">
+    {marks.map((mark) => (
+      <li
+        key={mark.datetime.getTime()}
+        className={cn(!mark.record && 'text-muted-foreground')}
+      >
+        <PunchMark mark={mark} date={date} />
+      </li>
+    ))}
+  </ul>
+)
 
 // Portaria 671, art. 84, V: the disregarded punches stay on the record, apart from the journey
 const DisregardedCell = ({ records }: { records: PunchRecord[] }) => (
-  <TableCell>
+  <TableCell label="Desconsideradas">
     {records.length > 0 && (
       <ul className="flex flex-col gap-0.5">
         {records.map((record) => (
@@ -177,73 +184,97 @@ const getHolidayNote = ({
   return null
 }
 
-const ExpectedCell = ({ journey }: { journey: TJourney }) => {
+const PlannedDay = ({
+  planned: { kind, pairs },
+  holidayName
+}: {
+  planned: TPlannedDay
+  holidayName: string | null
+}) => {
+  if (kind === 'day-off') return 'Folga'
+  if (kind === 'holiday') {
+    return holidayName ? `Feriado: ${holidayName}` : 'Feriado'
+  }
+  return (
+    <span className="flex flex-wrap gap-x-2 font-mono tabular-nums">
+      {pairs.map(({ entry, exit }) => (
+        <span key={entry} className="whitespace-nowrap">
+          {`${formatCycleTime(entry)}–${formatCycleTime(exit)}`}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+const Expected = ({ journey }: { journey: TJourney }) => {
   switch (journey.kind) {
     case 'workday': {
       return (
-        <TableCell className="font-mono tabular-nums">
+        <span className="font-mono text-foreground tabular-nums">
           {minutesToTime(journey.expected)}
-        </TableCell>
+        </span>
       )
     }
     case 'holiday': {
       const note = getHolidayNote(journey)
       return (
-        <TableCell className="text-muted-foreground">
-          {journey.holidayName ? (
-            <>
-              <span aria-hidden="true" title={journey.holidayName}>
-                Feriado
-              </span>
-              <span className="sr-only">{`Feriado: ${journey.holidayName}`}</span>
-            </>
-          ) : (
-            'Feriado'
-          )}
+        <div>
+          {journey.holidayName ? `Feriado: ${journey.holidayName}` : 'Feriado'}
           {note && <span className="block text-xs">{note}</span>}
-        </TableCell>
+        </div>
       )
     }
     case 'day-off': {
-      return <TableCell className="text-muted-foreground">Folga</TableCell>
+      return 'Folga'
     }
     case 'excused': {
-      return (
-        <TableCell className="text-muted-foreground">
-          {journey.salaryJustifiedDay ? 'Descontado do salário' : 'Abonado'}
-        </TableCell>
-      )
+      return journey.salaryJustifiedDay ? 'Descontado do salário' : 'Abonado'
     }
     case 'no-schedule': {
-      return <TableCell className="text-muted-foreground">Sem escala</TableCell>
+      return 'Sem escala'
     }
     case 'untracked': {
-      return (
-        <TableCell className="text-muted-foreground">
-          Sem controle de jornada
-        </TableCell>
-      )
+      return 'Sem controle de jornada'
     }
     case 'future': {
-      return <TableCell />
+      return (
+        journey.planned && (
+          <PlannedDay
+            planned={journey.planned}
+            holidayName={journey.holidayName}
+          />
+        )
+      )
     }
   }
 }
 
-const WorkedCell = ({ journey }: { journey: TJourney }) => (
-  <TableCell className="font-mono tabular-nums">
-    <span className="inline-flex items-center gap-1">
-      {isCalculated(journey) && formatMinutes(journey.worked)}
-      {journey.hasOddPunches && (
-        <>
-          <TriangleAlert
-            aria-hidden="true"
-            className="size-4 text-amber-700 dark:text-amber-400"
-          />
-          <span className="sr-only">{` (${ODD_PUNCHES_LABEL.toLowerCase()})`}</span>
-        </>
-      )}
-    </span>
+// Without a schedule nothing is due, but the time worked is still known
+const getWorked = (journey: TJourney): string =>
+  isCalculated(journey) || journey.kind === 'no-schedule'
+    ? formatMinutes(journey.worked)
+    : ''
+
+const hasWorkedNote = ({
+  hasOddPunches,
+  ungrantedBreaks,
+  nursing,
+  paidBreaks
+}: TJourney): boolean =>
+  hasOddPunches ||
+  ungrantedBreaks.length > 0 ||
+  nursing > 0 ||
+  paidBreaks.length > 0
+
+const Worked = ({ journey }: { journey: TJourney }) => (
+  <div className="font-mono tabular-nums">
+    {getWorked(journey)}
+    {journey.hasOddPunches && (
+      <span className="flex items-center gap-1 font-sans text-xs text-amber-700 dark:text-amber-400">
+        <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+        {ODD_PUNCHES_LABEL}
+      </span>
+    )}
     {journey.ungrantedBreaks.length > 0 && (
       <span className="block font-sans text-xs text-muted-foreground">
         Intervalo não concedido
@@ -259,7 +290,7 @@ const WorkedCell = ({ journey }: { journey: TJourney }) => (
         {`Pausa remunerada ${formatMinutes(sumIntervals(journey.paidBreaks))}`}
       </span>
     )}
-  </TableCell>
+  </div>
 )
 
 const JustificationsCell = ({
@@ -267,7 +298,7 @@ const JustificationsCell = ({
 }: {
   justifications: TJustificationWithType[]
 }) => (
-  <TableCell>
+  <TableCell label="Justificativa">
     {justifications.length > 0 && (
       <ul className="flex flex-col gap-0.5">
         {justifications.map((justification) => {
@@ -286,16 +317,16 @@ const JustificationsCell = ({
   </TableCell>
 )
 
-const AlertsCell = ({
+const Alerts = ({
   journey,
   limits
 }: {
   journey: TJourney
   limits: TAlertLimits
 }) => (
-  <TableCell>
+  <div>
     {journey.alerts.length > 0 && (
-      <ul className="flex flex-col gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+      <ul className="flex flex-col gap-1 text-xs font-medium whitespace-normal text-amber-700 dark:text-amber-400">
         {journey.alerts.map((alert) => (
           <li key={alert} className="flex items-center gap-1">
             <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
@@ -315,7 +346,7 @@ const AlertsCell = ({
         )}
       </p>
     )}
-  </TableCell>
+  </div>
 )
 
 // The alerts are for the company, so the employee's page doesn't pass the limits that show them (#139)
@@ -325,7 +356,8 @@ export const PunchRecordsTable = ({
   overtimePercentages,
   alertLimits,
   labelledBy,
-  renderActions
+  renderActions,
+  renderPunches = (_, children) => children
 }: {
   days: TJourneyDay[]
   justifications: TJustificationWithType[]
@@ -336,11 +368,27 @@ export const PunchRecordsTable = ({
     day: TJourneyDay,
     justifications: TJustificationWithType[]
   ) => ReactNode
+  // Wraps the punches and the alerts of a day, which an editor opens with a click (#361)
+  renderPunches?: (
+    day: TJourneyDay,
+    children: ReactNode,
+    label: string
+  ) => ReactNode
 }) => {
   const marksByDate = new Map(days.map((day) => [day.date, getDayMarks(day)]))
-  const columns = Math.max(
-    MIN_PUNCH_COLUMNS,
-    ...marksByDate.values().map((marks) => marks.length)
+  const years = new Set(days.map(({ date }) => date.slice(0, 4)))
+  const dateFormat = years.size > 1 ? 'DD/MM/YYYY' : 'DD/MM'
+  // A column nobody fills in only makes the table wider (#361)
+  const balanceColumns = BALANCE_COLUMNS.filter(({ key }) =>
+    days.some(({ journey }) => journey[key] > 0)
+  )
+  const overtimeColumns = overtimePercentages.filter((percentage) =>
+    days.some(
+      ({ journey }) => getPercentageMinutes(journey.overtime, percentage) > 0
+    )
+  )
+  const showJustifications = days.some(({ date }) =>
+    justifications.some((justification) => coversDate(justification, date))
   )
   const hasPreAssignedBreaks = days.some(
     ({ journey }) => journey.preAssignedBreaks.length > 0
@@ -357,7 +405,6 @@ export const PunchRecordsTable = ({
   const hasNextDayRecords = marksByDate
     .entries()
     .some(([date, marks]) => marks.some((mark) => isNextDay(mark, date)))
-  const hasOddPunchDays = days.some(({ journey }) => journey.hasOddPunches)
   const nightPercentages = [
     ...new Set(
       days.flatMap(({ journey }) =>
@@ -377,6 +424,7 @@ export const PunchRecordsTable = ({
   return (
     <Table
       {...name}
+      stacked="wide"
       containerProps={{
         ...name,
         role: 'region',
@@ -388,8 +436,7 @@ export const PunchRecordsTable = ({
       {(hasManualRecords ||
         hasPreAssignedBreaks ||
         hasScheduleDays ||
-        hasNextDayRecords ||
-        hasOddPunchDays) && (
+        hasNextDayRecords) && (
         <TableCaption className="text-left">
           <ul className="flex flex-col gap-1">
             <PunchMarksLegendItems
@@ -398,32 +445,20 @@ export const PunchRecordsTable = ({
               bySchedule={hasScheduleDays}
               nextDay={hasNextDayRecords}
             />
-            {hasOddPunchDays && (
-              <li className="flex items-center gap-1">
-                <TriangleAlert
-                  aria-hidden="true"
-                  className="size-4 text-amber-700 dark:text-amber-400"
-                />
-                {ODD_PUNCHES_LABEL}
-              </li>
-            )}
           </ul>
         </TableCaption>
       )}
       <TableHeader>
         <TableRow>
           <TableHead className={STICKY_COLUMN_CLASS_NAME}>Data</TableHead>
-          <TableHead>Dia</TableHead>
-          {Array.from({ length: columns }, (_, index) => (
-            <TableHead key={index}>{`Batida ${index + 1}`}</TableHead>
-          ))}
+          <TableHead>Batidas</TableHead>
           {hasDisregardedRecords && <TableHead>Desconsideradas</TableHead>}
           <TableHead>Esperado</TableHead>
           <TableHead>Trabalhado</TableHead>
-          {BALANCE_COLUMNS.map(({ key, label }) => (
+          {balanceColumns.map(({ key, label }) => (
             <TableHead key={key}>{label}</TableHead>
           ))}
-          {overtimePercentages.map((percentage) => (
+          {overtimeColumns.map((percentage) => (
             <TableHead key={percentage}>
               {getOvertimeLabel(percentage)}
             </TableHead>
@@ -433,10 +468,10 @@ export const PunchRecordsTable = ({
               {`Noturno (${percentage}%)`}
             </TableHead>
           ))}
-          <TableHead>Justificativa</TableHead>
+          {showJustifications && <TableHead>Justificativa</TableHead>}
           {showAlerts && <TableHead>Alertas</TableHead>}
           {renderActions && (
-            <TableHead>
+            <TableHead className={STICKY_ACTIONS_CLASS_NAME}>
               <span className="sr-only">Ações</span>
             </TableHead>
           )}
@@ -449,57 +484,65 @@ export const PunchRecordsTable = ({
           const dayJustifications = justifications.filter((justification) =>
             coversDate(justification, date)
           )
+          const marks = marksByDate.get(date) ?? []
+          const hasAlerts =
+            journey.alerts.length > 0 || !!journey.scheduleAcceptance
+          const fullDate = dayDate.format('DD/MM/YYYY')
           return (
             <TableRow key={date}>
-              <TableCell
-                className={cn(
-                  'font-mono tabular-nums',
-                  STICKY_COLUMN_CLASS_NAME
-                )}
-              >
-                {dayDate.format('DD/MM/YYYY')}
-              </TableCell>
-              <TableCell>
-                <span className="capitalize">{dayDate.format('ddd')}</span>
+              <TableCell className={STICKY_COLUMN_CLASS_NAME}>
+                <span aria-hidden="true" className="font-medium">
+                  <span className="font-mono tabular-nums">
+                    {dayDate.format(dateFormat)}
+                  </span>{' '}
+                  <span className="text-muted-foreground">
+                    {dayDate.format('ddd')}
+                  </span>
+                </span>
+                <span className="sr-only">
+                  {`${fullDate}, ${dayDate.format('dddd')}`}
+                </span>
                 {journey.compensatedHoliday && journey.holidayName && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      title={journey.holidayName}
-                      className="block text-xs text-muted-foreground"
-                    >
-                      Feriado compensado
-                    </span>
-                    <span className="sr-only">{`, feriado compensado: ${journey.holidayName}`}</span>
-                  </>
+                  <span className="block text-xs text-muted-foreground">
+                    Feriado compensado: {journey.holidayName}
+                  </span>
                 )}
                 {journey.optionalHolidayName && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      title={journey.optionalHolidayName}
-                      className="block text-xs text-muted-foreground"
-                    >
-                      Ponto facultativo
-                    </span>
-                    <span className="sr-only">{`, ponto facultativo: ${journey.optionalHolidayName}`}</span>
-                  </>
+                  <span className="block text-xs text-muted-foreground">
+                    Ponto facultativo: {journey.optionalHolidayName}
+                  </span>
                 )}
               </TableCell>
-              {Array.from({ length: columns }, (_, index) => (
-                <PunchRecordCell
-                  key={index}
-                  mark={marksByDate.get(date)?.[index]}
-                  date={date}
-                />
-              ))}
+              <TableCell label="Batidas">
+                {marks.length > 0 &&
+                  renderPunches(
+                    day,
+                    <PunchMarks marks={marks} date={date} />,
+                    `Tratar batidas de ${fullDate}`
+                  )}
+              </TableCell>
               {hasDisregardedRecords && (
                 <DisregardedCell records={disregardedRecords} />
               )}
-              <ExpectedCell journey={journey} />
-              <WorkedCell journey={journey} />
-              {BALANCE_COLUMNS.map(({ key }) => (
-                <TableCell key={key} className="font-mono tabular-nums">
+              <TableCell
+                label={
+                  journey.planned?.kind === 'workday' ? 'Previsto' : 'Esperado'
+                }
+                className="text-muted-foreground"
+              >
+                <Expected journey={journey} />
+              </TableCell>
+              <TableCell label="Trabalhado">
+                {(getWorked(journey) || hasWorkedNote(journey)) && (
+                  <Worked journey={journey} />
+                )}
+              </TableCell>
+              {balanceColumns.map(({ key, label }) => (
+                <TableCell
+                  key={key}
+                  label={label}
+                  className="font-mono tabular-nums"
+                >
                   {formatMinutes(journey[key])}
                   {key === 'absence' && isSalaryAbsence(journey) && (
                     <span className="block font-sans text-xs text-muted-foreground">
@@ -508,8 +551,12 @@ export const PunchRecordsTable = ({
                   )}
                 </TableCell>
               ))}
-              {overtimePercentages.map((percentage) => (
-                <TableCell key={percentage} className="font-mono tabular-nums">
+              {overtimeColumns.map((percentage) => (
+                <TableCell
+                  key={percentage}
+                  label={getOvertimeLabel(percentage)}
+                  className="font-mono tabular-nums"
+                >
                   {formatMinutes(
                     getPercentageMinutes(journey.overtime, percentage)
                   )}
@@ -518,6 +565,7 @@ export const PunchRecordsTable = ({
               {nightPercentages.map((percentage) => (
                 <TableCell
                   key={`night-${percentage}`}
+                  label={`Noturno (${percentage}%)`}
                   className="font-mono tabular-nums"
                 >
                   {formatMinutes(
@@ -525,12 +573,21 @@ export const PunchRecordsTable = ({
                   )}
                 </TableCell>
               ))}
-              <JustificationsCell justifications={dayJustifications} />
+              {showJustifications && (
+                <JustificationsCell justifications={dayJustifications} />
+              )}
               {showAlerts && (
-                <AlertsCell journey={journey} limits={alertLimits} />
+                <TableCell label="Alertas">
+                  {hasAlerts &&
+                    renderPunches(
+                      day,
+                      <Alerts journey={journey} limits={alertLimits} />,
+                      `Ver alertas e tratar batidas de ${fullDate}`
+                    )}
+                </TableCell>
               )}
               {renderActions && (
-                <TableCell>
+                <TableCell corner className={STICKY_ACTIONS_CLASS_NAME}>
                   <div className="flex justify-end">
                     {renderActions(day, dayJustifications)}
                   </div>

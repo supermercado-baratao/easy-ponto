@@ -1,4 +1,4 @@
-import { formatCnpj, formatCpf } from '@/app/utils/document'
+import { formatDocument } from '@/app/utils/document'
 import { SETTINGS_PATHS } from '@/app/utils/settings'
 import { formatSynchronizationTime } from '@/app/utils/synchronization'
 import { CNPJ_LENGTH } from '@/constants/length'
@@ -110,10 +110,8 @@ export type TSectionSummary = {
   items: TSummaryItem[]
 }
 
-const formatDocument = (document: string): string =>
-  document.length === CNPJ_LENGTH
-    ? `CNPJ ${formatCnpj(document)}`
-    : `CPF ${formatCpf(document)}`
+const describeDocument = (document: string): string =>
+  `${document.length === CNPJ_LENGTH ? 'CNPJ' : 'CPF'} ${formatDocument(document)}`
 
 const formatInstantDate = (instant: Date): string =>
   toWallClock(instant).format('DD/MM/YYYY')
@@ -125,7 +123,7 @@ const summarizeCertificate = (
   now: Date
 ): TSummaryItem => {
   if (!certificate)
-    return { text: 'Certificado digital não enviado', warning: true }
+    return { text: 'Certificado digital não enviado (opcional, assina o AEJ)' }
   const validUntil = formatInstantDate(certificate.validUntil)
   return certificate.validUntil < now
     ? { text: `Certificado vencido em ${validUntil}`, warning: true }
@@ -210,7 +208,7 @@ export const getSectionSummaries = ({
     path: SETTINGS_PATHS.company,
     items: [
       company.cpfCnpj
-        ? { text: formatDocument(company.cpfCnpj) }
+        ? { text: describeDocument(company.cpfCnpj) }
         : { text: 'Dados da empresa não preenchidos', warning: true },
       summarizeCertificate(certificate, now)
     ]

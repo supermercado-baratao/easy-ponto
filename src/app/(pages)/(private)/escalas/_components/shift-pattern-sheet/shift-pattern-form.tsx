@@ -4,6 +4,7 @@ import { Copy, Eraser, Plus, Trash2 } from 'lucide-react'
 import { useActionState, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { Disclosure } from '@/app/components/ui/custom/disclosure'
 import { FormField, Select } from '@/app/components/ui/custom/form'
 import { IconButton } from '@/app/components/ui/custom/icon-button'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
@@ -21,15 +22,19 @@ import {
 } from '@/app/components/ui/shadcn/table'
 import { useResetKey } from '@/app/hooks/use-reset-key'
 import { showActionError } from '@/app/utils/action-error'
+import { highlightRecord } from '@/app/utils/highlight-record'
+import { formatPairs } from '@/app/utils/shift-pair'
 import { getWeekdayLabel, WEEKDAY_SHORT_LABELS } from '@/app/utils/weekday'
 import { TIME_FIELDS, type TTimeField } from '@/constants/time'
 import { minutesToTime } from '@/infra/time'
+import { toPairs } from '@/models/shift-assignment/utils'
 import {
   CYCLE_DAYS,
   DAYS_PER_WEEK,
   getDayNormalFieldName,
   getDayTimeFieldName,
   getWeekLabel,
+  isDayOff,
   MAX_CYCLE_LENGTH,
   MAX_WEEKS,
   MIN_CYCLE_LENGTH,
@@ -37,7 +42,7 @@ import {
   type TShiftPatternKind
 } from '@/models/shift-pattern/utils'
 
-import { formatCycleDays } from '../utils'
+import { formatCycleDays, getShiftPatternElementId } from '../utils'
 import { save } from './actions'
 import { MonthVariantFields, type TBaseGroup } from './month-variant-fields'
 import { NormalInput, TimeInputs } from './time-inputs'
@@ -95,6 +100,14 @@ const START_DATE_DESCRIPTIONS: Record<
   }
 }
 
+type TTemplate = (typeof SHIFT_PATTERN_TEMPLATES)[number]
+
+const getTemplateSummary = ({ days }: TTemplate): string => {
+  const workdays = days.filter((day) => !isDayOff(day))
+  const offDays = days.length - workdays.length
+  return `${workdays.length} de trabalho e ${offDays} de folga, das ${formatPairs(toPairs(workdays[0]))}. Mude os horários abaixo, se precisar.`
+}
+
 const formatLoad = (minutes: number | null): string =>
   minutes === null ? '—' : minutesToTime(minutes)
 
@@ -122,6 +135,13 @@ export const ShiftPatternForm = ({
   onSaved: () => void
 }) => {
   const [values, setValues] = useState(defaultValues)
+  // Read once, or unchecking the only option would close the section in use
+  const [opensWithOptions] = useState(
+    () =>
+      defaultValues.monthlyCompensation === 'true' ||
+      defaultValues.preAssignedBreak === 'true' ||
+      !!defaultValues.dailyLimit
+  )
   // React resets the form after the action, which unchecks the input of a checkbox while it still shows checked
   const [monthlyCompensation, setMonthlyCompensation] = useState(
     defaultValues.monthlyCompensation === 'true'
@@ -158,7 +178,8 @@ export const ShiftPatternForm = ({
       : [{ key: 0, times: EMPTY_TIMES, normal: '', cycleDays: [] }]
   })
   const [nextKey, setNextKey] = useState(timeRows.length)
-  // The template select mounts again empty, so the same template can be picked again
+  const [template, setTemplate] = useState<TTemplate | null>(null)
+  // The select of the template mounts again when another type drops the template
   const [templateKey, setTemplateKey] = useState(0)
   const initialState: TShiftPatternFormState = {}
   const [state, formAction, pending] = useActionState(
@@ -168,6 +189,8 @@ export const ShiftPatternForm = ({
     ): Promise<TShiftPatternFormState> => {
       const result = await save(previousState, formData)
       const { values } = result
+      if (result.success && result.savedId)
+        highlightRecord(getShiftPatternElementId(result.savedId))
       if (values) setValues((previous) => ({ ...previous, ...values }))
       return result
     },
@@ -224,13 +247,6 @@ export const ShiftPatternForm = ({
       count: (current?.count ?? 0) + 1
     }))
 
-  useEffect(() => {
-    if (templateKey > 0)
-      formReference.current
-        ?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}-template"]`)
-        ?.focus()
-  }, [id, templateKey])
-
   // The rows are keyed by a counter, so a row that replaces another never takes its inputs
   const replaceTimeRows = (list: TTimeRow[]): void => {
     setTimeRows(
@@ -242,6 +258,8 @@ export const ShiftPatternForm = ({
   const changeKind = (value: string | null): void => {
     if (value !== 'weekly' && value !== 'cycle') return
     if (value === kind) return
+    setTemplate(null)
+    setTemplateKey((key) => key + 1)
     if (value === 'cycle') {
       setDayTimesList(weeklyDayTimesList)
       setDayNormals(weeklyDayNormals)
@@ -256,27 +274,26 @@ export const ShiftPatternForm = ({
     setKind(value)
   }
 
-  const templates = SHIFT_PATTERN_TEMPLATES.filter(
-    ({ days }) => !weekly || days.length === DAYS_PER_WEEK
-  )
-
+  // The template says the type too, which people look for in it, not in a field of its own (#361)
   const applyTemplate = (key: string | null): void => {
-    const template = templates.find((template) => template.key === key)
-    if (!template) return
+    const next = SHIFT_PATTERN_TEMPLATES.find((item) => item.key === key)
+    if (!next) return
     const list = CYCLE_DAYS.map((cycleDay) =>
-      cycleDay <= template.days.length
-        ? toTimes(template.days[cycleDay - 1])
+      cycleDay <= next.days.length
+        ? toTimes(next.days[cycleDay - 1])
         : EMPTY_TIMES
     )
-    if (weekly) {
+    if (next.days.length === DAYS_PER_WEEK) {
+      setKind('weekly')
       setWeeks(1)
       replaceTimeRows(toTimeRows(list, 1))
     } else {
+      setKind('cycle')
       setDayTimesList(list)
       setDayNormals(CYCLE_DAYS.map(() => ''))
-      setCycleLength(String(template.days.length))
+      setCycleLength(String(next.days.length))
     }
-    setTemplateKey((key) => key + 1)
+    setTemplate(next)
   }
 
   const updateTimeRow = (
@@ -370,149 +387,68 @@ export const ShiftPatternForm = ({
           defaultValue={values.name}
           error={errors.name}
         />
+        {/* A template replaces every time, which would lose the ones copied from the pattern (#325) */}
+        {mode === 'create' && (
+          <Select
+            resetKey={String(templateKey)}
+            id={`${id}-template`}
+            label="Modelo"
+            placeholder="Escolha um modelo ou preencha os horários"
+            description={template ? getTemplateSummary(template) : undefined}
+            defaultValue={template?.key}
+            options={SHIFT_PATTERN_TEMPLATES.map(({ key, label }) => ({
+              value: key,
+              label
+            }))}
+            onValueChange={applyTemplate}
+          />
+        )}
         <Select
           id={`${id}-kind`}
           name="kind"
           label="Tipo"
           placeholder="Selecione o tipo"
-          description="A semanal repete os dias de segunda a domingo, em uma ou mais semanas. O ciclo em dias serve às escalas que não seguem a semana, como a 12x36."
+          description="A semanal segue os dias da semana. O ciclo em dias é para escalas como a 12x36."
           options={KIND_OPTIONS}
           defaultValue={kind}
           onValueChange={changeKind}
           error={errors.kind}
         />
-        <div className="grid gap-3">
-          <input
-            type="hidden"
-            name="monthlyCompensation"
-            value={String(monthlyCompensation)}
-          />
-          <Label className="font-normal">
-            <Checkbox
-              key={resetKey}
-              checked={monthlyCompensation}
-              onCheckedChange={setMonthlyCompensation}
-              aria-describedby={`${id}-monthly-compensation-description`}
-            />
-            Compensada no mês (12x36)
-          </Label>
-          <p
-            id={`${id}-monthly-compensation-description`}
-            className="-mt-1 text-sm text-muted-foreground"
-          >
-            Vale para todas as versões. A central de pendências confere o limite
-            semanal pela média de cada mês e não aplica o limite diário do
-            regime de jornada.
-          </p>
-        </div>
-        {monthlyCompensation && (
-          <div className="grid gap-3">
-            <input
-              type="hidden"
-              name="compensatedHolidays"
-              value={String(compensatedHolidays)}
-            />
-            <Label className="font-normal">
-              <Checkbox
-                key={resetKey}
-                checked={compensatedHolidays}
-                onCheckedChange={setCompensatedHolidays}
-                aria-describedby={`${id}-compensated-holidays-description`}
-              />
-              Feriados compensados pela remuneração
-            </Label>
-            <p
-              id={`${id}-compensated-holidays-description`}
-              className="-mt-1 text-sm text-muted-foreground"
-            >
-              O feriado é um dia normal da escala, sem hora extra de feriado
-              (CLT, art. 59-A, parágrafo único). Desmarque se o acordo não prevê
-              essa compensação: o feriado trabalhado segue então o tratamento de
-              feriado do regime de jornada.
-            </p>
-          </div>
-        )}
-        {!monthlyCompensation && (
-          <FormField
-            id={`${id}-daily-limit`}
-            name="dailyLimit"
-            type="time"
-            label="Limite diário desta escala"
-            description="Opcional, vale para todas as versões no lugar do limite do regime de jornada. Para a escala que passa do limite em alguns dias e compensa com dias menores na mesma semana. Da jornada normal, sem as horas extras."
-            defaultValue={values.dailyLimit}
-            error={errors.dailyLimit}
-          />
-        )}
-        <FormField
-          id={`${id}-end-date`}
-          name="endDate"
-          type="date"
-          label="Vigente até"
-          description="Opcional, vale para todas as versões. Depois dessa data, ninguém segue a escala, e os vínculos que vão além dela terminam nela."
-          defaultValue={values.endDate}
-          error={errors.endDate}
-        />
-        {/* A template replaces every time, which would lose the ones copied from the pattern (#325) */}
-        {mode === 'create' && (
-          <Select
-            key={`template-${templateKey}-${kind}`}
-            id={`${id}-template`}
-            label="Modelo"
-            placeholder="Comece por um modelo"
-            options={templates.map(({ key, label }) => ({ value: key, label }))}
-            onValueChange={applyTemplate}
-          />
-        )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           <FormField
             id={`${id}-start-date`}
             name="startDate"
             type="date"
-            label="Vigente a partir de"
+            label="Início"
             description={START_DATE_DESCRIPTIONS[mode][kind]}
             defaultValue={values.startDate}
             error={errors.startDate}
           />
-          {!weekly && (
-            <FormField
-              id={`${id}-cycle-length`}
-              name="cycleLength"
-              type="number"
-              inputMode="numeric"
-              min={MIN_CYCLE_LENGTH}
-              max={MAX_CYCLE_LENGTH}
-              label="Dias do ciclo"
-              description={`De ${MIN_CYCLE_LENGTH} a ${MAX_CYCLE_LENGTH} dias. Depois do último, o ciclo recomeça.`}
-              value={cycleLength}
-              onChange={(event) => setCycleLength(event.target.value)}
-              error={errors.cycleLength}
-            />
-          )}
-        </div>
-        <div className="grid gap-3">
-          <input
-            type="hidden"
-            name="preAssignedBreak"
-            value={String(preAssignedBreak)}
+          <FormField
+            id={`${id}-end-date`}
+            name="endDate"
+            type="date"
+            label="Fim (opcional)"
+            description="Depois dessa data, ninguém segue a escala."
+            defaultValue={values.endDate}
+            error={errors.endDate}
           />
-          <Label className="font-normal">
-            <Checkbox
-              key={resetKey}
-              checked={preAssignedBreak}
-              onCheckedChange={setPreAssignedBreak}
-              aria-describedby={`${id}-pre-assigned-break-description`}
-            />
-            Intervalo pré-assinalado
-          </Label>
-          <p
-            id={`${id}-pre-assigned-break-description`}
-            className="-mt-1 text-sm text-muted-foreground"
-          >
-            Vale só para esta versão. O funcionário bate a entrada e a saída, e
-            os intervalos da escala são descontados (CLT, art. 74, § 2º). Se ele
-            também bater o intervalo, vale o que foi batido.
-          </p>
         </div>
+        {!weekly && (
+          <FormField
+            id={`${id}-cycle-length`}
+            name="cycleLength"
+            type="number"
+            inputMode="numeric"
+            min={MIN_CYCLE_LENGTH}
+            max={MAX_CYCLE_LENGTH}
+            label="Dias do ciclo"
+            description={`De ${MIN_CYCLE_LENGTH} a ${MAX_CYCLE_LENGTH} dias. Depois do último, o ciclo recomeça.`}
+            value={cycleLength}
+            onChange={(event) => setCycleLength(event.target.value)}
+            error={errors.cycleLength}
+          />
+        )}
         {weekly ? (
           <>
             <input type="hidden" name="cycleLength" value={weeklyLength} />
@@ -580,8 +516,8 @@ export const ShiftPatternForm = ({
               id={`${id}-add-week-description`}
               className="-mt-2 text-sm text-muted-foreground"
             >
-              Uma nova semana começa igual à anterior, para o sábado que reveza,
-              por exemplo. As semanas se repetem depois da última.
+              Para o que muda de uma semana para outra, como um sábado que
+              reveza.
             </p>
             {errors.cycleLength && (
               <p
@@ -917,6 +853,103 @@ export const ShiftPatternForm = ({
             </p>
           </>
         )}
+        {/* After the times, since few patterns need them (#361) */}
+        <Disclosure
+          title="Mais opções"
+          summary={[
+            monthlyCompensation && 'Compensada no mês',
+            preAssignedBreak && 'Intervalo pré-assinalado',
+            !monthlyCompensation && values.dailyLimit && 'Limite diário próprio'
+          ]
+            .filter(Boolean)
+            .join(', ')}
+          open={opensWithOptions || !!errors.dailyLimit}
+        >
+          <div className="grid gap-3">
+            <input
+              type="hidden"
+              name="monthlyCompensation"
+              value={String(monthlyCompensation)}
+            />
+            <Label className="font-normal">
+              <Checkbox
+                key={resetKey}
+                checked={monthlyCompensation}
+                onCheckedChange={setMonthlyCompensation}
+                aria-describedby={`${id}-monthly-compensation-description`}
+              />
+              Compensada no mês (12x36)
+            </Label>
+            <p
+              id={`${id}-monthly-compensation-description`}
+              className="-mt-1 text-sm text-muted-foreground"
+            >
+              O limite semanal é conferido pela média do mês, e o diário do
+              regime não se aplica.
+            </p>
+          </div>
+          {monthlyCompensation && (
+            <div className="grid gap-3">
+              <input
+                type="hidden"
+                name="compensatedHolidays"
+                value={String(compensatedHolidays)}
+              />
+              <Label className="font-normal">
+                <Checkbox
+                  key={resetKey}
+                  checked={compensatedHolidays}
+                  onCheckedChange={setCompensatedHolidays}
+                  aria-describedby={`${id}-compensated-holidays-description`}
+                />
+                Feriados compensados pela remuneração
+              </Label>
+              <p
+                id={`${id}-compensated-holidays-description`}
+                className="-mt-1 text-sm text-muted-foreground"
+              >
+                O feriado é um dia normal da escala, sem hora extra de feriado
+                (CLT, art. 59-A, parágrafo único). Desmarque se o acordo não
+                prevê essa compensação: o feriado trabalhado segue então o
+                tratamento de feriado do regime de jornada.
+              </p>
+            </div>
+          )}
+          {!monthlyCompensation && (
+            <FormField
+              id={`${id}-daily-limit`}
+              name="dailyLimit"
+              type="time"
+              label="Limite diário desta escala"
+              description="Só para escalas que passam do limite em alguns dias e compensam na mesma semana."
+              defaultValue={values.dailyLimit}
+              error={errors.dailyLimit}
+            />
+          )}
+          <div className="grid gap-3">
+            <input
+              type="hidden"
+              name="preAssignedBreak"
+              value={String(preAssignedBreak)}
+            />
+            <Label className="font-normal">
+              <Checkbox
+                key={resetKey}
+                checked={preAssignedBreak}
+                onCheckedChange={setPreAssignedBreak}
+                aria-describedby={`${id}-pre-assigned-break-description`}
+              />
+              Intervalo pré-assinalado
+            </Label>
+            <p
+              id={`${id}-pre-assigned-break-description`}
+              className="-mt-1 text-sm text-muted-foreground"
+            >
+              O funcionário bate só a entrada e a saída, e o intervalo da escala
+              é descontado (CLT, art. 74, § 2º).
+            </p>
+          </div>
+        </Disclosure>
         <MonthVariantFields
           id={id}
           defaultValues={values}

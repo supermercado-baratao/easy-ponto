@@ -1,14 +1,36 @@
+import { TriangleAlert } from 'lucide-react'
+
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle
+} from '@/app/components/ui/shadcn/alert'
+import { dayjs } from '@/infra/dayjs'
 import { minutesToTime } from '@/infra/time'
-import type { TCalendarSummary } from '@/models/workload-calendar/types'
+import type {
+  TCalendarSummary,
+  TCalendarWeek
+} from '@/models/workload-calendar/types'
+import { findLongWorkStreak } from '@/models/workload-calendar/utils'
 
 export const MonthSummary = ({
-  summary: { workdays, daysOff, holidays, adjustments, workload }
+  summary: { workdays, daysOff, holidays, adjustments, workload },
+  weeks,
+  today
 }: {
   summary: TCalendarSummary
+  weeks: TCalendarWeek[]
+  today: string
 }) => {
+  const days = weeks.flat().filter((day) => day !== null)
+  const restsTaken = days.filter(
+    ({ kind, date, holidayName }) =>
+      kind === 'off' && !holidayName && date <= today
+  ).length
+  const streak = findLongWorkStreak(days)
   const items = [
     { label: 'Dias de trabalho', value: String(workdays) },
-    { label: 'Folgas', value: String(daysOff) },
+    { label: 'Folgas até hoje', value: `${restsTaken}/${daysOff}` },
     { label: 'Feriados', value: String(holidays) },
     { label: 'Ajustes', value: String(adjustments) },
     { label: 'Carga do mês', value: minutesToTime(workload) }
@@ -34,6 +56,15 @@ export const MonthSummary = ({
           </div>
         ))}
       </dl>
+      {streak && (
+        <Alert variant="warning">
+          <TriangleAlert aria-hidden="true" />
+          <AlertTitle>{`${streak.length} dias seguidos sem folga`}</AlertTitle>
+          <AlertDescription>
+            {`De ${dayjs(streak.initialDate).format('DD/MM')} a ${dayjs(streak.finalDate).format('DD/MM')}. A folga semanal é devida até o sétimo dia (CLT, art. 67).`}
+          </AlertDescription>
+        </Alert>
+      )}
     </section>
   )
 }

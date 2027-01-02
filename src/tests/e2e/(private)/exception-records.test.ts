@@ -42,9 +42,7 @@ test.describe('Records by exception', () => {
     )
     const table = page.getByRole('table', { name: 'Registros de ponto' })
     const menu = page.getByRole('button', { name: 'Ações de 02/04/2024' })
-    const scheduleCells = table.getByRole('cell', {
-      name: '(cumprido pela escala, sem batida)'
-    })
+    const scheduleCells = table.getByText('(cumprido pela escala, sem batida)')
     const absence = table.getByText('No salário')
     await expect(scheduleCells).toHaveCount(4)
 

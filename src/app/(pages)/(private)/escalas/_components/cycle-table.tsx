@@ -81,7 +81,7 @@ export const CycleTable = ({
 
   return (
     <div className="flex flex-col gap-2">
-      <Table aria-labelledby={labelledBy}>
+      <Table stacked="narrow" aria-labelledby={labelledBy}>
         <TableHeader>
           <TableRow>
             <TableHead>Dias</TableHead>
@@ -98,7 +98,11 @@ export const CycleTable = ({
                 {format(cycleDays)}
               </TableHead>
               {fields.map((field) => (
-                <TableCell key={field} className="font-mono tabular-nums">
+                <TableCell
+                  key={field}
+                  label={TIME_FIELD_LABELS[field]}
+                  className="font-mono tabular-nums"
+                >
                   {formatCycleTime(times[field]) || '—'}
                   {isPastMidnight(times[field]) && (
                     <>
@@ -113,7 +117,10 @@ export const CycleTable = ({
                   )}
                 </TableCell>
               ))}
-              <TableCell className="text-right font-mono tabular-nums">
+              <TableCell
+                label="Carga do dia"
+                className="text-right font-mono tabular-nums"
+              >
                 {formatDayLoad(times)}
               </TableCell>
             </TableRow>

@@ -131,8 +131,16 @@ export type TJourneyDayKind =
   | 'untracked'
   | 'future'
 
+// What the schedule plans for a day still to come, which has nothing calculated
+export type TPlannedDay = {
+  kind: 'workday' | 'day-off' | 'holiday'
+  pairs: TShiftPair[]
+}
+
 export type TJourney = {
   kind: TJourneyDayKind
+  // Only on a day still to come with a schedule that no justification covers entirely (#361)
+  planned: TPlannedDay | null
   holidayName: string | null
   // A holiday of a 12x36 covered by its pay is a day of the schedule, only marked (CLT art. 59-A, #160)
   compensatedHoliday: boolean

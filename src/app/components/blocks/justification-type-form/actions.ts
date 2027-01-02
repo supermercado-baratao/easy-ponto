@@ -31,7 +31,9 @@ export const save = async (
     fatalError,
     message,
     action,
-    type: data ? { id: data.id, name: data.name } : undefined,
+    type: data
+      ? { id: data.id, name: data.name, effect: data.effect }
+      : undefined,
     values: success ? undefined : values
   }
 }

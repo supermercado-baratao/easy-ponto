@@ -129,6 +129,229 @@
   }
 }
 
+/* The rows of a `stacked` table become cards where its columns don't fit, so a phone never scrolls sideways (#361).
+   Outside the layers, so it wins over the utilities of the cells. The two queries differ only in the width, since a
+   container query takes no variable */
+@media not print {
+  [data-slot='table-container'][data-stacked] {
+    container-type: inline-size;
+  }
+  [data-slot='table-container'][data-stacked='narrow'] {
+    container-name: stacked-narrow;
+  }
+  [data-slot='table-container'][data-stacked='wide'] {
+    container-name: stacked-wide;
+  }
+  @container stacked-narrow (max-width: 36rem) {
+    [data-slot='table'],
+    [data-slot='table-body'],
+    [data-slot='table-footer'],
+    [data-slot='table-caption'] {
+      display: block;
+    }
+    [data-slot='table-caption'] {
+      margin-bottom: calc(var(--spacing) * 2);
+    }
+    [data-slot='table-header'] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    [data-slot='table-body'] {
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--spacing) * 3);
+    }
+    [data-slot='table-footer'] {
+      margin-top: calc(var(--spacing) * 3);
+      border: 0;
+      border-radius: var(--radius);
+    }
+    :is([data-slot='table-body'], [data-slot='table-footer'])
+      [data-slot='table-row'] {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--spacing) * 1.5);
+      padding: calc(var(--spacing) * 3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    :is([data-slot='table-body'], [data-slot='table-footer'])
+      :is([data-slot='table-cell'], [data-slot='table-head']) {
+      position: static;
+      display: block;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      height: auto;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    [data-slot='table-body'] [data-slot='table-cell']:empty {
+      display: none;
+    }
+    [data-slot='table-cell'][data-label]:not(:empty) {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      column-gap: calc(var(--spacing) * 3);
+    }
+    [data-slot='table-cell'][data-label]:not(:empty) > * {
+      grid-column: 2;
+    }
+    [data-slot='table-body'] [data-slot='table-cell'][data-corner] {
+      position: absolute;
+      top: calc(var(--spacing) * 1.5);
+      right: calc(var(--spacing) * 1.5);
+    }
+    [data-slot='table-body']
+      [data-slot='table-row']:has([data-corner])
+      > :first-child {
+      min-height: calc(var(--spacing) * 8);
+      padding-right: calc(var(--spacing) * 12);
+    }
+    [data-slot='table-body']
+      [data-slot='table-row']:has([data-corner] button ~ button)
+      > :first-child {
+      padding-right: calc(var(--spacing) * 24);
+    }
+    [data-slot='table-body']
+      [data-slot='table-row']:has([data-corner] button ~ button ~ button)
+      > :first-child {
+      padding-right: calc(var(--spacing) * 34);
+    }
+    /* Too many icons for the corner: they would cover the name, so they close the card */
+    [data-slot='table-body']
+      [data-slot='table-row']:has(
+        [data-corner] button ~ button ~ button ~ button
+      )
+      > :first-child {
+      padding-right: 0;
+    }
+    [data-slot='table-body']
+      [data-slot='table-cell'][data-corner]:has(
+        button ~ button ~ button ~ button
+      ) {
+      position: static;
+    }
+    [data-slot='table-cell'][data-label]:not(:empty)::before {
+      content: attr(data-label);
+      color: var(--muted-foreground);
+      font-family: var(--font-geist-sans);
+    }
+  }
+  @container stacked-wide (max-width: 56rem) {
+    [data-slot='table'],
+    [data-slot='table-body'],
+    [data-slot='table-footer'],
+    [data-slot='table-caption'] {
+      display: block;
+    }
+    [data-slot='table-caption'] {
+      margin-bottom: calc(var(--spacing) * 2);
+    }
+    [data-slot='table-header'] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    [data-slot='table-body'] {
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--spacing) * 3);
+    }
+    [data-slot='table-footer'] {
+      margin-top: calc(var(--spacing) * 3);
+      border: 0;
+      border-radius: var(--radius);
+    }
+    :is([data-slot='table-body'], [data-slot='table-footer'])
+      [data-slot='table-row'] {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: calc(var(--spacing) * 1.5);
+      padding: calc(var(--spacing) * 3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    :is([data-slot='table-body'], [data-slot='table-footer'])
+      :is([data-slot='table-cell'], [data-slot='table-head']) {
+      position: static;
+      display: block;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      height: auto;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+      text-align: left;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    [data-slot='table-body'] [data-slot='table-cell']:empty {
+      display: none;
+    }
+    [data-slot='table-cell'][data-label]:not(:empty) {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      column-gap: calc(var(--spacing) * 3);
+    }
+    [data-slot='table-cell'][data-label]:not(:empty) > * {
+      grid-column: 2;
+    }
+    [data-slot='table-body'] [data-slot='table-cell'][data-corner] {
+      position: absolute;
+      top: calc(var(--spacing) * 1.5);
+      right: calc(var(--spacing) * 1.5);
+    }
+    [data-slot='table-body']
+      [data-slot='table-row']:has([data-corner])
+      > :first-child {
+      min-height: calc(var(--spacing) * 8);
+      padding-right: calc(var(--spacing) * 12);
+    }
+    [data-slot='table-body']
+      [data-slot='table-row']:has([data-corner] button ~ button)
+      > :first-child {
+      padding-right: calc(var(--spacing) * 24);
+    }
+    [data-slot='table-body']
+      [data-slot='table-row']:has([data-corner] button ~ button ~ button)
+      > :first-child {
+      padding-right: calc(var(--spacing) * 34);
+    }
+    /* Too many icons for the corner: they would cover the name, so they close the card */
+    [data-slot='table-body']
+      [data-slot='table-row']:has(
+        [data-corner] button ~ button ~ button ~ button
+      )
+      > :first-child {
+      padding-right: 0;
+    }
+    [data-slot='table-body']
+      [data-slot='table-cell'][data-corner]:has(
+        button ~ button ~ button ~ button
+      ) {
+      position: static;
+    }
+    [data-slot='table-cell'][data-label]:not(:empty)::before {
+      content: attr(data-label);
+      color: var(--muted-foreground);
+      font-family: var(--font-geist-sans);
+    }
+  }
+}
+
 /* Outside the layers, so it wins over the inset margins of the sidebar layout when a page is printed */
 @media print {
   [data-slot='sidebar'] {

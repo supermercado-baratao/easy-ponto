@@ -25,7 +25,11 @@ export const UnmetRulesTable = ({
   rules: TUnmetRule[]
   labelledBy: string
 }) => (
-  <Table aria-labelledby={labelledBy} containerProps={PRINTED_TABLE_CONTAINER}>
+  <Table
+    stacked="narrow"
+    aria-labelledby={labelledBy}
+    containerProps={PRINTED_TABLE_CONTAINER}
+  >
     <TableHeader>
       <TableRow>
         <TableHead>Regra</TableHead>
@@ -45,10 +49,10 @@ export const UnmetRulesTable = ({
           <TableHead scope="row" className="font-normal whitespace-normal">
             {getLabel(rule)}
           </TableHead>
-          <TableCell className="text-right tabular-nums">
+          <TableCell label="Dias" className="text-right tabular-nums">
             {rule.dates.length}
           </TableCell>
-          <TableCell className="whitespace-normal tabular-nums">
+          <TableCell label="Quando" className="whitespace-normal tabular-nums">
             {formatDates(rule.dates)}
           </TableCell>
         </TableRow>

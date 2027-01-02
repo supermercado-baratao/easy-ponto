@@ -12,7 +12,8 @@ export const ATTENDANCE_FILTER_LABELS: Record<TAttendanceFilter, string> = {
   holiday: 'Em feriado',
   'no-schedule': 'Sem escala',
   untracked: 'Sem controle de jornada',
-  late: 'Atrasado'
+  late: 'Atrasado',
+  'early-leave': 'Saiu mais cedo'
 }
 
 export const ATTENDANCE_FILTER_PARAMS: Record<TAttendanceFilter, string> = {
@@ -27,7 +28,8 @@ export const ATTENDANCE_FILTER_PARAMS: Record<TAttendanceFilter, string> = {
   holiday: 'feriado',
   'no-schedule': 'sem-escala',
   untracked: 'sem-controle',
-  late: 'atrasado'
+  late: 'atrasado',
+  'early-leave': 'saida-antecipada'
 }
 
 export const getAttendanceFilterFromParameter = (

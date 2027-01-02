@@ -1,6 +1,7 @@
 import { BulkJustificationSheet } from '@/app/components/blocks/bulk-justification/bulk-justification-sheet'
 import { DayActionsMenu } from '@/app/components/blocks/day-actions/day-actions-menu'
 import { JustificationProvider } from '@/app/components/blocks/day-actions/justification/justification-provider'
+import { DayPunchesButton } from '@/app/components/blocks/day-actions/punch-record/day-punches-button'
 import type { TPunchReasonOption } from '@/app/components/blocks/day-actions/punch-record/types'
 import {
   getBreakAction,
@@ -35,6 +36,7 @@ import {
   SynchronizationStatus,
   type TDeviceSynchronization
 } from './synchronization-status'
+import { UnscheduledDays } from './unscheduled-days'
 import { UserHeader } from './user-header/user-header'
 
 export const MainContent = ({
@@ -77,7 +79,7 @@ export const MainContent = ({
 }) => (
   <>
     <Header title="Registros de Ponto">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {bulkJustification && bulkJustification.users.length > 0 && (
           <BulkJustificationSheet
             {...bulkJustification}
@@ -105,12 +107,34 @@ export const MainContent = ({
         <>
           <UserHeader users={users} user={user} period={period} />
           <PeriodFilter userId={user.id} period={period} />
+          <UnscheduledDays days={days} canEdit={canEdit} />
           <JustificationProvider types={justificationTypes}>
             <PunchRecordsTable
               days={days}
               justifications={justifications}
               overtimePercentages={overtimePercentages}
               alertLimits={alertLimits ?? undefined}
+              renderPunches={
+                canEdit
+                  ? (
+                      { date, punchRecords, disregardedRecords },
+                      children,
+                      label
+                    ) => (
+                      <DayPunchesButton
+                        userId={user.id}
+                        userName={user.name}
+                        date={date}
+                        punchRecords={[...punchRecords, ...disregardedRecords]}
+                        punchReasons={punchReasons}
+                        punchHistory={punchHistory[date] ?? []}
+                        label={label}
+                      >
+                        {children}
+                      </DayPunchesButton>
+                    )
+                  : undefined
+              }
               renderActions={
                 canEdit
                   ? (

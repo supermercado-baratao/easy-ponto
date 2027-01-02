@@ -1,5 +1,6 @@
 'use client'
 
+import { Undo2 } from 'lucide-react'
 import type { TransitionStartFunction } from 'react'
 import { toast } from 'sonner'
 
@@ -27,6 +28,7 @@ export const RemoveScheduleAcceptanceMenuItem = ({
       })
     }
   >
+    <Undo2 aria-hidden="true" />
     Desfazer horário aceito
   </DropdownMenuItem>
 )

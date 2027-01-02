@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
+import { Badge } from '@/app/components/ui/shadcn/badge'
 import {
   Table,
   TableBody,
@@ -12,6 +13,7 @@ import {
 import { getContractTypeLabel } from '@/app/utils/contract-type'
 import { getDeviceNames } from '@/app/utils/device-command'
 import { getDismissalReasonLabel } from '@/app/utils/dismissal'
+import { STICKY_ACTIONS_CLASS_NAME } from '@/app/utils/table'
 import { getStatusLabel } from '@/app/utils/user-status'
 import type {
   JobFunction,
@@ -39,6 +41,8 @@ import { NursingBreaksSheet } from './nursing-breaks-sheet/nursing-breaks-sheet'
 import { ResetPasswordButton } from './reset-password-button/reset-password-button'
 import { ShiftAssignmentsSheet } from './shift-assignments-sheet/shift-assignments-sheet'
 import { UserSheet } from './user-sheet/user-sheet'
+
+export const getUserElementId = (id: string): string => `user-${id}`
 
 const EMPTY_VALUE = '—'
 
@@ -107,7 +111,7 @@ export const UsersTable = ({
       .join(', ') || EMPTY_VALUE
 
   return (
-    <Table aria-label="Funcionários">
+    <Table stacked="wide" aria-label="Funcionários">
       <TableHeader>
         <TableRow>
           <TableHead>Nome</TableHead>
@@ -128,7 +132,7 @@ export const UsersTable = ({
       </TableHeader>
       <TableBody>
         {users.map((user) => (
-          <TableRow key={user.id}>
+          <TableRow key={user.id} id={getUserElementId(user.id)}>
             <TableHead scope="row" className="font-normal">
               <Link
                 href={`/registros-de-ponto?${new URLSearchParams({ funcionario: user.id })}`}
@@ -138,23 +142,29 @@ export const UsersTable = ({
                 {user.name}
               </Link>
             </TableHead>
-            <TableCell>
+            <TableCell label="Cargo na folha">
               {user.position || EMPTY_VALUE}
               {user.position && !user.payrollPositionActive && (
                 <span className="block text-muted-foreground">Não exerce</span>
               )}
             </TableCell>
-            <TableCell>{getOtherFunctions(user)}</TableCell>
-            <TableCell>{getGroups(user)}</TableCell>
-            <TableCell>{user.department || EMPTY_VALUE}</TableCell>
-            <TableCell className="font-mono tabular-nums">
+            <TableCell label="Outras funções">
+              {getOtherFunctions(user)}
+            </TableCell>
+            <TableCell label="Grupos">{getGroups(user)}</TableCell>
+            <TableCell label="Departamento">
+              {user.department || EMPTY_VALUE}
+            </TableCell>
+            <TableCell label="Admissão" className="font-mono tabular-nums">
               {user.admissionDate
                 ? dayjs(user.admissionDate).format('DD/MM/YYYY')
                 : EMPTY_VALUE}
             </TableCell>
-            <TableCell>{getContractTypeLabel(user)}</TableCell>
-            <TableCell>{getCurrentShiftPatterns(user.id)}</TableCell>
-            <TableCell>
+            <TableCell label="Contrato">{getContractTypeLabel(user)}</TableCell>
+            <TableCell label="Escala">
+              {getCurrentShiftPatterns(user.id)}
+            </TableCell>
+            <TableCell label="Situação">
               {getStatusLabel(user.status)}
               {user.dismissalDate && (
                 <span className="block text-muted-foreground">
@@ -163,11 +173,23 @@ export const UsersTable = ({
                     ` · ${getDismissalReasonLabel(user.dismissalReason)}`}
                 </span>
               )}
-              {deviceIds[user.id] && (
-                <span className="block text-muted-foreground">
-                  {getDevicesText(devices, deviceIds[user.id])}
-                </span>
-              )}
+              {devices.length > 0 &&
+                ((deviceIds[user.id]?.length ?? 0) > 0 ? (
+                  <span className="block text-muted-foreground">
+                    {getDevicesText(devices, deviceIds[user.id])}
+                  </span>
+                ) : (
+                  !isInactiveUser(user) && (
+                    <span className="block">
+                      <Badge
+                        variant="outline"
+                        className="text-amber-700 dark:text-amber-400"
+                      >
+                        Fora do relógio
+                      </Badge>
+                    </span>
+                  )
+                ))}
               {retentions[user.id]?.retentionEndDate && (
                 <span className="block text-muted-foreground">
                   {retentions[user.id].discardable
@@ -177,7 +199,7 @@ export const UsersTable = ({
               )}
             </TableCell>
             {canEdit && (
-              <TableCell>
+              <TableCell corner className={STICKY_ACTIONS_CLASS_NAME}>
                 <div className="flex justify-end">
                   <ShiftAssignmentsSheet
                     userId={user.id}

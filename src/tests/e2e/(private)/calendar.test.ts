@@ -96,7 +96,9 @@ const adjustDay = async (
     await sheet.getByLabel('Saída 2').fill('')
   }
   await sheet.getByRole('button', { name: 'Salvar' }).click()
-  await expect(page.getByText('Dia salvo com sucesso!')).toBeVisible()
+  await expect(
+    page.getByText(`Dia ${day}/08/2035 salvo.`).first()
+  ).toBeVisible()
   await expect(sheet).toBeHidden()
 }
 
@@ -109,7 +111,7 @@ test.describe('Calendar', () => {
     const summary = page
       .getByRole('region', { name: 'Resumo do mês' })
       .getByRole('definition')
-    await expect(summary).toHaveText(['22', '4', '1', '0', '164:00'])
+    await expect(summary).toHaveText(['22', '0/4', '1', '0', '164:00'])
     const grid = page.getByRole('table', {
       name: `Dias do mês de ${user.name}`
     })
@@ -125,6 +127,15 @@ test.describe('Calendar', () => {
       })
     ).toBeVisible()
 
+    await page.getByRole('link', { name: 'Próximo mês' }).click()
+    await expect(
+      page.getByRole('heading', { name: 'Setembro de 2035' })
+    ).toBeVisible()
+    await expect(page).toHaveURL(/funcionario=/)
+
+    // The list gives way to the employee picked, and comes back through the link
+    await openCalendar(page)
+    await page.getByRole('link', { name: 'Todos os funcionários' }).click()
     const row = page
       .getByRole('table', { name: 'Resumo do mês de cada funcionário' })
       .getByRole('row', { name: new RegExp(user.name) })
@@ -136,12 +147,6 @@ test.describe('Calendar', () => {
       '0',
       '164:00'
     ])
-
-    await page.getByRole('link', { name: 'Próximo mês' }).click()
-    await expect(
-      page.getByRole('heading', { name: 'Setembro de 2035' })
-    ).toBeVisible()
-    await expect(page).toHaveURL(/funcionario=/)
   })
 
   test('Adjusts a day and brings it back to the schedule', async ({ page }) => {
@@ -151,13 +156,13 @@ test.describe('Calendar', () => {
       .getByRole('definition')
 
     await adjustDay(page, 13, 'Folga')
-    await expect(summary).toHaveText(['21', '5', '1', '1', '156:00'])
+    await expect(summary).toHaveText(['21', '0/5', '1', '1', '156:00'])
     await expect(
       page.getByRole('button', { name: 'Ajustar o dia 13: Folga (ajustado)' })
     ).toBeVisible()
 
     await adjustDay(page, 18, 'Outra carga')
-    await expect(summary).toHaveText(['21', '5', '1', '2', '156:00'])
+    await expect(summary).toHaveText(['21', '0/5', '1', '2', '156:00'])
     await expect(
       page.getByRole('button', {
         name: 'Ajustar o dia 18: 09:00–13:00, carga 04:00 (ajustado)'
@@ -166,7 +171,7 @@ test.describe('Calendar', () => {
 
     await adjustDay(page, 13, 'Seguir a escala')
     await adjustDay(page, 18, 'Seguir a escala')
-    await expect(summary).toHaveText(['22', '4', '1', '0', '164:00'])
+    await expect(summary).toHaveText(['22', '0/4', '1', '0', '164:00'])
   })
 
   test('Adjusts the day of many employees, leaving out who already has an adjustment', async ({
@@ -188,7 +193,7 @@ test.describe('Calendar', () => {
     await expect(
       employees.getByText('Marque pelo menos um funcionário')
     ).toBeVisible()
-    await expect(sheet.getByLabel('Data')).toHaveValue('2035-08-12')
+    await expect(sheet.getByLabel('Data')).toHaveValue('12/08/2035')
 
     for (const { name } of [user, adjusted]) {
       await employees.getByRole('checkbox', { name }).check()

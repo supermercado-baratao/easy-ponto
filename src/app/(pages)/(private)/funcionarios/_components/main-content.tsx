@@ -71,7 +71,7 @@ export const MainContent = ({
   <>
     <Header title="Funcionários">
       {(users.length > 0 || canEdit) && (
-        <div className="flex gap-2 print:hidden">
+        <div className="flex flex-wrap gap-2 print:hidden">
           {canEdit && <CreateUserSheet defaultOpen={openCreate} />}
           {users.length > 0 && (
             <>
@@ -107,7 +107,7 @@ export const MainContent = ({
                     }))
                   ]}
                   defaultValue={filters.shiftPattern}
-                  className="w-56"
+                  className="w-full sm:w-56"
                 />
               )}
             </UsersFilter>

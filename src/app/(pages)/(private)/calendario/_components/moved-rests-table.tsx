@@ -24,7 +24,11 @@ export const MovedRestsTable = ({
   movedRests: TCalendarMovedRest[]
   label: string
 }) => (
-  <Table aria-label={label} containerProps={PRINTED_TABLE_CONTAINER}>
+  <Table
+    stacked="narrow"
+    aria-label={label}
+    containerProps={PRINTED_TABLE_CONTAINER}
+  >
     <TableHeader>
       <TableRow>
         <TableHead>Folga da escala</TableHead>
@@ -40,12 +44,14 @@ export const MovedRestsTable = ({
           <TableHead scope="row" className="font-normal tabular-nums">
             {formatDate(rest.date)}
           </TableHead>
-          <TableCell className="tabular-nums">
+          <TableCell label="Nova folga" className="tabular-nums">
             {rest.target ? formatDate(rest.target) : '—'}
           </TableCell>
-          <TableCell>{getMoveStatus(rest)}</TableCell>
-          <TableCell>{MOVE_REASON_LABELS[rest.reason]}</TableCell>
-          <TableCell>{rest.ruleName}</TableCell>
+          <TableCell label="Situação">{getMoveStatus(rest)}</TableCell>
+          <TableCell label="Motivo">
+            {MOVE_REASON_LABELS[rest.reason]}
+          </TableCell>
+          <TableCell label="Regra">{rest.ruleName}</TableCell>
         </TableRow>
       ))}
     </TableBody>

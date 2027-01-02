@@ -38,6 +38,7 @@ export const EmailSignInForm = () => {
         type="password"
         label="Senha"
         autoComplete="current-password"
+        keepOnReset
         error={state.errors?.password}
       />
       <Button type="submit" disabled={pending} focusableWhenDisabled>

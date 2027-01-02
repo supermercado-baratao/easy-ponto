@@ -19,7 +19,7 @@ export const PunchReasonsTable = ({
   reasons: PunchReason[]
   canEdit: boolean
 }) => (
-  <Table aria-label="Motivos de batida">
+  <Table stacked="narrow" aria-label="Motivos de batida">
     <TableHeader>
       <TableRow>
         <TableHead>Nome</TableHead>
@@ -42,12 +42,15 @@ export const PunchReasonsTable = ({
               </span>
             )}
           </TableHead>
-          <TableCell>{getTreatmentsLabel(reason)}</TableCell>
+          <TableCell label="Usar para">{getTreatmentsLabel(reason)}</TableCell>
           {canEdit && (
-            <TableCell>
+            <TableCell corner>
               <div className="flex justify-end gap-1">
                 <PunchReasonSheet
                   reason={reason}
+                  otherNames={reasons
+                    .filter(({ id }) => id !== reason.id)
+                    .map(({ name }) => name)}
                   defaultValues={{
                     id: reason.id,
                     name: reason.name,

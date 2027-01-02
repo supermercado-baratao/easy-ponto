@@ -8,12 +8,19 @@ const DOCUMENT_TYPE_VALUES = [
   String(DOCUMENT_TYPES.cpf)
 ] as const
 
+// The form shows the documents with their punctuation, and the device takes only the characters
+const documentSchema = z
+  .string()
+  .transform((value) => value.replaceAll(/[\s./-]/g, ''))
+
 const schema = z.object({
   name: z.string().min(1).max(255),
   address: z.string().min(1).max(255),
-  cpf: z.string().refine((value) => isCPF(value), { message: 'CPF inválido' }),
+  cpf: documentSchema.refine((value) => isCPF(value), {
+    message: 'CPF inválido'
+  }),
   tipoDoc: z.preprocess(String, z.enum(DOCUMENT_TYPE_VALUES).transform(Number)),
-  cpfCnpj: z.string(),
+  cpfCnpj: documentSchema,
   cei: z.string(),
   registration: z.string().nullable().optional()
 })

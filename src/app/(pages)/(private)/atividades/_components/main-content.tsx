@@ -73,7 +73,7 @@ export const MainContent = (data: TActivitiesPageData) => {
         </p>
         {rows.length > 0 ? (
           <div className="@container">
-            <Table aria-label={`Atividades de ${periodLabel}`}>
+            <Table stacked="wide" aria-label={`Atividades de ${periodLabel}`}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Quando</TableHead>
@@ -93,8 +93,8 @@ export const MainContent = (data: TActivitiesPageData) => {
                     <TableCell className="font-mono tabular-nums">
                       {row.createdAt}
                     </TableCell>
-                    <TableCell>{row.actorName}</TableCell>
-                    <TableCell>
+                    <TableCell label="Membro">{row.actorName}</TableCell>
+                    <TableCell label="Ação">
                       <span className="flex items-center gap-2">
                         {getAuditActionLabel(row.action)}
                         {row.imported && (
@@ -102,12 +102,19 @@ export const MainContent = (data: TActivitiesPageData) => {
                         )}
                       </span>
                     </TableCell>
-                    <TableCell>{getEntityTypeLabel(row.entityType)}</TableCell>
-                    <TableCell className="max-w-md whitespace-normal">
+                    <TableCell label="Tipo">
+                      {getEntityTypeLabel(row.entityType)}
+                    </TableCell>
+                    <TableCell
+                      label="Resumo"
+                      className="max-w-md whitespace-normal"
+                    >
                       {row.summary}
                     </TableCell>
-                    <TableCell>{row.userName ?? ''}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell label="Funcionário">
+                      {row.userName ?? ''}
+                    </TableCell>
+                    <TableCell corner className="text-right">
                       <ActivityDetailSheet row={row} />
                     </TableCell>
                   </TableRow>

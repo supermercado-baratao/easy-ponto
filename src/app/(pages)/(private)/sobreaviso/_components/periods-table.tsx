@@ -64,7 +64,7 @@ export const PeriodsTable = ({
   users: TUserOption[]
   canEdit: boolean
 }) => (
-  <Table aria-label={label}>
+  <Table stacked="wide" aria-label={label}>
     <TableHeader>
       <TableRow>
         <TableHead>Funcionário</TableHead>
@@ -90,23 +90,26 @@ export const PeriodsTable = ({
             <TableHead scope="row" className="font-normal">
               {row.user.name}
             </TableHead>
-            <TableCell>{getStandbyTypeLabel(row.type)}</TableCell>
-            <TableCell className="font-mono tabular-nums">
+            <TableCell label="Tipo">{getStandbyTypeLabel(row.type)}</TableCell>
+            <TableCell label="Início" className="font-mono tabular-nums">
               {formatDatetime(row.startsAt)}
             </TableCell>
-            <TableCell className="font-mono tabular-nums">
+            <TableCell label="Fim" className="font-mono tabular-nums">
               {formatDatetime(row.endsAt)}
             </TableCell>
-            <TableCell className="font-mono tabular-nums">
+            <TableCell label="Duração" className="font-mono tabular-nums">
               {minutesToTime(row.duration)}
             </TableCell>
-            <TableCell className="font-mono tabular-nums">
+            <TableCell label="Trabalhadas" className="font-mono tabular-nums">
               {minutesToTime(row.worked)}
             </TableCell>
-            <TableCell className="font-mono tabular-nums">
+            <TableCell label="À disposição" className="font-mono tabular-nums">
               {minutesToTime(row.available)}
             </TableCell>
-            <TableCell className="max-w-80 whitespace-normal">
+            <TableCell
+              label="Observações"
+              className="max-w-80 whitespace-normal"
+            >
               {getNotices(row, canEdit).map((notice) => (
                 <span key={notice} className="block">
                   {notice}
@@ -115,7 +118,7 @@ export const PeriodsTable = ({
               {row.note && <span className="block">{row.note}</span>}
             </TableCell>
             {canEdit && (
-              <TableCell>
+              <TableCell corner>
                 <div className="flex justify-end gap-1">
                   {row.closed ? (
                     <Badge variant="outline">Fechado</Badge>

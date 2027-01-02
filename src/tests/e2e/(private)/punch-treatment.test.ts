@@ -45,7 +45,7 @@ test.describe('Punch treatment', () => {
     }
 
     let sheet = await openSheet()
-    await expect(sheet.getByLabel('Data')).toHaveValue(DATE)
+    await expect(sheet.getByLabel('Data')).toHaveValue('05/02/2024')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(sheet.getByText('Informe o horário')).toBeVisible()
     await expect(sheet.getByLabel('Horário')).toBeFocused()
@@ -61,7 +61,7 @@ test.describe('Punch treatment', () => {
     ).toHaveCount(0)
     await page.getByRole('option', { name: 'Esquecimento' }).click()
     await sheet.getByRole('button', { name: 'Salvar' }).click()
-    await expect(page.getByText('Batida salva com sucesso!')).toBeVisible()
+    await expect(page.getByText('Batida das 08:00 incluída.')).toBeVisible()
     const punches = sheet.getByRole('list', { name: 'Batidas do dia' })
     await expect(punches.getByRole('listitem')).toHaveCount(2)
     await expect(punches.getByText('Esquecimento')).toBeVisible()

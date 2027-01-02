@@ -203,7 +203,7 @@ export const PunchesStep = ({
   return (
     <StepSection
       title="Batidas e justificativas a conferir"
-      description="Veja o que chamou a atenção nas batidas e nas justificativas do período. Tudo aqui é opcional: a importação segue sem nenhuma escolha."
+      description="Tudo aqui é opcional: a importação segue sem nenhuma escolha."
       active={active}
       focusOnActive={focusOnActive}
       footer={
@@ -242,10 +242,8 @@ export const PunchesStep = ({
               Possíveis falhas do relógio
             </h3>
             <p className="max-w-prose text-muted-foreground">
-              Nestes horários o relógio não registrou ninguém, e vários
-              funcionários tiveram batidas incluídas. Se o relógio falhou,
-              escolha o motivo certo. É só uma suspeita: confirme antes de
-              trocar.
+              O relógio não registrou ninguém nestes horários. Se ele falhou,
+              troque o motivo.
             </p>
             <MissingRecord
               message="Não encontrou o motivo?"

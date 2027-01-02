@@ -17,10 +17,7 @@ const ImportSettings = async () => {
   return (
     <>
       <Header title="Importação" parent={SETTINGS_PARENT} />
-      <SettingsPage
-        title="Importação"
-        description="Traz do sistema de ponto anterior o que o relógio não guarda, na migração para o Easy Ponto: os dados dos funcionários, as escalas, as batidas incluídas e desconsideradas à mão e as justificativas. Os saldos são calculados pelo Easy Ponto, nunca importados."
-      >
+      <SettingsPage title="Importação">
         {hasDevice ? (
           <ReportImport
             shiftPatterns={shiftPatterns}

@@ -1,7 +1,7 @@
 import Form from 'next/form'
 
-import { Button } from '@/app/components/ui/shadcn/button'
-import { Input } from '@/app/components/ui/shadcn/input'
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
+import { FilterButton } from '@/app/components/ui/custom/filter-button'
 import { Label } from '@/app/components/ui/shadcn/label'
 import type { TScheduleReportPeriod } from '@/models/schedule-report/types'
 
@@ -30,29 +30,27 @@ export const PeriodFilter = ({
       )}
       <div className="grid gap-2">
         <Label htmlFor="de">Mês inicial</Label>
-        <Input
+        <FieldInput
           id="de"
           name="de"
           type="month"
           required
-          placeholder="aaaa-mm"
           defaultValue={period.initialMonth}
         />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="ate">Mês final</Label>
-        <Input
+        <FieldInput
           id="ate"
           name="ate"
           type="month"
           required
-          placeholder="aaaa-mm"
           defaultValue={period.finalMonth}
         />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="limite">Limite de folgas por dia</Label>
-        <Input
+        <FieldInput
           id="limite"
           name="limite"
           type="number"
@@ -62,9 +60,7 @@ export const PeriodFilter = ({
           defaultValue={period.limit ?? ''}
         />
       </div>
-      <Button type="submit" variant="outline">
-        Filtrar
-      </Button>
+      <FilterButton />
     </Form>
   )
 }

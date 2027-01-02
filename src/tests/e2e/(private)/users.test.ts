@@ -54,7 +54,7 @@ test.describe('Users', () => {
     await expect(variant).toContainText('Até 26h semanais')
     await expect(weeklyHours).toHaveValue('25:00')
     await expect(sheet.getByLabel('Data de nascimento')).toHaveValue(
-      '1998-04-10'
+      '10/04/1998'
     )
     await expect(payrollPositionActive).not.toBeChecked()
     await payrollPositionActive.click()

@@ -34,7 +34,7 @@ const getNote = ({
 }
 
 export const PreviewTable = ({ moves }: { moves: TRestPreviewMove[] }) => (
-  <Table aria-label="Prévia das folgas">
+  <Table stacked="narrow" aria-label="Prévia das folgas">
     <TableHeader>
       <TableRow>
         <TableHead>Funcionário</TableHead>
@@ -54,17 +54,20 @@ export const PreviewTable = ({ moves }: { moves: TRestPreviewMove[] }) => (
             <TableHead scope="row" className="font-normal whitespace-normal">
               {move.userName}
             </TableHead>
-            <TableCell className="tabular-nums">
+            <TableCell label="Folga da escala" className="tabular-nums">
               {formatDate(move.date)}
             </TableCell>
-            <TableCell className="tabular-nums">
+            <TableCell label="Nova folga" className="tabular-nums">
               {move.target ? (
                 formatDate(move.target)
               ) : (
                 <span className="text-destructive">Não movida</span>
               )}
             </TableCell>
-            <TableCell className="whitespace-normal text-muted-foreground">
+            <TableCell
+              label="Observação"
+              className="whitespace-normal text-muted-foreground"
+            >
               {getNote(move)}
             </TableCell>
           </TableRow>

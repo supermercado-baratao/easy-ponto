@@ -31,11 +31,10 @@ export const MySignatures = ({
       Assinatura do espelho de ponto
     </h3>
     <p className="text-sm text-muted-foreground">
-      Confira o espelho de cada mês enviado pelo RH e diga se concorda com ele.
-      A resposta guarda o momento, o endereço IP e o navegador de onde você
-      respondeu, e vale como a sua assinatura.
+      Baixe o espelho, confira e responda se concorda. A resposta vale como a
+      sua assinatura e guarda a data, o endereço IP e o navegador usados.
     </p>
-    <Table aria-labelledby={MY_SIGNATURES_TITLE_ID}>
+    <Table aria-labelledby={MY_SIGNATURES_TITLE_ID} stacked="narrow">
       <TableHeader>
         <TableRow>
           <TableHead>Mês</TableHead>
@@ -48,7 +47,7 @@ export const MySignatures = ({
       <TableBody>
         {signatures.map(({ month, label, status, hash, answer }) => (
           <TableRow key={month}>
-            <TableHead scope="row" className="font-normal">
+            <TableHead scope="row" className="font-medium">
               {label}
             </TableHead>
             <TableCell className="whitespace-normal">
@@ -68,7 +67,7 @@ export const MySignatures = ({
               )}
             </TableCell>
             <TableCell>
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className="flex flex-wrap gap-2 sm:justify-end">
                 <TimeSheetButton
                   month={month}
                   label="Baixar"

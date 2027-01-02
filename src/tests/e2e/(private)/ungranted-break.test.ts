@@ -47,9 +47,7 @@ test.describe('Ungranted break', () => {
     )
     const table = page.getByRole('table', { name: 'Registros de ponto' })
     const menu = page.getByRole('button', { name: 'Ações de 06/02/2024' })
-    const preAssignedCells = table.getByRole('cell', {
-      name: '(intervalo pré-assinalado)'
-    })
+    const preAssignedCells = table.getByText('(intervalo pré-assinalado)')
     const note = table.getByText('Intervalo não concedido')
     await expect(preAssignedCells).toHaveCount(2)
 

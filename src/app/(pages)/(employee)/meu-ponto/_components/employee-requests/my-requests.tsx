@@ -39,11 +39,11 @@ export const MyRequests = ({
     {requests.length === 0 ? (
       <p className="text-sm text-muted-foreground">
         {canRequest
-          ? 'Para pedir a inclusão de uma batida esquecida, justificar uma ausência ou trocar uma folga, use o menu do dia nos registros do mês.'
+          ? 'Esqueceu uma batida ou precisa justificar uma ausência? Use o menu (…) do dia, nos registros do mês.'
           : 'Nenhuma solicitação enviada.'}
       </p>
     ) : (
-      <Table aria-labelledby={MY_REQUESTS_TITLE_ID}>
+      <Table aria-labelledby={MY_REQUESTS_TITLE_ID} stacked="narrow">
         <TableHeader>
           <TableRow>
             <TableHead>Solicitação</TableHead>
@@ -73,31 +73,33 @@ export const MyRequests = ({
                   </span>
                 )}
               </TableHead>
-              <TableCell>{request.createdAt}</TableCell>
-              <TableCell className="whitespace-normal">
-                <EmployeeRequestStatusBadge status={request.status} />
-                {request.review && (
-                  <span className="mt-1 block text-muted-foreground">
-                    {[request.review.reviewerName, request.review.reviewedAt]
-                      .filter(Boolean)
-                      .join(', ')}
-                    {request.review.note && (
-                      <span className="block">
-                        Motivo: {request.review.note}
-                      </span>
-                    )}
-                  </span>
-                )}
+              <TableCell label="Enviada em">{request.createdAt}</TableCell>
+              <TableCell label="Situação" className="whitespace-normal">
+                <div>
+                  <EmployeeRequestStatusBadge status={request.status} />
+                  {request.review && (
+                    <span className="mt-1 block text-muted-foreground">
+                      {[request.review.reviewerName, request.review.reviewedAt]
+                        .filter(Boolean)
+                        .join(', ')}
+                      {request.review.note && (
+                        <span className="block">
+                          Motivo: {request.review.note}
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </div>
               </TableCell>
               <TableCell>
-                <div className="flex justify-end">
-                  {request.status === 'pending' && (
+                {request.status === 'pending' && (
+                  <div className="flex justify-end">
                     <CancelRequestButton
                       id={request.id}
                       subject={request.subject}
                     />
-                  )}
-                </div>
+                  </div>
+                )}
               </TableCell>
             </TableRow>
           ))}

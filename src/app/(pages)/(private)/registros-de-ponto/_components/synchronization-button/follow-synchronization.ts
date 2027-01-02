@@ -2,6 +2,7 @@ import { toast } from 'sonner'
 
 import type { TDeviceOption } from '@/app/components/blocks/device-command/types'
 import { showActionError } from '@/app/utils/action-error'
+import type { TPunchRecordPeriod } from '@/models/punch-record/types'
 import {
   REQUEST_POLL_INTERVAL_SECONDS,
   REQUEST_START_TIMEOUT_SECONDS,
@@ -23,9 +24,28 @@ const formatSavedRecords = (count: number): string => {
   return count === 1 ? '1 batida nova.' : `${count} batidas novas.`
 }
 
+const byDate = (a: string, b: string): number => a.localeCompare(b)
+
+const getPunchPeriod = (
+  runs: TSynchronizationProgress
+): TPunchRecordPeriod | null => {
+  const periods = runs.flatMap(({ punchPeriod }) => punchPeriod ?? [])
+  if (periods.length === 0) return null
+  return {
+    initialDate: periods
+      .map(({ initialDate }) => initialDate)
+      .toSorted(byDate)[0],
+    finalDate: periods
+      .map(({ finalDate }) => finalDate)
+      .toSorted(byDate)
+      .at(-1)!
+  }
+}
+
 const showResults = (
   runs: TSynchronizationProgress,
-  devices: TDeviceOption[]
+  devices: TDeviceOption[],
+  onShowPeriod: (period: TPunchRecordPeriod) => void
 ): void => {
   const getPrefix = (id: string | null): string => {
     const name = devices.find((device) => device.id === id)?.name
@@ -33,7 +53,12 @@ const showResults = (
   }
   const succeeded = runs.filter(({ status }) => status === 'succeeded')
   if (succeeded.length > 0) {
+    const period = getPunchPeriod(succeeded)
     toast.success('Sincronização concluída!', {
+      // The page may show other days, so the new punches would stay out of sight (#361)
+      action: period
+        ? { label: 'Ver batidas', onClick: (): void => onShowPeriod(period) }
+        : undefined,
       description: succeeded
         .map(
           ({ deviceId, savedRecords }) =>
@@ -56,8 +81,11 @@ const showResults = (
 // that doesn't answer takes minutes
 export const followSynchronization = async ({
   requestId,
-  devices
-}: TSynchronizationRequested): Promise<void> => {
+  devices,
+  onShowPeriod
+}: TSynchronizationRequested & {
+  onShowPeriod: (period: TPunchRecordPeriod) => void
+}): Promise<void> => {
   const requestedAt = Date.now()
   let changedAt = requestedAt
   let progress = ''
@@ -74,11 +102,11 @@ export const followSynchronization = async ({
     if (isRunning || current !== progress) changedAt = Date.now()
     progress = current
     if (!isRunning && runs.length >= devices.length) {
-      showResults(runs, devices)
+      showResults(runs, devices, onShowPeriod)
       return
     }
     if (!isRunning && getElapsed(changedAt) > REQUEST_START_TIMEOUT_SECONDS) {
-      showResults(runs, devices)
+      showResults(runs, devices, onShowPeriod)
       const unread = devices.filter(({ id }) =>
         runs.every(({ deviceId }) => deviceId !== id)
       )

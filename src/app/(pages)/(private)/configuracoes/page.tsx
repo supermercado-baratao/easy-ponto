@@ -1,4 +1,5 @@
 import { Header } from '@/app/components/blocks/header'
+import { Disclosure } from '@/app/components/ui/custom/disclosure'
 import {
   SettingsPage,
   SettingsSection
@@ -35,9 +36,16 @@ const Settings = async () => {
         }
       >
         {missingSteps.length > 0 && <SetupSteps missingSteps={missingSteps} />}
-        <SettingsSection title="Seções">
-          <SectionSummaries summaries={summaries} />
-        </SettingsSection>
+        {/* The steps are what matters until they are done, and the summaries would only repeat them (#361) */}
+        {missingSteps.length > 0 ? (
+          <Disclosure title="Todas as seções">
+            <SectionSummaries summaries={summaries} />
+          </Disclosure>
+        ) : (
+          <SettingsSection title="Seções">
+            <SectionSummaries summaries={summaries} />
+          </SettingsSection>
+        )}
       </SettingsPage>
     </>
   )

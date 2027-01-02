@@ -41,7 +41,7 @@ export const StepsNav = ({
                 <Button
                   type="button"
                   variant="link"
-                  className="h-auto p-0 font-normal text-muted-foreground underline"
+                  className="h-auto p-0 font-normal text-muted-foreground underline pointer-coarse:h-auto"
                   disabled={disabled}
                   onClick={() => onSelect(key)}
                 >

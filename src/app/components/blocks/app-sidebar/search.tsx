@@ -27,7 +27,8 @@ export const Search = () => {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat || event.key.toLowerCase() !== 'k') return
+      // The browser's autofill dispatches a keydown without a `key`
+      if (event.repeat || event.key?.toLowerCase() !== 'k') return
       if (!event.ctrlKey && !event.metaKey) return
       event.preventDefault()
       setOpen((open) => !open)

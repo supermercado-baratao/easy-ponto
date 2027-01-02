@@ -44,6 +44,7 @@ import type {
   TShiftPatternWithVersions,
   UserGroup
 } from '@/infra/database/types'
+import { dayjs } from '@/infra/dayjs'
 import {
   getRotationStageCount,
   listFirstWeekDaysOff
@@ -72,11 +73,23 @@ const NO_FILTERS: TUsersFilterValues = {
 const formatCount = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`
 
-const getSavedMessage = (created: number, closed: number): string => {
+// The date shows a start left on its default by mistake (#361)
+const getSavedMessage = ({
+  created,
+  closed,
+  name = '1 funcionário',
+  startDate
+}: {
+  created: number
+  closed: number
+  name?: string
+  startDate: string
+}): string => {
+  const since = `a escala desde ${dayjs(startDate).format('DD/MM/YYYY')}`
   const message =
     created === 1
-      ? '1 funcionário vinculado à escala'
-      : `${created} funcionários vinculados à escala`
+      ? `${name} segue ${since}`
+      : `${created} funcionários seguem ${since}`
   if (closed === 0) return `${message}!`
   return closed === 1
     ? `${message}, e 1 vínculo encerrado!`
@@ -153,7 +166,16 @@ export const LinkEmployeesForm = ({
         refusedReference.current?.focus()
         return
       }
-      toast.success(getSavedMessage(state.data.created, state.data.closed))
+      toast.success(
+        getSavedMessage({
+          ...state.data,
+          name:
+            selected.length === 1
+              ? users.find(({ id }) => id === selected[0])?.name
+              : undefined,
+          startDate
+        })
+      )
       onSaved()
       return
     }

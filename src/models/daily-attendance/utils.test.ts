@@ -354,27 +354,30 @@ describe('getDailyAttendance', () => {
 const row = (
   name: string,
   situation: TDailyAttendanceRow['situation'],
-  late = false
-): Pick<TDailyAttendanceRow, 'user' | 'situation' | 'late'> => ({
+  late = false,
+  earlyLeave = 0
+): Pick<TDailyAttendanceRow, 'user' | 'situation' | 'late' | 'earlyLeave'> => ({
   user: { id: name, name, pis: name, position: null },
   situation,
-  late
+  late,
+  earlyLeave
 })
 
 describe('countAttendanceFilters', () => {
-  test('Counts each situation in order and the late ones apart, leaving out the empty ones', () => {
+  test('Counts each situation in order and the late and early ones apart, leaving out the empty ones', () => {
     expect(
       countAttendanceFilters([
         row('Ana', 'absent'),
         row('Bruno', 'working', true),
         row('Carla', 'working'),
-        row('Davi', 'finished', true)
+        row('Davi', 'finished', true, 30)
       ])
     ).toEqual([
       { filter: 'working', count: 2 },
       { filter: 'finished', count: 1 },
       { filter: 'absent', count: 1 },
-      { filter: 'late', count: 2 }
+      { filter: 'late', count: 2 },
+      { filter: 'early-leave', count: 1 }
     ])
   })
 })

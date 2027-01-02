@@ -62,7 +62,7 @@ export const MainContent = ({
             >
               Funcionários do mês
             </h2>
-            <Table aria-labelledby={TABLE_TITLE_ID}>
+            <Table stacked="narrow" aria-labelledby={TABLE_TITLE_ID}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Funcionário</TableHead>
@@ -82,11 +82,14 @@ export const MainContent = ({
                         </span>
                       )}
                     </TableHead>
-                    <TableCell>
+                    <TableCell label="Situação">
                       <TimeSheetSignatureStatusBadge status={status} />
                     </TableCell>
-                    <TableCell>{sent}</TableCell>
-                    <TableCell className="whitespace-normal">
+                    <TableCell label="Enviado">{sent}</TableCell>
+                    <TableCell
+                      label="Última resposta"
+                      className="whitespace-normal"
+                    >
                       {answer ? (
                         <>
                           {answer.agreed ? 'Concordou' : 'Discordou'} em{' '}

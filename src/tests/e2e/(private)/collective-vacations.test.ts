@@ -103,7 +103,7 @@ test.describe('Collective vacations', () => {
     await expect(sheet.getByRole('group', { name: 'Prévia' })).toBeFocused()
 
     await sheet.getByRole('button', { name: 'Voltar' }).click()
-    await expect(sheet.getByLabel('Data inicial')).toHaveValue('2033-07-05')
+    await expect(sheet.getByLabel('Data inicial')).toHaveValue('05/07/2033')
     await expect(sheet.getByLabel('Data inicial')).toBeFocused()
     await sheet.getByRole('button', { name: 'Ver prévia' }).click()
     await sheet.getByRole('button', { name: 'Salvar' }).click()

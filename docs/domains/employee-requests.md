@@ -7,7 +7,7 @@ Code: `src/models/employee-request/`, the day menu and "Minhas solicitações" o
 - The employee asks in `/meu-ponto`, from the day menu the page passes to the punch records table:
   - "Solicitar inclusão de batida": a time on a day up to now and a punch reason that allows the inclusion, whose name the request copies, since the punch keeps the reason's text.
   - "Justificar ausência": whole days of a justification type marked `requestable`.
-  - "Solicitar troca de folga" (`rest-swap`, #228): on a day off still to come, the workday to rest on instead, with a required note, the reason, since the swap changes the plan of the company.
+  - "Solicitar troca de folga" (`rest-swap`, #228): on a day off still to come, in its menu or in the button of the page, which lists the ones that can be swapped (#361), the workday to rest on instead, with a required note, the reason, since the swap changes the plan of the company.
 - The other two take an optional note.
 - No attachment is ever saved, not even the medical certificate, since it is health data (LGPD, art. 11): the employee hands it to the company as before.
 - The actions take the company and the employee from the session, never from the client. "Minhas solicitações" shows only the employee's own, where a pending one can be cancelled; another employee's request is reported as missing.
@@ -16,7 +16,7 @@ Code: `src/models/employee-request/`, the day menu and "Minhas solicitações" o
 ## Rest swaps
 
 - The page offers only the days that can be swapped. A swap is refused, on creation and on approval, on a day up to today or past the end of the next month, in a closed hours bank period, on a day held by an adjustment other than a rest rule's (the rule generates its own again from the manual ones), on a holiday, on a day off that isn't an `off` day of the schedule or has no usual workday of a link to take, and on a new day that isn't a `work` day.
-- A pending swap shows, without blocking, what approving it breaks: the months of the two days are planned with and without it, and only the new breaks count (the restrictions between employees, the weekly and Sunday rests, the limits of the regime over the employee's days and the limits of the contract), labeled like the pending items.
+- A pending swap shows, without blocking, what approving it breaks: the months of the two days are planned with and without it, and only the new breaks count (the restrictions between employees, the weekly and Sunday rests, the limits of the regime over the employee's days and the limits of the contract), labeled like the pending items. Approving a request with warnings asks for a confirmation.
 - The day of an approved swap shows its note in `/calendario` ("Troca de folga") and in the day menu of `/registros-de-ponto` ("Ver troca de folga").
 
 ## Reviewing

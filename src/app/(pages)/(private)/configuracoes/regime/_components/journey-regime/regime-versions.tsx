@@ -45,6 +45,10 @@ export const RegimeVersions = ({
 }) => {
   const percentages = getPolicyPercentages(overtimeBands, versions)
   const versionInEffect = selectRegimeVersionInEffect(versions, today)
+  const otherVersions = versions.map((version) => ({
+    label: `A partir de ${formatStartDate(version)}`,
+    values: toFormValues(version)
+  }))
   const hasManyVersions = versions.length > 1
 
   return (
@@ -61,12 +65,13 @@ export const RegimeVersions = ({
               startDate: today
             }}
             percentages={percentages}
+            otherVersions={otherVersions}
           />
         )
       }
     >
       <div className="@container">
-        <Table aria-label="Versões do regime de jornada">
+        <Table stacked="wide" aria-label="Versões do regime de jornada">
           <TableHeader>
             <TableRow>
               <TableHead>A partir de</TableHead>
@@ -92,26 +97,35 @@ export const RegimeVersions = ({
                       <span className="text-muted-foreground">{` · ${status}`}</span>
                     )}
                   </TableHead>
-                  <TableCell className="font-mono tabular-nums">
+                  <TableCell
+                    label="Limite diário"
+                    className="font-mono tabular-nums"
+                  >
                     {minutesToTime(version.dailyLimit)}
                   </TableCell>
-                  <TableCell className="font-mono tabular-nums">
+                  <TableCell
+                    label="Limite semanal"
+                    className="font-mono tabular-nums"
+                  >
                     {minutesToTime(version.weeklyLimit)}
                   </TableCell>
-                  <TableCell className="tabular-nums">
+                  <TableCell label="Descansos" className="tabular-nums">
                     {formatWeeklyRests(version)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell label="Hora extra">
                     {formatOvertimeDestination(version, percentages)}
                   </TableCell>
-                  <TableCell>{formatHoursBank(version)}</TableCell>
-                  <TableCell>
+                  <TableCell label="Banco de horas">
+                    {formatHoursBank(version)}
+                  </TableCell>
+                  <TableCell corner>
                     <div className="flex justify-end gap-1">
                       <RegimeVersionSheet
                         label={`Editar a versão de ${startDate}`}
                         description={`Versão de ${startDate}.`}
                         defaultValues={toFormValues(version)}
                         percentages={percentages}
+                        otherVersions={otherVersions}
                       />
                       {hasManyVersions && (
                         <RemoveVersionButton

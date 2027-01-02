@@ -262,7 +262,7 @@ describe('createSchema with the end of the pattern', () => {
     expect(getIssues({ ...DAY_TIMES, endDate: '2025-12-31' })).toEqual([
       {
         path: 'startDate',
-        message: 'A versão deve começar até o fim da escala'
+        message: 'O início deve ser antes do fim da escala'
       }
     ])
   })

@@ -366,6 +366,29 @@ export const punchRecordRepository = {
       .groupBy(punchRecords.userId),
 
   // The disregarded punches are records too, so they count for how long the records are kept (#170)
+  // The punches a synchronization saved, told by when they were saved
+  findDatetimeRangeSavedSince: async ({
+    companyId,
+    since
+  }: {
+    companyId: string
+    since: Date
+  }): Promise<{ first: Date | null; last: Date | null }> => {
+    const [range] = await database
+      .select({
+        first: min(punchRecords.datetime),
+        last: max(punchRecords.datetime)
+      })
+      .from(punchRecords)
+      .where(
+        and(
+          eq(punchRecords.companyId, companyId),
+          eq(punchRecords.origin, 'device'),
+          gte(punchRecords.createdAt, since)
+        )
+      )
+    return range
+  },
   findDatetimeRangesByCompanyId: async (
     companyId: string
   ): Promise<

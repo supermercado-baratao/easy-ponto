@@ -88,6 +88,7 @@ import { importFileSchema } from '../schema'
 import type {
   TCheckedPunch,
   TCodeResolutions,
+  TCodeUse,
   TFileReview,
   TFileSynchronizationParams,
   TImportReview,
@@ -147,8 +148,33 @@ type TResolvedCodes = {
   typesByCode: Map<string, Pick<JustificationType, 'id'>>
   codeMappings: TInputData<JustificationCodeMapping>[]
   unknownCodes: string[]
-  types: Pick<JustificationType, 'id' | 'name'>[]
+  types: Pick<JustificationType, 'id' | 'name' | 'effect'>[]
 }
+
+const MAX_CODE_EXAMPLES = 3
+
+const countCodeUses = (
+  justifications: {
+    userName: string
+    code: string
+    startDate: string
+    endDate: string
+  }[],
+  codes: string[]
+): Record<string, TCodeUse> =>
+  Object.fromEntries(
+    codes.map((code) => {
+      const days = justifications
+        .filter((justification) => justification.code === code)
+        .flatMap(({ userName, ...period }) =>
+          listDates(period).map((date) => ({ name: userName, date }))
+        )
+      return [
+        code,
+        { days: days.length, examples: days.slice(0, MAX_CODE_EXAMPLES) }
+      ]
+    })
+  )
 
 // A code is resolved by the user's choice in this import, then by the choice of an earlier one,
 // then by a type named like the code. The choices are saved, so each code is asked only once (#98)
@@ -203,7 +229,7 @@ const resolveCodes = async ({
     typesByCode,
     codeMappings,
     unknownCodes,
-    types: savedTypes.map(({ id, name }) => ({ id, name }))
+    types: savedTypes.map(({ id, name, effect }) => ({ id, name, effect }))
   }
 }
 
@@ -1161,6 +1187,7 @@ const planImport = async ({
   }
   const unresolved: TUnresolvedImport = {
     unknownCodes: codes.unknownCodes,
+    codeUses: countCodeUses(reportJustifications, codes.unknownCodes),
     types: codes.types,
     unknownMotives: punchReasons.unknownMotives,
     reasons: punchReasons.reasons.map(({ id, name, inclusion, disregard }) => ({

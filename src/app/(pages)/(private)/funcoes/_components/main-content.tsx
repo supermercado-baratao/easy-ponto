@@ -22,7 +22,7 @@ export const MainContent = ({
   <>
     <Header title="Funções">
       {canEdit && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {missingPositions.length > 0 && (
             <AddPayrollPositionsButton positions={missingPositions} />
           )}

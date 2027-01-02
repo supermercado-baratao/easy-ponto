@@ -82,6 +82,7 @@ const find = async (
         scheduledPairs,
         day,
         justifications: dayJustifications,
+        alertLimits: rules.journeyRules,
         ...getDailyAttendance({
           journey: day.journey,
           scheduledPairs,

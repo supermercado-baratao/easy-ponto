@@ -3,6 +3,7 @@
 import { TriangleAlert, UploadIcon } from 'lucide-react'
 import { useId, useRef } from 'react'
 
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
 import { PendingContent } from '@/app/components/ui/custom/pending-content'
 import { SettingsRow } from '@/app/components/ui/custom/settings'
 import {
@@ -11,7 +12,6 @@ import {
   AlertTitle
 } from '@/app/components/ui/shadcn/alert'
 import { Button } from '@/app/components/ui/shadcn/button'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { showActionError } from '@/app/utils/action-error'
 import type { TFileReview } from '@/models/synchronization/types'
 import { ReportFileTooLargeError } from '@/models/time-card-report/errors'
@@ -97,7 +97,7 @@ export const FileStep = ({
               {result ? 'Escolher outro relatório' : 'Escolher relatório'}
             </PendingContent>
           </Button>
-          <Input
+          <FieldInput
             ref={inputReference}
             type="file"
             name="file"

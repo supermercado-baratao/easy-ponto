@@ -5,11 +5,26 @@ import { cn } from 'cn'
 import { XIcon } from 'lucide-react'
 import * as React from 'react'
 
+import {
+  DiscardConfirmation,
+  DiscardGuardProvider,
+  useDiscardGuard,
+  useDiscardGuardPopup
+} from '@/app/components/ui/custom/discard-guard'
 import { Button } from '@/app/components/ui/shadcn/button'
 
-const Sheet = ({ ...props }: SheetPrimitive.Root.Props) => (
-  <SheetPrimitive.Root data-slot="sheet" {...props} />
-)
+const Sheet = ({
+  onOpenChange,
+  actionsRef,
+  ...props
+}: SheetPrimitive.Root.Props) => {
+  const { guard, rootProps } = useDiscardGuard({ onOpenChange, actionsRef })
+  return (
+    <DiscardGuardProvider value={guard}>
+      <SheetPrimitive.Root data-slot="sheet" {...props} {...rootProps} />
+    </DiscardGuardProvider>
+  )
+}
 
 const SheetTrigger = ({ ...props }: SheetPrimitive.Trigger.Props) => (
   <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />
@@ -46,37 +61,42 @@ const SheetContent = ({
 }: SheetPrimitive.Popup.Props & {
   side?: 'top' | 'right' | 'bottom' | 'left'
   showCloseButton?: boolean
-}) => (
-  <SheetPortal>
-    <SheetOverlay />
-    <SheetPrimitive.Popup
-      data-slot="sheet-content"
-      data-side={side}
-      className={cn(
-        'fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-10 data-[side=bottom]:data-starting-style:translate-y-10 data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-10 data-[side=left]:data-starting-style:-translate-x-10 data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-10 data-[side=right]:data-starting-style:translate-x-10 data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-10 data-[side=top]:data-starting-style:-translate-y-10 data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm',
-        className
-      )}
-      {...props}
-    >
-      {children}
-      {showCloseButton && (
-        <SheetPrimitive.Close
-          data-slot="sheet-close"
-          render={
-            <Button
-              variant="ghost"
-              className="absolute top-3 right-3"
-              size="icon-sm"
-            />
-          }
-        >
-          <XIcon />
-          <span className="sr-only">Fechar</span>
-        </SheetPrimitive.Close>
-      )}
-    </SheetPrimitive.Popup>
-  </SheetPortal>
-)
+}) => {
+  const guardProps = useDiscardGuardPopup()
+  return (
+    <SheetPortal>
+      <SheetOverlay />
+      <SheetPrimitive.Popup
+        {...guardProps}
+        data-slot="sheet-content"
+        data-side={side}
+        className={cn(
+          'fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-10 data-[side=bottom]:data-starting-style:translate-y-10 data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-10 data-[side=left]:data-starting-style:-translate-x-10 data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-10 data-[side=right]:data-starting-style:translate-x-10 data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-10 data-[side=top]:data-starting-style:-translate-y-10 data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm',
+          className
+        )}
+        {...props}
+      >
+        {children}
+        <DiscardConfirmation />
+        {showCloseButton && (
+          <SheetPrimitive.Close
+            data-slot="sheet-close"
+            render={
+              <Button
+                variant="ghost"
+                className="absolute top-3 right-3"
+                size="icon-sm"
+              />
+            }
+          >
+            <XIcon />
+            <span className="sr-only">Fechar</span>
+          </SheetPrimitive.Close>
+        )}
+      </SheetPrimitive.Popup>
+    </SheetPortal>
+  )
+}
 
 const SheetHeader = ({ className, ...props }: React.ComponentProps<'div'>) => (
   <div

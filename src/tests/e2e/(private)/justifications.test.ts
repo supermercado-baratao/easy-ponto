@@ -94,8 +94,7 @@ test.describe('Justifications', () => {
       table.getByRole('row', { name: 'Declaração de horas' }).locator('th, td')
     ).toHaveText([
       'Declaração de horasHoras na Justiça como testemunha.',
-      'Abona',
-      'Licença remunerada',
+      'AbonaFérias: licença remunerada',
       'Conta como ausência',
       'Liberado',
       ''
@@ -129,7 +128,7 @@ test.describe('Justifications', () => {
       name: 'Justificar ausência'
     })
     await expect(createSheet.getByLabel('Data inicial')).toHaveValue(
-      '2025-10-06'
+      '06/10/2025'
     )
     await createSheet.getByRole('combobox', { name: 'Tipo' }).click()
     await page.getByRole('option', { name: 'Declaração de horas' }).click()
@@ -150,6 +149,7 @@ test.describe('Justifications', () => {
     await page.getByRole('menuitem', { name: 'Justificar' }).click()
     await createSheet.getByRole('combobox', { name: 'Tipo' }).click()
     await page.getByRole('option', { name: 'Declaração de horas' }).click()
+    await createSheet.getByRole('checkbox', { name: 'Só parte do dia' }).click()
     await createSheet.getByLabel('Horário de início').fill('14:00')
     await createSheet.getByLabel('Horário de fim').fill('15:40')
     await createSheet.getByRole('button', { name: 'Salvar' }).click()
@@ -169,6 +169,7 @@ test.describe('Justifications', () => {
       name: 'Editar justificativa'
     })
     await editSheet.getByLabel('Data final').fill('2025-10-06')
+    await editSheet.getByRole('checkbox', { name: 'Só parte do dia' }).click()
     await editSheet.getByLabel('Horário de início').fill('14:00')
     await editSheet.getByLabel('Horário de fim').fill('15:40')
     await editSheet.getByLabel('Observação').fill('Testemunha em audiência')

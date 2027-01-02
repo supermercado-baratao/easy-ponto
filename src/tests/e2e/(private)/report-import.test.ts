@@ -14,6 +14,7 @@ import { userModel } from '@/models/user/model'
 import { deviceUsers } from '@/tests/_mocks/device-users'
 import { TEST_ACTOR } from '@/tests/_utils/audit'
 import { SIGNED_OUT_STORAGE_STATE } from '@/tests/_utils/e2e-auth'
+import { openDisclosures } from '@/tests/_utils/e2e-disclosures'
 import {
   createDayRow,
   createEmployee,
@@ -147,6 +148,8 @@ const continueTo = async (page: Page, title: string): Promise<void> => {
   await expect(
     page.getByRole('heading', { name: title, exact: true })
   ).toBeFocused()
+  // The groups with nothing to check start closed
+  if (title === 'Escalas') await openDisclosures(page.locator('main'))
 }
 
 test.describe('Report import', () => {
@@ -179,7 +182,7 @@ test.describe('Report import', () => {
     const own = current.getByRole('combobox', { name: linked.name })
     await own.click()
     await page
-      .getByRole('option', { name: 'Escolher uma escala do app' })
+      .getByRole('option', { name: 'Escolher uma escala cadastrada' })
       .click()
     await employees.click()
     await page.getByRole('button', { name: 'Continuar' }).click()
@@ -195,10 +198,10 @@ test.describe('Report import', () => {
 
     const without = page.getByRole('region', { name: 'Grupo 2' })
     const choice = without.getByRole('combobox', { name: 'Escala do grupo' })
-    await expect(choice).toContainText('Criar com o horário do relatório')
+    await expect(choice).toContainText('Usar o horário do relatório')
     await choice.click()
     await page
-      .getByRole('option', { name: 'Escolher uma escala do app' })
+      .getByRole('option', { name: 'Escolher uma escala cadastrada' })
       .click()
     await page.getByRole('button', { name: 'Continuar' }).click()
     const pattern = without
@@ -225,7 +228,7 @@ test.describe('Report import', () => {
 
     await page.getByRole('button', { name: 'Importar', exact: true }).click()
     await expect(
-      page.getByText('Relatório importado com sucesso!')
+      page.getByRole('heading', { name: 'Relatório importado' })
     ).toBeVisible()
 
     const records = await punchRecordModel.findMany({ companyId })
@@ -263,7 +266,9 @@ test.describe('Report import', () => {
     )
     await continueTo(page, 'Cadastros')
     await page.getByRole('button', { name: 'Continuar' }).click()
-    await page.getByRole('combobox', { name: 'Bateu errado' }).click()
+    const motive = page.getByRole('combobox', { name: 'Bateu errado' })
+    await expect(motive).toBeFocused()
+    await motive.click()
     await page.getByRole('option', { name: 'Horário corrigido' }).click()
     await continueTo(page, 'Escalas')
 
@@ -299,7 +304,7 @@ test.describe('Report import', () => {
     await continueTo(page, 'Revisão')
     await page.getByRole('button', { name: 'Importar', exact: true }).click()
     await expect(
-      page.getByText('Relatório importado com sucesso!')
+      page.getByRole('heading', { name: 'Relatório importado' })
     ).toBeVisible()
 
     const links = await shiftAssignmentModel.findManyByUserId({
@@ -336,7 +341,9 @@ test.describe('Report import', () => {
     const reason = gap.getByRole('combobox', { name: 'Motivo das batidas' })
     await expect(reason).toContainText('Manter o motivo original')
     await reason.click()
-    await page.getByRole('option', { name: 'Falta de energia' }).click()
+    await page
+      .getByRole('option', { name: 'Problema no relógio de ponto' })
+      .click()
     await gap.getByText('Escolher quais batidas recebem o motivo').click()
     const kept = gap.getByRole('checkbox', { name: linked.name })
     await kept.click()
@@ -347,7 +354,7 @@ test.describe('Report import', () => {
       page.getByRole('heading', { name: 'Revisão', exact: true })
     ).toBeFocused()
     await page.getByRole('button', { name: 'Voltar' }).click()
-    await expect(reason).toContainText('Falta de energia')
+    await expect(reason).toContainText('Problema no relógio de ponto')
     await expect(kept).not.toBeChecked()
     await page.getByRole('button', { name: 'Revisar' }).click()
     await expect(
@@ -355,12 +362,14 @@ test.describe('Report import', () => {
     ).toBeVisible()
     await page.getByRole('button', { name: 'Importar', exact: true }).click()
     await expect(
-      page.getByText('Relatório importado com sucesso!')
+      page.getByRole('heading', { name: 'Relatório importado' })
     ).toBeVisible()
 
     const records = await punchRecordModel.findMany({ companyId })
     expect(
-      records.filter((record) => record.reason === 'Falta de energia')
+      records.filter(
+        (record) => record.reason === 'Problema no relógio de ponto'
+      )
     ).toHaveLength(5)
     expect(records.find((record) => record.userId === linkedId)?.reason).toBe(
       'Esquecimento'
@@ -388,7 +397,9 @@ test.describe('Report import', () => {
     await continueTo(page, 'Escalas')
     await continueTo(page, 'Batidas e justificativas a conferir')
     await page.getByRole('combobox', { name: 'Motivo das batidas' }).click()
-    await page.getByRole('option', { name: 'Falta de energia' }).click()
+    await page
+      .getByRole('option', { name: 'Problema no relógio de ponto' })
+      .click()
     await page.getByRole('button', { name: 'Revisar' }).click()
     await expect(
       page.getByText('6 batidas incluídas, 6 com o motivo que você escolheu')
@@ -508,7 +519,7 @@ test.describe('Report import', () => {
     await expect(page.getByText('1 correção deixada de fora')).toBeVisible()
     await page.getByRole('button', { name: 'Importar', exact: true }).click()
     await expect(
-      page.getByText('Relatório importado com sucesso!')
+      page.getByRole('heading', { name: 'Relatório importado' })
     ).toBeVisible()
 
     const saved = await justificationModel.findManyInPeriod({
@@ -535,7 +546,7 @@ test.describe('Report import', () => {
     const group = page.getByRole('region', { name: 'Grupo 1' })
     await group.getByRole('combobox', { name: 'Escala do grupo' }).click()
     await page
-      .getByRole('option', { name: 'Escolher uma escala do app' })
+      .getByRole('option', { name: 'Escolher uma escala cadastrada' })
       .click()
     const pattern = group
       .getByRole('combobox', { name: 'Escala', exact: true })
@@ -566,7 +577,7 @@ test.describe('Report import', () => {
     const group = page.getByRole('region', { name: 'Grupo 1' })
     await group.getByRole('combobox', { name: 'Escala do grupo' }).click()
     await page
-      .getByRole('option', { name: 'Criar com o horário do relatório' })
+      .getByRole('option', { name: 'Usar o horário do relatório' })
       .click()
     await expect(group.getByText('1 vínculo será removido')).toBeVisible()
     await continueTo(page, 'Revisão')
@@ -587,7 +598,7 @@ test.describe('Report import', () => {
     ).toBeFocused()
     await page.getByRole('button', { name: 'Importar', exact: true }).click()
     await expect(
-      page.getByText('Relatório importado com sucesso!')
+      page.getByRole('heading', { name: 'Relatório importado' })
     ).toBeVisible()
     expect(await findStartDates(companyId, linkedId)).toEqual(['2025-10-01'])
   })

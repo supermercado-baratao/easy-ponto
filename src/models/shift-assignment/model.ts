@@ -63,6 +63,7 @@ import {
 import type {
   TBulkAdjustmentData,
   TBulkAdjustmentPreview,
+  TDayWorker,
   TRotationMonth,
   TShiftAdjustmentRemoveParams,
   TShiftAdjustmentSaveData,
@@ -89,6 +90,7 @@ import {
   isInEffect,
   planBulkAdjustment,
   planEveClosings,
+  resolveDay,
   resolveDays,
   SHIFT_ADJUSTMENT_KIND_LABELS,
   type TAdjustmentConflict,
@@ -754,6 +756,48 @@ const findUserDays = async (
   })
 }
 
+// Who works on each date, by name. Only these dates are resolved, since the whole year is much more work
+const findWorkersByDate = async ({
+  companyId,
+  dates
+}: {
+  companyId: string
+  dates: string[]
+}): Promise<Record<string, TDayWorker[]>> => {
+  if (dates.length === 0) return {}
+  const sorted = dates.toSorted((a, b) => a.localeCompare(b))
+  const users = await userRepository.findManyByCompanyId(companyId)
+  const userIds = users.map(({ id }) => id)
+  const [assignments, adjustments, isHolidayOff] = await Promise.all([
+    shiftAssignmentRepository.findManyByUserIds(userIds),
+    shiftAssignmentRepository.findAdjustmentsByUserIds({
+      userIds,
+      initialDate: sorted[0],
+      finalDate: sorted.at(-1)!
+    }),
+    findHolidayOffCheck(companyId)
+  ])
+  const assignmentsByUserId = Map.groupBy(assignments, ({ userId }) => userId)
+  const adjustmentsByUserId = Map.groupBy(adjustments, ({ userId }) => userId)
+  const sortedUsers = users.toSorted((a, b) =>
+    a.name.localeCompare(b.name, 'pt-BR')
+  )
+  return Object.fromEntries(
+    sorted.map((date) => [
+      date,
+      sortedUsers.flatMap(({ id, name }) => {
+        const { kind, pairs } = resolveDay({
+          date,
+          assignments: assignmentsByUserId.get(id) ?? [],
+          adjustments: adjustmentsByUserId.get(id) ?? [],
+          isHolidayOff
+        })
+        return kind === 'work' ? { id, name, pairs } : []
+      })
+    ])
+  )
+}
+
 const findCompanyDays = async (
   params: TShiftAssignmentFindCompanyDaysParams
 ): Promise<TUserShiftDays[]> => {
@@ -878,6 +922,7 @@ const planAdjustments = async ({
 }: z.infer<typeof saveAdjustmentsSchema>): Promise<{
   plan: TBulkAdjustmentPlan<User>
   adjustments: ShiftAdjustment[]
+  toPreview: (plan: TBulkAdjustmentPlan<User>) => TBulkAdjustmentPreview
 }> => {
   const companyUsers = await userRepository.findManyByCompanyId(companyId)
   const companyIds = new Set(companyUsers.map(({ id }) => id))
@@ -918,25 +963,35 @@ const planAdjustments = async ({
       adjustment.date
     )
   }
-  return { plan, adjustments }
+  const toPreview = ({
+    users,
+    excluded
+  }: TBulkAdjustmentPlan<User>): TBulkAdjustmentPreview => ({
+    users: users.map(({ user: { id, name }, shiftAssignmentId }) => ({
+      id,
+      name,
+      pairs: resolveDay({
+        date: adjustment.date,
+        assignments: assignments.filter(({ userId }) => userId === id),
+        adjustments: [{ ...adjustment, shiftAssignmentId }],
+        isHolidayOff
+      }).pairs
+    })),
+    excluded: excluded.map(({ user: { id, name }, ...exclusion }) => ({
+      ...exclusion,
+      user: { id, name }
+    }))
+  })
+  return { plan, adjustments, toPreview }
 }
-
-const toBulkPreview = ({
-  users,
-  excluded
-}: TBulkAdjustmentPlan<User>): TBulkAdjustmentPreview => ({
-  users: users.map(({ user: { id, name } }) => ({ id, name })),
-  excluded: excluded.map(({ user: { id, name }, ...exclusion }) => ({
-    ...exclusion,
-    user: { id, name }
-  }))
-})
 
 const previewAdjustments = async (
   data: TBulkAdjustmentData
 ): Promise<TBulkAdjustmentPreview> => {
-  const { plan } = await planAdjustments(saveAdjustmentsSchema.parse(data))
-  return toBulkPreview(plan)
+  const { plan, toPreview } = await planAdjustments(
+    saveAdjustmentsSchema.parse(data)
+  )
+  return toPreview(plan)
 }
 
 // Planned again, since the days may have changed since the preview
@@ -946,7 +1001,7 @@ const saveAdjustments = async (
 ): Promise<TBulkAdjustmentPreview> => {
   const validData = saveAdjustmentsSchema.parse(data)
   const { companyId, adjustment } = validData
-  const { plan, adjustments } = await planAdjustments(validData)
+  const { plan, adjustments, toPreview } = await planAdjustments(validData)
   if (plan.users.length === 0) {
     throw new BulkAdjustmentEmptyError(
       `All of the ${validData.userIds.length} users were left out`
@@ -974,7 +1029,7 @@ const saveAdjustments = async (
       )
   )
   const savedIds = new Set(saved.map(({ userId }) => userId))
-  return toBulkPreview({
+  return toPreview({
     ...plan,
     users: plan.users.filter(({ user }) => savedIds.has(user.id))
   })
@@ -1274,6 +1329,7 @@ export const shiftAssignmentModel = {
   findHolidayOffCheck,
   findUserDays,
   findCompanyDays,
+  findWorkersByDate,
   findAdjustmentsByUserId,
   saveAdjustment,
   previewAdjustments,

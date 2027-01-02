@@ -59,7 +59,7 @@ export const RestRestrictionsTable = ({
   groups: TGroupOption[]
   canEdit: boolean
 }) => (
-  <Table aria-labelledby="rest-restrictions-title">
+  <Table stacked="narrow" aria-labelledby="rest-restrictions-title">
     <TableHeader>
       <TableRow>
         <TableHead>Restrição</TableHead>
@@ -80,18 +80,18 @@ export const RestRestrictionsTable = ({
             <TableHead scope="row" className="font-normal whitespace-normal">
               {label}
             </TableHead>
-            <TableCell>
+            <TableCell label="Tipo">
               {
                 REST_RESTRICTION_KIND_LABELS[
                   restriction.kind as TRestRestrictionKind
                 ]
               }
             </TableCell>
-            <TableCell>
+            <TableCell label="Nível">
               {LEVEL_LABELS[restriction.level as TRestConstraintLevel]}
             </TableCell>
             {canEdit && (
-              <TableCell>
+              <TableCell corner>
                 <div className="flex justify-end gap-1">
                   <RestRestrictionSheet
                     label={label}

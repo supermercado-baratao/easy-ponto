@@ -33,7 +33,10 @@ import {
   MAX_EASTER_OFFSET,
   MIN_EASTER_OFFSET
 } from '@/models/holiday/utils'
-import { HOLIDAY_SCHEDULES } from '@/models/journey-regime/utils'
+import {
+  HOLIDAY_SCHEDULES,
+  type THolidaySchedule
+} from '@/models/journey-regime/utils'
 
 import { save } from './actions'
 import type { THolidayFormState, THolidayFormValues } from './types'
@@ -48,8 +51,15 @@ const RECURRENCE_OPTIONS = HOLIDAY_RECURRENCES.map((recurrence) => ({
   label: RECURRENCE_LABELS[recurrence]
 }))
 
-const SCHEDULE_OPTIONS = [
-  { value: COMPANY_SCHEDULE, label: 'Regra da empresa' },
+const getScheduleOptions = (
+  companySchedule?: THolidaySchedule
+): { value: string; label: string }[] => [
+  {
+    value: COMPANY_SCHEDULE,
+    label: companySchedule
+      ? `Regra da empresa (${HOLIDAY_SCHEDULE_LABELS[companySchedule]})`
+      : 'Regra da empresa'
+  },
   ...HOLIDAY_SCHEDULES.map((schedule) => ({
     value: schedule,
     label: HOLIDAY_SCHEDULE_LABELS[schedule]
@@ -90,6 +100,7 @@ const getEasterPreview = (
 export const HolidayForm = ({
   year,
   splitsFromYear,
+  companySchedule,
   defaultValues,
   onSaved,
   renderFooter,
@@ -97,13 +108,27 @@ export const HolidayForm = ({
 }: {
   year: number
   splitsFromYear: boolean
+  // Known only for a saved holiday, whose date says the rule in effect
+  companySchedule?: THolidaySchedule
   defaultValues: THolidayFormValues
   onSaved: () => void
   renderFooter: (submitButton: ReactNode) => ReactNode
   className?: string
 }) => {
   const initialState: THolidayFormState = {}
-  const [state, formAction, pending] = useActionState(save, initialState)
+  const [state, formAction, pending] = useActionState(
+    async (
+      previousState: THolidayFormState,
+      formData: FormData
+    ): Promise<THolidayFormState> => {
+      const result = await save(previousState, formData)
+      // Not in the effect below: a change from a year on replaces the row, and this form leaves with it before the
+      // effect runs (#361)
+      if (result.success) toast.success('Feriado salvo com sucesso!')
+      return result
+    },
+    initialState
+  )
   const values = state.values ?? defaultValues
   const [recurrence, setRecurrence] = useState(values.recurrence ?? 'once')
   const [fromYear, setFromYear] = useState(values.fromYear ?? String(year))
@@ -137,7 +162,6 @@ export const HolidayForm = ({
     if (pending) return
 
     if (state.success) {
-      toast.success('Feriado salvo com sucesso!')
       onSaved()
       return
     }
@@ -216,8 +240,7 @@ export const HolidayForm = ({
             id={`${id}-optional-description`}
             className="-mt-1 text-sm text-muted-foreground"
           >
-            Não conta como feriado: o dia segue a escala dos funcionários e só
-            fica marcado no calendário e nos registros de ponto.
+            Não conta como feriado: o dia segue a escala.
           </p>
         </div>
         {!optional && (
@@ -227,7 +250,7 @@ export const HolidayForm = ({
               name="schedule"
               label="Escala no feriado"
               placeholder="Selecione quem trabalha"
-              options={SCHEDULE_OPTIONS}
+              options={getScheduleOptions(companySchedule)}
               defaultValue={values.schedule ?? COMPANY_SCHEDULE}
               description="A regra da empresa é a do regime de jornada. Com Folga, só trabalha quem for escalado para o feriado."
               error={state.errors?.schedule}

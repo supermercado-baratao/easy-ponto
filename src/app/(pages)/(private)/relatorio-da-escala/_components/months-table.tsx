@@ -20,7 +20,11 @@ export const MonthsTable = ({
   limit: number | null
   labelledBy: string
 }) => (
-  <Table aria-labelledby={labelledBy} containerProps={PRINTED_TABLE_CONTAINER}>
+  <Table
+    stacked="wide"
+    aria-labelledby={labelledBy}
+    containerProps={PRINTED_TABLE_CONTAINER}
+  >
     <TableHeader>
       <TableRow>
         <TableHead>Mês</TableHead>
@@ -41,17 +45,28 @@ export const MonthsTable = ({
             <TableHead scope="row" className="font-normal">
               {formatMonth(month)}
             </TableHead>
-            <TableCell className="text-right tabular-nums">{total}</TableCell>
-            <TableCell className="text-right tabular-nums">
+            <TableCell
+              label="Total de folgas"
+              className="text-right tabular-nums"
+            >
+              {total}
+            </TableCell>
+            <TableCell
+              label="Média por dia na janela"
+              className="text-right tabular-nums"
+            >
               {windowAverage === null ? '—' : formatAverage(windowAverage)}
             </TableCell>
-            <TableCell className="tabular-nums">
+            <TableCell label="Pior dia" className="tabular-nums">
               {worstDay
                 ? `${formatDate(worstDay.date)} (${worstDay.off})`
                 : '—'}
             </TableCell>
             {limit !== null && (
-              <TableCell className="text-right tabular-nums">
+              <TableCell
+                label="Dias com mais dede folga"
+                className="text-right tabular-nums"
+              >
                 {daysAboveLimit}
               </TableCell>
             )}

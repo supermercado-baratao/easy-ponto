@@ -21,6 +21,7 @@ export const MainContent = ({
       {canEdit && (
         <PunchReasonSheet
           defaultValues={{ inclusion: 'true' }}
+          otherNames={reasons.map(({ name }) => name)}
           defaultOpen={openCreate}
         />
       )}

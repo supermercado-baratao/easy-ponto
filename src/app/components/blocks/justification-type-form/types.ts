@@ -15,7 +15,10 @@ export type TJustificationTypeFormValues = Partial<
   >
 >
 
-export type TSavedJustificationType = Pick<JustificationType, 'id' | 'name'>
+export type TSavedJustificationType = Pick<
+  JustificationType,
+  'id' | 'name' | 'effect'
+>
 
 export type TJustificationTypeFormState = Omit<
   TState<TJustificationTypeUpdateData, never>,

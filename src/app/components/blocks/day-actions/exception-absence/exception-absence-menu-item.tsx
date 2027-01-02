@@ -1,5 +1,6 @@
 'use client'
 
+import { UserX } from 'lucide-react'
 import type { TransitionStartFunction } from 'react'
 import { toast } from 'sonner'
 
@@ -45,6 +46,7 @@ export const ExceptionAbsenceMenuItem = ({
         })
       }
     >
+      <UserX aria-hidden="true" />
       {label}
     </DropdownMenuItem>
   )

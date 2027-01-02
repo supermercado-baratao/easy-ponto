@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle
 } from '@/app/components/ui/shadcn/card'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import {
   Select as _Select,
@@ -23,6 +22,7 @@ import {
 } from '@/app/components/ui/shadcn/select'
 import { Textarea } from '@/app/components/ui/shadcn/textarea'
 
+import { FieldInput, type TFieldInputProps } from './field-input/field-input'
 import { SettingsRow } from './settings'
 
 // The settings pages lay their fields out as rows (#254)
@@ -56,13 +56,14 @@ export const FormCard = ({
   )
 }
 
-type TFormFieldProps = ComponentProps<'input'> & {
-  name: string
-  label: string | ReactNode
-  description?: string
-  error?: string
-  layout?: TFieldLayout
-}
+type TFormFieldProps = ComponentProps<'input'> &
+  Pick<TFieldInputProps, 'keepOnReset'> & {
+    name: string
+    label: string | ReactNode
+    description?: string
+    error?: string
+    layout?: TFieldLayout
+  }
 
 export const FormField = (props: TFormFieldProps) => {
   const {
@@ -94,7 +95,7 @@ export const FormField = (props: TFormFieldProps) => {
       label
     )
   const input = (
-    <Input
+    <FieldInput
       {...inputProps}
       id={id}
       name={name}

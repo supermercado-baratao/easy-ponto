@@ -8,7 +8,8 @@ import {
   AgentSection,
   AgentStatus,
   DevicesSection,
-  HistorySection
+  HistorySection,
+  MaintenanceSection
 } from './_components/synchronization/synchronization-sections'
 import { getDeviceSettingsData } from './data'
 
@@ -55,14 +56,17 @@ const DeviceSettings = async ({
         />
         {devices.length > 0 && (
           <>
-            <AgentSection
-              token={token}
-              devices={states.map(({ status: { device } }) => ({
-                id: device.id,
-                name: device.name
-              }))}
-              datetimeCommands={data.datetimeCommands}
-            />
+            <AgentSection token={token} />
+            {(token || states.length > 0) && (
+              <MaintenanceSection
+                token={token}
+                devices={states.map(({ status: { device } }) => ({
+                  id: device.id,
+                  name: device.name
+                }))}
+                datetimeCommands={data.datetimeCommands}
+              />
+            )}
             <HistorySection history={history} devices={devices} />
           </>
         )}

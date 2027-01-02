@@ -16,6 +16,7 @@ import {
   isDayChoice,
   type TDayChoice
 } from '@/app/utils/day-choice'
+import { dayjs } from '@/infra/dayjs'
 
 import type { TCalendarAssignmentOption } from '../types'
 import { save } from './actions'
@@ -43,6 +44,10 @@ export const DayForm = ({
     ): Promise<TDayFormState> => {
       const result = await save(previousState, formData)
       if (result.values) setValues(result.values)
+      if (result.success && result.changed) {
+        const date = dayjs(String(formData.get('date')))
+        toast.success(`Dia ${date.format('DD/MM/YYYY')} salvo.`)
+      }
       return result
     },
     initialState
@@ -55,7 +60,6 @@ export const DayForm = ({
     if (pending) return
 
     if (state.success) {
-      if (state.changed) toast.success('Dia salvo com sucesso!')
       onSaved()
       return
     }

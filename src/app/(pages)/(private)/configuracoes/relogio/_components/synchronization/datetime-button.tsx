@@ -47,7 +47,7 @@ export const DatetimeButton = ({
   return (
     <SettingsRow
       label="Data e hora do relógio"
-      description="O agente acerta o relógio com a hora de Brasília."
+      description="Usa a hora de Brasília."
       descriptionId={DESCRIPTION_ID}
     >
       <DeviceSelect

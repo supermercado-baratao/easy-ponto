@@ -17,7 +17,11 @@ import {
   swapStagesSchema,
   updateSchema
 } from './schema'
-import type { TBulkAdjustmentExclusion, TResolvedDay } from './utils'
+import type {
+  TBulkAdjustmentExclusion,
+  TResolvedDay,
+  TShiftPair
+} from './utils'
 
 export type TShiftAssignmentCreateData = z.input<typeof createSchema>
 
@@ -64,8 +68,11 @@ export type TBulkAdjustmentData = z.input<typeof saveAdjustmentsSchema>
 
 type TBulkUser = Pick<User, 'id' | 'name'>
 
+export type TDayWorker = TBulkUser & { pairs: TShiftPair[] }
+
 export type TBulkAdjustmentPreview = {
-  users: TBulkUser[]
+  // With the times the adjustment gives each one
+  users: TDayWorker[]
   excluded: ({ user: TBulkUser } & TBulkAdjustmentExclusion)[]
 }
 

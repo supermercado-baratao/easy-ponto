@@ -9,11 +9,36 @@ import {
 import type { JustificationType } from '@/infra/database/types'
 import {
   getEffectLabel,
-  getVacationEffectLabel
+  getVacationEffectLabel,
+  splitDescription
 } from '@/models/justification-type/utils'
 
 import { JustificationTypeSheet } from './justification-type-sheet/justification-type-sheet'
 import { RemoveJustificationTypeButton } from './remove-justification-type-button/remove-justification-type-button'
+
+const TypeDescription = ({
+  name,
+  description
+}: {
+  name: string
+  description: string
+}) => {
+  const { summary, details } = splitDescription(description)
+  return (
+    <div className="text-muted-foreground">
+      <p>{summary}</p>
+      {details && (
+        <details>
+          <summary className="w-fit cursor-pointer underline underline-offset-4">
+            Ver detalhes
+            <span className="sr-only"> de {name}</span>
+          </summary>
+          <p className="mt-1 max-w-prose">{details}</p>
+        </details>
+      )}
+    </div>
+  )
+}
 
 export const JustificationTypesTable = ({
   types,
@@ -22,12 +47,11 @@ export const JustificationTypesTable = ({
   types: JustificationType[]
   canEdit: boolean
 }) => (
-  <Table aria-label="Tipos de justificativa">
+  <Table stacked="wide" aria-label="Tipos de justificativa">
     <TableHeader>
       <TableRow>
         <TableHead>Nome</TableHead>
         <TableHead>Efeito</TableHead>
-        <TableHead>Efeito nas férias</TableHead>
         <TableHead>Absenteísmo</TableHead>
         <TableHead>Solicitação</TableHead>
         {canEdit && (
@@ -43,21 +67,28 @@ export const JustificationTypesTable = ({
           <TableHead scope="row" className="font-normal whitespace-normal">
             <span className="block">{type.name}</span>
             {type.description && (
-              <span className="block text-muted-foreground">
-                {type.description}
-              </span>
+              <TypeDescription
+                name={type.name}
+                description={type.description}
+              />
             )}
           </TableHead>
-          <TableCell>{getEffectLabel(type.effect)}</TableCell>
-          <TableCell>{getVacationEffectLabel(type.vacationEffect)}</TableCell>
-          <TableCell>
+          <TableCell label="Efeito">
+            <span className="block">{getEffectLabel(type.effect)}</span>
+            {type.vacationEffect !== 'none' && (
+              <span className="block text-muted-foreground">
+                {`Férias: ${getVacationEffectLabel(type.vacationEffect).toLowerCase().replace('inss', 'INSS')}`}
+              </span>
+            )}
+          </TableCell>
+          <TableCell label="Absenteísmo">
             {type.countsAsAbsence ? 'Conta como ausência' : 'Não conta'}
           </TableCell>
-          <TableCell>
+          <TableCell label="Solicitação">
             {type.requestable ? 'Liberado' : 'Não liberado'}
           </TableCell>
           {canEdit && (
-            <TableCell>
+            <TableCell corner>
               <div className="flex justify-end gap-1">
                 <JustificationTypeSheet
                   type={type}

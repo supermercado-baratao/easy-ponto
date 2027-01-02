@@ -10,7 +10,10 @@ import {
 import { WEEKDAY_LABELS } from '@/app/utils/weekday'
 import { minutesToTime } from '@/infra/time'
 import { formatCycleTime } from '@/models/shift-pattern/utils'
-import type { TCalendarDay } from '@/models/workload-calendar/types'
+import type {
+  TCalendarDay,
+  TCalendarWeek
+} from '@/models/workload-calendar/types'
 
 import { DaySheet } from './day-sheet/day-sheet'
 import type { TCalendarUserMonthView } from './types'
@@ -57,7 +60,42 @@ const getDayLabel = (day: TCalendarDay): string =>
     .filter(Boolean)
     .join(' ')
 
-const CalendarDay = ({ day }: { day: TCalendarDay }) => (
+const isUsualDay = (day: TCalendarDay): boolean =>
+  day.kind === 'work' && !day.holidayName && !day.adjusted && !day.restSwap
+
+const getTimes = (day: TCalendarDay): string =>
+  day.pairs.map((pair) => formatPair(pair)).join(' · ')
+
+// Most days repeat the same few times, which the legend shows once (#361). The times of a single day stay in it
+const getLegend = (weeks: TCalendarWeek[]): Map<string, string> => {
+  const days = weeks
+    .flat()
+    .filter((day) => day !== null)
+    .filter((day) => isUsualDay(day))
+  const repeated = [...Map.groupBy(days, (day) => getTimes(day))]
+    .filter(([, group]) => group.length > 1)
+    .toSorted(([, first], [, second]) => second.length - first.length)
+  return new Map(
+    repeated.map(([times, [{ workload }]], index) => [
+      times,
+      `${String.fromCodePoint('A'.codePointAt(0)! + index)}|${minutesToTime(workload)}`
+    ])
+  )
+}
+
+const getLegendLetter = (
+  legend: Map<string, string>,
+  day: TCalendarDay
+): string | undefined =>
+  isUsualDay(day) ? legend.get(getTimes(day))?.split('|', 1)[0] : undefined
+
+const CalendarDay = ({
+  day,
+  letter
+}: {
+  day: TCalendarDay
+  letter?: string
+}) => (
   <>
     <span className="text-xs text-muted-foreground tabular-nums">
       {day.day}
@@ -79,7 +117,13 @@ const CalendarDay = ({ day }: { day: TCalendarDay }) => (
         <span className="text-xs text-muted-foreground">Ponto facultativo</span>
       </span>
     )}
-    {day.kind === 'work' ? (
+    {day.kind === 'work' && letter && (
+      <span className="text-sm text-muted-foreground">
+        <span className="sr-only">Jornada </span>
+        {letter}
+      </span>
+    )}
+    {day.kind === 'work' && !letter && (
       <span
         className={
           isHolidayWithoutLoad(day)
@@ -101,16 +145,11 @@ const CalendarDay = ({ day }: { day: TCalendarDay }) => (
           </span>
         )}
       </span>
-    ) : (
-      <span
-        className={
-          day.holidayName
-            ? 'text-xs text-muted-foreground'
-            : 'text-sm text-muted-foreground'
-        }
-      >
+    )}
+    {day.kind !== 'work' && (
+      <Badge variant={day.kind === 'off' ? 'secondary' : 'outline'}>
         {KIND_LABELS[day.kind]}
-      </span>
+      </Badge>
     )}
     {day.restSwap ? (
       <Badge variant="outline">Troca de folga</Badge>
@@ -126,43 +165,74 @@ export const MonthGrid = ({
 }: {
   selection: TCalendarUserMonthView
   canEdit: boolean
-}) => (
-  <Table aria-label={`Dias do mês de ${user.name}`}>
-    <TableHeader>
-      <TableRow>
-        {SUNDAY_FIRST_WEEKDAYS.map((key) => (
-          <TableHead key={key}>{WEEKDAY_LABELS[key]}</TableHead>
-        ))}
-      </TableRow>
-    </TableHeader>
-    <TableBody>
-      {weeks.map((days, index) => (
-        <TableRow key={index} className="[&>td]:align-top">
-          {days.map((day, dayIndex) => (
-            <TableCell
-              key={day?.date ?? `empty-${dayIndex}`}
-              className="h-24 min-w-28 p-1"
-            >
-              {day &&
-                (canEdit ? (
-                  <DaySheet
-                    userId={user.id}
-                    name={user.name}
-                    day={day}
-                    assignments={assignments}
-                    label={getDayLabel(day)}
-                  >
-                    <CalendarDay day={day} />
-                  </DaySheet>
-                ) : (
-                  <div className="flex flex-col gap-1 p-1">
-                    <CalendarDay day={day} />
-                  </div>
-                ))}
-            </TableCell>
+}) => {
+  const legend = getLegend(weeks)
+  return (
+    <div className="flex flex-col gap-3">
+      {legend.size > 0 && (
+        <dl
+          aria-label="Jornadas do mês"
+          className="flex flex-col gap-1 text-sm"
+        >
+          {[...legend].map(([times, entry]) => {
+            const [letter, workload] = entry.split('|', 2)
+            return (
+              <div key={letter} className="flex gap-2">
+                <dt className="font-medium">{letter}</dt>
+                <dd className="font-mono tabular-nums">
+                  {times}
+                  <span className="text-muted-foreground">{` (${workload})`}</span>
+                </dd>
+              </div>
+            )
+          })}
+        </dl>
+      )}
+      <Table stacked="narrow" aria-label={`Dias do mês de ${user.name}`}>
+        <TableHeader>
+          <TableRow>
+            {SUNDAY_FIRST_WEEKDAYS.map((key) => (
+              <TableHead key={key}>{WEEKDAY_LABELS[key]}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {weeks.map((days, index) => (
+            <TableRow key={index} className="[&>td]:align-top">
+              {days.map((day, dayIndex) => (
+                <TableCell
+                  key={day?.date ?? `empty-${dayIndex}`}
+                  label={WEEKDAY_LABELS[SUNDAY_FIRST_WEEKDAYS[dayIndex]]}
+                  className="h-20 min-w-20 p-1 whitespace-normal"
+                >
+                  {day &&
+                    (canEdit ? (
+                      <DaySheet
+                        userId={user.id}
+                        name={user.name}
+                        day={day}
+                        assignments={assignments}
+                        label={getDayLabel(day)}
+                      >
+                        <CalendarDay
+                          day={day}
+                          letter={getLegendLetter(legend, day)}
+                        />
+                      </DaySheet>
+                    ) : (
+                      <div className="flex flex-col items-start gap-1 p-1">
+                        <CalendarDay
+                          day={day}
+                          letter={getLegendLetter(legend, day)}
+                        />
+                      </div>
+                    ))}
+                </TableCell>
+              ))}
+            </TableRow>
           ))}
-        </TableRow>
-      ))}
-    </TableBody>
-  </Table>
-)
+        </TableBody>
+      </Table>
+    </div>
+  )
+}

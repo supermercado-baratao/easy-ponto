@@ -136,7 +136,9 @@ const LostAcquisitionCells = ({
   canEdit: boolean
 }) => (
   <>
-    <TableCell>{getAcquisitionLabel(acquisition)}</TableCell>
+    <TableCell label="Período aquisitivo">
+      {getAcquisitionLabel(acquisition)}
+    </TableCell>
     <TableCell colSpan={canEdit ? 6 : 5} className="whitespace-normal">
       <span className="block">
         <span className="text-destructive">Férias perdidas</span>
@@ -170,7 +172,9 @@ const SettledAcquisitionCells = ({
   canEdit: boolean
 }) => (
   <>
-    <TableCell>{getAcquisitionLabel(acquisition)}</TableCell>
+    <TableCell label="Período aquisitivo">
+      {getAcquisitionLabel(acquisition)}
+    </TableCell>
     <TableCell colSpan={canEdit ? 6 : 5} className="whitespace-normal">
       <span className="block">{`Quitado na rescisão de ${formatDate(settledOn)}`}</span>
       {acquisition.readmission && !acquisition.readmission.continued && (
@@ -302,31 +306,41 @@ const AcquisitionCells = ({
 
   return (
     <>
-      <TableCell>
-        {acquisitionLabel}
-        {acquisition.twelfths !== null && (
-          <span className="block text-xs text-muted-foreground">
-            {`${acquisition.twelfths}/12, encerrado pelas férias coletivas`}
-          </span>
-        )}
-        {acquisition.readmission?.continued && (
-          <span className="block text-xs text-muted-foreground">
-            {`Continua após a readmissão em ${formatDate(acquisition.readmission.admissionDate)}, até 60 dias depois da saída (CLT, art. 133, I)`}
-          </span>
-        )}
+      <TableCell label="Período aquisitivo">
+        <div>
+          {acquisitionLabel}
+          {acquisition.twelfths !== null && (
+            <span className="block text-xs text-muted-foreground">
+              {`${acquisition.twelfths}/12, encerrado pelas férias coletivas`}
+            </span>
+          )}
+          {acquisition.readmission?.continued && (
+            <span className="block text-xs text-muted-foreground">
+              {`Continua após a readmissão em ${formatDate(acquisition.readmission.admissionDate)}, até 60 dias depois da saída (CLT, art. 133, I)`}
+            </span>
+          )}
+        </div>
       </TableCell>
-      <TableCell>{formatDate(acquisition.concessionEnd)}</TableCell>
-      <TableCell className="tabular-nums">{acquisition.absences}</TableCell>
-      <TableCell>
-        {formatDays(acquisition.vacationDays)}
-        {acquisition.sold && (
-          <span className="block text-xs text-muted-foreground">
-            {formatDays(acquisition.soldDays)} vendidos
-          </span>
-        )}
+      <TableCell label="Prazo das férias">
+        {formatDate(acquisition.concessionEnd)}
       </TableCell>
-      <TableCell>{formatDays(acquisition.remainingDays)}</TableCell>
-      <TableCell>
+      <TableCell label="Faltas" className="tabular-nums">
+        {acquisition.absences}
+      </TableCell>
+      <TableCell label="Dias de férias">
+        <div>
+          {formatDays(acquisition.vacationDays)}
+          {acquisition.sold && (
+            <span className="block text-xs text-muted-foreground">
+              {formatDays(acquisition.soldDays)} vendidos
+            </span>
+          )}
+        </div>
+      </TableCell>
+      <TableCell label="A planejar">
+        {formatDays(acquisition.remainingDays)}
+      </TableCell>
+      <TableCell label="Férias">
         {acquisition.vacations.length > 0 ? (
           <ul className="flex flex-col gap-1">
             {acquisition.vacations.map((vacation) => (
@@ -484,7 +498,7 @@ export const VacationPlansTable = ({
   types: JustificationType[]
   canEdit: boolean
 }) => (
-  <Table aria-label={`Planejamento das férias de ${year}`}>
+  <Table stacked="wide" aria-label={`Planejamento das férias de ${year}`}>
     <TableHeader>
       <TableRow>
         <TableHead id={EMPLOYEE_HEADER_ID} tabIndex={-1}>

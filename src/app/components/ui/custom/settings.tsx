@@ -9,13 +9,17 @@ export const SettingsPage = ({
   children
 }: {
   title: string
-  description: ReactNode
+  description?: ReactNode
   children: ReactNode
 }) => (
   <MainContent className="flex w-full max-w-4xl flex-col gap-12 lg:px-6 lg:py-8">
     <div className="flex flex-col gap-1.5">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="max-w-prose text-sm text-muted-foreground">{description}</p>
+      {description && (
+        <p className="max-w-prose text-sm text-muted-foreground">
+          {description}
+        </p>
+      )}
     </div>
     {children}
   </MainContent>

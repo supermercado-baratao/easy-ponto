@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, type Locator, test } from '@playwright/test'
 
 import type { User } from '@/infra/database/types'
-import { wallClockNow } from '@/infra/dayjs'
+import { dayjs, wallClockNow } from '@/infra/dayjs'
 import { userModel } from '@/models/user/model'
 import orchestrator from '@/tests/orchestrator'
 
@@ -18,7 +18,7 @@ const findCell = async (
   header: string
 ): Promise<Locator> => {
   const headers = await table.getByRole('columnheader').allTextContents()
-  return row.getByRole('cell').nth(headers.indexOf(header))
+  return row.locator('th, td').nth(headers.indexOf(header))
 }
 
 let user: User
@@ -40,7 +40,9 @@ test.describe('Hours report', () => {
     await row.getByRole('button', { name: `Ações de ${user.name}` }).click()
     await page.getByRole('menuitem', { name: 'Adicionar ajuste' }).click()
     const sheet = page.getByRole('dialog', { name: 'Adicionar ajuste' })
-    await expect(sheet.getByLabel('Data')).toHaveValue(PERIOD.fim)
+    await expect(sheet.getByLabel('Data')).toHaveValue(
+      dayjs(PERIOD.fim).format('DD/MM/YYYY')
+    )
     await sheet.getByLabel('Horas').fill('00:00')
     await sheet.getByRole('button', { name: 'Salvar' }).click()
     await expect(sheet.getByText('O ajuste não pode ser zero')).toBeVisible()
@@ -71,7 +73,7 @@ test.describe('Hours report', () => {
       table.getByRole('columnheader', { name: 'Ajustes' })
     ).toBeVisible()
     await expect(
-      table.getByRole('row').nth(1).getByRole('cell').first()
+      table.getByRole('row').nth(1).getByRole('rowheader')
     ).toHaveText(user.name)
 
     await page.getByRole('button', { name: 'Fechar período' }).click()

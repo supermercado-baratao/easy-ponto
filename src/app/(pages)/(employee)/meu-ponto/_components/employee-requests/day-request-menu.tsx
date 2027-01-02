@@ -116,7 +116,7 @@ export const DayRequestMenu = ({
           key={swapCount}
           open={swapOpen}
           onOpenChange={setSwapOpen}
-          date={date}
+          restDates={[date]}
           newRestDates={newRestDates}
           finalFocus={finalFocus}
         />

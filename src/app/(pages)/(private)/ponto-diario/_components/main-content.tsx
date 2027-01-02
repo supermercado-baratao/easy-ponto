@@ -6,9 +6,9 @@ import type { TPunchReasonOption } from '@/app/components/blocks/day-actions/pun
 import { DAY_ACTIONS_FALLBACK_FOCUS } from '@/app/components/blocks/day-actions/utils'
 import { Header } from '@/app/components/blocks/header'
 import { UsersFilter } from '@/app/components/blocks/users-filter'
+import { FieldInput } from '@/app/components/ui/custom/field-input/field-input'
 import { MainContent as _MainContent } from '@/app/components/ui/custom/main-content'
 import { Typography } from '@/app/components/ui/custom/typography'
-import { Input } from '@/app/components/ui/shadcn/input'
 import { Label } from '@/app/components/ui/shadcn/label'
 import type { TSheetUser } from '@/app/utils/sheet-users'
 import type {
@@ -16,11 +16,11 @@ import type {
   JustificationType,
   UserGroup
 } from '@/infra/database/types'
-import { dayjs } from '@/infra/dayjs'
 import type { TAttendanceCount } from '@/models/daily-attendance/types'
 
 import { AttendanceCounts, getDailyHref } from './attendance-counts'
 import { AttendanceTable } from './attendance-table'
+import { DayNavigation } from './day-navigation'
 import type { TDailyFilters, TDailyRow } from './types'
 
 const PATH = '/ponto-diario'
@@ -106,19 +106,17 @@ export const MainContent = ({
           >
             <div className="grid gap-3">
               <Label htmlFor="data">Dia</Label>
-              <Input
+              <FieldInput
                 id="data"
                 name="data"
                 type="date"
                 max={today}
                 defaultValue={filters.date}
-                className="w-40"
+                className="w-full sm:w-40"
               />
             </div>
           </UsersFilter>
-          <Typography component="p" variant="h6" className="capitalize">
-            {dayjs(filters.date).format('dddd, DD/MM/YYYY')}
-          </Typography>
+          <DayNavigation filters={filters} today={today} />
           {listed > 0 ? (
             <>
               <AttendanceCounts

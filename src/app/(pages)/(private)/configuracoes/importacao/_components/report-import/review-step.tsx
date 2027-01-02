@@ -177,7 +177,7 @@ export const ReviewStep = ({
   return (
     <StepSection
       title="Revisão"
-      description="Confira o que a importação vai fazer. Só o botão Importar salva os dados."
+      description="Confira os totais. Só o botão Importar salva os dados."
       active={active}
       focusOnActive={focusOnActive}
       footer={
@@ -217,15 +217,29 @@ export const ReviewStep = ({
       <ReviewSection
         title="Escalas"
         summary={[
-          ...schedules.created.map(
-            ({ name, users }) =>
-              `Escala nova: ${name}, para ${formatCount(users, 'funcionário', 'funcionários')}`
-          ),
+          ...(schedules.created.length > 0
+            ? [
+                formatCount(
+                  schedules.created.length,
+                  'escala nova',
+                  'escalas novas'
+                )
+              ]
+            : []),
           `${formatCount(schedules.changes.length, 'funcionário recebe', 'funcionários recebem')} uma escala`,
           `${formatCount(schedules.kept, 'funcionário mantém', 'funcionários mantêm')} a situação atual`
         ]}
         details={schedules.changes.length > 0 ? 'Ver as escalas' : null}
       >
+        {schedules.created.length > 0 && (
+          <ul className="mb-4 flex flex-col gap-1">
+            {schedules.created.map(({ name, users }) => (
+              <li key={name}>
+                {`Escala nova: ${name}, para ${formatCount(users, 'funcionário', 'funcionários')}`}
+              </li>
+            ))}
+          </ul>
+        )}
         <ul className="flex flex-col gap-3">
           {schedules.changes.map(
             ({ userId, name, links, ended, changed, removed }) => (
@@ -307,7 +321,7 @@ export const ReviewStep = ({
         ]}
         details={punches.length > 0 ? 'Ver as batidas por funcionário' : null}
       >
-        <Table>
+        <Table stacked="wide">
           <TableHeader>
             <TableRow>
               <TableHead>Funcionário</TableHead>
@@ -321,9 +335,15 @@ export const ReviewStep = ({
           <TableBody>
             {punches.map((row) => (
               <TableRow key={row.userId}>
-                <TableCell>{row.name}</TableCell>
-                {columns.map(({ key }) => (
-                  <TableCell key={key} className="text-right tabular-nums">
+                <TableHead scope="row" className="font-normal">
+                  {row.name}
+                </TableHead>
+                {columns.map(({ key, label }) => (
+                  <TableCell
+                    key={key}
+                    label={label}
+                    className="text-right tabular-nums"
+                  >
                     {row[key]}
                   </TableCell>
                 ))}

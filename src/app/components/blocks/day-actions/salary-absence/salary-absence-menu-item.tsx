@@ -1,5 +1,6 @@
 'use client'
 
+import { Banknote } from 'lucide-react'
 import type { TransitionStartFunction } from 'react'
 import { toast } from 'sonner'
 
@@ -45,6 +46,7 @@ export const SalaryAbsenceMenuItem = ({
         })
       }
     >
+      <Banknote aria-hidden="true" />
       {label}
     </DropdownMenuItem>
   )

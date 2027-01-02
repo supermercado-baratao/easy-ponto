@@ -12,7 +12,7 @@ describe('describeLastContact', () => {
   })
 
   test('Tells the agent never reached the app with the token', () => {
-    expect(describeLastContact(null)).toContain('ainda não falou')
+    expect(describeLastContact(null)).toContain('ainda não se conectou')
   })
 })
 
@@ -39,7 +39,7 @@ describe('describeConnectionTest', () => {
     ).toMatchObject({ variant: 'default', title: 'O agente está conectado' })
   })
 
-  test('Points to the address and the token of the agent when it is not connected', () => {
+  test('Asks to check the computer of the store when the agent is not connected', () => {
     const { variant, title, description } = describeConnectionTest({
       hasToken: true,
       isRealtimeConfigured: true,
@@ -49,8 +49,7 @@ describe('describeConnectionTest', () => {
 
     expect(variant).toBe('warning')
     expect(title).toBe('O agente não está conectado')
-    expect(description).toContain('EASY_PONTO_URL')
-    expect(description).toContain('EASY_PONTO_TOKEN')
+    expect(description).toContain('instalado e ligado')
   })
 
   test('Relies on the last contact without Ably', () => {
@@ -76,6 +75,6 @@ describe('describeConnectionTest', () => {
     })
 
     expect(variant).toBe('warning')
-    expect(description).toContain('EASY_PONTO_URL')
+    expect(description).toContain('instalado e ligado')
   })
 })

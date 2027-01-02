@@ -22,7 +22,7 @@ export const UserGroupsTable = ({
   rows: TUserGroupRow[]
   canEdit: boolean
 }) => (
-  <Table aria-label="Grupos">
+  <Table stacked="narrow" aria-label="Grupos">
     <TableHeader>
       <TableRow>
         <TableHead>Nome</TableHead>
@@ -43,12 +43,14 @@ export const UserGroupsTable = ({
             <TableHead scope="row" className="font-normal">
               {group.name}
             </TableHead>
-            <TableCell>
+            <TableCell label="Dentro de">
               {parents.length > 0 ? parents.join(' › ') : '—'}
             </TableCell>
-            <TableCell className="text-right tabular-nums">{members}</TableCell>
+            <TableCell label="Funcionários" className="text-right tabular-nums">
+              {members}
+            </TableCell>
             {canEdit && (
-              <TableCell>
+              <TableCell corner>
                 <div className="flex justify-end gap-1">
                   <UserGroupSheet
                     group={group}

@@ -83,7 +83,7 @@ Enquanto não existe nenhuma conta, a página de entrada leva à configuração 
 1. Abra `Registros de Ponto`.
 2. Clique em `Sincronizar` e em `Novas batidas`.
 
-**No fim:** a mensagem `Sincronização concluída! 7827 batidas novas.`, e os funcionários aparecem na página. Os dias ficam `Sem escala` até a etapa 08.
+**No fim:** a mensagem `Sincronização concluída! 7827 batidas novas.`, e os funcionários aparecem na página. Um aviso diz que os dias estão sem escala, até a etapa 08. Se a página abriu em outros dias, clique em `Ver batidas` na mensagem.
 
 ### 04-dados-da-empresa
 
@@ -104,7 +104,7 @@ Enquanto não existe nenhuma conta, a página de entrada leva à configuração 
 
 1. Abra `Configurações › Regras da jornada`.
 2. Confira as tolerâncias (5 minutos por batida e 10 por dia) e os limites da jornada.
-3. Abra `Avisos das escalas e das batidas` e veja o que cada aviso controla.
+3. Em `Avisos`, veja o que cada aviso controla.
 4. Clique em `Salvar regras`, sem mudar os valores.
 
 **No fim:** você sabe dizer o que cada regra muda no cálculo do dia. Saiba mais no guia das [regras da jornada](./regras-da-jornada.md).
@@ -114,10 +114,10 @@ Enquanto não existe nenhuma conta, a página de entrada leva à configuração 
 Por padrão, a hora extra é paga. Nesta etapa, ela passa a ir para o banco de horas.
 
 1. Abra `Configurações › Regime de jornada` e edite a versão de `05/10/1988`.
-2. Em `Destino da hora extra`, escolha `Banco de horas`.
-3. Em `Base do banco de horas`, escolha `Acordo ou convenção coletiva`, e em `Prazo do banco de horas`, `Um número de meses`, com 12 meses.
+2. Abra a seção `Hora extra` e, em `Destino da hora extra`, escolha `Banco de horas`.
+3. Na seção `Banco de horas`, em `Base do banco de horas`, escolha `Acordo ou convenção coletiva`, e em `Prazo do banco de horas`, `Um número de meses`, com 12 meses.
 4. Clique em `Salvar versão`.
-5. Repita com a versão de `16/12/2026`.
+5. Edite a versão de `16/12/2026`, escolha a de `05/10/1988` em `Copiar de outra versão`, e salve. Os limites e os descansos dela não mudam.
 
 **No fim:** as duas versões mostram o banco de horas na lista. Saiba mais no guia do [regime de jornada](./regime-de-jornada.md).
 
@@ -137,11 +137,11 @@ O relatório traz o que o relógio não tem: as escalas, os cargos, as batidas i
    | `FERIAS`          | Férias                       |
    | `FALTAJU`         | Falta justificada            |
 
-3. Em `Escalas`, mantenha `Criar com o horário do relatório` nos 25 grupos e continue.
+3. Em `Escalas`, confira os grupos mostrados, mantenha `Usar o horário do relatório` em todos e continue.
 4. Em `Conferência`, veja os avisos e clique em `Revisar`, sem escolher nada.
 5. Em `Revisão`, confira os totais: 25 escalas, 385 batidas incluídas, 15 desconsideradas e 272 justificativas. Clique em `Importar`.
 
-**No fim:** a mensagem `Relatório importado com sucesso!`. Ficaram de propósito cinco dias com uma batida a menos e três faltas sem justificativa, para as próximas etapas.
+**No fim:** a tela `Relatório importado`, com os totais e os links para continuar. Ficaram de propósito cinco dias com uma batida a menos e três faltas sem justificativa, para as próximas etapas.
 
 ## Cadastros
 
@@ -171,7 +171,7 @@ O relatório traz o que o relógio não tem: as escalas, os cargos, as batidas i
 ### 12-criar-escala
 
 1. Abra `Escalas` e clique em `Cadastrar escala`.
-2. Informe o nome (`Tutorial 5x2`), escolha o modelo `5x2 (44 horas semanais)` e a vigência a partir de `28/12/2026`. Ajuste os horários se quiser, e clique em `Salvar`.
+2. Informe o nome (`Tutorial 5x2`), escolha o modelo `5x2 (44 horas semanais)` e o início em `28/12/2026`. Ajuste os horários se quiser, e clique em `Salvar`.
 3. Na escala criada, clique em `Vincular funcionários`, informe o início em `28/12/2026`, marque `Teste Tutorial` e clique em `Salvar`.
 
 **No fim:** a escala mostra que 1 funcionário a segue hoje.
@@ -196,7 +196,7 @@ O relatório traz o que o relógio não tem: as escalas, os cargos, as batidas i
 
 ### 15-corrigir-batidas
 
-Quatro funcionários esqueceram uma batida. Em `Registros de Ponto`, escolha cada um e filtre dezembro de 2026. No menu de ações do dia, clique em `Tratar batidas` e inclua o horário com o motivo `Esquecimento`:
+Quatro funcionários esqueceram uma batida. Em `Registros de Ponto`, escolha cada um e filtre dezembro de 2026. Clique nas batidas do dia, ou em `Tratar batidas` no menu de ações, e inclua o horário com o motivo `Esquecimento`:
 
 | Funcionário       | Dia        | Horário que falta |
 | ----------------- | ---------- | ----------------- |
@@ -205,7 +205,7 @@ Quatro funcionários esqueceram uma batida. Em `Registros de Ponto`, escolha cad
 | Fabrício Costa    | 26/12/2026 | 13:00             |
 | Fabrício Oliveira | 24/12/2026 | 17:24             |
 
-**No fim:** as batidas incluídas aparecem com um asterisco. A de Cauã Souza fica para a etapa 17.
+**No fim:** a mensagem diz o horário incluído, e as batidas incluídas aparecem com um asterisco. A de Cauã Souza fica para a etapa 17.
 
 ### 16-justificar-faltas
 
@@ -220,7 +220,7 @@ Agora você é o Cauã, que esqueceu de bater a saída e quer trocar uma folga.
 
 1. Saia da sua conta. Na página de entrada, escolha `CPF` e entre com o CPF e a primeira senha dele. O app pede uma senha nova.
 2. Em `Meu Ponto`, abra as solicitações de 24/12/2026 e clique em `Solicitar inclusão de batida`. Peça a batida das 17:24, com o motivo `Esquecimento`.
-3. Abra as solicitações de um dia de folga que ainda não chegou, como um domingo de janeiro, e clique em `Solicitar troca de folga`. Escolha o dia em que quer folgar, escreva a justificativa e envie.
+3. Clique em `Solicitar troca de folga`, escolha a folga que quer trocar, como um domingo de janeiro, e o dia em que quer folgar, escreva a justificativa e envie.
 
 **No fim:** as duas solicitações aparecem como pendentes.
 
@@ -228,7 +228,7 @@ Agora você é o Cauã, que esqueceu de bater a saída e quer trocar uma folga.
 
 1. Entre de novo com a sua conta e abra `Solicitações`.
 2. Aprove a batida de 24/12/2026.
-3. Leia o que a troca de folga causa e decida: aprove, ou recuse com um motivo.
+3. Leia o que a troca de folga causa e decida: aprove, ou recuse com um motivo. Um pedido com alertas pede uma confirmação.
 
 **No fim:** não há solicitações pendentes, e cada uma está em `Aprovadas` ou `Recusadas`.
 

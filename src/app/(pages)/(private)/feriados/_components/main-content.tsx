@@ -21,10 +21,7 @@ export const MainContent = ({
   <>
     <Header title="Feriados">
       {team && (
-        <HolidaySheet
-          year={year}
-          defaultValues={{ date: `${year}-01-01`, recurrence: 'once' }}
-        />
+        <HolidaySheet year={year} defaultValues={{ recurrence: 'once' }} />
       )}
     </Header>
     <_MainContent className="flex flex-col gap-6">

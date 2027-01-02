@@ -5,27 +5,37 @@ import { PIS } from 'validation-br/pis-pasep'
 import { OWNER_ROLE } from '@/models/account/utils'
 import { companyModel } from '@/models/company/model'
 import { synchronizationTokenModel } from '@/models/synchronization-token/model'
+import { userModel } from '@/models/user/model'
+import { deviceRepository } from '@/repositories/device-repository'
 import { SIGNED_OUT_STORAGE_STATE } from '@/tests/_utils/e2e-auth'
 import orchestrator from '@/tests/orchestrator'
 
 test.use({ storageState: SIGNED_OUT_STORAGE_STATE })
 
+// Not 127.0.0.1, where the simulated clock of the interface review (`review:clock`) may be answering
+const UNREACHABLE_IP = '127.0.0.2'
 const owner = {
   name: faker.person.fullName(),
   email: faker.internet.email().toLowerCase(),
   password: faker.internet.password({ length: 12 })
 }
 
+let companyId: string
+let deviceId: string
+
 const UNREACHABLE = 'O relógio de ponto não foi encontrado na rede.'
 
 test.beforeAll(async () => {
   // Another company, so the mocked employee list stays as the other tests expect it
-  const { id: companyId } = await companyModel.create(
+  ;({ id: companyId } = await companyModel.create(
     orchestrator.createCompanyData()
-  )
+  ))
   // Nothing listens on the HTTPS port of the test machine, so the connection is refused at once. Without
   // Ably, the server runs the command itself
-  await orchestrator.registerDevice({ companyId, ip: '127.0.0.1' })
+  ;({ id: deviceId } = await orchestrator.registerDevice({
+    companyId,
+    ip: UNREACHABLE_IP
+  }))
   await orchestrator.createOvertimeBands(companyId)
   const createdById = await orchestrator.createMember({
     ...owner,
@@ -78,7 +88,16 @@ test.describe('Device commands', () => {
     await expect(dialog).toContainText('Envio para o relógioFalhou')
     await expect(dialog).toContainText(UNREACHABLE)
 
-    await dialog.getByRole('button', { name: 'Remover do relógio' }).click()
+    // Removing is only offered for someone the last synchronization found on the device
+    const remove = dialog.getByRole('button', { name: 'Remover do relógio' })
+    await expect(remove).toHaveCount(0)
+    const [{ id: userId }] = await userModel.findManyByCompanyId(companyId)
+    await deviceRepository.addUser({ deviceId, userId })
+    await page.reload()
+    await table
+      .getByRole('button', { name: 'Relógio de ponto de Maria Teste' })
+      .click()
+    await remove.click()
     const confirmation = page.getByRole('alertdialog', {
       name: 'Remover do relógio?'
     })
@@ -130,6 +149,6 @@ test.describe('Device commands', () => {
       hasText: 'Esta instalação não consegue chamar o agente'
     })
     await expect(status).toBeVisible()
-    await expect(status).toContainText('EASY_PONTO_URL')
+    await expect(status).toContainText('computador da loja')
   })
 })

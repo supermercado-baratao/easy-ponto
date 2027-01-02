@@ -125,7 +125,7 @@ export const PunchInclusionDialog = ({
       <DialogHeader>
         <DialogTitle>Solicitar inclusão de batida</DialogTitle>
         <DialogDescription>
-          {`A batida de ${dayjs(date).format('DD/MM/YYYY')} entra nos seus registros quando o RH aprovar a solicitação.`}
+          {`A batida de ${dayjs(date).format('DD/MM/YYYY')} entra nos seus registros depois que o RH aprovar.`}
         </DialogDescription>
       </DialogHeader>
       <PunchInclusionForm
